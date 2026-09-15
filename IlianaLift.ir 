@@ -1,0 +1,2904 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<meta name="description" content="ایلیانا لیفت | شرکت آسان‌سازان آذر برزین - فروش، طراحی، نصب، تعمیر و نگهداری آسانسور">
+<meta name="keywords" content="ایلیانا لیفت, آسانسور, نصب آسانسور, تعمیر آسانسور, نگهداری آسانسور, آسانسور هیدرولیک">
+<meta name="author" content="ایلیانا لیفت">
+
+<meta property="og:title" content="ایلیانا لیفت | آسان‌سازان آذر برزین">
+<meta property="og:description" content="طراحی، فروش، نصب، تعمیر و نگهداری انواع آسانسور">
+<meta property="og:type" content="website">
+
+<meta name="theme-color" content="#092b46">
+
+<title>ایلیانا لیفت | آسان‌سازان آذر برزین</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+<link rel="stylesheet"
+href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+<style>
+
+/* =========================
+   RESET
+========================= */
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+html{
+    scroll-behavior:smooth;
+}
+
+:root{
+    --primary:#092b46;
+    --primary2:#10496d;
+    --blue:#00a8e8;
+    --blue2:#0077b6;
+    --orange:#ff6b35;
+    --green:#18a558;
+    --bg:#f5f8fb;
+    --white:#ffffff;
+    --dark:#17212b;
+    --text:#52606d;
+    --border:#e2e8ee;
+    --shadow:0 10px 35px rgba(9,43,70,.10);
+    --shadow2:0 18px 50px rgba(9,43,70,.16);
+}
+
+body{
+    font-family:"Vazirmatn",sans-serif;
+    background:var(--white);
+    color:var(--dark);
+    line-height:1.8;
+    overflow-x:hidden;
+}
+
+a{
+    text-decoration:none;
+    color:inherit;
+}
+
+button,
+input,
+textarea{
+    font-family:inherit;
+}
+
+.container{
+    width:min(1180px,92%);
+    margin:auto;
+}
+
+/* =========================
+   LOADING
+========================= */
+
+.loader{
+    position:fixed;
+    inset:0;
+    background:var(--primary);
+    z-index:9999;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    transition:.5s;
+}
+
+.loader-box{
+    text-align:center;
+    color:white;
+}
+
+.loader-logo{
+    width:75px;
+    height:75px;
+    margin:auto auto 15px;
+    border:3px solid var(--blue);
+    border-radius:20px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:25px;
+    font-weight:900;
+}
+
+.loader-box span{
+    color:var(--blue);
+}
+
+.loader-line{
+    width:150px;
+    height:4px;
+    background:rgba(255,255,255,.15);
+    margin:15px auto;
+    overflow:hidden;
+    border-radius:10px;
+}
+
+.loader-line::after{
+    content:"";
+    display:block;
+    width:50%;
+    height:100%;
+    background:var(--blue);
+    animation:loading 1s infinite;
+}
+
+@keyframes loading{
+    from{transform:translateX(-100%);}
+    to{transform:translateX(300%);}
+}
+
+/* =========================
+   NAVBAR
+========================= */
+
+nav{
+    position:fixed;
+    top:0;
+    width:100%;
+    height:76px;
+    background:rgba(9,43,70,.96);
+    backdrop-filter:blur(12px);
+    z-index:1000;
+    box-shadow:0 4px 20px rgba(0,0,0,.12);
+}
+
+.nav-inner{
+    height:76px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+}
+
+.logo{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    color:white;
+    font-size:21px;
+    font-weight:900;
+}
+
+.logo-icon{
+    width:46px;
+    height:46px;
+    border-radius:13px;
+    background:linear-gradient(135deg,var(--blue),#0077b6);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    box-shadow:0 5px 20px rgba(0,168,232,.3);
+}
+
+.logo small{
+    display:block;
+    font-size:9px;
+    color:#a9d9ee;
+    font-weight:500;
+    margin-top:-5px;
+}
+
+nav ul{
+    list-style:none;
+    display:flex;
+    align-items:center;
+    gap:28px;
+}
+
+nav ul a{
+    color:#fff;
+    font-size:14px;
+    font-weight:600;
+    position:relative;
+    padding:8px 0;
+}
+
+nav ul a::after{
+    content:"";
+    position:absolute;
+    right:0;
+    bottom:0;
+    width:0;
+    height:2px;
+    background:var(--blue);
+    transition:.3s;
+}
+
+nav ul a:hover::after,
+nav ul a.active::after{
+    width:100%;
+}
+
+nav ul a:hover,
+nav ul a.active{
+    color:var(--blue);
+}
+
+.nav-call{
+    background:var(--orange);
+    padding:9px 16px !important;
+    border-radius:9px;
+}
+
+.nav-call::after{
+    display:none;
+}
+
+.menu-btn{
+    display:none;
+    width:44px;
+    height:44px;
+    border:0;
+    background:transparent;
+    color:white;
+    font-size:23px;
+    cursor:pointer;
+}
+
+/* =========================
+   HERO
+========================= */
+
+.hero{
+    min-height:720px;
+    padding:170px 0 100px;
+    position:relative;
+    overflow:hidden;
+    color:white;
+    background:
+        radial-gradient(circle at 80% 30%,rgba(0,168,232,.35),transparent 35%),
+        linear-gradient(135deg,#061d31,#0b4567);
+}
+
+.hero::before{
+    content:"";
+    position:absolute;
+    width:600px;
+    height:600px;
+    border:1px solid rgba(255,255,255,.08);
+    border-radius:50%;
+    left:-250px;
+    bottom:-300px;
+}
+
+.hero::after{
+    content:"";
+    position:absolute;
+    width:450px;
+    height:450px;
+    border:1px solid rgba(255,255,255,.08);
+    border-radius:50%;
+    right:-200px;
+    top:-200px;
+}
+
+.hero-content{
+    position:relative;
+    z-index:2;
+    max-width:800px;
+}
+
+.badge{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    background:rgba(255,255,255,.1);
+    border:1px solid rgba(255,255,255,.18);
+    padding:8px 15px;
+    border-radius:30px;
+    font-size:13px;
+    margin-bottom:20px;
+}
+
+.badge i{
+    color:#46d7ff;
+}
+
+.hero h1{
+    font-size:clamp(35px,6vw,66px);
+    line-height:1.35;
+    font-weight:900;
+    margin-bottom:20px;
+}
+
+.hero h1 span{
+    color:#46d7ff;
+}
+
+.hero p{
+    color:#d8edf6;
+    font-size:18px;
+    max-width:700px;
+    margin-bottom:35px;
+}
+
+.hero-buttons{
+    display:flex;
+    flex-wrap:wrap;
+    gap:13px;
+}
+
+.btn{
+    border:0;
+    cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:9px;
+    padding:13px 25px;
+    border-radius:10px;
+    font-size:15px;
+    font-weight:700;
+    transition:.3s;
+}
+
+.btn-primary{
+    color:white;
+    background:var(--orange);
+    box-shadow:0 10px 25px rgba(255,107,53,.25);
+}
+
+.btn-primary:hover{
+    transform:translateY(-3px);
+    box-shadow:0 15px 30px rgba(255,107,53,.35);
+}
+
+.btn-outline{
+    color:white;
+    border:1px solid rgba(255,255,255,.4);
+    background:rgba(255,255,255,.08);
+}
+
+.btn-outline:hover{
+    background:white;
+    color:var(--primary);
+}
+
+.hero-features{
+    display:flex;
+    flex-wrap:wrap;
+    gap:30px;
+    margin-top:50px;
+}
+
+.hero-feature{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-size:14px;
+    color:#d5e8f1;
+}
+
+.hero-feature i{
+    color:#46d7ff;
+    font-size:18px;
+}
+
+/* =========================
+   QUICK CONTACT
+========================= */
+
+.quick-contact{
+    position:relative;
+    margin-top:-55px;
+    z-index:10;
+}
+
+.quick-box{
+    background:white;
+    border-radius:18px;
+    box-shadow:var(--shadow2);
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    overflow:hidden;
+}
+
+.quick-item{
+    padding:25px;
+    display:flex;
+    align-items:center;
+    gap:15px;
+    border-left:1px solid var(--border);
+}
+
+.quick-item:last-child{
+    border-left:0;
+}
+
+.quick-icon{
+    width:52px;
+    height:52px;
+    border-radius:13px;
+    background:#e8f7fd;
+    color:var(--blue2);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:21px;
+}
+
+.quick-item strong{
+    display:block;
+    font-size:14px;
+    color:var(--dark);
+}
+
+.quick-item span{
+    font-size:13px;
+    color:var(--text);
+}
+
+/* =========================
+   SECTION
+========================= */
+
+section{
+    scroll-margin-top:85px;
+}
+
+.section{
+    padding:95px 0;
+}
+
+.section-head{
+    text-align:center;
+    max-width:720px;
+    margin:0 auto 50px;
+}
+
+.section-tag{
+    color:var(--blue2);
+    font-size:13px;
+    font-weight:800;
+    margin-bottom:8px;
+}
+
+.section-title{
+    font-size:clamp(27px,4vw,40px);
+    line-height:1.4;
+    color:var(--primary);
+    font-weight:900;
+    margin-bottom:12px;
+}
+
+.section-desc{
+    color:var(--text);
+    font-size:15px;
+}
+
+/* =========================
+   SERVICES
+========================= */
+
+.services{
+    background:var(--bg);
+}
+
+.services-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:22px;
+}
+
+.service-card{
+    background:white;
+    border:1px solid var(--border);
+    padding:30px;
+    border-radius:16px;
+    transition:.35s;
+    position:relative;
+    overflow:hidden;
+}
+
+.service-card::before{
+    content:"";
+    position:absolute;
+    top:0;
+    right:0;
+    width:100%;
+    height:4px;
+    background:linear-gradient(90deg,var(--blue),var(--orange));
+    transform:scaleX(0);
+    transform-origin:right;
+    transition:.35s;
+}
+
+.service-card:hover{
+    transform:translateY(-8px);
+    box-shadow:var(--shadow2);
+}
+
+.service-card:hover::before{
+    transform:scaleX(1);
+}
+
+.service-icon{
+    width:62px;
+    height:62px;
+    background:#eaf8fd;
+    color:var(--blue2);
+    border-radius:15px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:25px;
+    margin-bottom:20px;
+}
+
+.service-card h3{
+    color:var(--primary);
+    font-size:18px;
+    margin-bottom:10px;
+}
+
+.service-card p{
+    color:var(--text);
+    font-size:14px;
+    line-height:2;
+}
+
+/* =========================
+   STATS
+========================= */
+
+.stats{
+    background:var(--primary);
+    color:white;
+    padding:65px 0;
+}
+
+.stats-grid{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:20px;
+    text-align:center;
+}
+
+.stat-number{
+    font-size:38px;
+    font-weight:900;
+    color:#45d3ff;
+}
+
+.stat-label{
+    color:#c7dce7;
+    font-size:14px;
+}
+
+/* =========================
+   ABOUT
+========================= */
+
+.about-grid{
+    display:grid;
+    grid-template-columns:1.1fr .9fr;
+    gap:70px;
+    align-items:center;
+}
+
+.about-text p{
+    color:var(--text);
+    font-size:15px;
+    margin-bottom:18px;
+}
+
+.check-list{
+    list-style:none;
+    margin:25px 0;
+}
+
+.check-list li{
+    margin-bottom:12px;
+    color:var(--dark);
+    font-size:14px;
+}
+
+.check-list i{
+    color:var(--green);
+    margin-left:8px;
+}
+
+.about-visual{
+    min-height:400px;
+    border-radius:25px;
+    position:relative;
+    overflow:hidden;
+    background:
+        linear-gradient(145deg,rgba(0,168,232,.8),rgba(9,43,70,.95));
+    box-shadow:var(--shadow2);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+}
+
+.elevator{
+    width:180px;
+    height:270px;
+    border:5px solid rgba(255,255,255,.75);
+    border-radius:12px;
+    position:relative;
+    box-shadow:0 0 50px rgba(0,0,0,.25);
+}
+
+.elevator::before,
+.elevator::after{
+    content:"";
+    position:absolute;
+    top:0;
+    width:50%;
+    height:100%;
+    background:rgba(255,255,255,.12);
+}
+
+.elevator::before{
+    right:0;
+    border-left:1px solid rgba(255,255,255,.4);
+}
+
+.elevator::after{
+    left:0;
+}
+
+.elevator-light{
+    position:absolute;
+    top:20px;
+    left:50%;
+    transform:translateX(-50%);
+    width:55px;
+    height:6px;
+    border-radius:10px;
+    background:#46d7ff;
+    box-shadow:0 0 20px #46d7ff;
+}
+
+.about-badge{
+    position:absolute;
+    bottom:25px;
+    right:25px;
+    background:white;
+    color:var(--primary);
+    border-radius:15px;
+    padding:15px 20px;
+    box-shadow:var(--shadow);
+}
+
+.about-badge strong{
+    display:block;
+    font-size:24px;
+}
+
+/* =========================
+   PROJECTS
+========================= */
+
+.projects{
+    background:var(--bg);
+}
+
+.projects-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:22px;
+}
+
+.project{
+    background:white;
+    border-radius:16px;
+    overflow:hidden;
+    box-shadow:var(--shadow);
+    transition:.3s;
+}
+
+.project:hover{
+    transform:translateY(-7px);
+    box-shadow:var(--shadow2);
+}
+
+.project-image{
+    height:220px;
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+}
+
+.project-image.one{
+    background:linear-gradient(135deg,#092b46,#00a8e8);
+}
+
+.project-image.two{
+    background:linear-gradient(135deg,#123b4e,#0d738c);
+}
+
+.project-image.three{
+    background:linear-gradient(135deg,#3d2c29,#b55e3b);
+}
+
+.project-image.four{
+    background:linear-gradient(135deg,#202c45,#596c8b);
+}
+
+.project-image.five{
+    background:linear-gradient(135deg,#172c28,#27836b);
+}
+
+.project-image.six{
+    background:linear-gradient(135deg,#34264c,#7552a5);
+}
+
+.project-elevator{
+    width:95px;
+    height:145px;
+    border:3px solid rgba(255,255,255,.85);
+    border-radius:7px;
+    position:relative;
+    box-shadow:0 10px 30px rgba(0,0,0,.25);
+}
+
+.project-elevator::after{
+    content:"";
+    position:absolute;
+    width:50%;
+    height:100%;
+    left:0;
+    top:0;
+    border-right:1px solid rgba(255,255,255,.5);
+}
+
+.project-overlay{
+    position:absolute;
+    inset:0;
+    background:rgba(0,0,0,.35);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    opacity:0;
+    transition:.3s;
+}
+
+.project:hover .project-overlay{
+    opacity:1;
+}
+
+.project-overlay i{
+    color:white;
+    font-size:30px;
+}
+
+.project-info{
+    padding:20px;
+}
+
+.project-info h3{
+    color:var(--primary);
+    font-size:17px;
+    margin-bottom:5px;
+}
+
+.project-info p{
+    color:var(--text);
+    font-size:13px;
+}
+
+/* =========================
+   WHY US
+========================= */
+
+.why-grid{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:20px;
+}
+
+.why-card{
+    text-align:center;
+    padding:25px 15px;
+}
+
+.why-icon{
+    width:70px;
+    height:70px;
+    margin:0 auto 15px;
+    border-radius:50%;
+    background:#eaf8fd;
+    color:var(--blue2);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:25px;
+}
+
+.why-card h3{
+    font-size:16px;
+    color:var(--primary);
+    margin-bottom:7px;
+}
+
+.why-card p{
+    font-size:13px;
+    color:var(--text);
+}
+
+/* =========================
+   FAQ
+========================= */
+
+.faq{
+    background:var(--bg);
+}
+
+.faq-list{
+    max-width:850px;
+    margin:auto;
+}
+
+.faq-item{
+    background:white;
+    border-radius:12px;
+    margin-bottom:12px;
+    border:1px solid var(--border);
+    overflow:hidden;
+}
+
+.faq-question{
+    width:100%;
+    border:0;
+    background:white;
+    padding:19px 22px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    cursor:pointer;
+    color:var(--primary);
+    font-weight:700;
+    font-size:14px;
+    text-align:right;
+}
+
+.faq-question i{
+    transition:.3s;
+    color:var(--blue);
+}
+
+.faq-answer{
+    max-height:0;
+    overflow:hidden;
+    transition:.35s;
+}
+
+.faq-answer p{
+    padding:0 22px 20px;
+    color:var(--text);
+    font-size:13px;
+}
+
+.faq-item.open .faq-answer{
+    max-height:200px;
+}
+
+.faq-item.open .faq-question i{
+    transform:rotate(180deg);
+}
+
+/* =========================
+   CONTACT
+========================= */
+
+.contact-grid{
+    display:grid;
+    grid-template-columns:.85fr 1.15fr;
+    gap:40px;
+}
+
+.contact-info{
+    background:var(--primary);
+    border-radius:20px;
+    padding:35px;
+    color:white;
+}
+
+.contact-info h3{
+    font-size:24px;
+    margin-bottom:25px;
+}
+
+.contact-line{
+    display:flex;
+    gap:15px;
+    align-items:flex-start;
+    margin-bottom:24px;
+}
+
+.contact-line i{
+    color:#45d3ff;
+    width:22px;
+    margin-top:5px;
+}
+
+.contact-line strong{
+    display:block;
+    font-size:13px;
+    color:#a9d9ee;
+}
+
+.contact-line span,
+.contact-line a{
+    color:white;
+    font-size:14px;
+}
+
+.contact-line a:hover{
+    color:#45d3ff;
+}
+
+.contact-form{
+    background:var(--bg);
+    padding:35px;
+    border-radius:20px;
+}
+
+.form-row{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:15px;
+}
+
+.form-group{
+    margin-bottom:17px;
+}
+
+.form-group label{
+    display:block;
+    color:var(--primary);
+    font-size:13px;
+    font-weight:700;
+    margin-bottom:7px;
+}
+
+.form-group input,
+.form-group textarea,
+.form-group select{
+    width:100%;
+    border:1px solid var(--border);
+    background:white;
+    color:var(--dark);
+    border-radius:9px;
+    padding:12px;
+    outline:none;
+    font-size:13px;
+    transition:.25s;
+}
+
+.form-group input:focus,
+.form-group textarea:focus,
+.form-group select:focus{
+    border-color:var(--blue);
+    box-shadow:0 0 0 3px rgba(0,168,232,.1);
+}
+
+.form-group textarea{
+    height:130px;
+    resize:vertical;
+}
+
+.form-status{
+    margin-top:15px;
+    padding:12px;
+    border-radius:8px;
+    display:none;
+    font-size:13px;
+}
+
+/* =========================
+   LICENSE
+========================= */
+
+.licenses{
+    background:var(--bg);
+}
+
+.license-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:20px;
+}
+
+.license-card{
+    background:white;
+    padding:28px;
+    text-align:center;
+    border-radius:16px;
+    border:1px solid var(--border);
+}
+
+.license-card i{
+    font-size:35px;
+    color:var(--blue);
+    margin-bottom:15px;
+}
+
+.license-card h3{
+    color:var(--primary);
+    font-size:16px;
+}
+
+.license-card p{
+    color:var(--text);
+    font-size:13px;
+    margin-top:7px;
+}
+
+/* =========================
+   CTA
+========================= */
+
+.cta{
+    padding:80px 0;
+    background:linear-gradient(135deg,var(--primary),var(--blue2));
+    color:white;
+    text-align:center;
+}
+
+.cta h2{
+    font-size:clamp(27px,4vw,40px);
+    margin-bottom:10px;
+}
+
+.cta p{
+    color:#d7edf5;
+    margin-bottom:25px;
+}
+
+/* =========================
+   FOOTER
+========================= */
+
+footer{
+    background:#061d31;
+    color:white;
+    padding:55px 0 25px;
+}
+
+.footer-grid{
+    display:grid;
+    grid-template-columns:1.4fr 1fr 1fr;
+    gap:40px;
+    padding-bottom:35px;
+    border-bottom:1px solid rgba(255,255,255,.1);
+}
+
+.footer-brand p{
+    color:#a8c0cc;
+    font-size:13px;
+    max-width:380px;
+    margin-top:15px;
+}
+
+.footer-title{
+    font-size:16px;
+    margin-bottom:18px;
+}
+
+.footer-links{
+    list-style:none;
+}
+
+.footer-links li{
+    margin-bottom:10px;
+}
+
+.footer-links a{
+    color:#a8c0cc;
+    font-size:13px;
+    transition:.2s;
+}
+
+.footer-links a:hover{
+    color:#45d3ff;
+}
+
+.footer-bottom{
+    text-align:center;
+    padding-top:22px;
+    color:#8299a6;
+    font-size:12px;
+}
+
+.socials{
+    display:flex;
+    gap:10px;
+    margin-top:20px;
+}
+
+.social{
+    width:38px;
+    height:38px;
+    border-radius:10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:rgba(255,255,255,.08);
+    color:white;
+    transition:.25s;
+}
+
+.social:hover{
+    background:var(--blue);
+    transform:translateY(-3px);
+}
+
+/* =========================
+   FLOATING BUTTONS
+========================= */
+
+.floating{
+    position:fixed;
+    left:18px;
+    bottom:18px;
+    z-index:900;
+    display:flex;
+    flex-direction:column;
+    gap:9px;
+}
+
+.float-btn{
+    width:48px;
+    height:48px;
+    border-radius:50%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:white;
+    box-shadow:0 7px 20px rgba(0,0,0,.2);
+    transition:.25s;
+}
+
+.float-btn:hover{
+    transform:scale(1.1);
+}
+
+.call{
+    background:#18a558;
+}
+
+.top{
+    background:var(--primary);
+    display:none;
+}
+
+/* =========================
+   ANIMATION
+========================= */
+
+.reveal{
+    opacity:0;
+    transform:translateY(25px);
+    transition:.7s;
+}
+
+.reveal.show{
+    opacity:1;
+    transform:translateY(0);
+}
+
+/* =========================
+   RESPONSIVE
+========================= */
+
+@media(max-width:900px){
+
+    .menu-btn{
+        display:block;
+    }
+
+    nav ul{
+        position:absolute;
+        top:76px;
+        right:0;
+        left:0;
+        background:var(--primary);
+        display:none;
+        flex-direction:column;
+        align-items:stretch;
+        gap:0;
+        padding:15px 6%;
+        box-shadow:0 10px 25px rgba(0,0,0,.2);
+    }
+
+    nav ul.open{
+        display:flex;
+    }
+
+    nav ul li{
+        border-bottom:1px solid rgba(255,255,255,.08);
+    }
+
+    nav ul a{
+        display:block;
+        padding:13px 0;
+    }
+
+    .nav-call{
+        margin-top:8px;
+        text-align:center;
+    }
+
+    .quick-box{
+        grid-template-columns:1fr;
+    }
+
+    .quick-item{
+        border-left:0;
+        border-bottom:1px solid var(--border);
+    }
+
+    .quick-item:last-child{
+        border-bottom:0;
+    }
+
+    .services-grid,
+    .projects-grid{
+        grid-template-columns:repeat(2,1fr);
+    }
+
+    .about-grid,
+    .contact-grid{
+        grid-template-columns:1fr;
+    }
+
+    .why-grid{
+        grid-template-columns:repeat(2,1fr);
+    }
+
+    .license-grid{
+        grid-template-columns:1fr;
+    }
+
+    .footer-grid{
+        grid-template-columns:1fr 1fr;
+    }
+}
+
+@media(max-width:600px){
+
+    .container{
+        width:90%;
+    }
+
+    .hero{
+        min-height:auto;
+        padding:140px 0 90px;
+    }
+
+    .hero h1{
+        font-size:35px;
+    }
+
+    .hero p{
+        font-size:15px;
+    }
+
+    .hero-buttons{
+        flex-direction:column;
+    }
+
+    .hero-buttons .btn{
+        width:100%;
+    }
+
+    .hero-features{
+        gap:15px;
+        flex-direction:column;
+    }
+
+    .section{
+        padding:70px 0;
+    }
+
+    .services-grid,
+    .projects-grid{
+        grid-template-columns:1fr;
+    }
+
+    .stats-grid{
+        grid-template-columns:repeat(2,1fr);
+    }
+
+    .stat-number{
+        font-size:30px;
+    }
+
+    .form-row{
+        grid-template-columns:1fr;
+    }
+
+    .contact-info,
+    .contact-form{
+        padding:24px;
+    }
+
+    .why-grid{
+        grid-template-columns:1fr 1fr;
+        gap:5px;
+    }
+
+    .footer-grid{
+        grid-template-columns:1fr;
+        gap:30px;
+    }
+
+    .about-visual{
+        min-height:330px;
+    }
+
+    .floating{
+        left:12px;
+        bottom:12px;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- =========================
+     LOADER
+========================= -->
+
+<div class="loader" id="loader">
+    <div class="loader-box">
+        <div class="loader-logo">IL</div>
+        <strong>ایلیانا <span>لیفت</span></strong>
+        <div class="loader-line"></div>
+        <small>در حال بارگذاری...</small>
+    </div>
+</div>
+
+
+<!-- =========================
+     NAVIGATION
+========================= -->
+
+<nav>
+
+<div class="container nav-inner">
+
+<a href="#home" class="logo">
+
+<div class="logo-icon">
+<i class="fas fa-building"></i>
+</div>
+
+<div>
+ایلیانا لیفت
+<small>آسان‌سازان آذر برزین</small>
+</div>
+
+</a>
+
+<button class="menu-btn" id="menuBtn" aria-label="باز کردن منو">
+<i class="fas fa-bars"></i>
+</button>
+
+<ul id="navMenu">
+
+<li><a href="#home" class="active">خانه</a></li>
+<li><a href="#services">خدمات</a></li>
+<li><a href="#projects">نمونه‌کارها</a></li>
+<li><a href="#about">درباره ما</a></li>
+<li><a href="#faq">سؤالات متداول</a></li>
+<li><a href="#contact">تماس</a></li>
+
+<li>
+<a class="nav-call" href="tel:09126030734">
+<i class="fas fa-phone"></i>
+تماس سریع
+</a>
+</li>
+
+</ul>
+
+</div>
+
+</nav>
+
+
+<!-- =========================
+     HERO
+========================= -->
+
+<section class="hero" id="home">
+
+<div class="container">
+
+<div class="hero-content reveal">
+
+<div class="badge">
+<i class="fas fa-shield-halved"></i>
+کیفیت • ایمنی • اعتماد
+</div>
+
+<h1>
+آسانسور حرفه‌ای،
+<br>
+برای <span>ساختمان‌های حرفه‌ای</span>
+</h1>
+
+<p>
+شرکت آسان‌سازان آذر برزین با نام تجاری ایلیانا لیفت؛
+ارائه‌دهنده خدمات طراحی، تأمین، نصب، تعمیر و نگهداری انواع آسانسور
+برای ساختمان‌های مسکونی، تجاری و اداری.
+</p>
+
+<div class="hero-buttons">
+
+<a href="#contact" class="btn btn-primary">
+<i class="fas fa-calculator"></i>
+درخواست مشاوره رایگان
+</a>
+
+<a href="#services" class="btn btn-outline">
+<i class="fas fa-arrow-down"></i>
+مشاهده خدمات
+</a>
+
+</div>
+
+<div class="hero-features">
+
+<div class="hero-feature">
+<i class="fas fa-circle-check"></i>
+تیم متخصص
+</div>
+
+<div class="hero-feature">
+<i class="fas fa-circle-check"></i>
+اجرای اصولی
+</div>
+
+<div class="hero-feature">
+<i class="fas fa-circle-check"></i>
+پشتیبانی و نگهداری
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+</section>
+
+
+<!-- =========================
+     QUICK CONTACT
+========================= -->
+
+<div class="quick-contact">
+
+<div class="container">
+
+<div class="quick-box">
+
+<div class="quick-item">
+
+<div class="quick-icon">
+<i class="fas fa-phone"></i>
+</div>
+
+<div>
+<strong>تماس با ما</strong>
+<span>
+<a href="tel:09126030734">09126030734</a>
+</span>
+</div>
+
+</div>
+
+
+<div class="quick-item">
+
+<div class="quick-icon">
+<i class="fas fa-location-dot"></i>
+</div>
+
+<div>
+<strong>محدوده فعالیت</strong>
+<span>تهران و پروژه‌های منتخب</span>
+</div>
+
+</div>
+
+
+<div class="quick-item">
+
+<div class="quick-icon">
+<i class="fas fa-headset"></i>
+</div>
+
+<div>
+<strong>پشتیبانی</strong>
+<span>پاسخگویی و خدمات پس از فروش</span>
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+
+<!-- =========================
+     SERVICES
+========================= -->
+
+<section class="section services" id="services">
+
+<div class="container">
+
+<div class="section-head reveal">
+
+<div class="section-tag">خدمات تخصصی</div>
+
+<h2 class="section-title">
+راهکار کامل آسانسور
+</h2>
+
+<p class="section-desc">
+از طراحی و تأمین تجهیزات تا نصب، راه‌اندازی، سرویس و نگهداری؛
+همه در یک مجموعه تخصصی.
+</p>
+
+</div>
+
+
+<div class="services-grid">
+
+<div class="service-card reveal">
+
+<div class="service-icon">
+<i class="fas fa-compass-drafting"></i>
+</div>
+
+<h3>طراحی و مشاوره</h3>
+
+<p>
+بررسی شرایط ساختمان و ارائه راهکار مناسب برای انتخاب
+نوع سیستم، ظرفیت و تجهیزات آسانسور.
+</p>
+
+</div>
+
+
+<div class="service-card reveal">
+
+<div class="service-icon">
+<i class="fas fa-boxes-stacked"></i>
+</div>
+
+<h3>تأمین تجهیزات</h3>
+
+<p>
+تأمین تجهیزات و قطعات مورد نیاز پروژه‌های آسانسور
+با توجه به مشخصات فنی و نیاز ساختمان.
+</p>
+
+</div>
+
+
+<div class="service-card reveal">
+
+<div class="service-icon">
+<i class="fas fa-screwdriver-wrench"></i>
+</div>
+
+<h3>نصب و راه‌اندازی</h3>
+
+<p>
+اجرای عملیات نصب، تنظیم و راه‌اندازی آسانسور
+با رعایت اصول فنی و ایمنی.
+</p>
+
+</div>
+
+
+<div class="service-card reveal">
+
+<div class="service-icon">
+<i class="fas fa-gears"></i>
+</div>
+
+<h3>سرویس و نگهداری</h3>
+
+<p>
+برنامه نگهداری دوره‌ای برای افزایش عمر تجهیزات،
+کاهش خرابی و حفظ عملکرد مناسب آسانسور.
+</p>
+
+</div>
+
+
+<div class="service-card reveal">
+
+<div class="service-icon">
+<i class="fas fa-bolt"></i>
+</div>
+
+<h3>تعمیر و رفع خرابی</h3>
+
+<p>
+عیب‌یابی و تعمیر مشکلات فنی آسانسور و بررسی
+اجزای مکانیکی و الکتریکی سیستم.
+</p>
+
+</div>
+
+
+<div class="service-card reveal">
+
+<div class="service-icon">
+<i class="fas fa-building-circle-check"></i>
+</div>
+
+<h3>نوسازی آسانسور</h3>
+
+<p>
+ارتقاء و بهسازی سیستم‌های قدیمی برای افزایش
+ایمنی، کارایی و کیفیت عملکرد.
+</p>
+
+</div>
+
+</div>
+
+</div>
+
+</section>
+
+
+<!-- =========================
+     STATS
+========================= -->
+
+<section class="stats">
+
+<div class="container">
+
+<div class="stats-grid">
+
+<div>
+<div class="stat-number" data-target="25">0+</div>
+<div class="stat-label">سال تجربه</div>
+</div>
+
+<div>
+<div class="stat-number" data-target="500">0+</div>
+<div class="stat-label">پروژه و نصب</div>
+</div>
+
+<div>
+<div class="stat-number" data-target="1000">0+</div>
+<div class="stat-label">سرویس و نگهداری</div>
+</div>
+
+<div>
+<div class="stat-number">24/7</div>
+<div class="stat-label">پاسخگویی</div>
+</div>
+
+</div>
+
+</div>
+
+</section>
+
+
+<!-- =========================
+     ABOUT
+========================= -->
+
+<section class="section" id="about">
+
+<div class="container">
+
+<div class="about-grid">
+
+<div class="about-text reveal">
+
+<div class="section-tag">درباره ایلیانا لیفت</div>
+
+<h2 class="section-title">
+همراه مطمئن شما در صنعت آسانسور
+</h2>
+
+<p>
+شرکت آسان‌سازان آذر برزین با نام تجاری
+<strong>ایلیانا لیفت</strong>،
+در زمینه طراحی، تأمین، نصب، سرویس، تعمیر و نگهداری
+انواع آسانسور فعالیت می‌کند.
+</p>
+
+<p>
+هدف ما ارائه راهکارهای مناسب برای پروژه‌های مسکونی،
+تجاری و اداری با تمرکز بر کیفیت اجرا، ایمنی و رضایت مشتری است.
+</p>
+
+<ul class="check-list">
+
+<li>
+<i class="fas fa-circle-check"></i>
+طراحی و اجرای متناسب با شرایط پروژه
+</li>
+
+<li>
+<i class="fas fa-circle-check"></i>
+استفاده از تجهیزات متناسب با نیاز ساختمان
+</li>
+
+<li>
+<i class="fas fa-circle-check"></i>
+خدمات سرویس و نگهداری دوره‌ای
+</li>
+
+<li>
+<i class="fas fa-circle-check"></i>
+پشتیبانی و خدمات پس از فروش
+</li>
+
+</ul>
+
+<a href="#contact" class="btn btn-primary">
+<i class="fas fa-comments"></i>
+مشاوره با کارشناسان
+</a>
+
+</div>
+
+
+<div class="about-visual reveal">
+
+<div class="elevator">
+
+<div class="elevator-light"></div>
+
+</div>
+
+<div class="about-badge">
+<strong>IL</strong>
+ایلیانا لیفت
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+</section>
+
+
+<!-- =========================
+     PROJECTS
+========================= -->
+
+<section class="section projects" id="projects">
+
+<div class="container">
+
+<div class="section-head reveal">
+
+<div class="section-tag">نمونه فعالیت‌ها</div>
+
+<h2 class="section-title">
+نمونه‌کارهای ایلیانا لیفت
+</h2>
+
+<p class="section-desc">
+بخشی از حوزه‌های فعالیت و پروژه‌های قابل ارائه مجموعه.
+</p>
+
+</div>
+
+
+<div class="projects-grid">
+
+
+<div class="project reveal">
+
+<div class="project-image one">
+
+<div class="project-elevator"></div>
+
+<div class="project-overlay">
+<i class="fas fa-magnifying-glass"></i>
+</div>
+
+</div>
+
+<div class="project-info">
+<h3>آسانسور مسکونی</h3>
+<p>پروژه مسکونی • تهران</p>
+</div>
+
+</div>
+
+
+<div class="project reveal">
+
+<div class="project-image two">
+
+<div class="project-elevator"></div>
+
+<div class="project-overlay">
+<i class="fas fa-magnifying-glass"></i>
+</div>
+
+</div>
+
+<div class="project-info">
+<h3>آسانسور تجاری</h3>
+<p>پروژه اداری و تجاری</p>
+</div>
+
+</div>
+
+
+<div class="project reveal">
+
+<div class="project-image three">
+
+<div class="project-elevator"></div>
+
+<div class="project-overlay">
+<i class="fas fa-magnifying-glass"></i>
+</div>
+
+</div>
+
+<div class="project-info">
+<h3>آسانسور هیدرولیک</h3>
+<p>راهکار مناسب برای ساختمان‌های خاص</p>
+</div>
+
+</div>
+
+
+<div class="project reveal">
+
+<div class="project-image four">
+
+<div class="project-elevator"></div>
+
+<div class="project-overlay">
+<i class="fas fa-magnifying-glass"></i>
+</div>
+
+</div>
+
+<div class="project-info">
+<h3>نوسازی آسانسور</h3>
+<p>بهسازی سیستم‌های موجود</p>
+</div>
+
+</div>
+
+
+<div class="project reveal">
+
+<div class="project-image five">
+
+<div class="project-elevator"></div>
+
+<div class="project-overlay">
+<i class="fas fa-magnifying-glass"></i>
+</div>
+
+</div>
+
+<div class="project-info">
+<h3>سرویس و نگهداری</h3>
+<p>بازدید و نگهداری دوره‌ای</p>
+</div>
+
+</div>
+
+
+<div class="project reveal">
+
+<div class="project-image six">
+
+<div class="project-elevator"></div>
+
+<div class="project-overlay">
+<i class="fas fa-magnifying-glass"></i>
+</div>
+
+</div>
+
+<div class="project-info">
+<h3>سیستم‌های پیشرفته</h3>
+<p>راهکارهای تخصصی آسانسور</p>
+</div>
+
+</div>
+
+
+</div>
+
+</div>
+
+</section>
+
+
+<!-- =========================
+     WHY US
+========================= -->
+
+<section class="section">
+
+<div class="container">
+
+<div class="section-head reveal">
+
+<div class="section-tag">چرا ایلیانا لیفت؟</div>
+
+<h2 class="section-title">
+انتخابی مطمئن برای پروژه شما
+</h2>
+
+</div>
+
+
+<div class="why-grid">
+
+<div class="why-card reveal">
+
+<div class="why-icon">
+<i class="fas fa-user-tie"></i>
+</div>
+
+<h3>تخصص</h3>
+
+<p>تکیه بر تجربه و دانش فنی در اجرای پروژه‌ها.</p>
+
+</div>
+
+
+<div class="why-card reveal">
+
+<div class="why-icon">
+<i class="fas fa-shield-halved"></i>
+</div>
+
+<h3>ایمنی</h3>
+
+<p>توجه ویژه به الزامات ایمنی و کیفیت اجرا.</p>
+
+</div>
+
+
+<div class="why-card reveal">
+
+<div class="why-icon">
+<i class="fas fa-clock"></i>
+</div>
+
+<h3>پشتیبانی</h3>
+
+<p>ارائه خدمات سرویس و نگهداری پس از نصب.</p>
+
+</div>
+
+
+<div class="why-card reveal">
+
+<div class="why-icon">
+<i class="fas fa-handshake"></i>
+</div>
+
+<h3>اعتماد</h3>
+
+<p>تلاش برای ایجاد همکاری بلندمدت با مشتریان.</p>
+
+</div>
+
+</div>
+
+</div>
+
+</section>
+
+
+<!-- =========================
+     LICENSES
+========================= -->
+
+<section class="section licenses">
+
+<div class="container">
+
+<div class="section-head reveal">
+
+<div class="section-tag">اعتبار و ایمنی</div>
+
+<h2 class="section-title">
+استاندارد و مستندات پروژه
+</h2>
+
+<p class="section-desc">
+مستندات، گواهی‌ها و مجوزهای واقعی شرکت را می‌توانید
+پس از آماده‌سازی در این بخش قرار دهید.
+</p>
+
+</div>
+
+
+<div class="license-grid">
+
+<div class="license-card reveal">
+
+<i class="fas fa-certificate"></i>
+
+<h3>گواهی‌ها</h3>
+
+<p>
+محل نمایش گواهی‌ها و مدارک معتبر شرکت
+</p>
+
+</div>
+
+
+<div class="license-card reveal">
+
+<i class="fas fa-file-shield"></i>
+
+<h3>استاندارد</h3>
+
+<p>
+اطلاعات مربوط به استاندارد و بازرسی پروژه
+</p>
+
+</div>
+
+
+<div class="license-card reveal">
+
+<i class="fas fa-award"></i>
+
+<h3>تجربه و تخصص</h3>
+
+<p>
+معرفی سوابق و پروژه‌های انجام‌شده
+</p>
+
+</div>
+
+</div>
+
+</div>
+
+</section>
+
+
+<!-- =========================
+     FAQ
+========================= -->
+
+<section class="section faq" id="faq">
+
+<div class="container">
+
+<div class="section-head reveal">
+
+<div class="section-tag">سؤالات متداول</div>
+
+<h2 class="section-title">
+سؤالات شما
+</h2>
+
+</div>
+
+
+<div class="faq-list">
+
+<div class="faq-item reveal">
+
+<button class="faq-question">
+
+چطور برای پروژه آسانسور مشاوره بگیریم؟
+
+<i class="fas fa-chevron-down"></i>
+
+</button>
+
+<div class="faq-answer">
+
+<p>
+از طریق شماره‌های تماس یا فرم درخواست مشاوره،
+اطلاعات اولیه پروژه را ارسال کنید تا برای بررسی
+و هماهنگی با شما تماس گرفته شود.
+</p>
+
+</div>
+
+</div>
+
+
+<div class="faq-item reveal">
+
+<button class="faq-question">
+
+آیا خدمات سرویس و نگهداری ارائه می‌دهید؟
+
+<i class="fas fa-chevron-down"></i>
+
+</button>
+
+<div class="faq-answer">
+
+<p>
+بله. خدمات سرویس و نگهداری دوره‌ای برای آسانسورهای
+مختلف قابل ارائه است.
+</p>
+
+</div>
+
+</div>
+
+
+<div class="faq-item reveal">
+
+<button class="faq-question">
+
+آیا امکان نصب آسانسور در ساختمان قدیمی وجود دارد؟
+
+<i class="fas fa-chevron-down"></i>
+
+</button>
+
+<div class="faq-answer">
+
+<p>
+بسته به شرایط ساختمان، فضای موجود و امکان اجرای سازه،
+می‌توان راهکار مناسب را بررسی و پیشنهاد کرد.
+</p>
+
+</div>
+
+</div>
+
+
+<div class="faq-item reveal">
+
+<button class="faq-question">
+
+چگونه قیمت آسانسور مشخص می‌شود؟
+
+<i class="fas fa-chevron-down"></i>
+
+</button>
+
+<div class="faq-answer">
+
+<p>
+قیمت به عواملی مانند نوع آسانسور، ظرفیت، تعداد توقف،
+مشخصات ساختمان، تجهیزات و شرایط اجرای پروژه بستگی دارد.
+</p>
+
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+</section>
+
+
+<!-- =========================
+     CONTACT
+========================= -->
+
+<section class="section" id="contact">
+
+<div class="container">
+
+<div class="section-head reveal">
+
+<div class="section-tag">ارتباط با ما</div>
+
+<h2 class="section-title">
+برای پروژه خود مشاوره بگیرید
+</h2>
+
+<p class="section-desc">
+اطلاعات پروژه را ارسال کنید تا برای هماهنگی و مشاوره
+با شما تماس گرفته شود.
+</p>
+
+</div>
+
+
+<div class="contact-grid">
+
+
+<div class="contact-info reveal">
+
+<h3>اطلاعات تماس</h3>
+
+
+<div class="contact-line">
+
+<i class="fas fa-phone"></i>
+
+<div>
+
+<strong>شماره تماس</strong>
+
+<a href="tel:09126030734">
+09126030734
+</a>
+
+<br>
+
+<a href="tel:09193080834">
+09193080834
+</a>
+
+</div>
+
+</div>
+
+
+<div class="contact-line">
+
+<i class="fas fa-envelope"></i>
+
+<div>
+
+<strong>ایمیل</strong>
+
+<a href="mailto:info@IlianaLift.ir">
+info@IlianaLift.ir
+</a>
+
+<br>
+
+<a href="mailto:support@IlianaLift.ir">
+support@IlianaLift.ir
+</a>
+
+</div>
+
+</div>
+
+
+<div class="contact-line">
+
+<i class="fas fa-location-dot"></i>
+
+<div>
+
+<strong>آدرس</strong>
+
+<span>
+تهران، اکباتان، خیابان هگمتانه،
+بلوک A2
+</span>
+
+</div>
+
+</div>
+
+
+<div class="contact-line">
+
+<i class="fas fa-clock"></i>
+
+<div>
+
+<strong>ساعات کاری</strong>
+
+<span>
+شنبه تا چهارشنبه: ۸ تا ۱۸
+<br>
+پنج‌شنبه: ۹ تا ۱۴
+</span>
+
+</div>
+
+</div>
+
+
+</div>
+
+
+<div class="contact-form reveal">
+
+<form id="contactForm">
+
+<div class="form-row">
+
+<div class="form-group">
+
+<label for="name">نام و نام خانوادگی *</label>
+
+<input
+type="text"
+id="name"
+required
+placeholder="نام شما">
+
+</div>
+
+
+<div class="form-group">
+
+<label for="phone">شماره تماس *</label>
+
+<input
+type="tel"
+id="phone"
+required
+placeholder="09xxxxxxxxx">
+
+</div>
+
+</div>
+
+
+<div class="form-row">
+
+<div class="form-group">
+
+<label for="email">ایمیل</label>
+
+<input
+type="email"
+id="email"
+placeholder="example@email.com">
+
+</div>
+
+
+<div class="form-group">
+
+<label for="service">خدمت مورد نیاز *</label>
+
+<select id="service" required>
+
+<option value="">انتخاب کنید</option>
+
+<option>طراحی و مشاوره</option>
+<option>فروش و تأمین تجهیزات</option>
+<option>نصب آسانسور</option>
+<option>سرویس و نگهداری</option>
+<option>تعمیر آسانسور</option>
+<option>نوسازی آسانسور</option>
+<option>آسانسور هیدرولیک</option>
+
+</select>
+
+</div>
+
+</div>
+
+
+<div class="form-group">
+
+<label for="message">توضیحات پروژه *</label>
+
+<textarea
+id="message"
+required
+placeholder="تعداد طبقات، نوع ساختمان یا توضیحات پروژه را بنویسید..."></textarea>
+
+</div>
+
+
+<button type="submit" class="btn btn-primary" style="width:100%">
+
+<i class="fas fa-paper-plane"></i>
+
+ارسال درخواست
+
+</button>
+
+
+<div class="form-status" id="formStatus"></div>
+
+</form>
+
+</div>
+
+</div>
+
+</div>
+
+</section>
+
+
+<!-- =========================
+     CTA
+========================= -->
+
+<section class="cta">
+
+<div class="container reveal">
+
+<h2>
+آماده شروع پروژه هستید؟
+</h2>
+
+<p>
+برای دریافت مشاوره و بررسی اولیه پروژه با ما در تماس باشید.
+</p>
+
+<a href="tel:09126030734" class="btn btn-primary">
+
+<i class="fas fa-phone"></i>
+
+تماس با ایلیانا لیفت
+
+</a>
+
+</div>
+
+</section>
+
+
+<!-- =========================
+     FOOTER
+========================= -->
+
+<footer>
+
+<div class="container">
+
+<div class="footer-grid">
+
+
+<div class="footer-brand">
+
+<div class="logo">
+
+<div class="logo-icon">
+IL
+</div>
+
+<div>
+ایلیانا لیفت
+<small>آسان‌سازان آذر برزین</small>
+</div>
+
+</div>
+
+<p>
+شرکت آسان‌سازان آذر برزین با نام تجاری ایلیانا لیفت،
+فعال در زمینه طراحی، تأمین، نصب، سرویس، تعمیر و نگهداری آسانسور.
+</p>
+
+
+<div class="socials">
+
+<a class="social" href="tel:09126030734">
+<i class="fas fa-phone"></i>
+</a>
+
+<a class="social" href="mailto:info@IlianaLift.ir">
+<i class="fas fa-envelope"></i>
+</a>
+
+<a class="social" href="#contact">
+<i class="fas fa-comments"></i>
+</a>
+
+</div>
+
+</div>
+
+
+<div>
+
+<h3 class="footer-title">
+دسترسی سریع
+</h3>
+
+<ul class="footer-links">
+
+<li><a href="#home">خانه</a></li>
+<li><a href="#services">خدمات</a></li>
+<li><a href="#projects">نمونه‌کارها</a></li>
+<li><a href="#about">درباره ما</a></li>
+<li><a href="#contact">تماس با ما</a></li>
+
+</ul>
+
+</div>
+
+
+<div>
+
+<h3 class="footer-title">
+خدمات
+</h3>
+
+<ul class="footer-links">
+
+<li><a href="#services">نصب آسانسور</a></li>
+<li><a href="#services">سرویس و نگهداری</a></li>
+<li><a href="#services">تعمیر آسانسور</a></li>
+<li><a href="#services">نوسازی</a></li>
+<li><a href="#services">آسانسور هیدرولیک</a></li>
+
+</ul>
+
+</div>
+
+
+</div>
+
+
+<div class="footer-bottom">
+
+© ۱۴۰۵ ایلیانا لیفت — شرکت آسان‌سازان آذر برزین
+<br>
+تمام حقوق محفوظ است.
+
+</div>
+
+</div>
+
+</footer>
+
+
+<!-- =========================
+     FLOATING BUTTONS
+========================= -->
+
+<div class="floating">
+
+<a href="tel:09126030734" class="float-btn call" title="تماس">
+
+<i class="fas fa-phone"></i>
+
+</a>
+
+<button class="float-btn top" id="topBtn" title="بازگشت به بالا">
+
+<i class="fas fa-arrow-up"></i>
+
+</button>
+
+</div>
+
+
+<script>
+
+/* =========================
+   LOADER
+========================= */
+
+window.addEventListener("load",function(){
+
+setTimeout(function(){
+
+const loader=document.getElementById("loader");
+
+loader.style.opacity="0";
+
+setTimeout(function(){
+loader.style.display="none";
+},500);
+
+},700);
+
+});
+
+
+/* =========================
+   MOBILE MENU
+========================= */
+
+const menuBtn=document.getElementById("menuBtn");
+const navMenu=document.getElementById("navMenu");
+
+menuBtn.addEventListener("click",function(){
+
+navMenu.classList.toggle("open");
+
+const icon=menuBtn.querySelector("i");
+
+if(navMenu.classList.contains("open")){
+
+icon.classList.remove("fa-bars");
+icon.classList.add("fa-xmark");
+
+}else{
+
+icon.classList.remove("fa-xmark");
+icon.classList.add("fa-bars");
+
+}
+
+});
+
+
+document.querySelectorAll("#navMenu a").forEach(function(link){
+
+link.addEventListener("click",function(){
+
+navMenu.classList.remove("open");
+
+const icon=menuBtn.querySelector("i");
+
+icon.classList.remove("fa-xmark");
+icon.classList.add("fa-bars");
+
+});
+
+});
+
+
+/* =========================
+   REVEAL ANIMATION
+========================= */
+
+const revealObserver=new IntersectionObserver(function(entries){
+
+entries.forEach(function(entry){
+
+if(entry.isIntersecting){
+
+entry.target.classList.add("show");
+
+}
+
+});
+
+},{
+threshold:.12
+});
+
+
+document.querySelectorAll(".reveal").forEach(function(el){
+
+revealObserver.observe(el);
+
+});
+
+
+/* =========================
+   FAQ
+========================= */
+
+document.querySelectorAll(".faq-question").forEach(function(button){
+
+button.addEventListener("click",function(){
+
+const item=button.parentElement;
+
+document.querySelectorAll(".faq-item").forEach(function(other){
+
+if(other!==item){
+other.classList.remove("open");
+}
+
+});
+
+item.classList.toggle("open");
+
+});
+
+});
+
+
+/* =========================
+   CONTACT FORM
+========================= */
+
+const form=document.getElementById("contactForm");
+const statusBox=document.getElementById("formStatus");
+
+form.addEventListener("submit",function(e){
+
+e.preventDefault();
+
+const name=document.getElementById("name").value.trim();
+const phone=document.getElementById("phone").value.trim();
+const service=document.getElementById("service").value;
+const message=document.getElementById("message").value.trim();
+
+if(!name || !phone || !service || !message){
+
+statusBox.style.display="block";
+statusBox.style.background="#fff0f0";
+statusBox.style.color="#b42318";
+statusBox.textContent="لطفاً تمام فیلدهای ضروری را تکمیل کنید.";
+
+return;
+
+}
+
+
+/*
+   فعلاً فرم اطلاعات را در مرورگر آماده می‌کند.
+   برای ارسال واقعی باید فرم به یک سرویس فرم یا
+   بک‌اند متصل شود.
+*/
+
+const text=
+"درخواست جدید ایلیانا لیفت\n\n"+
+"نام: "+name+"\n"+
+"شماره تماس: "+phone+"\n"+
+"خدمت: "+service+"\n"+
+"توضیحات: "+message;
+
+
+statusBox.style.display="block";
+statusBox.style.background="#e9f9ef";
+statusBox.style.color="#16794c";
+statusBox.textContent=
+"اطلاعات درخواست آماده شد. برای ارسال مستقیم می‌توانید با شماره شرکت تماس بگیرید.";
+
+console.log(text);
+
+form.reset();
+
+});
+
+
+/* =========================
+   ACTIVE NAV
+========================= */
+
+const sections=document.querySelectorAll("section[id]");
+const navLinks=document.querySelectorAll("#navMenu a[href^='#']");
+
+window.addEventListener("scroll",function(){
+
+let current="";
+
+sections.forEach(function(section){
+
+const top=section.offsetTop-120;
+
+if(window.scrollY>=top){
+
+current=section.getAttribute("id");
+
+}
+
+});
+
+
+navLinks.forEach(function(link){
+
+link.classList.remove("active");
+
+if(link.getAttribute("href")==="#"+current){
+
+link.classList.add("active");
+
+}
+
+});
+
+});
+
+
+/* =========================
+   COUNTERS
+========================= */
+
+const counters=document.querySelectorAll(".stat-number[data-target]");
+
+const counterObserver=new IntersectionObserver(function(entries){
+
+entries.forEach(function(entry){
+
+if(entry.isIntersecting){
+
+const counter=entry.target;
+
+const target=Number(counter.dataset.target);
+
+let value=0;
+
+const step=Math.max(1,Math.ceil(target/50));
+
+const timer=setInterval(function(){
+
+value+=step;
+
+if(value>=target){
+
+value=target;
+clearInterval(timer);
+
+}
+
+counter.textContent=value.toLocaleString("fa-IR")+"+";
+
+},30);
+
+counterObserver.unobserve(counter);
+
+}
+
+});
+
+},{
+threshold:.6
+});
+
+
+counters.forEach(function(counter){
+
+counterObserver.observe(counter);
+
+});
+
+
+/* =========================
+   BACK TO TOP
+========================= */
+
+const topBtn=document.getElementById("topBtn");
+
+window.addEventListener("scroll",function(){
+
+if(window.scrollY>500){
+
+topBtn.style.display="flex";
+
+}else{
+
+topBtn.style.display="none";
+
+}
+
+});
+
+
+topBtn.addEventListener("click",function(){
+
+window.scrollTo({
+top:0,
+behavior:"smooth"
+});
+
+});
+
+
+/* =========================
+   PHONE VALIDATION
+========================= */
+
+document.getElementById("phone")========================
+   START
+========================= */
+
+console.log("ILIANALIFT website loaded successfully.");
+
+</script>
+
+</body>
+</html>
