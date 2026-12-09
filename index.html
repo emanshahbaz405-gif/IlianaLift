@@ -2634,6 +2634,7 @@ form.addEventListener("submit",function(e){
   const email=document.getElementById("email").value.trim();
   const service=document.getElementById("service").value;
   const message=document.getElementById("message").value.trim();
+  const normalizedPhone=phone.replaceAll(" ","").replaceAll("-","");
 
   if(!name || !phone || !service || !message){
     statusBox.style.display="block";
@@ -2643,7 +2644,7 @@ form.addEventListener("submit",function(e){
     return;
   }
 
-  if(!/^09\\d{9}$/.test(phone.replace(/[\\s-]/g,""))){
+  if(normalizedPhone.length!==11 || !normalizedPhone.startsWith("09") || !/^[0-9]+$/.test(normalizedPhone)){
     statusBox.style.display="block";
     statusBox.style.background="#fff0f0";
     statusBox.style.color="#b42318";
@@ -2661,7 +2662,7 @@ form.addEventListener("submit",function(e){
     "",
     "توضیحات پروژه:",
     message
-  ].join("\\n");
+  ].join(String.fromCharCode(10));
 
   const subject=encodeURIComponent("درخواست مشاوره / استعلام - "+name);
   const mailto="mailto:info@IlianaLift.ir?subject="+subject+"&body="+encodeURIComponent(body);
