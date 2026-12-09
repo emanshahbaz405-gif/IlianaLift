@@ -23,6 +23,22 @@
 - Avoid claiming real installations, certificates, licenses or performance statistics without evidence.
 - The current contact form is an email handoff only, not a server-backed submission.
 
+## Backend platform decision
+
+Supabase is the proposed backend for this project because it provides managed PostgreSQL,
+Auth, private object storage and server-side Edge Functions while preserving a relational
+data model for CRM, engineering projects and commercial workflows. This is an architecture
+decision only; no IlianaLift database or Auth service has been provisioned yet.
+
+A dedicated Supabase project named `IlianaLift` must be confirmed/created before any
+schema or Auth configuration is applied. Never reuse the existing connected projects:
+- `rxagofyszocccwmaqmma` is already populated with Third Eye research/scanner data.
+- `ahrapjjhzydliweovqiy` is the Third Eye Chain project and is currently inactive.
+
+The only listed Supabase organization is `ilianalift-code's Org`. The owner must explicitly
+confirm that this organization may host a new dedicated IlianaLift project. Check and disclose
+the exact project cost before provisioning; do not assume a free tier.
+
 ## Backend target
 Recommended logical modules:
 - Identity: users, sessions, password recovery, verified contact methods.
@@ -38,6 +54,22 @@ Proposed relational entities:
 `partner_profiles`, `service_catalog`, `products`, `inquiries`,
 `quotes`, `quote_items`, `orders`, `projects`, `project_members`,
 `project_files`, `service_cases`, `audit_events`.
+
+### Role and permission model
+
+- **Customer**: manage own contact/profile data; create and view own inquiries; view only
+  quotations, orders, project files and service cases explicitly belonging to that customer.
+- **Partner**: maintain an approved partner profile; view only inquiries/projects assigned
+  to that partner or its authorized organization; upload only permitted project documents.
+- **Administrator**: manage catalog, assignments, quotes, orders, project access and
+  partner approvals through trusted server-side operations.
+- Public registration may create only the customer role. Partner access requires invitation
+  or administrator approval. Administrator privileges are never self-assignable.
+- Store roles in a protected relational table. Never trust browser state or user-editable
+  Auth metadata for authorization. Every table and storage object must enforce ownership,
+  organization membership and assignment at the database/API boundary.
+- Role changes and privileged actions must be audited and should force session/token refresh
+  where claims are used.
 
 Security requirements:
 - Server-side authorization on every protected operation.
@@ -71,6 +103,20 @@ Inquiry → qualification → quotation → customer approval → order → proj
 → handover → maintenance/service case. Each transition is permission-checked and audited.
 Customer and partner portals expose only records they are authorized to access.
 
+## Backend provisioning gate
+
+Before provisioning, the owner must confirm the target Supabase organization and accept any
+quoted recurring or usage-based cost. Provision a separate project for IlianaLift; do not
+connect to either Third Eye project. Keep credentials in deployment secrets. Use only a
+publishable key in the browser; service-role/secret keys remain server-side.
+
+The initial implementation sequence is:
+1. Dedicated project and region/cost confirmation.
+2. Auth settings, profile lifecycle and controlled role assignment.
+3. Relational schema, indexes, foreign keys, RLS policies and private storage policies.
+4. Server-side inquiry intake, partner assignment and admin workflows.
+5. Frontend account screens and integration.
+6. Security review and tests only after the owner authorizes testing.
+
 ## Current implementation boundary
-This document defines the target architecture. It does not claim that backend,
-database, authentication, CAD, calculations or commercial workflows have been implemented.
+This document defines the target architecture. The frontend foundation is committed, but no IlianaLift backend project, database schema, authentication, role enforcement, CAD, calculations or commercial workflows have been deployed or verified.
