@@ -16,7 +16,7 @@ html[lang="en"] input, html[lang="en"] select, html[lang="en"] textarea { direct
 html[lang="en"] .submit-button { width:100%; }
 html[lang="en"] .form-note { margin-top:12px; color:var(--text); font-size:12px; line-height:1.8; }
 html[lang="en"] .language-switch a { border:1px solid rgba(255,255,255,.35); border-radius:20px; padding:7px 12px; }
-html[lang="en"] .nav-call { white-space:nowrap; }
+html[lang="en"] .nav-call { white-space:nowrap; }\nhtml[lang="en"] nav ul a::after { right:auto; left:0; }\nhtml[lang="en"] .quick-item { border-left:1px solid var(--border); border-right:0; }\nhtml[lang="en"] .quick-item:last-child { border-left:0; }\nhtml[lang="en"] .form-row > *, html[lang="en"] .footer-grid > * { min-width:0; }\nhtml[lang="en"] .contact-line a, html[lang="en"] .contact-line span { overflow-wrap:anywhere; }
 html[lang="en"] .contact-line > i { margin-right:12px; margin-left:0; }
 @media(max-width:900px) {
  html[lang="en"] nav ul { right:0; left:0; }
