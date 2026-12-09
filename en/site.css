@@ -1,0 +1,28 @@
+/* English locale: reuse the shared visual system and apply LTR-specific layout. */
+html[lang="en"] { direction:ltr; }
+html[lang="en"] body { direction:ltr; text-align:left; font-family:Inter,Arial,sans-serif; }
+html[lang="en"] .badge i, html[lang="en"] .hero-feature i, html[lang="en"] .check-list i { margin-right:8px; margin-left:0; }
+html[lang="en"] .nav-inner, html[lang="en"] .logo, html[lang="en"] .quick-item, html[lang="en"] .contact-line { direction:ltr; }
+html[lang="en"] .quick-item { border-left:1px solid var(--border); border-right:0; }
+html[lang="en"] .quick-item:first-child { border-left:0; }
+html[lang="en"] .check-list { padding-left:0; }
+html[lang="en"] .check-list li { text-align:left; }
+html[lang="en"] .about-badge { right:25px; left:auto; }
+html[lang="en"] .floating { right:25px; left:auto; }
+html[lang="en"] .faq-question { text-align:left; }
+html[lang="en"] .faq-question i { float:right; }
+html[lang="en"] .form-group label { text-align:left; }
+html[lang="en"] input, html[lang="en"] select, html[lang="en"] textarea { direction:ltr; text-align:left; font-family:inherit; }
+html[lang="en"] .submit-button { width:100%; }
+html[lang="en"] .form-note { margin-top:12px; color:var(--text); font-size:12px; line-height:1.8; }
+html[lang="en"] .language-switch a { border:1px solid rgba(255,255,255,.35); border-radius:20px; padding:7px 12px; }
+html[lang="en"] .nav-call { white-space:nowrap; }
+html[lang="en"] .contact-line > i { margin-right:12px; margin-left:0; }
+@media(max-width:900px) {
+ html[lang="en"] nav ul { right:0; left:0; }
+ html[lang="en"] .quick-item { border-left:0; }
+}
+@media(max-width:600px) {
+ html[lang="en"] .floating { right:12px; left:auto; }
+ html[lang="en"] .hero h1 { font-size:clamp(30px,8vw,40px); }
+}
