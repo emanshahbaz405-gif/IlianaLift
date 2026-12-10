@@ -17,6 +17,6 @@ export function detectAabbInterferences(parts: EngineeringPart[], toleranceMm = 
  return results;
 }
 export function translateEngineeringParts(parts:EngineeringPart[],ids:string[],delta:{x:number;y:number;z:number}):EngineeringPart[]{
- const selected=new Set(ids); return parts.map(part=>selected.has(part.id)?{...part,x:part.x+delta.x,y:part.y+delta.y,z:part.z+delta.z}:part);
+ const selected=new Set(ids); return parts.map(part=>selected.has(part.id)&&part.editable?{...part,x:part.x+delta.x,y:part.y+delta.y,z:part.z+delta.z}:part);
 }
 export function createCadId():string{return crypto.randomUUID();}
