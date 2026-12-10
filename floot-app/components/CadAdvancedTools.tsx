@@ -9,18 +9,54 @@ type Props={
  onPartsChange:(parts:EngineeringPart[])=>void;onAssembliesChange:(items:CadAssembly[])=>void;
  onSketchesChange:(items:CadSketch[])=>void;onJointsChange:(items:CadJoint[])=>void;
  onCreateSolid:(definition:CadGeometryDefinition,name:string)=>void;
+ onCreateOcctSolid:(definition:CadGeometryDefinition,name:string,result:{positions:number[];normals:number[];indices:number[];brep:string;volumeMm3:number})=>void;
 };
 const relations:Array<{value:SketchConstraintKind;label:string}>=[
  {value:"horizontal",label:"افقی"},{value:"vertical",label:"عمودی"},{value:"parallel",label:"موازی"},{value:"perpendicular",label:"عمود"},
  {value:"coincident",label:"هم‌مکان"},{value:"equal",label:"هم‌اندازه"},{value:"concentric",label:"هم‌مرکز"},{value:"tangent",label:"مماس"},
  {value:"distance",label:"طول / فاصله"},{value:"radius",label:"شعاع"}
 ];
-export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPartsChange,onAssembliesChange,onSketchesChange,onJointsChange,onCreateSolid}:Props){
+export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPartsChange,onAssembliesChange,onSketchesChange,onJointsChange,onCreateSolid,onCreateOcctSolid}:Props){
  const [selected,setSelected]=useState<string[]>([]),[name,setName]=useState("مونتاژ جدید"),[delta,setDelta]=useState({x:0,y:0,z:0}),[parentAssemblyId,setParentAssemblyId]=useState("");
  const [jointKind,setJointKind]=useState<CadJoint["kind"]>("fixed"),[jointValue,setJointValue]=useState(0);
  const [activeId,setActiveId]=useState(sketches[0]?.id||""),[sketchName,setSketchName]=useState("اسکچ جدید"),[sketchPlane,setSketchPlane]=useState<"XY"|"XZ"|"YZ">("XY"),[mode,setMode]=useState<"polyline"|"circle">("polyline"),[radius,setRadius]=useState(100),[dimensionMm,setDimensionMm]=useState(250),[dimensionKind,setDimensionKind]=useState<CadDimension["kind"]>("length");
  const [solidOperation,setSolidOperation]=useState<"extrude"|"revolve">("extrude"),[solidDepth,setSolidDepth]=useState(100),[solidName,setSolidName]=useState("قطعه ساخته‌شده از اسکچ");
+ const [occtBusy,setOcctBusy]=useState(false),[occtMessage,setOcctMessage]=useState("");
  const collisions=useMemo(()=>detectOrientedBoxInterferences(parts),[parts]),jointIssues=useMemo(()=>validateCadJoints(parts,joints),[parts,joints]),active=sketches.find(s=>s.id===activeId);
+ const makeOcctSolid=async()=>{
+  if(!active)return;
+  const target=[...active.entities].reverse().find(e=>e.closed);
+  if(!target){setOcctMessage("پروفیل بسته‌ای برای ساخت حجم پیدا نشد.");return;}
+  setOcctBusy(true);setOcctMessage("در حال آماده‌سازی موتور OCCT…");
+  let worker:Worker|undefined,blobUrl:string|undefined;
+  try{
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@210e9722605ca2388df02f2ae3eb50ae6ab79ddd/floot-app/workers/occt-cad-worker.js";
+   const response=await fetch(workerUrl);
+   if(!response.ok)throw new Error("دریافت Worker موتور OCCT ناموفق بود.");
+   const source=await response.text();
+   blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));
+   worker=new Worker(blobUrl,{type:"module"});
+   const currentWorker=worker,currentBlobUrl=blobUrl;
+   await new Promise<void>((resolve,reject)=>{
+    const cleanup=()=>{currentWorker.terminate();URL.revokeObjectURL(currentBlobUrl);};
+    currentWorker.onmessage=(event:MessageEvent)=>{
+     const data=event.data;
+     if(data?.type==="occt-solid-error"){cleanup();reject(new Error(data.message||"خطای OCCT"));return;}
+     if(data?.type==="occt-solid-result"){
+      cleanup();
+      onCreateOcctSolid({kind:"extrude",plane:active.plane,profile:sketchEntityToProfile(target,"extrude"),depthMm:solidDepth,segments:64,sourceSketchId:active.id},solidName,{
+       positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3)
+      });
+      setOcctMessage(`حجم B-rep معتبر ساخته شد · ${Number(data.volumeMm3).toLocaleString("fa-IR")} mm³`);
+      resolve();
+     }
+    };
+    currentWorker.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker OCCT"));};
+    currentWorker.postMessage({type:"build-sketch-solid",sketch:active,depthMm:solidDepth});
+   });
+  }catch(error){setOcctMessage(error instanceof Error?error.message:String(error));}
+  finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
+ };
  const createAssembly=()=>{if(selected.length>1)onAssembliesChange([...assemblies,{id:createCadId(),name:name.trim()||"مونتاژ جدید",partIds:selected,...(parentAssemblyId?{parentAssemblyId}:{})}]);};
  const createSketch=()=>{const item:CadSketch={id:createCadId(),name:sketchName.trim()||"اسکچ جدید",plane:sketchPlane,entities:[],constraints:[]};onSketchesChange([...sketches,item]);setActiveId(item.id);};
  const draw=(e:React.MouseEvent<SVGSVGElement>)=>{
@@ -93,7 +129,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
     <p className="text-xs text-slate-600">محدوده ترسیم ۶۰۰×۳۶۰ میلی‌متر · هر واحد ترسیم برابر ۱ mm · هندسه {active.entities.length} · قید {active.constraints.length} · اندازه محرک {(active.dimensions||[]).length} · وضعیت: {active.solverStatus?.message||"حل‌گر اجرا نشده"}</p>
     {active.solverStatus&&<p className="text-xs text-slate-500">درجات آزادی: {active.solverStatus.degreesOfFreedom} · رتبه ژاکوبین: {active.solverStatus.jacobianRank}/{active.solverStatus.equationCount} · باقیمانده: {active.solverStatus.residual.toExponential(2)} · تکرار: {active.solverStatus.iterations}</p>}
     {(active.dimensions||[]).length>0&&<div className="space-y-2 rounded border p-2"><b className="text-xs">اندازه‌های محرک قابل ویرایش</b>{(active.dimensions||[]).map(d=><div key={d.id} className="flex items-center gap-2 text-xs"><span className="min-w-16">{d.kind==="length"?"طول":d.kind==="radius"?"شعاع":"قطر"} · {active.entities.find(e=>e.id===d.entityId)?.kind==="circle"?"دایره":"پروفیل"}</span><input aria-label="ویرایش مقدار اندازه" type="number" min="0.001" step="0.1" className="min-h-9 w-28 rounded border px-2" value={d.value} onChange={e=>updateDrivingDimension(d.id,Number(e.target.value))}/><span>mm</span><button className="rounded border px-2 py-1" onClick={()=>removeDrivingDimension(d.id)}>حذف</button></div>)}</div>}
-    <div className="rounded border-t pt-3"><b className="text-sm">تبدیل پروفیل به حجم سه‌بعدی</b><div className="mt-2 flex flex-wrap gap-2"><input aria-label="نام قطعه حجمی" className="min-h-10 min-w-0 flex-1 rounded border px-2" value={solidName} onChange={e=>setSolidName(e.target.value)}/><select aria-label="نوع ساخت حجم" className="min-h-10 rounded border px-2" value={solidOperation} onChange={e=>setSolidOperation(e.target.value as "extrude"|"revolve")}><option value="extrude">اکسترود</option><option value="revolve">دوران ۳۶۰ درجه</option></select><input aria-label="عمق اکسترود" type="number" min="1" className="min-h-10 w-24 rounded border px-2" value={solidDepth} onChange={e=>setSolidDepth(Math.max(1,Number(e.target.value)))}/><button className="rounded bg-amber-700 px-3 text-sm text-white" disabled={!active.entities.some(e=>e.closed)} onClick={makeSolid}>ساخت قطعه سه‌بعدی</button></div><p className="mt-1 text-xs text-slate-500">پروفیل بسته به مش سه‌بعدی تبدیل می‌شود؛ اکسترود و دوران در محیط Three.js ساخته می‌شوند، نه به‌عنوان B-rep پارامتریک یا فایل STEP.</p></div>
+    <div className="rounded border-t pt-3"><b className="text-sm">تبدیل پروفیل به حجم سه‌بعدی</b><div className="mt-2 flex flex-wrap gap-2"><input aria-label="نام قطعه حجمی" className="min-h-10 min-w-0 flex-1 rounded border px-2" value={solidName} onChange={e=>setSolidName(e.target.value)}/><select aria-label="نوع ساخت حجم" className="min-h-10 rounded border px-2" value={solidOperation} onChange={e=>setSolidOperation(e.target.value as "extrude"|"revolve")}><option value="extrude">اکسترود</option><option value="revolve">دوران ۳۶۰ درجه</option></select><input aria-label="عمق اکسترود" type="number" min="1" className="min-h-10 w-24 rounded border px-2" value={solidDepth} onChange={e=>setSolidDepth(Math.max(1,Number(e.target.value)))}/><button className="rounded bg-amber-700 px-3 text-sm text-white" disabled={!active.entities.some(e=>e.closed)} onClick={makeSolid}>ساخت حجم پشتیبان</button><button className="rounded bg-slate-900 px-3 text-sm text-white" disabled={!active.entities.some(e=>e.closed)||occtBusy} onClick={makeOcctSolid}>{occtBusy?"در حال ساخت با OCCT…":"ساخت حجم دقیق با OCCT"}</button></div><p className="mt-1 text-xs text-slate-500">حجم پشتیبان با هندسه قبلی ساخته می‌شود؛ گزینه OCCT یک B-rep واقعی تولید می‌کند و مش آن را در نمای سه‌بعدی فعلی نمایش می‌دهد.</p>{occtMessage&&<p role="status" className="text-xs text-slate-700">{occtMessage}</p>}</div>
    </>:<p className="text-sm text-slate-500">یک اسکچ جدید ایجاد کنید.</p>}
   </section>
  </section>;
