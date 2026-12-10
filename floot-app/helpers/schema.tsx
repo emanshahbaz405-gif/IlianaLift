@@ -7,11 +7,28 @@ import type { ColumnType } from "kysely";
 
 export type AppRole = "admin" | "customer" | "partner";
 
+export type ElevatorProjectCategory = "car_lift" | "escalator" | "freight" | "home" | "hospital" | "industrial" | "passenger";
+
 export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
   ? ColumnType<S, I | undefined, U>
   : ColumnType<T, T | undefined, T>;
 
+export type Json = JsonValue;
+export type JsonArray = JsonValue[];
+export type JsonObject = { [x: string]: JsonValue | undefined };
+export type JsonPrimitive = boolean | number | string | null;
+export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
+
+export interface EngineeringProjects {
+  category: ElevatorProjectCategory;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  name: string;
+  ownerUserId: number;
+  specs: Generated<Json>;
+  updatedAt: Generated<Timestamp>;
+}
 
 export interface LoginAttempts {
   attemptedAt: Generated<Timestamp | null>;
@@ -19,7 +36,6 @@ export interface LoginAttempts {
   id: Generated<number>;
   success: Generated<boolean | null>;
 }
-
 export interface PasswordResetCodes {
   attempts: Generated<number>;
   codeHash: string;
@@ -29,7 +45,6 @@ export interface PasswordResetCodes {
   usedAt: Timestamp | null;
   userId: number;
 }
-
 export interface Sessions {
   createdAt: Generated<Timestamp | null>;
   expiresAt: Timestamp;
@@ -37,14 +52,12 @@ export interface Sessions {
   lastAccessed: Generated<Timestamp | null>;
   userId: number;
 }
-
 export interface UserPasswords {
   createdAt: Generated<Timestamp | null>;
   id: Generated<number>;
   passwordHash: string;
   userId: number;
 }
-
 export interface Users {
   avatarUrl: string | null;
   createdAt: Generated<Timestamp | null>;
@@ -56,6 +69,7 @@ export interface Users {
 }
 
 export interface DB {
+  engineeringProjects: EngineeringProjects;
   loginAttempts: LoginAttempts;
   passwordResetCodes: PasswordResetCodes;
   sessions: Sessions;
@@ -63,14 +77,6 @@ export interface DB {
   users: Users;
 }
 
-
-// Use these for zod schema enums or other purposes, since the kysely enums are just types
 export const AppRoleArrayValues: [AppRole, ...AppRole[]] = ["admin","customer","partner"];
-// Table/column names whose snake_case spelling kysely's default CamelCasePlugin
-// cannot recover from the camelCase name used in code (an underscore directly
-// before a digit, e.g. reminder_48h_sent ⇄ reminder48hSent). The db helper's
-// CamelCasePlugin subclass consults this map so those identifiers work in
-// queries. Regenerated on every schema pull.
+export const ElevatorProjectCategoryArrayValues: [ElevatorProjectCategory, ...ElevatorProjectCategory[]] = ["car_lift","escalator","freight","home","hospital","industrial","passenger"];
 export const kyselyIdentifierOverrides: Record<string, string> = {};
-
-// Note: kysely maps the table/column/enum names from snake_case to camelCase and PascalCase. When running SQL statements, make sure to use snake_case, but TypeScript code should use camelCase or PascalCase.
