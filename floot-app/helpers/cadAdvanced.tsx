@@ -2,7 +2,7 @@ import type { EngineeringPart } from "./engineeringProjectModel";
 import { detectMeshInterferences, solveSketchNumerically, type CadKernelSketch, type CadJoint } from "./cadKernel";
 
 export type CadAssembly = { id: string; name: string; partIds: string[]; parentAssemblyId?: string };
-export type SketchEntity = { id: string; kind: "polyline" | "circle"; points: Array<{ x: number; y: number }>; radius?: number; dimensionMm?: number; closed?: boolean };
+export type SketchEntity = { id: string; kind: "polyline" | "circle" | "ellipse"; points: Array<{ x: number; y: number }>; radius?: number; minorRadius?: number; dimensionMm?: number; closed?: boolean };
 export type SketchConstraintKind = "horizontal" | "vertical" | "parallel" | "perpendicular" | "coincident" | "equal" | "concentric" | "tangent" | "distance" | "radius";
 export type SketchConstraint = { id: string; kind: SketchConstraintKind; entityIds: string[]; value?: number };
 export type CadSketch = CadKernelSketch & { entities: SketchEntity[]; constraints: SketchConstraint[] };
