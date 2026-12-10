@@ -9,8 +9,8 @@ type Props={
  onPartsChange:(parts:EngineeringPart[])=>void;onAssembliesChange:(items:CadAssembly[])=>void;
  onSketchesChange:(items:CadSketch[])=>void;onJointsChange:(items:CadJoint[])=>void;
  onCreateSolid:(definition:CadGeometryDefinition,name:string)=>void;
- onCreateOcctSolid:(definition:CadGeometryDefinition,name:string,result:{positions:number[];normals:number[];indices:number[];brep:string;volumeMm3:number})=>void;
- onCreateOcctPart:(name:string,result:{positions:number[];normals:number[];indices:number[];brep:string;volumeMm3:number})=>void;
+ onCreateOcctSolid:(definition:CadGeometryDefinition,name:string,result:NonNullable<EngineeringPart["occtMesh"]>)=>void;
+ onCreateOcctPart:(name:string,result:NonNullable<EngineeringPart["occtMesh"]>)=>void;
 };
 const relations:Array<{value:SketchConstraintKind;label:string}>=[
  {value:"horizontal",label:"افقی"},{value:"vertical",label:"عمودی"},{value:"parallel",label:"موازی"},{value:"perpendicular",label:"عمود"},
