@@ -9,33 +9,33 @@ IlianaLift remains the primary application and project model. OCCT is the author
 ### Geometry kernel and solid modeling
 - OCCT worker runs away from the UI thread and returns B-rep plus tessellated mesh.
 - Sketch-based extrusion and revolution, multi-loop profiles with holes, ellipse profiles, multi-section loft with nested loops, and path sweep.
-- Primitive box/cylinder creation, Boolean cut/fuse/common, fillet, chamfer, shell, offset, linear/circular patterns, translate/rotate/mirror/scale.
+- Primitive box/cylinder creation, Boolean cut/fuse/common, a Hole Wizard for cylindrical blind/through holes and counterbores, fillet, chamfer, shell, offset, linear/circular patterns, translate/rotate/mirror/scale.
 - STEP AP242 import/export through XCAF with assembly names, component placements and colors; BREP import/export, STL export, multi-part STEP assembly and GLB export.
 - Shape validation, volume, area, center of mass, inertia tensor, bounding box, topology counts, face/edge hashes, ordered OCCT evolution maps for supported operations and mesh face-group metadata.
 - OCCT hidden-line removal multi-view SVG generation for B-rep assemblies.
 - Three.js remains the viewport; legacy custom geometry remains available as a fallback.
 
 ### Sketch and constraints
-- Polyline, circle and ellipse entities, plane offsets, driving dimensions, closed profiles and sketch-to-solid.
+- Polyline, circle and ellipse entities, plane offsets, driving dimensions, closed profiles and sketch-to-solid. DXF import also approximates elliptical and rational spline entities into editable polyline profiles.
 - Horizontal, vertical, parallel, perpendicular, coincident, concentric, equal, tangent, distance, radius, angle, horizontal/vertical distance, midpoint and point-on-line relations.
 - Sketch constraint solving continues to use IlianaLift's numerical solver; it is not the full PlaneGCS solver and does not yet cover every geometric constraint or arbitrary curve entity.
 
 ### Assembly and project history
 - Fixed, revolute, slider, distance, cylindrical, screw, gear, belt, planar and ball joint types.
 - Sweep-and-prune broadphase for collision candidates before detailed mesh/BVH checks.
-- Persisted feature records with source-part lineage, feature suppression, editable labels, deletion and a bounded 30-step in-session undo/redo history.
+- Persisted feature records with source-part lineage, feature suppression, editable labels, deletion and a bounded 30-step in-session undo/redo history. A versioned native project archive exports/restores parameters, sketches, assemblies, feature records, design reviews and B-rep strings.
 - A feature dependency graph and topological ordering helper are present. Full deterministic recomputation from every historical operation is not yet connected to the UI; closed-loop assembly solving is also not complete.
 
 ### Engineering and product configuration
-- Expanded elevator and escalator component categories, with editable envelope dimensions and manufacturer, part-number and source-reference fields.
+- Expanded elevator and escalator component categories, with editable envelope dimensions and manufacturer, part-number, source, certification, density and procurement-cost fields.
 - Multi-elevator and multi-escalator layout configurator for repeated equipment envelopes.
-- Preliminary engineering screens for elevator rope/load/traction/power/braking estimates and escalator drive/step/handrail estimates. These are engineering screening calculations with explicit assumptions, not a standards-compliance or safety certification engine.
+- Preliminary engineering screens for elevator rope/load/traction/power/braking and simplified up-peak traffic estimates, plus escalator drive/step/handrail and passenger-throughput estimates. These are engineering screening calculations with explicit assumptions, not a standards-compliance or safety certification engine.
 
 ### Interchange and downstream tools
-- DXF import for LINE, CIRCLE, ARC and LWPOLYLINE; ARC is approximated into a polyline on import. STEP/XCAF import preserves product names, colors, nested assembly structure and instance placements.
+- DXF import for LINE, CIRCLE, ARC, LWPOLYLINE, ELLIPSE and SPLINE; curved entities are approximated into editable polyline samples on import. STEP/XCAF import preserves product names, colors, nested assembly structure and instance placements.
 - DXF plan/elevation envelope export, drawing SVG export and browser print-to-PDF workflow.
 - IFC4 import through web-ifc geometry streaming and IFC4 faceted-mesh export with spatial structure and IlianaLift part properties.
-- BOM CSV with manufacturer references, OBJ mesh export, URDF assembly skeleton export and Modelica starter templates.
+- Grouped BOM CSV with quantities, supplier/certification metadata, estimated mass and extended unit-cost totals; OBJ mesh export, URDF assembly skeleton export and Modelica starter templates.\n- Project-level design assurance checklist for recording standard references, editions, evidence links, notes and review status; it is a document-control aid, not a compliance certificate.
 - STEP and BREP remain the exact-geometry exchange paths; IFC export is tessellated BIM geometry, not an exact B-rep exchange.
 
 ## Open-source projects used as design references
@@ -59,7 +59,7 @@ The following are intentionally not represented as complete:
 - Exact arc/spline/ellipse constraint solver coverage and full industrial sketch workbench.
 - Fully dimensioned manufacturing drawing sheets, native DWG authoring, full annotation standards and HLR-to-DXF conversion. HLR currently exports multi-view SVG for B-rep assemblies.
 - Complete IFC LOD/LOI authoring, XDE assembly metadata round-trip, and manufacturer-certified BIM component libraries.
-- Traffic analysis, standards-aware elevator/escalator safety verification, certified calculations and supplier-specific design rules.
+- Detailed standards-aware elevator/escalator safety verification, certified calculations and supplier-specific design rules. The current traffic outputs are simplified estimates, not a complete traffic simulator.
 - Large-model memory/performance profiling and Android-device validation.
 
 ## Runtime and release status
