@@ -25,10 +25,16 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
  const collisions=useMemo(()=>detectOrientedBoxInterferences(parts),[parts]),jointIssues=useMemo(()=>validateCadJoints(parts,joints),[parts,joints]),active=sketches.find(s=>s.id===activeId);
  const makeOcctSolid=async()=>{
   if(!active)return;
-  if(solidOperation!=="extrude"){setOcctMessage("در این مرحله موتور OCCT فقط اکسترود را پشتیبانی می‌کند؛ برای دوران از موتور پشتیبان استفاده کنید.");return;}
-  const target=[...active.entities].reverse().find(e=>e.closed);
-  if(!target){setOcctMessage("پروفیل بسته‌ای برای ساخت حجم پیدا نشد.");return;}
-  setOcctBusy(true);setOcctMessage("در حال آماده‌سازی موتور OCCT…");
+  const closed=[...active.entities].filter(e=>e.closed);
+  if(!closed.length){setOcctMessage("حداقل یک پروفیل بسته برای ساخت حجم لازم است.");return;}
+  const area=(e:SketchEntity)=>e.kind==="circle"?Math.PI*Math.pow(e.radius||0,2):Math.abs(e.points.reduce((sum,p,i)=>{const n=e.points[(i+1)%e.points.length];return sum+p.x*n.y-n.x*p.y;},0)/2);
+  const target=[...closed].sort((a,b)=>area(b)-area(a))[0];
+  const profileOf=(entity:SketchEntity)=>{
+   if(entity.kind==="circle"){const c=entity.points[0],r=entity.radius||1;return Array.from({length:64},(_,i)=>({x:c.x+Math.cos(i*Math.PI/32)*r,y:c.y+Math.sin(i*Math.PI/32)*r}));}
+   return entity.points.map(p=>({...p}));
+  };
+  const profileLoops=closed.map(profileOf);
+  setOcctBusy(true);setOcctMessage("در حال آماده‌سازی موتور دقیق OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
    const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@64af8dbd99d0aecd6d4016d39de1eb0149835590/floot-app/workers/occt-cad-worker.js";
@@ -45,15 +51,18 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
      if(data?.type==="occt-solid-error"){cleanup();reject(new Error(data.message||"خطای OCCT"));return;}
      if(data?.type==="occt-solid-result"){
       cleanup();
-      onCreateOcctSolid({kind:"extrude",plane:active.plane,profile:sketchEntityToProfile(target,"extrude"),depthMm:solidDepth,segments:64,sourceSketchId:active.id},solidName,{
+      const plane=active.plane;
+      const axis=plane==="XY"?{point:{x:0,y:0,z:0},direction:{x:0,y:1,z:0}}:{point:{x:0,y:0,z:0},direction:{x:0,y:0,z:1}};
+      const definition:CadGeometryDefinition={kind:solidOperation,plane,profile:profileOf(target),profileLoops,revolveAngleDeg:solidOperation==="revolve"?360:undefined,revolveAxis:solidOperation==="revolve"?axis:undefined,depthMm:solidDepth,segments:64,sourceSketchId:active.id};
+      onCreateOcctSolid(definition,solidName,{
        positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3)
       });
-      setOcctMessage(`حجم B-rep معتبر ساخته شد · ${Number(data.volumeMm3).toLocaleString("fa-IR")} mm³`);
+      setOcctMessage(`حجم دقیق OCCT با ${profileLoops.length-1} حلقه داخلی ساخته شد · ${Number(data.volumeMm3).toLocaleString("fa-IR")} mm³`);
       resolve();
      }
     };
     currentWorker.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker OCCT"));};
-    currentWorker.postMessage({type:"build-sketch-solid",sketch:active,depthMm:solidDepth});
+    currentWorker.postMessage({type:"build-sketch-solid",sketch:active,operation:solidOperation,depthMm:solidDepth,revolveAngleDeg:360});
    });
   }catch(error){setOcctMessage(error instanceof Error?error.message:String(error));}
   finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
@@ -130,7 +139,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
     <p className="text-xs text-slate-600">محدوده ترسیم ۶۰۰×۳۶۰ میلی‌متر · هر واحد ترسیم برابر ۱ mm · هندسه {active.entities.length} · قید {active.constraints.length} · اندازه محرک {(active.dimensions||[]).length} · وضعیت: {active.solverStatus?.message||"حل‌گر اجرا نشده"}</p>
     {active.solverStatus&&<p className="text-xs text-slate-500">درجات آزادی: {active.solverStatus.degreesOfFreedom} · رتبه ژاکوبین: {active.solverStatus.jacobianRank}/{active.solverStatus.equationCount} · باقیمانده: {active.solverStatus.residual.toExponential(2)} · تکرار: {active.solverStatus.iterations}</p>}
     {(active.dimensions||[]).length>0&&<div className="space-y-2 rounded border p-2"><b className="text-xs">اندازه‌های محرک قابل ویرایش</b>{(active.dimensions||[]).map(d=><div key={d.id} className="flex items-center gap-2 text-xs"><span className="min-w-16">{d.kind==="length"?"طول":d.kind==="radius"?"شعاع":"قطر"} · {active.entities.find(e=>e.id===d.entityId)?.kind==="circle"?"دایره":"پروفیل"}</span><input aria-label="ویرایش مقدار اندازه" type="number" min="0.001" step="0.1" className="min-h-9 w-28 rounded border px-2" value={d.value} onChange={e=>updateDrivingDimension(d.id,Number(e.target.value))}/><span>mm</span><button className="rounded border px-2 py-1" onClick={()=>removeDrivingDimension(d.id)}>حذف</button></div>)}</div>}
-    <div className="rounded border-t pt-3"><b className="text-sm">تبدیل پروفیل به حجم سه‌بعدی</b><div className="mt-2 flex flex-wrap gap-2"><input aria-label="نام قطعه حجمی" className="min-h-10 min-w-0 flex-1 rounded border px-2" value={solidName} onChange={e=>setSolidName(e.target.value)}/><select aria-label="نوع ساخت حجم" className="min-h-10 rounded border px-2" value={solidOperation} onChange={e=>setSolidOperation(e.target.value as "extrude"|"revolve")}><option value="extrude">اکسترود</option><option value="revolve">دوران ۳۶۰ درجه</option></select><input aria-label="عمق اکسترود" type="number" min="1" className="min-h-10 w-24 rounded border px-2" value={solidDepth} onChange={e=>setSolidDepth(Math.max(1,Number(e.target.value)))}/><button className="rounded bg-amber-700 px-3 text-sm text-white" disabled={!active.entities.some(e=>e.closed)} onClick={makeSolid}>ساخت حجم پشتیبان</button><button className="rounded bg-slate-900 px-3 text-sm text-white" disabled={!active.entities.some(e=>e.closed)||occtBusy||solidOperation!=="extrude"} onClick={makeOcctSolid}>{occtBusy?"در حال ساخت با OCCT…":"ساخت حجم دقیق با OCCT · اکسترود"}</button></div><p className="mt-1 text-xs text-slate-500">حجم پشتیبان با هندسه قبلی ساخته می‌شود؛ گزینه OCCT یک B-rep واقعی تولید می‌کند و مش آن را در نمای سه‌بعدی فعلی نمایش می‌دهد.</p>{occtMessage&&<p role="status" className="text-xs text-slate-700">{occtMessage}</p>}</div>
+    <div className="rounded border-t pt-3"><b className="text-sm">تبدیل پروفیل به حجم سه‌بعدی</b><div className="mt-2 flex flex-wrap gap-2"><input aria-label="نام قطعه حجمی" className="min-h-10 min-w-0 flex-1 rounded border px-2" value={solidName} onChange={e=>setSolidName(e.target.value)}/><select aria-label="نوع ساخت حجم" className="min-h-10 rounded border px-2" value={solidOperation} onChange={e=>setSolidOperation(e.target.value as "extrude"|"revolve")}><option value="extrude">اکسترود</option><option value="revolve">دوران ۳۶۰ درجه</option></select><input aria-label="عمق اکسترود" type="number" min="1" className="min-h-10 w-24 rounded border px-2" value={solidDepth} onChange={e=>setSolidDepth(Math.max(1,Number(e.target.value)))}/><button className="rounded bg-amber-700 px-3 text-sm text-white" disabled={!active.entities.some(e=>e.closed)} onClick={makeSolid}>ساخت حجم پشتیبان</button><button className="rounded bg-slate-900 px-3 text-sm text-white" disabled={!active.entities.some(e=>e.closed)||occtBusy} onClick={makeOcctSolid}>{occtBusy?"در حال ساخت با OCCT…":`ساخت حجم دقیق با OCCT · ${solidOperation==="extrude"?"اکسترود":"دوران ۳۶۰°"}`}</button></div><p className="mt-1 text-xs text-slate-500">حجم پشتیبان حفظ شده است؛ OCCT اکنون اکسترود و دوران ۳۶۰ درجه را با حلقه‌های داخلی برای ایجاد سوراخ و پروفیل چندحلقه‌ای در همان نمای سه‌بعدی می‌سازد.</p>{occtMessage&&<p role="status" className="text-xs text-slate-700">{occtMessage}</p>}</div>
    </>:<p className="text-sm text-slate-500">یک اسکچ جدید ایجاد کنید.</p>}
   </section>
  </section>;

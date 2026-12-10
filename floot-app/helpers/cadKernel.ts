@@ -10,6 +10,9 @@ export type CadGeometryDefinition = {
   depthMm?: number;
   segments?: number;
   sourceSketchId?: string;
+  profileLoops?: CadPoint[][];
+  revolveAngleDeg?: number;
+  revolveAxis?: { point: { x: number; y: number; z: number }; direction: { x: number; y: number; z: number } };
 };
 export type CadDimension = { id: string; entityId: string; kind: "length" | "radius" | "diameter"; value: number; driving: boolean };
 export type CadJoint = {

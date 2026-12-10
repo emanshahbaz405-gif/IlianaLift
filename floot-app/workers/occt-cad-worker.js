@@ -17,33 +17,61 @@ self.addEventListener("message", async (event) => {
     } else {
       const sketch = data.sketch;
       if (!sketch || !Array.isArray(sketch.entities) || !sketch.entities.length) throw new Error("اسکچ خالی است.");
-      const entity = [...sketch.entities].reverse().find(item => item.closed);
-      if (!entity) throw new Error("برای ساخت حجم، پروفیل بسته لازم است.");
+      const closed = sketch.entities.filter(item => item.closed);
+      if (!closed.length) throw new Error("برای ساخت حجم، حداقل یک پروفیل بسته لازم است.");
       const plane = sketch.plane || "XY";
       const to3 = (p) => plane === "XY" ? {x:p.x,y:p.y,z:0} : plane === "XZ" ? {x:p.x,y:0,z:p.y} : {x:0,y:p.x,z:p.y};
-      let edges = [];
-      if (entity.kind === "circle") {
-        const center = to3(entity.points[0]);
-        const radius = Number(entity.radius || 0);
-        if (!Number.isFinite(radius) || radius <= 0) throw new Error("شعاع دایره باید بزرگ‌تر از صفر باشد.");
-        const normal = plane === "XY" ? {x:0,y:0,z:1} : plane === "XZ" ? {x:0,y:-1,z:0} : {x:1,y:0,z:0};
-        edges.push(kernel.makeCircleEdge(center, normal, radius));
-      } else {
+      const area = (entity) => {
+        if (entity.kind === "circle") return Math.PI * Math.pow(Number(entity.radius || 0), 2);
         const points = [...(entity.points || [])];
         if (points.length > 2 && Math.hypot(points[0].x-points[points.length-1].x, points[0].y-points[points.length-1].y) < 1e-6) points.pop();
-        if (points.length < 3) throw new Error("پروفیل چندخطی حداقل به سه رأس نیاز دارد.");
-        for (let i=0;i<points.length;i++) {
-          const next = points[(i+1)%points.length];
-          if (Math.hypot(points[i].x-next.x, points[i].y-next.y) < 1e-6) throw new Error("پروفیل دارای ضلع با طول صفر است.");
-          edges.push(kernel.makeLineEdge(to3(points[i]),to3(next)));
+        let value = 0;
+        for (let i=0;i<points.length;i++) { const next=points[(i+1)%points.length]; value += points[i].x*next.y-next.x*points[i].y; }
+        return Math.abs(value/2);
+      };
+      const makeLoopWire = (entity) => {
+        const edges = [];
+        if (entity.kind === "circle") {
+          const center = to3(entity.points?.[0] || {x:0,y:0});
+          const radius = Number(entity.radius || 0);
+          if (!Number.isFinite(radius) || radius <= 0) throw new Error("شعاع دایره باید بزرگ‌تر از صفر باشد.");
+          const normal = plane === "XY" ? {x:0,y:0,z:1} : plane === "XZ" ? {x:0,y:-1,z:0} : {x:1,y:0,z:0};
+          edges.push(kernel.makeCircleEdge(center, normal, radius));
+        } else {
+          const points = [...(entity.points || [])];
+          if (points.length > 2 && Math.hypot(points[0].x-points[points.length-1].x, points[0].y-points[points.length-1].y) < 1e-6) points.pop();
+          if (points.length < 3) throw new Error("پروفیل چندخطی حداقل به سه رأس نیاز دارد.");
+          for (let i=0;i<points.length;i++) {
+            const next = points[(i+1)%points.length];
+            if (Math.hypot(points[i].x-next.x, points[i].y-next.y) < 1e-6) throw new Error("پروفیل دارای ضلع با طول صفر است.");
+            edges.push(kernel.makeLineEdge(to3(points[i]),to3(next)));
+          }
         }
+        handles.push(...edges);
+        const wire = kernel.makeWire(edges); handles.push(wire);
+        return wire;
+      };
+      const sorted = [...closed].sort((a,b)=>area(b)-area(a));
+      const outer = sorted[0];
+      if (!Number.isFinite(area(outer)) || area(outer) <= 1e-6) throw new Error("مساحت پروفیل بیرونی معتبر نیست.");
+      const outerWire = makeLoopWire(outer);
+      let face = kernel.makeFace(outerWire); handles.push(face);
+      if (sorted.length > 1) {
+        const holeWires = sorted.slice(1).map(makeLoopWire);
+        face = kernel.addHolesInFace(face, holeWires); handles.push(face);
       }
-      handles.push(...edges);
-      const wire = kernel.makeWire(edges); handles.push(wire);
-      const face = kernel.makeFace(wire); handles.push(face);
-      const depth = Math.max(0.001, Number(data.depthMm || 100));
-      const vector = plane === "XY" ? [0,0,depth] : plane === "XZ" ? [0,-depth,0] : [depth,0,0];
-      solid = kernel.extrude(face, vector[0], vector[1], vector[2]);
+      const operation = data.operation === "revolve" ? "revolve" : "extrude";
+      if (operation === "revolve") {
+        const axis = plane === "XY"
+          ? {point:{x:0,y:0,z:0},direction:{x:0,y:1,z:0}}
+          : {point:{x:0,y:0,z:0},direction:{x:0,y:0,z:1}};
+        const angleDeg = Math.min(360, Math.max(1, Number(data.revolveAngleDeg || 360)));
+        solid = kernel.revolve(face, axis, angleDeg * Math.PI / 180);
+      } else {
+        const depth = Math.max(0.001, Number(data.depthMm || 100));
+        const vector = plane === "XY" ? [0,0,depth] : plane === "XZ" ? [0,-depth,0] : [depth,0,0];
+        solid = kernel.extrude(face, vector[0], vector[1], vector[2]);
+      }
       handles.push(solid);
     }
     const valid = kernel.isValid(solid);
@@ -53,6 +81,7 @@ self.addEventListener("message", async (event) => {
     const brep = kernel.toBREP(solid);
     const payload = {
       type: "occt-solid-result",
+      operation: data.operation === "revolve" ? "revolve" : "extrude",
       valid,
       volumeMm3,
       brep,
