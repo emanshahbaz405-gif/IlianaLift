@@ -35,7 +35,7 @@ IlianaLift remains the primary application and project model. OCCT is the author
 ### Interchange and downstream tools
 - DXF import for LINE, CIRCLE, ARC, LWPOLYLINE, ELLIPSE and SPLINE; curved entities are approximated into editable polyline samples on import. STEP/XCAF import preserves product names, colors, nested assembly structure and instance placements.
 - DXF plan/elevation envelope export, drawing SVG export and browser print-to-PDF workflow.
-- IFC4 import through web-ifc geometry streaming and IFC4 faceted-mesh export with spatial structure and IlianaLift part properties.
+- IFC4 import through web-ifc geometry streaming and IFC4 faceted-mesh export with spatial structure and IlianaLift part properties, including manufacturer evidence state, document title/revision/date and reviewer metadata when present. The export preserves the declared verification state; it does not independently certify supplier data.
 - Grouped BOM CSV with quantities, supplier/certification metadata, estimated mass and extended unit-cost totals; OBJ mesh export, URDF assembly skeleton export and Modelica starter templates.\n- Project-level design assurance checklist for recording standard references, editions, evidence links, notes and review status; it is a document-control aid, not a compliance certificate.
 - STEP and BREP remain the exact-geometry exchange paths; IFC export is tessellated BIM geometry, not an exact B-rep exchange.
 
