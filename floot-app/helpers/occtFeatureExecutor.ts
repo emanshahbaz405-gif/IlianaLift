@@ -1,7 +1,7 @@
 import type { EngineeringFeatureRecord, EngineeringPart, EngineeringProjectModel } from "./engineeringProjectModel";
 import { reconcilePersistentTopologyNames } from "./persistentTopology";
 
-const WORKER_URL = "https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@fcd3eb153bb8f45332a5702d4abf820ecf2c6c2f/floot-app/workers/occt-cad-worker.js";
+const WORKER_URL = "https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@55d4fe8af6a057466b5019b6f20d18751caa242e/floot-app/workers/occt-cad-worker.js";
 
 type FeatureParameters = {
   workerType?: string;
