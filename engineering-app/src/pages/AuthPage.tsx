@@ -1,0 +1,247 @@
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { Loader2, ShieldCheck, Lock, Sparkles } from 'lucide-react';
+import { useLanguage } from '@/i18n/useLanguage';
+import type { TranslationKey } from '@/i18n/translations';
+import { normalizeIranianMobile } from '@/lib/phone';
+import { signInWithEmail, signUpWithEmail } from '@/lib/authService';
+import type { View } from '@/lib/view';
+import { Logo } from '@/components/Logo';
+
+type AuthMode = 'login' | 'signup';
+
+interface AuthPageProps {
+  next: View;
+  onDone: (view: View) => void;
+}
+
+const MIN_PASSWORD_LENGTH = 8;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function AuthPage({ next, onDone }: AuthPageProps) {
+  const { t } = useLanguage();
+  const [mode, setMode] = useState<AuthMode>('signup');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phoneInput, setPhoneInput] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const switchMode = (nextMode: AuthMode) => {
+    setError(null);
+    setMode(nextMode);
+  };
+
+  const fail = (key: TranslationKey) => {
+    setError(t(key));
+    setBusy(false);
+  };
+
+  const handleSignUp = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    if (fullName.trim().length < 2) return fail('auth.errorName');
+    if (!EMAIL_PATTERN.test(email.trim())) return fail('auth.errorEmail');
+    const phone = normalizeIranianMobile(phoneInput);
+    if (!phone) return fail('auth.errorPhone');
+    if (password.length < MIN_PASSWORD_LENGTH) return fail('auth.errorPassword');
+
+    setBusy(true);
+    const errorKey = await signUpWithEmail({
+      fullName: fullName.trim(),
+      email: email.trim(),
+      phone,
+      password,
+    });
+    setBusy(false);
+    if (errorKey) return fail(errorKey);
+
+    onDone(next);
+  };
+
+  const handleLogin = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    if (!EMAIL_PATTERN.test(email.trim())) return fail('auth.errorEmail');
+    if (!password) return fail('auth.errorPassword');
+
+    setBusy(true);
+    const errorKey = await signInWithEmail(email.trim(), password);
+    setBusy(false);
+    if (errorKey) return fail(errorKey);
+
+    onDone(next);
+  };
+
+  const heading =
+    mode === 'login'
+      ? { title: t('auth.loginTitle'), subtitle: t('auth.loginSubtitle') }
+      : { title: t('auth.signUpTitle'), subtitle: t('auth.signUpSubtitle') };
+
+  return (
+    <div className="grid min-h-[calc(100vh-8rem)] lg:grid-cols-2">
+      <aside className="relative hidden overflow-hidden bg-primary-950 p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div className="absolute inset-0 opacity-20" aria-hidden="true">
+          <div className="absolute -start-24 top-24 h-72 w-72 rounded-full bg-accent-500 blur-3xl" />
+          <div className="absolute bottom-0 end-0 h-80 w-80 rounded-full bg-primary-400 blur-3xl" />
+        </div>
+        <div className="relative">
+          <Logo tone="light" />
+        </div>
+        <div className="relative space-y-8 animate-fade-up">
+          <h2 className="text-3xl font-bold leading-snug">{t('auth.gateTitle')}</h2>
+          <p className="max-w-md text-primary-100 leading-relaxed">{t('auth.gateSubtitle')}</p>
+          <ul className="space-y-4 text-sm text-primary-100">
+            <li className="flex items-center gap-3">
+              <ShieldCheck className="h-5 w-5 text-accent-300" />
+              {t('auth.perkVerified')}
+            </li>
+            <li className="flex items-center gap-3">
+              <Lock className="h-5 w-5 text-accent-300" />
+              {t('auth.perkPrivate')}
+            </li>
+            <li className="flex items-center gap-3">
+              <Sparkles className="h-5 w-5 text-accent-300" />
+              {t('auth.perkSave')}
+            </li>
+          </ul>
+        </div>
+        <p className="relative text-sm text-primary-200">{t('brand.website')}</p>
+      </aside>
+
+      <section className="flex items-center justify-center px-4 py-12 sm:px-6">
+        <div className="card w-full max-w-md animate-fade-up p-6 sm:p-8">
+          <div className="mb-8 space-y-2">
+            <h1 className="text-2xl font-bold text-primary-950">{heading.title}</h1>
+            <p className="text-sm leading-relaxed text-slate-600">{heading.subtitle}</p>
+          </div>
+
+          {mode === 'signup' && (
+            <form onSubmit={handleSignUp} className="space-y-5" noValidate>
+              <Field label={t('auth.fullName')}>
+                <input
+                  className="input-field"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  autoComplete="name"
+                />
+              </Field>
+              <Field label={t('auth.email')}>
+                <input
+                  className="input-field"
+                  type="email"
+                  inputMode="email"
+                  dir="ltr"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </Field>
+              <Field label={t('auth.phone')} hint={t('auth.phoneHint')}>
+                <div className="flex items-stretch overflow-hidden rounded-xl border border-slate-200 bg-white transition focus-within:border-primary-500 focus-within:ring-4 focus-within:ring-primary-100">
+                  <span className="flex items-center border-e border-slate-200 bg-slate-50 px-4 text-sm font-medium text-slate-600" dir="ltr">
+                    +98
+                  </span>
+                  <input
+                    className="w-full bg-transparent px-4 py-3 text-sm text-primary-950 placeholder:text-slate-400 focus:outline-none"
+                    type="tel"
+                    inputMode="tel"
+                    dir="ltr"
+                    autoComplete="tel-national"
+                    placeholder="9123456789"
+                    value={phoneInput}
+                    onChange={(e) => setPhoneInput(e.target.value)}
+                  />
+                </div>
+              </Field>
+              <Field label={t('auth.password')} hint={t('auth.passwordHint')}>
+                <input
+                  className="input-field"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="new-password"
+                  dir="ltr"
+                />
+              </Field>
+              {error && <Feedback error={error} />}
+              <SubmitButton busy={busy} label={t('auth.submitSignUp')} />
+              <SwitchLink
+                text={t('auth.haveAccount')}
+                action={t('common.signIn')}
+                onClick={() => switchMode('login')}
+              />
+            </form>
+          )}
+
+          {mode === 'login' && (
+            <form onSubmit={handleLogin} className="space-y-5" noValidate>
+              <Field label={t('auth.email')}>
+                <input
+                  className="input-field"
+                  type="email"
+                  inputMode="email"
+                  dir="ltr"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </Field>
+              <Field label={t('auth.password')}>
+                <input
+                  className="input-field"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  dir="ltr"
+                />
+              </Field>
+              {error && <Feedback error={error} />}
+              <SubmitButton busy={busy} label={t('auth.submitLogin')} />
+              <SwitchLink
+                text={t('auth.noAccount')}
+                action={t('common.signUp')}
+                onClick={() => switchMode('signup')}
+              />
+            </form>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="block space-y-2">
+      <span className="text-sm font-medium text-primary-900">{label}</span>
+      {children}
+      {hint && <span className="block text-xs text-slate-500">{hint}</span>}
+    </label>
+  );
+}
+
+function Feedback({ error }: { error: string }) {
+  return <p role="alert" className="rounded-xl bg-error-50 px-4 py-3 text-sm text-error-700">{error}</p>;
+}
+
+function SubmitButton({ busy, label }: { busy: boolean; label: string }) {
+  return (
+    <button type="submit" disabled={busy} className="btn-primary w-full">
+      {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+      {label}
+    </button>
+  );
+}
+
+function SwitchLink({ text, action, onClick }: { text: string; action: string; onClick: () => void }) {
+  return (
+    <p className="text-center text-sm text-slate-600">
+      {text}{' '}
+      <button type="button" onClick={onClick} className="font-semibold text-primary-800 hover:text-accent-600">
+        {action}
+      </button>
+    </p>
+  );
+}

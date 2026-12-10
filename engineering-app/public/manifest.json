@@ -1,0 +1,21 @@
+{
+  "name": "Iliana Lift - Elevator Design Studio",
+  "short_name": "Iliana Lift",
+  "description": "Design passenger, freight, hospital, home, car lift, industrial elevators and escalators.",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1b3350",
+  "theme_color": "#1b3350",
+  "categories": ["business", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

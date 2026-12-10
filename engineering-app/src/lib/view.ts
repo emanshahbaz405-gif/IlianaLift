@@ -1,0 +1,14 @@
+import type { ElevatorCategory } from '@/lib/elevatorCatalog';
+
+export type DesignerTarget =
+  | { mode: 'create'; category: ElevatorCategory }
+  | { mode: 'edit'; projectId: string };
+
+export type View =
+  | { name: 'home' }
+  | { name: 'auth'; next: View }
+  | { name: 'dashboard' }
+  | { name: 'newProject' }
+  | { name: 'designer'; target: DesignerTarget };
+
+export const PROTECTED_VIEWS: ReadonlySet<View['name']> = new Set(['dashboard', 'newProject', 'designer']);
