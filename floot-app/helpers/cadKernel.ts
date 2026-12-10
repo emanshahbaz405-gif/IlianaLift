@@ -45,7 +45,7 @@ export type CadKernelSketch = {
   dimensions?: CadDimension[];
   solverStatus?: CadSolveStatus;
 };
-type Variable = { entityId: string; pointIndex: number; axis: "x" | "y" | "radius" };
+type Variable = { entityId: string; pointIndex: number; axis: "x" | "y" | "radius" | "minorRadius" };
 const cloneSketch = <T extends CadKernelSketch>(sketch: T): T => ({
   ...sketch,
   entities: sketch.entities.map(e => ({ ...e, points: e.points.map(p => ({ ...p })) })),
@@ -82,7 +82,7 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         else values.push(1e3);
         break;
       case "concentric":
-        if (first.kind === "circle" && second?.kind === "circle")
+        if ((first.kind === "circle" || first.kind === "ellipse") && (second?.kind === "circle" || second?.kind === "ellipse"))
           values.push(start.x - second.points[0].x, start.y - second.points[0].y);
         else values.push(1e3);
         break;
@@ -116,6 +116,24 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         } else values.push(1e3);
         break;
       }
+      case "horizontal-distance":
+        values.push(firstEnds ? (firstEnds[1].x-firstEnds[0].x) - (constraint.value || 0) : 1e3);
+        break;
+      case "vertical-distance":
+        values.push(firstEnds ? (firstEnds[1].y-firstEnds[0].y) - (constraint.value || 0) : 1e3);
+        break;
+      case "angle":
+        if(firstEnds&&secondEnds){const a=Math.atan2(firstEnds[1].y-firstEnds[0].y,firstEnds[1].x-firstEnds[0].x),b=Math.atan2(secondEnds[1].y-secondEnds[0].y,secondEnds[1].x-secondEnds[0].x),target=(constraint.value||90)*Math.PI/180;let d=(b-a)-target;while(d>Math.PI)d-=2*Math.PI;while(d< -Math.PI)d+=2*Math.PI;values.push(d);}
+        else values.push(1e3);
+        break;
+      case "midpoint":
+        if(firstEnds&&second)values.push((firstEnds[0].x+firstEnds[1].x)/2-second.points[0].x,(firstEnds[0].y+firstEnds[1].y)/2-second.points[0].y);
+        else values.push(1e3);
+        break;
+      case "point-on-line":
+        if(firstEnds&&second){const [p,q]=firstEnds,point=second.points[0],dx=q.x-p.x,dy=q.y-p.y;values.push((dx*(point.y-p.y)-dy*(point.x-p.x))/Math.max(1e-9,Math.hypot(dx,dy)));}
+        else values.push(1e3);
+        break;
       case "distance":
         values.push(firstEnds ? length - (constraint.value || 0) : 1e3);
         break;
@@ -168,10 +186,10 @@ function matrixRank(input:number[][],epsilon=1e-7):number {
 export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIterations=80,tolerance=1e-5):T {
   const sketch=cloneSketch(source);
   const vars:Variable[]=[];
-  for(const e of sketch.entities){e.points.forEach((_,i)=>{vars.push({entityId:e.id,pointIndex:i,axis:"x"},{entityId:e.id,pointIndex:i,axis:"y"});});if(e.kind==="circle")vars.push({entityId:e.id,pointIndex:0,axis:"radius"});}
+  for(const e of sketch.entities){e.points.forEach((_,i)=>{vars.push({entityId:e.id,pointIndex:i,axis:"x"},{entityId:e.id,pointIndex:i,axis:"y"});});if(e.kind==="circle")vars.push({entityId:e.id,pointIndex:0,axis:"radius"});if(e.kind==="ellipse")vars.push({entityId:e.id,pointIndex:0,axis:"radius"},{entityId:e.id,pointIndex:0,axis:"minorRadius"});}
   const byId=new Map(sketch.entities.map(e=>[e.id,e]));
-  const get=(v:Variable)=>{const e=byId.get(v.entityId)!;return v.axis==="radius"?(e.radius||0):e.points[v.pointIndex][v.axis];};
-  const set=(v:Variable,n:number)=>{const e=byId.get(v.entityId)!;if(v.axis==="radius")e.radius=Math.max(1e-8,n);else e.points[v.pointIndex][v.axis]=n;};
+  const get=(v:Variable)=>{const e=byId.get(v.entityId)!;return v.axis==="radius"?(e.radius||0):v.axis==="minorRadius"?(e.minorRadius||0):e.points[v.pointIndex][v.axis];};
+  const set=(v:Variable,n:number)=>{const e=byId.get(v.entityId)!;if(v.axis==="radius")e.radius=Math.max(1e-8,n);else if(v.axis==="minorRadius")e.minorRadius=Math.max(1e-8,Math.min(e.radius||n,n));else e.points[v.pointIndex][v.axis]=n;};
   let residuals=constraintResiduals(sketch), residual=Math.sqrt(residuals.reduce((s,v)=>s+v*v,0)),iteration=0,jacobian:number[][]=[];
   const baseValues=vars.map(get);
   for(iteration=0;iteration<maxIterations&&residual>tolerance&&vars.length&&residuals.length;iteration++){
