@@ -367,14 +367,18 @@ export function detectMeshInterferences(parts:EngineeringPart[],toleranceMm=0.01
   const result:Array<{first:EngineeringPart;second:EngineeringPart;method:"mesh-bvh"|"mesh-containment"}>=[];
   const candidates=parts.filter(part=>part.kind!=="shaft"&&part.width>0&&part.depth>0&&part.height>0);
   const meshes=candidates.map(part=>{
-    const geometry=part.cadGeometry
-      ? (part.cadGeometry.kind==="extrude"?createExtrudedProfile(part.cadGeometry):createRevolvedProfile(part.cadGeometry))
-      : new THREE.BoxGeometry(part.width,part.height,part.depth);
-    geometry.computeBoundingBox();
-    if(part.cadGeometry){
-      const center=geometry.boundingBox?.getCenter(new THREE.Vector3())||new THREE.Vector3();
-      geometry.translate(-center.x,-center.y,-center.z);
+    let geometry:THREE.BufferGeometry;
+    if(part.occtMesh?.positions?.length&&part.occtMesh.indices?.length){
+      const source=part.occtMesh.positions,normals=part.occtMesh.normals,positions=new Float32Array(source.length),mappedNormals=new Float32Array(normals.length),indices=Uint32Array.from(part.occtMesh.indices);
+      for(let i=0;i<source.length;i+=3){positions[i]=source[i];positions[i+1]=source[i+2];positions[i+2]=source[i+1];mappedNormals[i]=normals[i];mappedNormals[i+1]=normals[i+2];mappedNormals[i+2]=normals[i+1];}
+      for(let i=0;i+2<indices.length;i+=3){const swap=indices[i+1];indices[i+1]=indices[i+2];indices[i+2]=swap;}
+      geometry=new THREE.BufferGeometry();geometry.setAttribute("position",new THREE.BufferAttribute(positions,3));geometry.setAttribute("normal",new THREE.BufferAttribute(mappedNormals,3));geometry.setIndex(new THREE.BufferAttribute(indices,1));geometry.computeBoundingBox();
+      const center=geometry.boundingBox?.getCenter(new THREE.Vector3())||new THREE.Vector3(),size=geometry.boundingBox?.getSize(new THREE.Vector3())||new THREE.Vector3(1,1,1);
+      geometry.translate(-center.x,-center.y,-center.z);geometry.scale(part.width/Math.max(size.x,.001),part.height/Math.max(size.y,.001),part.depth/Math.max(size.z,.001));
+    }else{
+      geometry=part.cadGeometry?(part.cadGeometry.kind==="extrude"?createExtrudedProfile(part.cadGeometry):createRevolvedProfile(part.cadGeometry)):new THREE.BoxGeometry(part.width,part.height,part.depth);
       geometry.computeBoundingBox();
+      if(part.cadGeometry){const center=geometry.boundingBox?.getCenter(new THREE.Vector3())||new THREE.Vector3();geometry.translate(-center.x,-center.y,-center.z);geometry.computeBoundingBox();}
     }
     const mesh=new THREE.Mesh(geometry);
     mesh.position.set(part.x+part.width/2,part.z+part.height/2,part.y+part.depth/2);
