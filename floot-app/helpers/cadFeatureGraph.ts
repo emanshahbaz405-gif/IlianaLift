@@ -45,17 +45,36 @@ export function buildEngineeringFeatureGraph(project:EngineeringProjectModel,kno
 export async function recomputeEngineeringFeatureGraph(
   project:EngineeringProjectModel,
   execute:(feature:EngineeringFeatureRecord,inputs:EngineeringPart[])=>Promise<EngineeringPart[]>
-):Promise<{parts:EngineeringPart[];completed:string[];failed:Array<{featureId:string;message:string}>}> {
+):Promise<{parts:EngineeringPart[];completed:string[];failed:Array<{featureId:string;message:string}>;rolledBack:boolean;blocked:string[]}> {
   const graph=buildEngineeringFeatureGraph(project);
-  if(graph.cycles.length)throw new Error("Feature graph contains dependency cycles; recompute stopped.");
-  if(graph.missingInputs.length)throw new Error("Feature graph contains missing input parts; recompute stopped.");
-  let parts=[...project.additionalParts],completed:string[]=[];
+  if(graph.cycles.length)throw new Error("Feature graph contains dependency cycles; recompute stopped before changing project data.");
+  if(graph.missingInputs.length)throw new Error("Feature graph contains missing input parts; recompute stopped before changing project data.");
+  const originalParts=deriveEngineeringProject(project).parts.map(part=>({...part}));
+  let workingParts=originalParts.map(part=>({...part}));
+  const completed:string[]=[],blocked:string[]=[];
   const failed:Array<{featureId:string;message:string}>=[];
+  const completedSet=new Set<string>();
   for(const feature of graph.ordered){
-    if(feature.status==="suppressed")continue;
-    const inputs=(feature.inputPartIds||[]).map(id=>parts.find(part=>part.id===id)).filter((part):part is EngineeringPart=>Boolean(part));
-    try{const output=await execute(feature,inputs);const ids=new Set(feature.outputPartId?[feature.outputPartId]:[]);parts=[...parts.filter(part=>!ids.has(part.id)),...output];completed.push(feature.id);}
-    catch(error){failed.push({featureId:feature.id,message:error instanceof Error?error.message:String(error)});break;}
+    if(feature.status==="suppressed"){blocked.push(feature.id);continue;}
+    const unavailableDependency=(feature.dependencies||[]).find(id=>!completedSet.has(id)&&graph.ordered.some(candidate=>candidate.id===id&&candidate.status!=="suppressed"));
+    if(unavailableDependency){failed.push({featureId:feature.id,message:"یکی از Featureهای وابسته بازسازی نشده است: "+unavailableDependency});break;}
+    const inputs=(feature.inputPartIds||[]).map(id=>workingParts.find(part=>part.id===id)).filter((part):part is EngineeringPart=>Boolean(part));
+    if(inputs.length!==(feature.inputPartIds||[]).length){failed.push({featureId:feature.id,message:"ورودی لازم برای بازسازی Feature در مدل فعلی وجود ندارد."});break;}
+    try{
+      const output=await execute(feature,inputs);
+      if(!Array.isArray(output)||output.some(part=>!part?.id)){throw new Error("Feature executor خروجی قطعات معتبر برنگرداند.");}
+      const outputIds=new Set(output.map(part=>part.id));
+      if(feature.outputPartId&&!outputIds.has(feature.outputPartId)){throw new Error("شناسه خروجی Feature با outputPartId ثبت‌شده مطابقت ندارد.");}
+      const inputIds=new Set(feature.inputPartIds||[]);
+      workingParts=[...workingParts.filter(part=>!outputIds.has(part.id)&&!(feature.outputPartId&&part.id===feature.outputPartId)),...output];
+      completed.push(feature.id);completedSet.add(feature.id);
+      if(feature.status==="removed")continue;
+      void inputIds;
+    }catch(error){
+      failed.push({featureId:feature.id,message:error instanceof Error?error.message:String(error)});
+      break;
+    }
   }
-  return {parts,completed,failed};
+  if(failed.length)return {parts:originalParts,completed:[],failed,rolledBack:true,blocked};
+  return {parts:workingParts,completed,failed,rolledBack:false,blocked};
 }
