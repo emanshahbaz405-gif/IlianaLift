@@ -17,6 +17,7 @@ import CadAdvancedTools from "../components/CadAdvancedTools";
 import CadFeatureTree from "../components/CadFeatureTree";
 import CadInterchangePanel from "../components/CadInterchangePanel";
 import EngineeringCatalogPanel from "../components/EngineeringCatalogPanel";
+import EquipmentGroupConfigurator from "../components/EquipmentGroupConfigurator";
 import { useEngineeringProjectHistory } from "../helpers/engineeringHistory";
 import { updateEngineeringConstraints, updateEngineeringAssemblies, updateEngineeringSketches, updateEngineeringParts, updateEngineeringJoints, toggleEngineeringFeature } from "../helpers/engineeringProjectModel";
 
@@ -140,6 +141,7 @@ export default function CadWorkspacePage() {
       <CadFeatureTree project={engineeringProject} canUndo={canUndo} canRedo={canRedo} onUndo={undoProject} onRedo={redoProject} onRemovePart={id=>setEngineeringProject(old=>removeEngineeringPart(old,id))} onToggleFeature={id=>setEngineeringProject(old=>toggleEngineeringFeature(old,id))}/>
       <CadInterchangePanel project={engineeringProject} parts={derived.parts} sketches={engineeringProject.sketches||[]} onImportPart={part=>setEngineeringProject(old=>addEngineeringPart(old,part))} onImportSketches={items=>setEngineeringProject(old=>updateEngineeringSketches(old,[...(old.sketches||[]),...items]))}/>
       <EngineeringCatalogPanel equipmentType={engineeringProject.equipmentType} parts={derived.parts} onAdd={part=>setEngineeringProject(old=>addEngineeringPart(old,part))}/>
+      <EquipmentGroupConfigurator equipmentType={engineeringProject.equipmentType} project={engineeringProject} parts={derived.parts} onGenerate={generated=>setEngineeringProject(old=>{let next=old;for(const part of old.additionalParts.filter(item=>item.groupId==="equipment-group"))next=removeEngineeringPart(next,part.id);for(const part of generated)next=addEngineeringPart(next,part);return next;})}/>
       <p className={styles.disclaimer}>ویرایش و افزودن پاکت‌های هندسی و کنترل تداخل اولیه فعال است. این قیود هنوز جایگزین محاسبات نصب، لقی‌های استاندارد، تحلیل سازه‌ای، مشخصات سازنده یا تأیید مهندس نیستند. کتابخانه قطعات صنعتی و جزئیات ساخت باید با داده‌های معتبر سازندگان تکمیل شوند.</p>
     </section>
   </main>;
