@@ -9,7 +9,8 @@ type Props = {
   onUndo: () => void;
   onRedo: () => void;
   onRemovePart: (partId: string) => void;
-  onToggleFeature: (featureId: string) => void;\n  onRenameFeature: (featureId: string, label: string) => void;
+  onToggleFeature: (featureId: string) => void;
+  onRenameFeature: (featureId: string, label: string) => void;
 };
 
 const labels: Record<string,string> = {
