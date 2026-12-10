@@ -24,6 +24,7 @@ export type CadJoint = {
   axis: "x" | "y" | "z";
   value?: number;
   secondaryValue?: number;
+  tertiaryValue?: number;
   ratio?: number;
   pitchMm?: number;
   rotationOffset?: { x: number; y: number; z: number };
@@ -294,6 +295,10 @@ export function applyCadJoints(parts: EngineeringPart[], joints: CadJoint[]): En
     if (joint.kind === "revolute" || joint.kind === "cylindrical" || joint.kind === "screw") {
       const angle = joint.kind === "cylindrical" ? (joint.secondaryValue || 0) : (joint.value || 0);
       childQ = parentQ.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axis, angle)).multiply(localRotation);
+    }
+    if (joint.kind === "ball") {
+      const ballRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(joint.value || 0, joint.secondaryValue || 0, joint.tertiaryValue || 0, "XYZ"));
+      childQ = parentQ.clone().multiply(ballRotation).multiply(localRotation);
     }
     if (joint.kind === "gear" || joint.kind === "belt") {
       const parentEuler = new THREE.Euler().setFromQuaternion(parentQ, "XYZ");
