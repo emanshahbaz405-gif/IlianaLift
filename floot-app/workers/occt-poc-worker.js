@@ -10,21 +10,30 @@ self.addEventListener("message", async (event) => {
   let base;
   let cutter;
   let result;
+  const stage = (name) => self.postMessage({ type: "geometry-poc-stage", stage: name, elapsedMs: Math.round(performance.now() - startedAt) });
 
   try {
+    stage("loading-typescript-wrapper");
     kernel = await OcctKernel.init({ wasm: WASM_URL });
+    stage("kernel-initialized");
 
     // A 10 × 20 × 30 mm box has 6,000 mm³ volume.
     // Removing a 2 × 2 × 30 mm box leaves 5,880 mm³.
     base = kernel.makeBox(10, 20, 30);
     cutter = kernel.makeBox(2, 2, 30);
+    stage("primitives-created");
+
     result = kernel.cut(base, cutter);
+    stage("boolean-cut-complete");
 
     const valid = kernel.isValid(result);
     const volumeMm3 = kernel.getVolume(result);
-    const mesh = kernel.tessellate(result);
-    const step = kernel.exportStep(result);
+    stage("shape-validated");
 
+    const mesh = kernel.tessellate(result);
+    stage("tessellation-complete");
+
+    const step = kernel.exportStep(result);
     const payload = {
       type: "geometry-poc-result",
       packageVersion: "5.27.0",
