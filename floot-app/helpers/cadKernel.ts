@@ -263,7 +263,9 @@ export function applyCadJoints(parts: EngineeringPart[], joints: CadJoint[]): En
     const localRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(
       joint.rotationOffset?.x || 0, joint.rotationOffset?.y || 0, joint.rotationOffset?.z || 0, "XYZ"
     ));
-    if (joint.kind === "slider" || joint.kind === "cylindrical") localOffset.add(axis.clone().multiplyScalar(joint.value || 0));\n    if (joint.kind === "screw") localOffset.add(axis.clone().multiplyScalar((joint.pitchMm || 0) * (joint.value || 0) / (Math.PI * 2)));\n    if (joint.kind === "planar") { const u = Math.abs(axis.x) > .5 ? new THREE.Vector3(0,1,0) : new THREE.Vector3(1,0,0); const v = new THREE.Vector3().crossVectors(axis,u).normalize(); localOffset.add(u.multiplyScalar(joint.value || 0)).add(v.multiplyScalar(joint.secondaryValue || 0)); }
+    if (joint.kind === "slider" || joint.kind === "cylindrical") localOffset.add(axis.clone().multiplyScalar(joint.value || 0));
+    if (joint.kind === "screw") localOffset.add(axis.clone().multiplyScalar((joint.pitchMm || 0) * (joint.value || 0) / (Math.PI * 2)));
+    if (joint.kind === "planar") { const u = Math.abs(axis.x) > .5 ? new THREE.Vector3(0,1,0) : new THREE.Vector3(1,0,0); const v = new THREE.Vector3().crossVectors(axis,u).normalize(); localOffset.add(u.multiplyScalar(joint.value || 0)).add(v.multiplyScalar(joint.secondaryValue || 0)); }
     if (joint.kind === "distance") {
       const length = localOffset.length();
       if (length > 1e-9) localOffset.multiplyScalar((joint.value || 0) / length);
@@ -271,8 +273,15 @@ export function applyCadJoints(parts: EngineeringPart[], joints: CadJoint[]): En
     const worldOffset = localOffset.applyQuaternion(parentQ);
     const childPosition = new THREE.Vector3(parent.x, parent.y, parent.z).add(worldOffset);
     let childQ = parentQ.clone().multiply(localRotation);
-    if (joint.kind === "revolute") {
-      childQ = parentQ.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axis, joint.value || 0)).multiply(localRotation);
+    if (joint.kind === "revolute" || joint.kind === "cylindrical" || joint.kind === "screw") {
+      const angle = joint.kind === "cylindrical" ? (joint.secondaryValue || 0) : (joint.value || 0);
+      childQ = parentQ.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axis, angle)).multiply(localRotation);
+    }
+    if (joint.kind === "gear" || joint.kind === "belt") {
+      const parentEuler = new THREE.Euler().setFromQuaternion(parentQ, "XYZ");
+      const parentAngle = joint.axis === "x" ? parentEuler.x : joint.axis === "y" ? parentEuler.y : parentEuler.z;
+      const ratio = Number.isFinite(joint.ratio) ? Number(joint.ratio) : 1;
+      childQ = new THREE.Quaternion().setFromAxisAngle(axis, -ratio * parentAngle + (joint.value || 0)).multiply(localRotation);
     }
     child.x = childPosition.x; child.y = childPosition.y; child.z = childPosition.z;
     const euler = new THREE.Euler().setFromQuaternion(childQ, "XYZ");
