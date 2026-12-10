@@ -4,32 +4,41 @@ export type FeatureGraphResult = { ordered: EngineeringFeatureRecord[]; cycles: 
 
 export function buildEngineeringFeatureGraph(project:EngineeringProjectModel):FeatureGraphResult {
   const features=(project.featureHistory||[]).filter(f=>f.status!=="removed");
-  const byOutput=new Map<string,string>();
+  const byOutput=new Map<string,string>(),byId=new Map(features.map(feature=>[feature.id,feature]));
   for(const feature of features)if(feature.outputPartId)byOutput.set(feature.outputPartId,feature.id);
-  const dependencies=new Map<string,Set<string>>();
-  const downstream:Record<string,string[]>={};
+  const existingParts=new Set(project.additionalParts.map(part=>part.id));
+  const dependencies=new Map<string,Set<string>>(),downstream:Record<string,string[]>={};
   const missingInputs:Array<{featureId:string;partId:string}>=[];
   for(const feature of features){
-    const deps=new Set(feature.dependencies||[]);
+    const deps=new Set((feature.dependencies||[]).filter(id=>byId.has(id)&&id!==feature.id));
     for(const partId of feature.inputPartIds||[]){
       const upstream=byOutput.get(partId);
-      if(upstream)deps.add(upstream);
-      else if(project.additionalParts.some(p=>p.id===partId)===false && !partId)missingInputs.push({featureId:feature.id,partId});
+      if(upstream&&upstream!==feature.id)deps.add(upstream);
+      else if(!existingParts.has(partId)&&!upstream)missingInputs.push({featureId:feature.id,partId});
     }
-    deps.delete(feature.id);
-    dependencies.set(feature.id,deps);
-    downstream[feature.id]=[];
+    dependencies.set(feature.id,deps);downstream[feature.id]=[];
   }
-  for(const [id,deps] of dependencies)for(const dep of deps)if(downstream[dep])downstream[dep].push(id);
+  for(const [id,deps] of dependencies)for(const dep of deps)downstream[dep]?.push(id);
   const indegree=new Map<string,number>();
   for(const feature of features)indegree.set(feature.id,dependencies.get(feature.id)?.size||0);
-  const queue=features.filter(f=>indegree.get(f.id)===0).map(f=>f.id),ordered:EngineeringFeatureRecord[]=[];
-  while(queue.length){
-    const id=queue.shift()!,feature=features.find(f=>f.id===id);if(feature)ordered.push(feature);
-    for(const next of downstream[id]||[]){const value=(indegree.get(next)||0)-1;indegree.set(next,value);if(value===0)queue.push(next);}
+  const queue=features.filter(feature=>indegree.get(feature.id)===0).map(feature=>feature.id),ordered:EngineeringFeatureRecord[]=[];
+  for(let cursor=0;cursor<queue.length;cursor++){
+    const id=queue[cursor],feature=byId.get(id);if(feature)ordered.push(feature);
+    for(const next of downstream[id]||[]){const degree=(indegree.get(next)||0)-1;indegree.set(next,degree);if(degree===0)queue.push(next);}
   }
-  const remaining=features.filter(f=>!ordered.some(item=>item.id===f.id));
-  const cycles=remaining.length?remaining.map(f=>[f.id,...[...(dependencies.get(f.id)||[])]]):[];
+  const remaining=new Set(features.filter(feature=>!ordered.some(item=>item.id===feature.id)).map(feature=>feature.id));
+  const cycles:string[][]=[],state=new Map<string,0|1|2>(),stack:string[]=[],emitted=new Set<string>();
+  const visit=(id:string)=>{
+    state.set(id,1);stack.push(id);
+    for(const dep of dependencies.get(id)||[]){
+      if(!remaining.has(dep))continue;
+      if(state.get(dep)===1){const cycle=stack.slice(stack.lastIndexOf(dep)),key=[...cycle].sort().join("|");if(!emitted.has(key)){cycles.push(cycle);emitted.add(key);}}
+      else if(!state.has(dep))visit(dep);
+    }
+    stack.pop();state.set(id,2);
+  };
+  for(const id of remaining)if(!state.has(id))visit(id);
+  if(remaining.size&&!cycles.length)cycles.push([...remaining]);
   return {ordered,cycles,missingInputs,downstream};
 }
 
@@ -44,8 +53,8 @@ export async function recomputeEngineeringFeatureGraph(
   const failed:Array<{featureId:string;message:string}>=[];
   for(const feature of graph.ordered){
     if(feature.status==="suppressed")continue;
-    const inputs=(feature.inputPartIds||[]).map(id=>parts.find(p=>p.id===id)).filter((p):p is EngineeringPart=>Boolean(p));
-    try{const output=await execute(feature,inputs);const ids=new Set(feature.outputPartId?[feature.outputPartId]:[]);parts=[...parts.filter(p=>!ids.has(p.id)),...output];completed.push(feature.id);}
+    const inputs=(feature.inputPartIds||[]).map(id=>parts.find(part=>part.id===id)).filter((part):part is EngineeringPart=>Boolean(part));
+    try{const output=await execute(feature,inputs);const ids=new Set(feature.outputPartId?[feature.outputPartId]:[]);parts=[...parts.filter(part=>!ids.has(part.id)),...output];completed.push(feature.id);}
     catch(error){failed.push({featureId:feature.id,message:error instanceof Error?error.message:String(error)});break;}
   }
   return {parts,completed,failed};
