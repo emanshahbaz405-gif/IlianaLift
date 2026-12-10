@@ -170,6 +170,11 @@ export function exportProjectIfc4(project:EngineeringProjectModel,parts:Engineer
     const partNumberProp=add("IFCPROPERTYSINGLEVALUE('ManufacturerPartNumber',$,IFCLABEL('"+clean(part.manufacturerPartNumber||"")+"'),$)");
     const sourceProp=add("IFCPROPERTYSINGLEVALUE('SourceReference',$,IFCURIREFERENCE('"+clean(part.sourceReference||"")+"'),$)");
     const certificationProp=add("IFCPROPERTYSINGLEVALUE('CertificationReference',$,IFCLABEL('"+clean(part.certificationReference||"")+"'),$)");
+    const evidenceStatusProp=add("IFCPROPERTYSINGLEVALUE('ManufacturerEvidenceStatus',$,IFCLABEL('"+clean(part.manufacturerEvidence?.status||"unverified")+"'),$)");
+    const evidenceDocumentProp=add("IFCPROPERTYSINGLEVALUE('ManufacturerDocumentTitle',$,IFCLABEL('"+clean(part.manufacturerEvidence?.documentTitle||"")+"'),$)");
+    const evidenceRevisionProp=add("IFCPROPERTYSINGLEVALUE('ManufacturerDocumentRevision',$,IFCLABEL('"+clean(part.manufacturerEvidence?.documentRevision||"")+"'),$)");
+    const evidenceDateProp=add("IFCPROPERTYSINGLEVALUE('ManufacturerDocumentDate',$,IFCLABEL('"+clean(part.manufacturerEvidence?.documentDate||"")+"'),$)");
+    const evidenceReviewProp=add("IFCPROPERTYSINGLEVALUE('ManufacturerEvidenceReviewedBy',$,IFCLABEL('"+clean(part.manufacturerEvidence?.reviewedBy||"")+"'),$)");
     const densityProp=add("IFCPROPERTYSINGLEVALUE('DensityKgPerM3',$,IFCREAL("+n(part.densityKgM3||0)+"),$)");
     const costProp=add("IFCPROPERTYSINGLEVALUE('UnitCost',$,IFCREAL("+n(part.unitCost||0)+"),$)");
     const currencyProp=add("IFCPROPERTYSINGLEVALUE('Currency',$,IFCLABEL('"+clean(part.currency||"")+"'),$)");
@@ -177,7 +182,7 @@ export function exportProjectIfc4(project:EngineeringProjectModel,parts:Engineer
     const widthProp=add("IFCPROPERTYSINGLEVALUE('WidthMm',$,IFCLENGTHMEASURE("+n(part.width)+"),$)");
     const depthProp=add("IFCPROPERTYSINGLEVALUE('DepthMm',$,IFCLENGTHMEASURE("+n(part.depth)+"),$)");
     const heightProp=add("IFCPROPERTYSINGLEVALUE('HeightMm',$,IFCLENGTHMEASURE("+n(part.height)+"),$)");
-    const pset=add("IFCPROPERTYSET('"+guid()+"',#"+history+",'Pset_IlianaLiftPart',$,(#"+materialProp+",#"+manufacturerProp+",#"+partNumberProp+",#"+sourceProp+",#"+certificationProp+",#"+densityProp+",#"+costProp+",#"+currencyProp+",#"+colorProp+",#"+widthProp+",#"+depthProp+",#"+heightProp+"))");
+    const pset=add("IFCPROPERTYSET('"+guid()+"',#"+history+",'Pset_IlianaLiftPart',$,(#"+materialProp+",#"+manufacturerProp+",#"+partNumberProp+",#"+sourceProp+",#"+certificationProp+",#"+evidenceStatusProp+",#"+evidenceDocumentProp+",#"+evidenceRevisionProp+",#"+evidenceDateProp+",#"+evidenceReviewProp+",#"+densityProp+",#"+costProp+",#"+currencyProp+",#"+colorProp+",#"+widthProp+",#"+depthProp+",#"+heightProp+"))");
     add("IFCRELDEFINESBYPROPERTIES('"+guid()+"',#"+history+",$,$,(#"+product+"),#"+pset+")");
   }
   if(products.length)add("IFCRELCONTAINEDINSPATIALSTRUCTURE('"+guid()+"',#"+history+",$,$,("+products.map(id=>"#"+id).join(",")+"),#"+storey+")");
