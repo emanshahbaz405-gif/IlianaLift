@@ -443,3 +443,8 @@ This is source integration only; no runtime validation or Boolean test was run. 
 The advanced CAD panel now exposes OCCT Fillet and Chamfer operations for one selected OCCT-backed part. The worker resolves a single solid, gathers its edges, applies the requested radius or setback, and returns a new validated/tessellated B-rep part while preserving the original. The numeric value is user-editable in millimetres. This first UI applies the operation to all edges; per-edge selection and variable radii are not yet exposed.
 
 This source change has not been built or executed. OCCT can legitimately reject a requested radius or edge set when local geometry cannot support the blend; such failures are surfaced to the CAD panel rather than silently replaced by approximate geometry.
+
+
+### Solid shelling
+
+The CAD panel now provides a shell operation for one selected OCCT-backed solid. It removes a chosen face by its OCCT face index and offsets the remaining boundary by the requested wall thickness using OCCT's shell operation. The result is stored as a new B-rep part; the source remains unchanged. This first control uses the kernel's face enumeration order, not a viewport face-picking interaction.
