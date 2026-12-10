@@ -1,4 +1,4 @@
-export type SheetMetalBend={id:string;angleDeg:number;insideRadiusMm:number;thicknessMm:number;kFactor:number};
+export type SheetMetalBend={id:string;angleDeg:number;insideRadiusMm:number;thicknessMm:number;kFactor:number;positionMm:number};
 export type SheetMetalPanel={widthMm:number;heightMm:number;thicknessMm:number;material:string;bends:SheetMetalBend[]};
 export type SheetMetalCalculation={bendAllowanceMm:number;bendDeductionMm:number;setbackMm:number;flatLengthMm:number;valid:boolean;warnings:string[]};
 export function calculateSheetMetalBend(bend:SheetMetalBend):SheetMetalCalculation{
@@ -19,6 +19,6 @@ export function calculateSheetMetalPanel(panel:SheetMetalPanel):SheetMetalCalcul
 export function exportSheetMetalFlatPatternDxf(panel:SheetMetalPanel):string{
  const result=calculateSheetMetalPanel(panel);if(!result.valid)throw new Error("پارامترهای ورق برای تولید الگوی تخت معتبر نیستند.");
  const w=panel.widthMm,h=panel.heightMm,lines=["0","SECTION","2","HEADER","9","$ACADVER","1","AC1015","9","$INSUNITS","70","4","0","ENDSEC","0","SECTION","2","TABLES","0","TABLE","2","LAYER","70","2","0","LAYER","2","CUT","70","0","62","7","6","CONTINUOUS","0","LAYER","2","BEND","70","0","62","3","6","DASHED","0","ENDTAB","0","ENDSEC","0","SECTION","2","ENTITIES","0","LWPOLYLINE","8","CUT","90","4","70","1","10","0","20","0","10",String(w),"20","0","10",String(w),"20",String(h),"10","0","20",String(h)];
- let y=0;for(const bend of panel.bends){const allowance=calculateSheetMetalBend({...bend,thicknessMm:panel.thicknessMm}).bendAllowanceMm;y+=allowance;const lineY=Math.min(h,Math.max(0,y));lines.push("0","LINE","8","BEND","10","0","20",String(lineY),"30","0","11",String(w),"21",String(lineY),"31","0");}
+ for(const bend of panel.bends){const lineY=Math.min(h,Math.max(0,bend.positionMm));lines.push("0","LINE","8","BEND","10","0","20",String(lineY),"30","0","11",String(w),"21",String(lineY),"31","0");}
  lines.push("0","ENDSEC","0","EOF");return lines.join("\n")+"\n";
 }
