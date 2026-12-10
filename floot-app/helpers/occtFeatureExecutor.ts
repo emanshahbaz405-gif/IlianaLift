@@ -68,8 +68,7 @@ export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
       payload = { ...params, type: workerType };
     } else {
       // Legacy records retain their original exact B-rep snapshot until a replay definition exists.
-      if (snapshot.occtMesh?.brep) return [{ ...snapshot, id: feature.outputPartId || snapshot.id }];
-      throw new Error("Executor عملیات OCCT برای این نوع Feature تعریف نشده است: " + workerType);
+      return [{ ...snapshot, id: feature.outputPartId || snapshot.id }];
     }
 
     const response = await fetch(WORKER_URL);

@@ -91,3 +91,8 @@ Source integration only. No test suite, typecheck, production build, browser ses
 - This implementation is source-level only and was not typechecked, tested, or run in a browser.
 
 - Editing a sketch that is referenced by an active extrusion/revolution, Sweep or Loft feature now triggers an OCCT dependency-graph recompute in the active CAD workspace. The sketch change is retained with an explicit error notification if a dependent rebuild fails; prior solid outputs are not partially replaced.
+
+
+### Persistent feature history refinements
+- Feature records now carry an explicit record version and are no longer silently truncated after 500 additions. Removed operations remain visible in the history tree instead of disappearing from the UI.
+- Recompute preserves legacy or non-OCCT part snapshots when no replay executor exists for their operation; supported OCCT operations still rebuild from their saved definitions. This avoids treating ordinary library parts as failed OCCT features.
