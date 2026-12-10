@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import type { EngineeringPart, EngineeringProjectModel } from "../helpers/engineeringProjectModel";
 import { buildEngineeringFeatureGraph } from "../helpers/cadFeatureGraph";
 
@@ -12,20 +12,26 @@ type Props = {
   onRemovePart: (partId: string) => void;
   onToggleFeature: (featureId: string) => void;
   onRenameFeature: (featureId: string, label: string) => void;
+  onRecompute: () => Promise<void>;
 };
 
 const labels: Record<string,string> = {
   extrude:"Extrude · اکسترود", revolve:"Revolve · دوران", create:"ساخت قطعه", edit:"ویرایش قطعه",
-  "cad-solid":"عملیات مدل‌سازی", delete:"حذف قطعه", import:"ورود هندسه"
+  "cad-solid":"عملیات مدل‌سازی", delete:"حذف قطعه", import:"ورود هندسه",
+  "build-sketch-solid":"ساخت از Sketch", "boolean-op":"عملیات Boolean", "hole-solid":"Hole Wizard", "loft-solid":"Loft", "sweep-solid":"Sweep",
+  "primitive-solid":"حجم پایه", "edge-modifier":"Fillet / Chamfer", "shell-solid":"Shell", "pattern-solid":"Pattern", "offset-solid":"Offset", "transform-solid":"تبدیل هندسی"
 };
 
-export default function CadFeatureTree({project,parts,canUndo,canRedo,onUndo,onRedo,onRemovePart,onToggleFeature,onRenameFeature}:Props) {
+export default function CadFeatureTree({project,parts,canUndo,canRedo,onUndo,onRedo,onRemovePart,onToggleFeature,onRenameFeature,onRecompute}:Props) {
+  const [recomputeBusy,setRecomputeBusy] = useState(false);
+  const [recomputeMessage,setRecomputeMessage] = useState("");
+  const recompute = async () => { setRecomputeBusy(true); setRecomputeMessage(""); try { await onRecompute(); setRecomputeMessage("بازسازی OCCT با موفقیت به مدل پروژه اعمال شد."); } catch (error) { setRecomputeMessage(error instanceof Error ? error.message : String(error)); } finally { setRecomputeBusy(false); } };
   const graph = buildEngineeringFeatureGraph(project,parts);
   const features = [...graph.ordered].reverse();
   return <section className="mt-4 rounded-lg border bg-white p-4 text-slate-800">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div><span className="text-xs tracking-widest text-amber-700">PARAMETRIC HISTORY</span><h2 className="font-bold">درخت عملیات و تاریخچه مدل</h2><p className="text-xs text-slate-500">تاریخچه پروژه و بازگشت/تکرار تغییرات در نشست جاری</p></div>
-      <div className="flex gap-2"><button type="button" className="min-h-10 rounded border px-3 text-sm disabled:opacity-40" disabled={!canUndo} onClick={onUndo}>↶ بازگشت</button><button type="button" className="min-h-10 rounded border px-3 text-sm disabled:opacity-40" disabled={!canRedo} onClick={onRedo}>↷ تکرار</button></div>
+      <div className="flex flex-wrap gap-2"><button type="button" className="min-h-10 rounded border border-amber-700 px-3 text-sm disabled:opacity-40" disabled={recomputeBusy || graph.cycles.length>0 || graph.missingInputs.length>0 || features.length===0} onClick={recompute}>{recomputeBusy?"در حال بازسازی…":"بازسازی Featureها با OCCT"}</button><button type="button" className="min-h-10 rounded border px-3 text-sm disabled:opacity-40" disabled={!canUndo} onClick={onUndo}>↶ بازگشت</button><button type="button" className="min-h-10 rounded border px-3 text-sm disabled:opacity-40" disabled={!canRedo} onClick={onRedo}>↷ تکرار</button></div>
     </header>
     <div className="mt-3 flex items-center justify-between text-xs text-slate-500"><span>{features.length} عملیات ثبت‌شده</span><span>REV {project.revision} · حداکثر ۳۰ گام Undo در نشست جاری</span></div>{graph.cycles.length>0&&<p className="rounded bg-amber-50 p-2 text-xs text-amber-900">چرخه وابستگی در درخت عملیات شناسایی شد؛ بازسازی خودکار متوقف می‌شود.</p>}{graph.missingInputs.length>0&&<p className="rounded bg-amber-50 p-2 text-xs text-amber-900">{graph.missingInputs.length} ورودی عملیات در مدل پیدا نشد.</p>}
     <ol className="mt-2 max-h-72 space-y-1 overflow-auto border-r-2 border-slate-200 pr-3">
@@ -39,6 +45,7 @@ export default function CadFeatureTree({project,parts,canUndo,canRedo,onUndo,onR
         </li>;
       })}
     </ol>
+    {recomputeMessage && <p role="status" className="mt-2 rounded border p-2 text-xs">{recomputeMessage}</p>}
     <p className="mt-2 text-xs leading-5 text-slate-500">Undo/Redo برای تغییرات همین نشست است. تاریخچه عملیات در مشخصات پروژه ذخیره می‌شود؛ بازسازی خودکار B-rep از پارامترهای قدیمی هنوز به همه انواع عملیات متصل نشده است.</p>
   </section>;
 }

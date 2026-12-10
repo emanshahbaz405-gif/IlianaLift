@@ -1,0 +1,109 @@
+import type { EngineeringFeatureRecord, EngineeringPart, EngineeringProjectModel } from "./engineeringProjectModel";
+
+const WORKER_URL = "https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@fcd3eb153bb8f45332a5702d4abf820ecf2c6c2f/floot-app/workers/occt-cad-worker.js";
+
+type FeatureParameters = {
+  workerType?: string;
+  operationParameters?: Record<string, unknown>;
+  sourceSketchId?: string;
+  partSnapshot?: EngineeringPart;
+};
+
+function meshPayload(data: any): NonNullable<EngineeringPart["occtMesh"]> {
+  if (!data?.brep || !data?.positions || !data?.indices) throw new Error("OCCT خروجی B-rep یا مش معتبر برنگرداند.");
+  return {
+    positions: Array.from(data.positions as ArrayLike<number>),
+    normals: Array.from(data.normals as ArrayLike<number>),
+    indices: Array.from(data.indices as ArrayLike<number>),
+    brep: String(data.brep),
+    volumeMm3: Number(data.volumeMm3),
+    faceGroups: data.faceGroups ? Array.from(data.faceGroups as ArrayLike<number>) : undefined,
+    faceGroupsIndexed: data.faceGroupsIndexed ? Array.from(data.faceGroupsIndexed as ArrayLike<number>) : undefined,
+    topologyIdentity: data.topologyIdentity,
+    topologyEvolution: data.topologyEvolution
+  };
+}
+
+function bounds(positions: number[]) {
+  const result = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity, minZ: Infinity, maxZ: -Infinity };
+  for (let i = 0; i < positions.length; i += 3) {
+    result.minX = Math.min(result.minX, positions[i]); result.maxX = Math.max(result.maxX, positions[i]);
+    result.minY = Math.min(result.minY, positions[i + 1]); result.maxY = Math.max(result.maxY, positions[i + 1]);
+    result.minZ = Math.min(result.minZ, positions[i + 2]); result.maxZ = Math.max(result.maxZ, positions[i + 2]);
+  }
+  if (!Number.isFinite(result.minX)) throw new Error("مش خروجی OCCT خالی است.");
+  return result;
+}
+
+export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
+  return async (feature: EngineeringFeatureRecord, inputs: EngineeringPart[]): Promise<EngineeringPart[]> => {
+    const stored = (feature.parameters || {}) as FeatureParameters;
+    const params = stored.operationParameters || {};
+    const snapshot = stored.partSnapshot;
+    if (!snapshot) throw new Error("Snapshot قطعه برای بازسازی این Feature در تاریخچه موجود نیست.");
+    const workerType = String(stored.workerType || feature.operation || "");
+    const inputBReps = inputs.map(part => part.occtMesh?.brep || "");
+    let payload: Record<string, unknown> = { type: workerType };
+
+    if (workerType === "build-sketch-solid") {
+      const sketchId = String(stored.sourceSketchId || params.sourceSketchId || snapshot.cadGeometry?.sourceSketchId || "");
+      const sketch = (project.sketches || []).find(item => item.id === sketchId);
+      if (!sketch) throw new Error("اسکچ منبع برای بازسازی حجم پیدا نشد: " + sketchId);
+      payload = { type: workerType, sketch, operation: params.operation || snapshot.cadGeometry?.kind || "extrude", depthMm: params.depthMm || snapshot.cadGeometry?.depthMm || 100, revolveAngleDeg: params.revolveAngleDeg || snapshot.cadGeometry?.revolveAngleDeg || 360 };
+    } else if (workerType === "loft-solid") {
+      const ids = Array.isArray(params.sectionSketchIds) ? params.sectionSketchIds.map(String) : [];
+      const sections = ids.map(id => (project.sketches || []).find(item => item.id === id)).filter(Boolean);
+      if (sections.length !== ids.length || sections.length < 2) throw new Error("اسکچ‌های مقطع Loft برای بازسازی کامل نیستند.");
+      payload = { type: workerType, sections, ruled: Boolean(params.ruled) };
+    } else if (workerType === "boolean-op") {
+      if (inputBReps.length !== 2 || inputBReps.some(value => !value)) throw new Error("عملیات بولی برای بازسازی به دو B-rep ورودی نیاز دارد.");
+      payload = { type: workerType, operation: params.operation, firstBrep: inputBReps[0], secondBrep: inputBReps[1] };
+    } else if (workerType === "hole-solid" || workerType === "offset-solid" || workerType === "edge-modifier" || workerType === "shell-solid" || workerType === "pattern-solid" || workerType === "transform-solid") {
+      if (inputBReps.length !== 1 || !inputBReps[0]) throw new Error("این عملیات برای بازسازی به یک B-rep ورودی نیاز دارد.");
+      payload = { ...params, type: workerType, brep: inputBReps[0] };
+    } else if (workerType === "sweep-solid") {
+      if (!params.profile || !Array.isArray(params.path)) throw new Error("پروفیل یا مسیر Sweep در تاریخچه موجود نیست.");
+      payload = { ...params, type: workerType };
+    } else if (workerType === "primitive-solid") {
+      payload = { ...params, type: workerType };
+    } else {
+      // Legacy records retain their original exact B-rep snapshot until a replay definition exists.
+      if (snapshot.occtMesh?.brep) return [{ ...snapshot, id: feature.outputPartId || snapshot.id }];
+      throw new Error("Executor عملیات OCCT برای این نوع Feature تعریف نشده است: " + workerType);
+    }
+
+    const response = await fetch(WORKER_URL);
+    if (!response.ok) throw new Error("دریافت Worker بازسازی OCCT ناموفق بود.");
+    const source = await response.text();
+    const blobUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+    const worker = new Worker(blobUrl, { type: "module" });
+    let result: any;
+    try {
+      result = await new Promise((resolve, reject) => {
+        worker.onmessage = (event: MessageEvent) => {
+          if (event.data?.type === "occt-solid-error") reject(new Error(event.data.message || "خطای بازسازی OCCT"));
+          else if (event.data?.brep && event.data?.positions) resolve(event.data);
+        };
+        worker.onerror = (event: ErrorEvent) => reject(new Error(event.message || "خطای Worker بازسازی OCCT"));
+        worker.postMessage(payload);
+      });
+    } finally {
+      worker.terminate();
+      URL.revokeObjectURL(blobUrl);
+    }
+
+    const mesh = meshPayload(result);
+    const box = bounds(mesh.positions);
+    const rebuilt: EngineeringPart = {
+      ...snapshot,
+      id: feature.outputPartId || snapshot.id,
+      x: box.minX, y: box.minY, z: box.minZ,
+      width: Math.max(0.001, box.maxX - box.minX),
+      depth: Math.max(0.001, box.maxY - box.minY),
+      height: Math.max(0.001, box.maxZ - box.minZ),
+      sourcePartIds: [...(feature.inputPartIds || [])],
+      occtMesh: mesh
+    };
+    return [rebuilt];
+  };
+}

@@ -36,7 +36,8 @@ IlianaLift remains the primary application and project model. OCCT is the author
 - DXF import for LINE, CIRCLE, ARC, LWPOLYLINE, ELLIPSE and SPLINE; curved entities are approximated into editable polyline samples on import. STEP/XCAF import preserves product names, colors, nested assembly structure and instance placements.
 - DXF plan/elevation envelope export, drawing SVG export and browser print-to-PDF workflow.
 - IFC4 import through web-ifc geometry streaming and IFC4 faceted-mesh export with spatial structure and IlianaLift part properties, including manufacturer evidence state, document title/revision/date and reviewer metadata when present. The export preserves the declared verification state; it does not independently certify supplier data.
-- Grouped BOM CSV with quantities, supplier/certification metadata, estimated mass and extended unit-cost totals; OBJ mesh export, URDF assembly skeleton export and Modelica starter templates.\n- Project-level design assurance checklist for recording standard references, editions, evidence links, notes and review status; it is a document-control aid, not a compliance certificate.
+- Grouped BOM CSV with quantities, supplier/certification metadata, estimated mass and extended unit-cost totals; OBJ mesh export, URDF assembly skeleton export and Modelica starter templates.
+- Project-level design assurance checklist for recording standard references, editions, evidence links, notes and review status; it is a document-control aid, not a compliance certificate.
 - STEP and BREP remain the exact-geometry exchange paths; IFC export is tessellated BIM geometry, not an exact B-rep exchange.
 
 ## Open-source projects used as design references
@@ -81,3 +82,10 @@ Source integration only. No test suite, typecheck, production build, browser ses
 - Sketch-created OCCT solids retain the source sketch ID and extrusion/revolution parameters. Sweep retains its sketch provenance and path parameters; Loft retains its section sketch IDs.
 - The CAD workspace and advanced tools now request the worker source from the immutable GitHub commit that contains the currently integrated OCCT worker, rather than an older pinned worker revision.
 - This is provenance and operation-dispatch groundwork; it does not yet provide an end-to-end replay executor or prove that every operation can be reconstructed after edits. Runtime validation was not run.
+
+
+### OCCT feature replay executor
+- A project-level replay executor now rebuilds supported feature outputs from their persisted operation definitions and current source B-reps/sketches: sketch extrusion/revolution, Loft, Sweep, primitive creation, Boolean, Hole, Offset, Fillet/Chamfer, Shell, Pattern and transform operations.
+- The Feature Tree exposes an explicit OCCT recompute action. Recompute uses the existing transactional graph service: it stages outputs in memory and applies the new part list only if every active feature succeeds; a failure leaves the prior project parts untouched.
+- Older feature records without replay parameters retain their stored B-rep snapshot; they are not falsely represented as regenerated. Full persistent topology remapping and replay for every imported/legacy operation remain later stages.
+- This implementation is source-level only and was not typechecked, tested, or run in a browser.
