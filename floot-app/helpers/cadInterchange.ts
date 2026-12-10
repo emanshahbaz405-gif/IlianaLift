@@ -39,7 +39,7 @@ export function importDxfSketches(source: string): CadSketch[] {
       const closed=Math.abs(sweep-Math.PI*2)<1e-5;entity={id,kind:"polyline",points:closed?points.slice(0,-1):points,closed};
     }
     else if(type==="SPLINE"){
-      const xs=get(10),ys=get(20),control=xs.map((x,i)=>({x,y:ys[i]??0})),degree=Math.max(1,Math.min(5,Math.floor(get(71)[0]||3))),knots=get(40),weights=get(41),closed=((get(70)[0]||0)&1)===1;
+      const xs=get(10),ys=get(20),control=xs.map((x,i)=>({x,y:ys[i]??0}));if(control.length<2)throw new Error("DXF SPLINE حداقل دو نقطه کنترل لازم دارد.");const degree=Math.max(1,Math.min(5,control.length-1,Math.floor(get(71)[0]||3))),knots=get(40),weights=get(41),closed=((get(70)[0]||0)&1)===1;
       const evaluate=(u:number)=>{
         if(control.length<2)return control[0]||{x:0,y:0};
         if(knots.length!==control.length+degree+1)return control[Math.min(control.length-1,Math.floor(u*(control.length-1)))];
