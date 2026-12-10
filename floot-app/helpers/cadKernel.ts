@@ -146,26 +146,93 @@ export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIt
   const messages={ "under-constrained":"قیود حل شده‌اند؛ مدل هنوز درجات آزادی دارد.", "fully-constrained":"مدل با تلرانس عددی کاملاً مقید شده است.", "over-constrained":"مدل حل شده اما قیود افزونه/بیش‌ازحد تعریف شده‌اند؛ بازبینی توصیه می‌شود.", "inconsistent":"قیود متناقض یا ناسازگارند؛ حل‌گر به باقیمانده قابل قبول نرسید." };
   return {...sketch,solverStatus:{state,converged,degreesOfFreedom:dof,equationCount:rows.length,jacobianRank:rank,residual,iterations:iteration,message:messages[state]}} as T;
 }
-export function applyCadJoints(parts:EngineeringPart[],joints:CadJoint[]):EngineeringPart[] {
-  const result=parts.map(p=>({...p})),byId=new Map(result.map(p=>[p.id,p]));
-  const rotate=(v:{x:number;y:number;z:number},p:EngineeringPart)=>{
-    const rx=p.rotationX||0,ry=p.rotationY||0,rz=p.rotationZ||0;
-    const cx=Math.cos(rx),sx=Math.sin(rx),cy=Math.cos(ry),sy=Math.sin(ry),cz=Math.cos(rz),sz=Math.sin(rz);
-    const y1=v.y*cx-v.z*sx,z1=v.y*sx+v.z*cx,x2=v.x*cy+z1*sy,z2=-v.x*sy+z1*cy;
-    return {x:x2*cz-y1*sz,y:x2*sz+y1*cz,z:z2};
-  };
-  for(let pass=0;pass<Math.max(1,joints.length);pass++) for(const j of joints){
-    const parent=byId.get(j.parentPartId),child=byId.get(j.childPartId);if(!parent||!child||parent.id===child.id)continue;
-    const offset=rotate(j.offset,parent);
-    if(j.kind==="slider"){const axis=rotate({x:j.axis==="x"?1:0,y:j.axis==="y"?1:0,z:j.axis==="z"?1:0},parent);offset.x+=axis.x*(j.value||0);offset.y+=axis.y*(j.value||0);offset.z+=axis.z*(j.value||0);}
-    if(j.kind==="distance"){const n=Math.hypot(offset.x,offset.y,offset.z)||1;offset.x=offset.x/n*(j.value||0);offset.y=offset.y/n*(j.value||0);offset.z=offset.z/n*(j.value||0);}
-    child.x=parent.x+offset.x;child.y=parent.y+offset.y;child.z=parent.z+offset.z;
-    if(j.kind==="fixed"||j.kind==="revolute"){
-      child.rotationX=(parent.rotationX||0)+(j.rotationOffset?.x||0);
-      child.rotationY=(parent.rotationY||0)+(j.rotationOffset?.y||0);
-      child.rotationZ=(parent.rotationZ||0)+(j.rotationOffset?.z||0);
-      if(j.kind==="revolute"){const key=j.axis==="x"?"rotationX":j.axis==="y"?"rotationY":"rotationZ";child[key]=(child[key]||0)+(j.value||0);}
+export type CadJointIssue = { jointId: string; code: "missing-part" | "self-link" | "duplicate-parent" | "cycle"; message: string };
+
+export function validateCadJoints(parts: EngineeringPart[], joints: CadJoint[]): CadJointIssue[] {
+  const partIds = new Set(parts.map(part => part.id));
+  const parentByChild = new Map<string, string>();
+  const accepted: CadJoint[] = [];
+  const issues: CadJointIssue[] = [];
+  const hasPath = (from: string, target: string): boolean => {
+    const stack = [from], seen = new Set<string>();
+    while (stack.length) {
+      const current = stack.pop()!;
+      if (current === target) return true;
+      if (seen.has(current)) continue;
+      seen.add(current);
+      accepted.filter(joint => joint.parentPartId === current).forEach(joint => stack.push(joint.childPartId));
     }
+    return false;
+  };
+  for (const joint of joints) {
+    if (!partIds.has(joint.parentPartId) || !partIds.has(joint.childPartId)) {
+      issues.push({ jointId: joint.id, code: "missing-part", message: "قطعه والد یا فرزند اتصال در مدل موجود نیست." });
+      continue;
+    }
+    if (joint.parentPartId === joint.childPartId) {
+      issues.push({ jointId: joint.id, code: "self-link", message: "یک قطعه نمی‌تواند به خودش متصل شود." });
+      continue;
+    }
+    if (parentByChild.has(joint.childPartId)) {
+      issues.push({ jointId: joint.id, code: "duplicate-parent", message: "برای این قطعه بیش از یک اتصال والد تعریف شده است." });
+      continue;
+    }
+    if (hasPath(joint.childPartId, joint.parentPartId)) {
+      issues.push({ jointId: joint.id, code: "cycle", message: "این اتصال چرخه‌ای در گراف مونتاژ ایجاد می‌کند." });
+      continue;
+    }
+    parentByChild.set(joint.childPartId, joint.parentPartId);
+    accepted.push(joint);
+  }
+  return issues;
+}
+
+export function applyCadJoints(parts: EngineeringPart[], joints: CadJoint[]): EngineeringPart[] {
+  const result = parts.map(part => ({ ...part }));
+  const byId = new Map(result.map(part => [part.id, part]));
+  const issues = validateCadJoints(result, joints);
+  const invalid = new Set(issues.map(issue => issue.jointId));
+  const pending = joints.filter(joint => !invalid.has(joint.id));
+  const rotate = (v: { x: number; y: number; z: number }, part: EngineeringPart) => {
+    const rx = part.rotationX || 0, ry = part.rotationY || 0, rz = part.rotationZ || 0;
+    const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
+    const y1 = v.y * cx - v.z * sx, z1 = v.y * sx + v.z * cx;
+    const x2 = v.x * cy + z1 * sy, z2 = -v.x * sy + z1 * cy;
+    return { x: x2 * cz - y1 * sz, y: x2 * sz + y1 * cz, z: z2 };
+  };
+  const applied = new Set<string>();
+  while (pending.length) {
+    const index = pending.findIndex(joint => !pending.some(other => other.childPartId === joint.parentPartId));
+    if (index < 0) break;
+    const [joint] = pending.splice(index, 1);
+    const parent = byId.get(joint.parentPartId), child = byId.get(joint.childPartId);
+    if (!parent || !child) continue;
+    const offset = rotate(joint.offset, parent);
+    if (joint.kind === "slider") {
+      const axis = rotate({ x: joint.axis === "x" ? 1 : 0, y: joint.axis === "y" ? 1 : 0, z: joint.axis === "z" ? 1 : 0 }, parent);
+      offset.x += axis.x * (joint.value || 0);
+      offset.y += axis.y * (joint.value || 0);
+      offset.z += axis.z * (joint.value || 0);
+    } else if (joint.kind === "distance") {
+      const length = Math.hypot(offset.x, offset.y, offset.z);
+      if (length > 1e-9) {
+        const scale = (joint.value || 0) / length;
+        offset.x *= scale; offset.y *= scale; offset.z *= scale;
+      }
+    }
+    child.x = parent.x + offset.x;
+    child.y = parent.y + offset.y;
+    child.z = parent.z + offset.z;
+    if (joint.kind !== "distance") {
+      child.rotationX = (parent.rotationX || 0) + (joint.rotationOffset?.x || 0);
+      child.rotationY = (parent.rotationY || 0) + (joint.rotationOffset?.y || 0);
+      child.rotationZ = (parent.rotationZ || 0) + (joint.rotationOffset?.z || 0);
+      if (joint.kind === "revolute") {
+        const key = joint.axis === "x" ? "rotationX" : joint.axis === "y" ? "rotationY" : "rotationZ";
+        child[key] = (child[key] || 0) + (joint.value || 0);
+      }
+    }
+    applied.add(joint.id);
   }
   return result;
 }
