@@ -414,3 +414,18 @@ The first production-source integration slice has now been committed directly to
 ### Integration delivery correction
 
 The CAD action now references the final profile-validation worker revision `64af8dbd99d0aecd6d4016d39de1eb0149835590` rather than the worker's first draft. On successful solid creation, both the elevator and escalator workspaces switch to their existing 3D view so the result is immediately visible in the same Three.js viewport.
+
+
+### Expanded OCCT integration — source changes recorded on 2026-12-10
+
+The existing in-workspace OCCT path has been extended without removing the custom Three.js fallback:
+
+- Sketch-to-solid now accepts multiple closed sketch loops. The largest loop is treated as the outer boundary and remaining loops are passed to OCCT as inner wires, enabling profile holes in the face used for solid creation.
+- The OCCT action now exposes both extrusion and a full 360-degree revolve. The revolve axis is derived from the active sketch plane; the generated B-rep and tessellation are attached to the existing engineering part and rendered in the current viewport.
+- The existing CAD workspace now has STEP AP242 import/export (millimetres), BREP import/export, and an OCCT B-rep inspection action reporting validity, volume and solid/shell/face/edge/vertex counts.
+- Imported STEP/BREP geometry is added as an editable engineering part with its B-rep cache and render mesh in the central project model. Export is available for the selected OCCT-backed part.
+- Topology-count inspection explicitly releases temporary OCCT sub-shape handles to avoid retaining unnecessary kernel objects.
+
+These are source-level integrations only. No build, typecheck, browser test, STEP round-trip, large-model performance run, or Android device validation was performed, as requested. The new UI and worker paths must not be described as runtime-verified until separately authorized validation occurs.
+
+Known boundaries remain: sketch arcs/splines and robust nested-loop containment/orientation workflows are not yet exposed; full feature-history recomputation and persistent topological naming are not yet implemented; STEP import currently materializes a single tessellated CAD part rather than rebuilding a fully editable XCAF assembly tree; and engineering-standard compliance remains a separate domain-validation responsibility.

@@ -8,6 +8,7 @@ self.addEventListener("message", async (event) => {
   let kernel;
   const handles = [];
   const release = (shape) => { if (shape !== undefined) { try { kernel?.release(shape); } catch {} } };
+  const countSubShapes = (shape, type) => { const items = kernel.getSubShapes(shape, type); const count = items.length; for (const item of items) release(item); return count; };
   try {
     kernel = await OcctKernel.init({ wasm: WASM_URL });
     let solid;
@@ -16,11 +17,11 @@ self.addEventListener("message", async (event) => {
       handles.push(solid);
       const valid = kernel.isValid(solid);
       const topology = {
-        solids: kernel.getSubShapes(solid, "solid").length,
-        shells: kernel.getSubShapes(solid, "shell").length,
-        faces: kernel.getSubShapes(solid, "face").length,
-        edges: kernel.getSubShapes(solid, "edge").length,
-        vertices: kernel.getSubShapes(solid, "vertex").length
+        solids: countSubShapes(solid, "solid"),
+        shells: countSubShapes(solid, "shell"),
+        faces: countSubShapes(solid, "face"),
+        edges: countSubShapes(solid, "edge"),
+        vertices: countSubShapes(solid, "vertex")
       };
       const volumeMm3 = kernel.getVolume(solid);
       if (data.type === "export-step") {
@@ -108,7 +109,7 @@ self.addEventListener("message", async (event) => {
     const payload = {
       type: data.type === "import-step" || data.type === "import-brep" ? "occt-import-result" : "occt-solid-result",
       sourceFormat: data.type === "import-step" ? "STEP" : data.type === "import-brep" ? "BREP" : undefined,
-      topology: { solids: kernel.getSubShapes(solid, "solid").length, shells: kernel.getSubShapes(solid, "shell").length, faces: kernel.getSubShapes(solid, "face").length, edges: kernel.getSubShapes(solid, "edge").length, vertices: kernel.getSubShapes(solid, "vertex").length },
+      topology: { solids: countSubShapes(solid, "solid"), shells: countSubShapes(solid, "shell"), faces: countSubShapes(solid, "face"), edges: countSubShapes(solid, "edge"), vertices: countSubShapes(solid, "vertex") },
       operation: data.operation === "revolve" ? "revolve" : "extrude",
       valid,
       volumeMm3,
