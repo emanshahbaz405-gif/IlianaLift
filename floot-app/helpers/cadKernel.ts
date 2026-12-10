@@ -28,6 +28,7 @@ export type CadJoint = {
   ratio?: number;
   pitchMm?: number;
   rotationOffset?: { x: number; y: number; z: number };
+  motionDriven?: boolean;
 };
 export type CadSolveStatus = {
   state: "under-constrained" | "fully-constrained" | "over-constrained" | "inconsistent";
@@ -429,6 +430,13 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
           } else {
             values.push((childAngle - (joint.value || 0)) * 100);
           }
+        } else if (joint.kind === "revolute" && joint.motionDriven) {
+          const localRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(joint.rotationOffset?.x || 0, joint.rotationOffset?.y || 0, joint.rotationOffset?.z || 0, "XYZ"));
+          const targetRotation = parentQ.clone().multiply(localRotation);
+          const relative = targetRotation.invert().multiply(childQ).normalize();
+          const projection = new THREE.Vector3(relative.x, relative.y, relative.z).dot(localAxis);
+          const drivenAngle = 2 * Math.atan2(projection, relative.w);
+          values.push((drivenAngle - (joint.value || 0)) * 100);
         }
       }
     }
@@ -483,6 +491,34 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
     }
   };
 }
+export type CadMotionFrame = {
+  index: number;
+  driverValue: number;
+  parts: EngineeringPart[];
+  status: CadKinematicStatus & { residual: number; iterations: number; jacobianRank: number; degreesOfFreedom: number };
+};
+
+export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoint[], driverJointId: string, fromValue: number, toValue: number, frameCount = 24): CadMotionFrame[] {
+  const driver = joints.find(joint => joint.id === driverJointId);
+  if (!driver) throw new Error("اتصال محرک برای شبیه‌سازی پیدا نشد.");
+  if (!["revolute", "slider", "screw"].includes(driver.kind)) throw new Error("برای محرک حرکت فقط اتصال لولایی، کشویی یا پیچی پشتیبانی می‌شود.");
+  if (!Number.isFinite(fromValue) || !Number.isFinite(toValue)) throw new Error("محدوده حرکت معتبر نیست.");
+  const count = Math.max(2, Math.min(180, Math.floor(frameCount)));
+  const frames: CadMotionFrame[] = [];
+  let seed = parts.map(part => ({ ...part }));
+  for (let index = 0; index < count; index++) {
+    const ratio = index / (count - 1);
+    const driverValue = fromValue + (toValue - fromValue) * ratio;
+    const frameJoints = joints.map(joint => joint.id === driverJointId
+      ? { ...joint, value: driverValue, motionDriven: joint.kind === "revolute" }
+      : joint);
+    const solved = solveAssemblyKinematics(seed, frameJoints);
+    frames.push({ index, driverValue, parts: solved.parts.map(part => ({ ...part })), status: solved.status });
+    seed = solved.parts;
+  }
+  return frames;
+}
+
 export function createExtrudedProfile(profile:CadGeometryDefinition):THREE.BufferGeometry {
   if(profile.profile.length<3)throw new Error("پروفیل اکسترود باید حداقل سه رأس داشته باشد.");
   const shape=new THREE.Shape();shape.moveTo(profile.profile[0].x,profile.profile[0].y);

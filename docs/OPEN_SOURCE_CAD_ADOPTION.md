@@ -106,3 +106,8 @@ Source integration only. No test suite, typecheck, production build, browser ses
 ### Sketch constraint solver extensions
 - The numerical Sketch solver now supports a fixed-geometry constraint that captures the selected entity's current point/radius state, plus point-on-ellipse constraints. The UI exposes both relations in the active Sketch panel.
 - The solver remains a custom numerical least-squares implementation, not a complete industrial Sketcher/PlaneGCS replacement. Arc/spline geometry, segment-level subelement constraints, robust branch selection and benchmark validation remain outstanding.
+
+
+### Assembly motion driver
+- The assembly solver now supports a driven revolute coordinate in addition to the existing slider and screw parameters. A frame-based motion sampler solves a sequence of poses from a selected revolute/slider/screw joint and reports convergence diagnostics per frame.
+- The active CAD workspace exposes driver range, frame count and a frame scrubber that applies the selected solved pose to the project model. This is a numerical kinematic preview, not a dynamic simulation with mass, inertia, friction, motor torque or certified mechanism validation.
