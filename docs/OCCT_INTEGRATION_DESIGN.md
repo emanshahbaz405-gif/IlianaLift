@@ -334,3 +334,54 @@ Before distribution:
 - **Primary PoC candidate:** `occt-wasm`, pending version/source/license/runtime verification.
 - **Fallback:** `opencascade.js`; not selected by default due its older stable baseline and beta uncertainty.
 - **Current state:** design document only. No package installed, no CAD source changed, no database changes, no tests/build/browser checks, and no Floot synchronization performed.
+
+
+## 15. Practical PoC findings — 2026-12-10
+
+**Outcome: the limited browser integration PoC passed in Floot's hosted preview runtime.** This validates one path for an isolated experiment; it does not yet approve production integration.
+
+### Runtime compatibility evidence
+
+- Floot's backend VM reports Node.js 22.23.4 and V8 12.4.254.21; WebAssembly is available.
+- Floot's hosted browser reported HeadlessChrome 156.0.0.0, secure context enabled, and WebAssembly available.
+- The actual `occt-wasm@5.27.0` binary was fetched from jsDelivr with HTTP 200 and `application/wasm`; the uncompressed response was 21,517,804 bytes. `WebAssembly.compile` succeeded in the hosted browser.
+- The browser reported `crossOriginIsolated=false` and no `SharedArrayBuffer`. The tested package uses a single-threaded kernel instance; moving it into a Worker keeps the geometry operations off the UI thread without requiring shared memory.
+- A Worker constructed directly from the cross-origin jsDelivr URL failed with a browser `SecurityError`. Fetching the pinned worker source, wrapping it in a Blob URL, and constructing a module Worker from that Blob succeeded. The module Worker successfully imported the pinned OCCT ESM wrapper and loaded its WASM binary.
+- The first cold kernel initialization and geometry run took approximately 24.8 seconds in the hosted browser. With the module and WASM already cached, repeat runs in the prototype completed in approximately 0.2–0.4 seconds. These are observations from the hosted test environment, not mobile-device performance guarantees.
+
+### Geometry proof
+
+The Worker performed the following operations entirely through OCCT:
+1. Create a 10 × 20 × 30 mm box (6,000 mm³).
+2. Create a 2 × 2 × 30 mm cutter at the same origin (120 mm³ overlap).
+3. Execute an exact Boolean cut.
+4. Check the resulting B-rep with `isValid`.
+5. Calculate volume, tessellate the result, and export STEP.
+
+Observed output:
+- Shape validity: `true`.
+- Calculated volume: 5,880 mm³; independently expected volume: 5,880 mm³; absolute difference: 0 mm³.
+- Tessellation: 20 triangles and 36 vertices.
+- STEP output: 22,050 bytes, beginning with the ISO-10303-21 exchange-file header.
+- The returned typed arrays were used to create a Three.js BufferGeometry; the preview created a WebGL 2 canvas successfully.
+- The Floot dev-only route `/__dev/occt-prototype` displayed the validity, volume, mesh, STEP size, and timing. Its TypeScript check completed cleanly. The repeat button was also exercised successfully.
+
+### Implemented isolated artifacts
+
+- `floot-app/workers/occt-poc-worker.js`: pinned worker-side OCCT experiment.
+- `floot-app/pages/__dev.occt-prototype.tsx` and `floot-app/pages/__dev.occt-prototype.module.css`: isolated dev-only preview and Three.js rendering.
+- The prototype loads the worker source from a commit-pinned GitHub CDN URL; the Worker imports `occt-wasm@5.27.0` and loads the WASM from a version-pinned jsDelivr URL.
+- No `occt-wasm` npm dependency was added to Floot's dependency manifest. No current CAD workspace, CAD kernel, database schema, or production deployment was replaced or modified.
+
+### Remaining limitations before production use
+
+- Only Floot's hosted Chrome 156 environment was exercised. The owner's physical Android device and the actual production browser mix still need a separate check. Upstream package documentation lists Chrome 114+, Safari 17.2+, and Firefox 121+ as verified minimums; treat those as upstream claims until independently checked against target devices.
+- The cold-start delay and raw binary size require lazy loading, progress feedback, caching, and real-device memory/network measurements.
+- The PoC uses public CDNs. Production should use a controlled, version-pinned asset delivery strategy, integrity/change monitoring, and an explicitly replaceable WASM URL.
+- The PoC generates STEP bytes and checks the header/size; it has not yet been round-trip imported by an independent CAD product. STEP interoperability remains unverified.
+- No complex profiles, non-XY sketch planes, fillets, lofts, large models, repeated memory-stress runs, or assembly constraints were tested.
+- This test does not validate elevator engineering dimensions, manufacturer-specific geometry, closed-loop kinematics, or certified design outputs.
+- The worker's direct cross-origin URL was not usable in the tested browser. The Blob-worker approach is the proven workaround in this environment, but its CSP and delivery behavior must be rechecked on the actual owner device and future Floot runtime changes.
+- The package's compiled WASM is LGPL-2.1-only WITH OCCT-exception-1.0; the wrapper has its own MIT OR Apache-2.0 license. The exact license texts and source references must accompany any distributed application build, and the delivered WASM must remain replaceable as required.
+
+**Decision after PoC:** proceed to a second, still-isolated stage for profile-driven extrusion/revolution, shape validity diagnostics, independent STEP round-trip validation, and mobile cold-start measurements. Keep the existing CAD implementation as the fallback. Do not yet migrate project persistence or assembly solving.
