@@ -130,6 +130,9 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
         geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
         geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
         geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+        geometry.userData.occtFaceGroups = part.occtMesh.faceGroups || null;
+        geometry.userData.occtFaceGroupsIndexed = part.occtMesh.faceGroupsIndexed || null;
+        geometry.userData.occtTopologyIdentity = part.occtMesh.topologyIdentity || null;
         geometry.computeBoundingBox();
         const localCenter = geometry.boundingBox?.getCenter(new THREE.Vector3()) || new THREE.Vector3();
         const localSize = geometry.boundingBox?.getSize(new THREE.Vector3()) || new THREE.Vector3(1, 1, 1);
