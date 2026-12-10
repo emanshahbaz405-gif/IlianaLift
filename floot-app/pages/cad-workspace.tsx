@@ -46,7 +46,7 @@ export default function CadWorkspacePage() {
   const field = (label:string,key:keyof LiftDesignInput,unit:string,step=1) => <label className={styles.field} key={key}><span>{label}<small>{unit}</small></span><input type="number" step={step} value={Number(input[key])} onChange={e=>update(key,Number(e.target.value))}/></label>;
   const download = (name:string,content:string,type:string) => { const url=URL.createObjectURL(new Blob([content],{type})); const a=document.createElement("a"); a.href=url; a.download=name; a.click(); URL.revokeObjectURL(url); };
   const runOcctWorker = async (message:Record<string,unknown>) => {
-    const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@b33b92f950d82ea2fe07722a89334ce86af34773/floot-app/workers/occt-cad-worker.js";
+    const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@68de40a5b296c8708a7be7aa10af2ac0eaa4e1b4/floot-app/workers/occt-cad-worker.js";
     const response=await fetch(workerUrl);
     if(!response.ok)throw new Error("دریافت موتور تبادل OCCT ناموفق بود.");
     const source=await response.text();
