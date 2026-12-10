@@ -22,9 +22,10 @@ IlianaLift remains the primary application and project model. OCCT is the author
 
 ### Assembly and project history
 - Fixed, revolute, slider, distance, cylindrical, screw, gear, belt, planar and ball joint types.
+- Numerical nonlinear pose solver now evaluates all supplied joint equations together, permits cyclic joint graphs and multiple constraints per component, anchors the first part, and reports residual, iteration count, numerical Jacobian rank and estimated remaining DOF. This is a source-level implementation and has not been numerically validated against reference mechanisms.
 - Sweep-and-prune broadphase for collision candidates before detailed mesh/BVH checks.
 - Persisted feature records with source-part lineage, feature suppression, editable labels, deletion and a bounded 30-step in-session undo/redo history. A versioned native project archive exports/restores parameters, sketches, assemblies, feature records, design reviews and B-rep strings.
-- A feature dependency graph and topological ordering helper are present. Full deterministic recomputation from every historical operation is not yet connected to the UI; closed-loop assembly solving is also not complete.
+- A feature dependency graph and topological ordering helper are present. Recompute now starts from the complete derived project model, checks dependency/input availability, validates feature outputs and rolls back to the original part set if an executor fails. The application still needs an operation-specific OCCT executor wired to the full feature history and UI.
 
 ### Engineering and product configuration
 - Expanded elevator and escalator component categories, with editable envelope dimensions and manufacturer, part-number, source, certification, density and procurement-cost fields.
@@ -54,8 +55,8 @@ IlianaLift remains the primary application and project model. OCCT is the author
 
 The following are intentionally not represented as complete:
 - Persistent topological naming across arbitrary edits and robust face/edge picking directly in the viewport. Evolution maps are retained for operations that expose OCCT history, but patterns/imports and all operation sequences are not yet fully remapped into persistent user-facing names.
-- Full OCAF document persistence, transaction undo/redo, and feature recomputation for every operation.
-- Closed-loop assembly constraint solving, full DOF/Jacobian analysis, and motion simulation.
+- Full OCAF document persistence and operation-specific feature recomputation for every operation; the current feature recompute service requires an OCCT operation executor.
+- Reference-mechanism validation, robust treatment of singular configurations and redundant constraints, and motion simulation. The current assembly solver uses a numerical least-squares approximation and must not be treated as an engineering-certified mechanism solver.
 - Exact arc/spline/ellipse constraint solver coverage and full industrial sketch workbench.
 - Fully dimensioned manufacturing drawing sheets, native DWG authoring, full annotation standards and HLR-to-DXF conversion. HLR currently exports multi-view SVG for B-rep assemblies.
 - Complete IFC LOD/LOI authoring, XDE assembly metadata round-trip, and manufacturer-certified BIM component libraries.
@@ -65,3 +66,10 @@ The following are intentionally not represented as complete:
 ## Runtime and release status
 
 Source integration only. No test suite, typecheck, production build, browser session, Android session, STEP round-trip, IFC round-trip, or large-model benchmark was run as requested. CDN-hosted WASM modules and worker source still require production CSP, offline, version pinning, availability and software-notice review. Do not interpret source presence as verified runtime behavior or code compliance.
+
+
+## Recent source-level extensions (not runtime-validated)
+
+- Cyclic assembly joint graphs are no longer rejected solely because they contain a loop. The pose solver minimizes a combined residual system and reports a numerical Jacobian rank and estimated degrees of freedom.
+- Feature recomputation uses a working copy of the complete derived project parts and commits the new part list only when all executed features succeed; an executor failure returns the original part list.
+- These additions have not been typechecked, tested against benchmark mechanisms, or run through OCCT/browser workflows. They are implementation work, not validation evidence.
