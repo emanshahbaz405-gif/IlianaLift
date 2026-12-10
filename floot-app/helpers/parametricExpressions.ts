@@ -52,6 +52,7 @@ function evaluateOne(source:string,scope:Record<string,EngineeringQuantity>):Eng
       return {value:Number(token.value),dimension:"scalar"};
     }
     if(token.type==="identifier"){
+      const unit=UNITS[token.value];if(unit)return {value:unit.factor,dimension:unit.dimension};
       const value=scope[token.value];if(!value)throw new Error("پارامتر یا واحد ناشناخته: "+token.value);return {...value};
     }
     if(token.type==="left"){const value=expression(0);if(take()?.type!=="right")throw new Error("پرانتز بسته نشده است.");return value;}
@@ -77,7 +78,7 @@ export function evaluateEngineeringParameters(definitions:EngineeringParameterDe
   const resolve=(name:string):EngineeringQuantity|undefined=>{
     if(values[name])return values[name];const definition=byName.get(name);if(!definition)return undefined;
     if(state.get(name)==="visiting"){issues.push({parameter:name,code:"cycle",message:"وابستگی دوری در پارامترها شناسایی شد."});return undefined;}
-    state.set(name,"visiting");const scope:Record<string,EngineeringQuantity>={...UNITS,...values};
+    state.set(name,"visiting");const scope:Record<string,EngineeringQuantity>={...values};
     for(const dependency of definition.expression.match(/[A-Za-z_][A-Za-z0-9_]*(?:\/[A-Za-z]+)?/g)||[]){if(UNITS[dependency])continue;if(byName.has(dependency)){const resolved=resolve(dependency);if(resolved)scope[dependency]=resolved;}}
     try{const result=evaluateOne(definition.expression,scope);if(definition.dimension&&definition.dimension!==result.dimension)throw new Error("بُعد نتیجه با بُعد تعریف‌شده مطابقت ندارد.");if(definition.unit){const unit=UNITS[definition.unit];if(!unit||unit.dimension!==result.dimension)throw new Error("واحد خروجی با بُعد نتیجه سازگار نیست.");}
       values[name]=result;state.set(name,"done");return result;
