@@ -32,6 +32,25 @@ export function importDxfSketches(source: string): CadSketch[] {
     if(type==="LINE"){const a={x:get(10)[0]||0,y:get(20)[0]||0},b={x:get(11)[0]||0,y:get(21)[0]||0};entity={id,kind:"polyline",points:[a,b],closed:false};}
     else if(type==="CIRCLE"){entity={id,kind:"circle",points:[{x:get(10)[0]||0,y:get(20)[0]||0}],radius:get(40)[0]||1,closed:true};}
     else if(type==="ARC"){const cx=get(10)[0]||0,cy=get(20)[0]||0,r=get(40)[0]||1,start=(get(50)[0]||0)*Math.PI/180,end=(get(51)[0]||360)*Math.PI/180;let sweep=end-start;if(sweep<=0)sweep+=Math.PI*2;const points=Array.from({length:25},(_,i)=>{const a=start+sweep*i/24;return{x:cx+r*Math.cos(a),y:cy+r*Math.sin(a)}});entity={id,kind:"polyline",points,closed:false};}
+    else if(type==="ELLIPSE"){
+      const cx=get(10)[0]||0,cy=get(20)[0]||0,ax=get(11)[0]||1,ay=get(21)[0]||0,ratio=Math.max(.000001,get(40)[0]||1),start=get(41)[0]??0,end=get(42)[0]??Math.PI*2;
+      let sweep=end-start;if(sweep<=0)sweep+=Math.PI*2;
+      const count=Math.max(24,Math.ceil(64*sweep/(Math.PI*2))),points=Array.from({length:count+1},(_,i)=>{const t=start+sweep*i/count,minorX=-ay*ratio,minorY=ax*ratio;return{x:cx+ax*Math.cos(t)+minorX*Math.sin(t),y:cy+ay*Math.cos(t)+minorY*Math.sin(t)}});
+      const closed=Math.abs(sweep-Math.PI*2)<1e-5;entity={id,kind:"polyline",points:closed?points.slice(0,-1):points,closed};
+    }
+    else if(type==="SPLINE"){
+      const xs=get(10),ys=get(20),control=xs.map((x,i)=>({x,y:ys[i]??0})),degree=Math.max(1,Math.min(5,Math.floor(get(71)[0]||3))),knots=get(40),weights=get(41),closed=((get(70)[0]||0)&1)===1;
+      const evaluate=(u:number)=>{
+        if(control.length<2)return control[0]||{x:0,y:0};
+        if(knots.length!==control.length+degree+1)return control[Math.min(control.length-1,Math.floor(u*(control.length-1)))];
+        let span=degree;while(span<control.length&&u>=knots[span+1])span++;span=Math.min(control.length-1,span);
+        const d=Array.from({length:degree+1},(_,j)=>{const index=span-degree+j,w=weights[index]||1;return{x:control[index].x*w,y:control[index].y*w,w};});
+        for(let r=1;r<=degree;r++)for(let j=degree;j>=r;j--){const index=span-degree+j,den=knots[index+degree-r+1]-knots[index],alpha=den===0?0:(u-knots[index])/den;d[j]={x:(1-alpha)*d[j-1].x+alpha*d[j].x,y:(1-alpha)*d[j-1].y+alpha*d[j].y,w:(1-alpha)*d[j-1].w+alpha*d[j].w};}
+        const point=d[degree];return{x:point.x/Math.max(1e-12,point.w),y:point.y/Math.max(1e-12,point.w)};
+      };
+      const start=knots.length?knots[degree]:0,end=knots.length?knots[control.length]:1,points=Array.from({length:Math.max(48,control.length*12)+1},(_,i)=>evaluate(start+(end-start)*i/Math.max(48,control.length*12)));
+      entity={id,kind:"polyline",points:closed?points.slice(0,-1):points,closed};
+    }
     else if(type==="LWPOLYLINE"){const xs=get(10),ys=get(20),points=xs.map((x,i)=>({x,y:ys[i]??0}));const closed=((get(70)[0]||0)&1)===1;entity={id,kind:"polyline",points,closed};}
     if(entity)sketches.push({id:crypto.randomUUID(),name:"DXF "+type+" "+(sketches.length+1),plane:"XY",offsetMm:0,entities:[entity],constraints:[],dimensions:[]});
     type="";active=[];
