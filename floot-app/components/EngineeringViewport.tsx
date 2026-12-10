@@ -132,8 +132,9 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
         geometry.setIndex(new THREE.BufferAttribute(indices, 1));
         geometry.computeBoundingBox();
         const localCenter = geometry.boundingBox?.getCenter(new THREE.Vector3()) || new THREE.Vector3();
+        const localSize = geometry.boundingBox?.getSize(new THREE.Vector3()) || new THREE.Vector3(1, 1, 1);
         geometry.translate(-localCenter.x, -localCenter.y, -localCenter.z);
-        geometry.scale(unit, unit, unit);
+        geometry.scale(w / Math.max(localSize.x, 0.001), h / Math.max(localSize.y, 0.001), d / Math.max(localSize.z, 0.001));
         addMesh(part, geometry, x + w / 2, y + h / 2, z + d / 2);
       } else if (part.cadGeometry) {
         const geometry = part.cadGeometry.kind === "extrude" ? createExtrudedProfile(part.cadGeometry) : createRevolvedProfile(part.cadGeometry);
