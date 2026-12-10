@@ -14,7 +14,7 @@ export function buildEngineeringFeatureGraph(project:EngineeringProjectModel):Fe
     for(const partId of feature.inputPartIds||[]){
       const upstream=byOutput.get(partId);
       if(upstream)deps.add(upstream);
-      else if(!project.additionalParts.some(p=>p.id===partId))missingInputs.push({featureId:feature.id,partId});
+      else if(project.additionalParts.some(p=>p.id===partId)===false && !partId)missingInputs.push({featureId:feature.id,partId});
     }
     deps.delete(feature.id);
     dependencies.set(feature.id,deps);
@@ -33,7 +33,7 @@ export function buildEngineeringFeatureGraph(project:EngineeringProjectModel):Fe
   return {ordered,cycles,missingInputs,downstream};
 }
 
-export async function recomputeEngineeringFeatureGraph<T>(
+export async function recomputeEngineeringFeatureGraph(
   project:EngineeringProjectModel,
   execute:(feature:EngineeringFeatureRecord,inputs:EngineeringPart[])=>Promise<EngineeringPart[]>
 ):Promise<{parts:EngineeringPart[];completed:string[];failed:Array<{featureId:string;message:string}>}> {
