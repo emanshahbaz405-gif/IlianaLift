@@ -105,6 +105,7 @@ export type EngineeringProjectModel = {
   sketches?: CadSketch[];
   joints?: CadJoint[];
   featureHistory?: EngineeringFeatureRecord[];
+  analysisInputs?: Record<string, number>;
   updatedAt: string;
 };
 export type EngineeringDerivedModel = {
@@ -154,6 +155,10 @@ export function createEngineeringProject(
     partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [], joints: [], featureHistory: [],
     updatedAt: new Date().toISOString(),
   };
+}
+
+export function updateEngineeringAnalysisInputs(project: EngineeringProjectModel, patch: Record<string, number>): EngineeringProjectModel {
+  return { ...project, analysisInputs: { ...(project.analysisInputs || {}), ...patch }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
 export function updateEngineeringParameters<T extends EngineeringProjectModel>(
