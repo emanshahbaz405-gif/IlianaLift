@@ -29,7 +29,7 @@ export type EngineeringPart = {
   cadGeometry?: CadGeometryDefinition;
   occtMesh?: { positions: number[]; normals: number[]; indices: number[]; brep: string; volumeMm3: number; faceGroups?: number[]; faceGroupsIndexed?: number[]; topologyIdentity?: { faceHashes?: number[]; edgeHashes?: number[]; edgeFaceAdjacency?: { offsets: number[]; values: number[] } | null } };
 };
-export type EngineeringFeatureRecord = { id: string; operation: string; label: string; outputPartId?: string; createdAt: string; status: "active" | "suppressed" | "removed" };
+export type EngineeringFeatureRecord = { id: string; operation: string; label: string; outputPartId?: string; inputPartIds?: string[]; dependencies?: string[]; parameters?: Record<string, unknown>; createdAt: string; status: "active" | "suppressed" | "removed" };
 export type EngineeringComponentDefinition = {
   equipmentType: EngineeringEquipmentType;
   kind: string;
@@ -179,11 +179,11 @@ export function updateEngineeringPart(project: EngineeringProjectModel, partId: 
 
 export function addEngineeringPart(project: EngineeringProjectModel, part: EngineeringPart): EngineeringProjectModel {
   const now = new Date().toISOString();
-  const feature: EngineeringFeatureRecord = { id: makeId(), operation: part.featureOperation || part.cadGeometry?.kind || "create", label: part.name, outputPartId: part.id, createdAt: now, status: "active" };
+  const feature: EngineeringFeatureRecord = { id: makeId(), operation: part.featureOperation || part.cadGeometry?.kind || "create", label: part.name, outputPartId: part.id, inputPartIds: part.sourcePartIds || [], createdAt: now, status: "active" };
   return { ...project, additionalParts: [...project.additionalParts, part], featureHistory: [...(project.featureHistory || []), feature].slice(-500), revision: project.revision + 1, updatedAt: now };
 }
 
-export function removeEngineeringPart(project: EngineeringProjectModel, partId: string): EngineeringProjectModel {
+export function toggleEngineeringFeature(project: EngineeringProjectModel, featureId: string): EngineeringProjectModel {\n  const now = new Date().toISOString();\n  return { ...project, featureHistory: (project.featureHistory || []).map(feature => feature.id === featureId ? { ...feature, status: feature.status === "suppressed" ? "active" as const : "suppressed" as const } : feature), revision: project.revision + 1, updatedAt: now };\n}\n\nexport function removeEngineeringPart(project: EngineeringProjectModel, partId: string): EngineeringProjectModel {
   const now = new Date().toISOString();
   return { ...project, additionalParts: project.additionalParts.filter(part => part.id !== partId), featureHistory: (project.featureHistory || []).map(feature => feature.outputPartId === partId ? { ...feature, status: "removed" as const } : feature), revision: project.revision + 1, updatedAt: now };
 }
