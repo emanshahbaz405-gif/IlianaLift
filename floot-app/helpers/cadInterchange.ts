@@ -91,10 +91,13 @@ export function exportProjectIfc4(project:EngineeringProjectModel,parts:Engineer
     const product=add("IFCBUILDINGELEMENTPROXY('"+guid()+"',#"+history+",'"+clean(part.name)+"','"+clean(part.kind)+"','"+clean(part.material)+"',#"+placement+",#"+shape+",'"+clean(part.id)+"',.NOTDEFINED.)");
     products.push(product);
     const materialProp=add("IFCPROPERTYSINGLEVALUE('Material',$,IFCLABEL('"+clean(part.material)+"'),$)");
+    const manufacturerProp=add("IFCPROPERTYSINGLEVALUE('Manufacturer',$,IFCLABEL('"+clean(part.manufacturer||"")+"'),$)");
+    const partNumberProp=add("IFCPROPERTYSINGLEVALUE('ManufacturerPartNumber',$,IFCLABEL('"+clean(part.manufacturerPartNumber||"")+"'),$)");
+    const sourceProp=add("IFCPROPERTYSINGLEVALUE('SourceReference',$,IFCURIREFERENCE('"+clean(part.sourceReference||"")+"'),$)");
     const widthProp=add("IFCPROPERTYSINGLEVALUE('WidthMm',$,IFCLENGTHMEASURE("+n(part.width)+"),$)");
     const depthProp=add("IFCPROPERTYSINGLEVALUE('DepthMm',$,IFCLENGTHMEASURE("+n(part.depth)+"),$)");
     const heightProp=add("IFCPROPERTYSINGLEVALUE('HeightMm',$,IFCLENGTHMEASURE("+n(part.height)+"),$)");
-    const pset=add("IFCPROPERTYSET('"+guid()+"',#"+history+",'Pset_IlianaLiftPart',$,(#"+materialProp+",#"+widthProp+",#"+depthProp+",#"+heightProp+"))");
+    const pset=add("IFCPROPERTYSET('"+guid()+"',#"+history+",'Pset_IlianaLiftPart',$,(#"+materialProp+",#"+manufacturerProp+",#"+partNumberProp+",#"+sourceProp+",#"+widthProp+",#"+depthProp+",#"+heightProp+"))");
     add("IFCRELDEFINESBYPROPERTIES('"+guid()+"',#"+history+",$,$,(#"+product+"),#"+pset+")");
   }
   if(products.length)add("IFCRELCONTAINEDINSPATIALSTRUCTURE('"+guid()+"',#"+history+",$,$,("+products.map(id=>"#"+id).join(",")+"),#"+storey+")");
@@ -103,7 +106,7 @@ export function exportProjectIfc4(project:EngineeringProjectModel,parts:Engineer
 }
 
 export function exportEngineeringBomCsv(parts:EngineeringPart[]):string {
-  const rows=[["Part ID","Name","Category","Material","X mm","Y mm","Z mm","Width mm","Depth mm","Height mm","Volume mm3"],...parts.map(p=>[p.id,p.name,p.kind,p.material,p.x,p.y,p.z,p.width,p.depth,p.height,p.occtMesh?.volumeMm3??""])];
+  const rows=[["Part ID","Name","Category","Material","Manufacturer","Manufacturer Part Number","Source Reference","X mm","Y mm","Z mm","Width mm","Depth mm","Height mm","Volume mm3"],...parts.map(p=>[p.id,p.name,p.kind,p.material,p.manufacturer||"",p.manufacturerPartNumber||"",p.sourceReference||"",p.x,p.y,p.z,p.width,p.depth,p.height,p.occtMesh?.volumeMm3??""])];
   return "\uFEFF"+rows.map(row=>row.map(csv).join(",")).join("\r\n");
 }
 
