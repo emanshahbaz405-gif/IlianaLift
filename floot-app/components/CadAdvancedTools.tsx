@@ -10,13 +10,14 @@ type Props={
  onSketchesChange:(items:CadSketch[])=>void;onJointsChange:(items:CadJoint[])=>void;
  onCreateSolid:(definition:CadGeometryDefinition,name:string)=>void;
  onCreateOcctSolid:(definition:CadGeometryDefinition,name:string,result:{positions:number[];normals:number[];indices:number[];brep:string;volumeMm3:number})=>void;
+ onCreateOcctPart:(name:string,result:{positions:number[];normals:number[];indices:number[];brep:string;volumeMm3:number})=>void;
 };
 const relations:Array<{value:SketchConstraintKind;label:string}>=[
  {value:"horizontal",label:"افقی"},{value:"vertical",label:"عمودی"},{value:"parallel",label:"موازی"},{value:"perpendicular",label:"عمود"},
  {value:"coincident",label:"هم‌مکان"},{value:"equal",label:"هم‌اندازه"},{value:"concentric",label:"هم‌مرکز"},{value:"tangent",label:"مماس"},
  {value:"distance",label:"طول / فاصله"},{value:"radius",label:"شعاع"}
 ];
-export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPartsChange,onAssembliesChange,onSketchesChange,onJointsChange,onCreateSolid,onCreateOcctSolid}:Props){
+export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPartsChange,onAssembliesChange,onSketchesChange,onJointsChange,onCreateSolid,onCreateOcctSolid,onCreateOcctPart}:Props){
  const [selected,setSelected]=useState<string[]>([]),[name,setName]=useState("مونتاژ جدید"),[delta,setDelta]=useState({x:0,y:0,z:0}),[parentAssemblyId,setParentAssemblyId]=useState("");
  const [jointKind,setJointKind]=useState<CadJoint["kind"]>("fixed"),[jointValue,setJointValue]=useState(0);
  const [activeId,setActiveId]=useState(sketches[0]?.id||""),[sketchName,setSketchName]=useState("اسکچ جدید"),[sketchPlane,setSketchPlane]=useState<"XY"|"XZ"|"YZ">("XY"),[mode,setMode]=useState<"polyline"|"circle">("polyline"),[radius,setRadius]=useState(100),[dimensionMm,setDimensionMm]=useState(250),[dimensionKind,setDimensionKind]=useState<CadDimension["kind"]>("length");
@@ -37,7 +38,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال آماده‌سازی موتور دقیق OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@e95f1df48fe79deb0b151e5bfe80f41de9481c9b/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@169b151647c221b59d3426546f4d5e28b92da8fb/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);
    if(!response.ok)throw new Error("دریافت Worker موتور OCCT ناموفق بود.");
    const source=await response.text();
@@ -63,6 +64,35 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
     };
     currentWorker.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker OCCT"));};
     currentWorker.postMessage({type:"build-sketch-solid",sketch:active,operation:solidOperation,depthMm:solidDepth,revolveAngleDeg:360});
+   });
+  }catch(error){setOcctMessage(error instanceof Error?error.message:String(error));}
+  finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
+ };
+ const makeBooleanOperation=async(operation:"cut"|"fuse"|"common")=>{
+  const selectedSolids=selected.map(id=>parts.find(p=>p.id===id)).filter((p):p is EngineeringPart=>Boolean(p?.occtMesh?.brep));
+  if(selectedSolids.length!==2){setOcctMessage("برای عملیات بولی دقیق، دقیقاً دو قطعه ساخته‌شده با OCCT را انتخاب کنید.");return;}
+  setOcctBusy(true);setOcctMessage("در حال اجرای عملیات بولی دقیق در OCCT…");
+  let worker:Worker|undefined,blobUrl:string|undefined;
+  try{
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@169b151647c221b59d3426546f4d5e28b92da8fb/floot-app/workers/occt-cad-worker.js";
+   const response=await fetch(workerUrl);if(!response.ok)throw new Error("دریافت Worker عملیات بولی ناموفق بود.");
+   const source=await response.text();blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
+   const current=worker,currentUrl=blobUrl;
+   await new Promise<void>((resolve,reject)=>{
+    const cleanup=()=>{current.terminate();URL.revokeObjectURL(currentUrl);};
+    current.onmessage=(event:MessageEvent)=>{
+     const data=event.data;
+     if(data?.type==="occt-solid-error"){cleanup();reject(new Error(data.message||"خطای عملیات بولی OCCT"));return;}
+     if(data?.type==="occt-boolean-result"){
+      cleanup();
+      onCreateOcctPart("نتیجه بولی "+(operation==="cut"?"تفریق":operation==="fuse"?"اتحاد":"اشتراک"),{
+       positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3)
+      });
+      setOcctMessage("عملیات بولی دقیق OCCT انجام شد · حجم "+Number(data.volumeMm3).toLocaleString("fa-IR")+" mm³");resolve();
+     }
+    };
+    current.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker OCCT"));};
+    current.postMessage({type:"boolean-op",operation,firstBrep:selectedSolids[0].occtMesh!.brep,secondBrep:selectedSolids[1].occtMesh!.brep});
    });
   }catch(error){setOcctMessage(error instanceof Error?error.message:String(error));}
   finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
@@ -130,6 +160,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
     <div className="rounded border-t pt-2"><b className="text-sm">رابطه مکانیکی قطعات</b><div className="mt-2 flex flex-wrap gap-2"><select aria-label="نوع اتصال" className="min-h-10 rounded border px-2" value={jointKind} onChange={e=>setJointKind(e.target.value as CadJoint["kind"])}><option value="fixed">صلب / ثابت</option><option value="revolute">لولایی</option><option value="slider">کشویی</option><option value="distance">فاصله ثابت</option></select><input aria-label="مقدار اتصال" type="number" className="min-h-10 w-24 rounded border px-2" value={jointValue} onChange={e=>setJointValue(Number(e.target.value))}/><button className="rounded bg-slate-800 px-3 text-sm text-white" disabled={selected.length!==2} onClick={createJoint}>ایجاد اتصال</button></div><p className="mt-1 text-xs text-slate-500">{joints.length} اتصال ثبت‌شده؛ روابط پس از تغییر ابعاد و قیود Sketch دوباره حل می‌شوند.</p>{jointIssues.length>0&&<div className="rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">{jointIssues.map(issue=><p key={issue.jointId}>{issue.message}</p>)}</div>}</div>
     <div className="space-y-2 text-xs text-slate-500">{assemblies.map(a=><div key={a.id} className="flex flex-wrap items-center gap-2"><span>{a.parentAssemblyId?"↳ ":""}{a.name} · {a.partIds.length} قطعه</span><button className="rounded border px-2 py-1" onClick={()=>onPartsChange(moveAssemblyTree(parts,assemblies,a.id,delta))}>حرکت زیرمونتاژ</button></div>)}</div>
    </section>
+   <section className="space-y-2 rounded border p-3"><h3 className="font-bold">عملیات دقیق بولی OCCT</h3><p className="text-xs text-slate-500">دو قطعه OCCT-backed را از فهرست انتخاب کنید تا نتیجه B-rep جدید ساخته و به مدل مرکزی افزوده شود.</p><div className="flex flex-wrap gap-2"><button className="rounded border px-3 py-2 text-sm" disabled={selected.length!==2||occtBusy||selected.some(id=>!parts.find(p=>p.id===id)?.occtMesh?.brep)} onClick={()=>makeBooleanOperation("cut")}>تفریق (Cut)</button><button className="rounded border px-3 py-2 text-sm" disabled={selected.length!==2||occtBusy||selected.some(id=>!parts.find(p=>p.id===id)?.occtMesh?.brep)} onClick={()=>makeBooleanOperation("fuse")}>اتحاد (Fuse)</button><button className="rounded border px-3 py-2 text-sm" disabled={selected.length!==2||occtBusy||selected.some(id=>!parts.find(p=>p.id===id)?.occtMesh?.brep)} onClick={()=>makeBooleanOperation("common")}>اشتراک (Common)</button></div></section>
    <section className="space-y-2 rounded border p-3"><h3 className="font-bold">برخوردسنجی هندسه واقعی · Mesh BVH</h3><b className={collisions.length?"text-red-700":"text-emerald-700"}>{collisions.length} برخورد مش شناسایی شد</b><div className="max-h-48 space-y-2 overflow-auto">{collisions.map((c,i)=><div key={c.first.id+c.second.id} className="rounded border border-red-200 bg-red-50 p-2 text-xs"><b>{i+1}. {c.first.name} ↔ {c.second.name}</b><p>برخورد مثلثی با BVH</p></div>)}</div><p className="text-xs leading-5 text-amber-800">برای پاکت‌های جعبه‌ای، مش مثلثی جعبه و برای قطعات ساخته‌شده از اسکچ، مش اکسترود/دوران بررسی می‌شود. دقت برخورد به کیفیت مش و تلرانس مدل وابسته است؛ تماس مماسی و تلرانس ساخت نیازمند کنترل جداگانه است.</p></section>
   </div>
   <section className="space-y-3 rounded border p-3"><div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">Sketch و قیود پارامتریک</h3><input aria-label="نام اسکچ" className="min-h-10 min-w-0 flex-1 rounded border px-2" value={sketchName} onChange={e=>setSketchName(e.target.value)}/><button className="min-h-10 rounded bg-slate-800 px-3 text-sm text-white" onClick={createSketch}>اسکچ جدید</button><select aria-label="انتخاب اسکچ" className="min-h-10 rounded border px-2" value={activeId} onChange={e=>setActiveId(e.target.value)}><option value="">انتخاب</option>{sketches.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
