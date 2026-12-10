@@ -83,7 +83,7 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
     const addMesh = (part: EngineeringPart, geometry: THREE.BufferGeometry, x: number, y: number, z: number, rotationZ = 0) => {
       const selected = part.id === selectedPartId;
       const material = new THREE.MeshStandardMaterial({
-        color: selected ? "#ffd36e" : (colors[part.kind] || "#8fa6b8"),
+        color: selected ? "#ffd36e" : (part.color || colors[part.kind] || "#8fa6b8"),
         roughness: 0.62,
         metalness: part.kind === "guide-rail" || part.kind === "drive" ? 0.48 : 0.16,
         transparent: part.kind === "shaft",
