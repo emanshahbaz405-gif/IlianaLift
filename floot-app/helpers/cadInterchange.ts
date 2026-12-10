@@ -95,11 +95,15 @@ export function exportProjectIfc4(project:EngineeringProjectModel,parts:Engineer
     const manufacturerProp=add("IFCPROPERTYSINGLEVALUE('Manufacturer',$,IFCLABEL('"+clean(part.manufacturer||"")+"'),$)");
     const partNumberProp=add("IFCPROPERTYSINGLEVALUE('ManufacturerPartNumber',$,IFCLABEL('"+clean(part.manufacturerPartNumber||"")+"'),$)");
     const sourceProp=add("IFCPROPERTYSINGLEVALUE('SourceReference',$,IFCURIREFERENCE('"+clean(part.sourceReference||"")+"'),$)");
+    const certificationProp=add("IFCPROPERTYSINGLEVALUE('CertificationReference',$,IFCLABEL('"+clean(part.certificationReference||"")+"'),$)");
+    const densityProp=add("IFCPROPERTYSINGLEVALUE('DensityKgPerM3',$,IFCREAL("+n(part.densityKgM3||0)+"),$)");
+    const costProp=add("IFCPROPERTYSINGLEVALUE('UnitCost',$,IFCREAL("+n(part.unitCost||0)+"),$)");
+    const currencyProp=add("IFCPROPERTYSINGLEVALUE('Currency',$,IFCLABEL('"+clean(part.currency||"")+"'),$)");
     const colorProp=add("IFCPROPERTYSINGLEVALUE('ColorHex',$,IFCLABEL('"+clean(part.color||"")+"'),$)");
     const widthProp=add("IFCPROPERTYSINGLEVALUE('WidthMm',$,IFCLENGTHMEASURE("+n(part.width)+"),$)");
     const depthProp=add("IFCPROPERTYSINGLEVALUE('DepthMm',$,IFCLENGTHMEASURE("+n(part.depth)+"),$)");
     const heightProp=add("IFCPROPERTYSINGLEVALUE('HeightMm',$,IFCLENGTHMEASURE("+n(part.height)+"),$)");
-    const pset=add("IFCPROPERTYSET('"+guid()+"',#"+history+",'Pset_IlianaLiftPart',$,(#"+materialProp+",#"+manufacturerProp+",#"+partNumberProp+",#"+sourceProp+",#"+colorProp+",#"+widthProp+",#"+depthProp+",#"+heightProp+"))");
+    const pset=add("IFCPROPERTYSET('"+guid()+"',#"+history+",'Pset_IlianaLiftPart',$,(#"+materialProp+",#"+manufacturerProp+",#"+partNumberProp+",#"+sourceProp+",#"+certificationProp+",#"+densityProp+",#"+costProp+",#"+currencyProp+",#"+colorProp+",#"+widthProp+",#"+depthProp+",#"+heightProp+"))");
     add("IFCRELDEFINESBYPROPERTIES('"+guid()+"',#"+history+",$,$,(#"+product+"),#"+pset+")");
   }
   if(products.length)add("IFCRELCONTAINEDINSPATIALSTRUCTURE('"+guid()+"',#"+history+",$,$,("+products.map(id=>"#"+id).join(",")+"),#"+storey+")");
