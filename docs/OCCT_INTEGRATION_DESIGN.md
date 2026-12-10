@@ -429,3 +429,10 @@ The existing in-workspace OCCT path has been extended without removing the custo
 These are source-level integrations only. No build, typecheck, browser test, STEP round-trip, large-model performance run, or Android device validation was performed, as requested. The new UI and worker paths must not be described as runtime-verified until separately authorized validation occurs.
 
 Known boundaries remain: sketch arcs/splines and robust nested-loop containment/orientation workflows are not yet exposed; full feature-history recomputation and persistent topological naming are not yet implemented; STEP import currently materializes a single tessellated CAD part rather than rebuilding a fully editable XCAF assembly tree; and engineering-standard compliance remains a separate domain-validation responsibility.
+
+
+### Exact Boolean operations in both equipment workspaces
+
+The existing advanced CAD panel now exposes OCCT-backed Cut, Fuse and Common operations. The user selects exactly two OCCT-backed parts in the existing part-selection list; the worker reloads both persisted B-reps, performs the exact OCCT Boolean, validates and tessellates the result, serializes the resulting B-rep, and inserts the new part into the central project model. The same panel is connected to both elevator and escalator workspaces. The original source parts are preserved.
+
+This is source integration only; no runtime validation or Boolean test was run. Robust behavior for non-manifold inputs, disjoint results, very large assemblies and tolerance-sensitive contacts remains unverified.
