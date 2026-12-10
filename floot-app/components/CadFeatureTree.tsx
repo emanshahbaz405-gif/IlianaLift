@@ -1,9 +1,10 @@
 import React from "react";
-import type { EngineeringProjectModel } from "../helpers/engineeringProjectModel";
+import type { EngineeringPart, EngineeringProjectModel } from "../helpers/engineeringProjectModel";
 import { buildEngineeringFeatureGraph } from "../helpers/cadFeatureGraph";
 
 type Props = {
   project: EngineeringProjectModel;
+  parts: EngineeringPart[];
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -18,8 +19,8 @@ const labels: Record<string,string> = {
   "cad-solid":"عملیات مدل‌سازی", delete:"حذف قطعه", import:"ورود هندسه"
 };
 
-export default function CadFeatureTree({project,canUndo,canRedo,onUndo,onRedo,onRemovePart,onToggleFeature,onRenameFeature}:Props) {
-  const graph = buildEngineeringFeatureGraph(project);
+export default function CadFeatureTree({project,parts,canUndo,canRedo,onUndo,onRedo,onRemovePart,onToggleFeature,onRenameFeature}:Props) {
+  const graph = buildEngineeringFeatureGraph(project,parts);
   const features = [...graph.ordered].reverse();
   return <section className="mt-4 rounded-lg border bg-white p-4 text-slate-800">
     <header className="flex flex-wrap items-center justify-between gap-3">
