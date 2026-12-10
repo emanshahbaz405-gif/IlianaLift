@@ -10,7 +10,7 @@ type Props={
  onSketchesChange:(items:CadSketch[])=>void;onJointsChange:(items:CadJoint[])=>void;
  onCreateSolid:(definition:CadGeometryDefinition,name:string)=>void;
  onCreateOcctSolid:(definition:CadGeometryDefinition,name:string,result:NonNullable<EngineeringPart["occtMesh"]>)=>void;
- onCreateOcctPart:(name:string,result:NonNullable<EngineeringPart["occtMesh"]>)=>void;
+ onCreateOcctPart:(name:string,result:NonNullable<EngineeringPart["occtMesh"]>,sourcePartIds?:string[])=>void;
 };
 const relations:Array<{value:SketchConstraintKind;label:string}>=[
  {value:"horizontal",label:"افقی"},{value:"vertical",label:"عمودی"},{value:"parallel",label:"موازی"},{value:"perpendicular",label:"عمود"},
@@ -151,7 +151,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
      }
     };
     current.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker OCCT"));};
-    current.postMessage({type:"shell-solid",faceIndex:shellFaceIndex,thickness:edgeModifierValue,brep:selectedSolids[0].occtMesh!.brep});
+    current.postMessage({type:"shell-solid",faceIndex:shellFaceIndex,thickness:edgeModifierValue,brep:selectedSolids[0].occtMesh!.brep,sourcePartIds:[selectedSolids[0].id]});
    });
   }catch(error){setOcctMessage(error instanceof Error?error.message:String(error));}
   finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
@@ -180,7 +180,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
      }
     };
     current.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker OCCT"));};
-    current.postMessage({type:"edge-modifier",operation,value:edgeModifierValue,brep:selectedSolids[0].occtMesh!.brep});
+    current.postMessage({type:"edge-modifier",operation,value:edgeModifierValue,brep:selectedSolids[0].occtMesh!.brep,sourcePartIds:[selectedSolids[0].id]});
    });
   }catch(error){setOcctMessage(error instanceof Error?error.message:String(error));}
   finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
@@ -245,7 +245,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
      }
     };
     current.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker OCCT"));};
-    current.postMessage({type:"boolean-op",operation,firstBrep:selectedSolids[0].occtMesh!.brep,secondBrep:selectedSolids[1].occtMesh!.brep});
+    current.postMessage({type:"boolean-op",operation,firstBrep:selectedSolids[0].occtMesh!.brep,secondBrep:selectedSolids[1].occtMesh!.brep,sourcePartIds:selectedSolids.map(p=>p.id)});
    });
   }catch(error){setOcctMessage(error instanceof Error?error.message:String(error));}
   finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
