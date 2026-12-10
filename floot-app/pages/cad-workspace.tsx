@@ -11,6 +11,8 @@ import { postSaveEngineeringProject } from "../endpoints/engineering/projects_PO
 import { parseEngineeringProjectModel } from "../helpers/engineeringProjectModel";
 import { toast } from "../helpers/toast";
 import EngineeringViewport from "../components/EngineeringViewport";
+import CadConstraintPanel from "../components/CadConstraintPanel";
+import { updateEngineeringConstraints } from "../helpers/engineeringProjectModel";
 
 type Drawing = "plan" | "elevation" | "iso";
 export default function CadWorkspacePage() {
@@ -60,6 +62,7 @@ export default function CadWorkspacePage() {
       <div className={styles.tree}><b>ساختار اسمبلی فعلی · انتخاب قطعه برای ویرایش</b>{model.parts.map(part=><button key={part.id} className={selected===part.id?styles.partSelected:""} onClick={()=>setSelected(part.id)}><span>{part.id}</span><strong>{part.name}</strong><small>{part.width} × {part.depth} × {part.height} mm</small></button>)}</div>
       {selectedPart && <div className={editorStyles.editor}><div><b>ویرایش مشخصات قطعه</b><small>{selectedPart.id} · {selectedPart.editable?"قابل ویرایش":"مرجع قفل‌شده"}</small></div><div className={editorStyles.editorGrid}><label>نام قطعه<input value={selectedPart.name} disabled={!selectedPart.editable} onChange={e=>editSelected("name",e.target.value)}/></label>{(["x","y","z","width","depth","height"] as const).map(key=><label key={key}>{key.toUpperCase()} · mm<input type="number" value={selectedPart[key]} disabled={!selectedPart.editable} onChange={e=>editSelected(key,Number(e.target.value))}/></label>)}<label>جنس / مشخصات<input value={selectedPart.material} disabled={!selectedPart.editable} onChange={e=>editSelected("material",e.target.value)}/></label></div>{engineeringProject.additionalParts.some(p=>p.id===selected)&&<button className={editorStyles.removePart} onClick={removeSelected}>حذف قطعه انتخاب‌شده</button>}</div>}
       <div className={editorStyles.constraintPanel}><b>کنترل قیود هندسی اسمبلی</b><span>{issues.length===0?"تعارض هندسی اولیه شناسایی نشد.":`${issues.length} مورد نیازمند بررسی`}</span>{issues.map((issue,i)=><p key={`${issue.partId}-${i}`} data-severity={issue.severity}><strong>{issue.severity==="error"?"خطا":"هشدار"} · {issue.partId||"مدل"}</strong>{issue.message}</p>)}</div>
+      <CadConstraintPanel parts={derived.parts} constraints={engineeringProject.constraints || []} onChange={constraints=>setEngineeringProject(old=>updateEngineeringConstraints(old,constraints))}/>
       <p className={styles.disclaimer}>ویرایش و افزودن پاکت‌های هندسی و کنترل تداخل اولیه فعال است. این قیود هنوز جایگزین محاسبات نصب، لقی‌های استاندارد، تحلیل سازه‌ای، مشخصات سازنده یا تأیید مهندس نیستند. کتابخانه قطعات صنعتی و جزئیات ساخت باید با داده‌های معتبر سازندگان تکمیل شوند.</p>
     </section>
   </main>;

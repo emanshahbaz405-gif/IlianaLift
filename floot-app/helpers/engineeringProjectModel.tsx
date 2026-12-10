@@ -1,4 +1,5 @@
 import type { LiftDesignInput, LiftDesignResult } from "./liftDesignEngine";
+import { solveCadConstraints, type CadConstraint } from "./parametricCad";
 import { liftDesignEngine } from "./liftDesignEngine";
 import { buildLiftCadModel, type LiftCadModel, type CadPart } from "./liftCadCore";
 import type { EscalatorInput, EscalatorReport } from "./escalatorDesignEngine";
@@ -53,6 +54,7 @@ export type EngineeringProjectModel = {
   parameters: EngineeringParameters;
   partOverrides: Record<string, Partial<EngineeringPart>>;
   additionalParts: EngineeringPart[];
+  constraints?: CadConstraint[];
   updatedAt: string;
 };
 export type EngineeringDerivedModel = {
@@ -99,7 +101,7 @@ export function createEngineeringProject(
   return {
     schemaVersion: 2, id: makeId(), name, equipmentType, revision: 1, units: "mm",
     parameters: { ...(parameters || defaults) } as EngineeringParameters,
-    partOverrides: {}, additionalParts: [],
+    partOverrides: {}, additionalParts: [], constraints: [],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -114,6 +116,10 @@ export function updateEngineeringParameters<T extends EngineeringProjectModel>(
     revision: project.revision + 1,
     updatedAt: new Date().toISOString(),
   };
+}
+
+export function updateEngineeringConstraints(project: EngineeringProjectModel, constraints: CadConstraint[]): EngineeringProjectModel {
+  return { ...project, constraints, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
 export function updateEngineeringProjectName(project: EngineeringProjectModel, name: string): EngineeringProjectModel {
@@ -145,10 +151,11 @@ export function deriveEngineeringProject(project: EngineeringProjectModel): Engi
     const parameters = project.parameters as LiftDesignInput;
     const calculation = liftDesignEngine(parameters);
     const baseCadModel = buildLiftCadModel(parameters, project.revision);
-    const parts: EngineeringPart[] = [
+    const unconstrainedParts: EngineeringPart[] = [
       ...baseCadModel.parts.map((part: CadPart) => ({ ...part, ...project.partOverrides[part.id] })),
       ...project.additionalParts,
     ];
+    const parts = solveCadConstraints(unconstrainedParts, project.constraints || []);
     const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[] };
     const { renderCadPlan, renderCadElevation, renderCadIsometric } = requireLiftCadRenderers();
     return {
@@ -174,10 +181,11 @@ export function deriveEngineeringProject(project: EngineeringProjectModel): Engi
     { id: "handrail-left", kind: "handrail", name: "Left handrail envelope", x: 0, y: -90, z: 900, width: report.horizontalProjectionMm, depth: 90, height: parameters.riseMm, material: "manufacturer-defined", editable: false },
     { id: "handrail-right", kind: "handrail", name: "Right handrail envelope", x: 0, y: width, z: 900, width: report.horizontalProjectionMm, depth: 90, height: parameters.riseMm, material: "manufacturer-defined", editable: false },
   ];
-  const parts: EngineeringPart[] = [
+  const unconstrainedParts: EngineeringPart[] = [
     ...baseParts.map(part => ({ ...part, ...project.partOverrides[part.id] })),
     ...project.additionalParts,
   ];
+  const parts = solveCadConstraints(unconstrainedParts, project.constraints || []);
   return {
     project, calculation, parts,
     bounds: { width: report.overallEnvelopeLengthMm, depth: width + 180, height: parameters.riseMm + parameters.pitDepthMm },
@@ -211,5 +219,5 @@ export function parseEngineeringProjectModel(value: unknown, expectedType?: Engi
   if (project.equipmentType !== "elevator" && project.equipmentType !== "escalator") throw new Error("نوع دستگاه در مدل پروژه معتبر نیست.");
   if (expectedType && project.equipmentType !== expectedType) throw new Error("این پروژه متعلق به نوع دستگاه دیگری است.");
   if (!project.parameters || typeof project.parameters !== "object" || !Array.isArray(project.additionalParts) || !project.partOverrides || typeof project.partOverrides !== "object") throw new Error("پارامترها یا اسمبلی پروژه ناقص است.");
-  return project as EngineeringProjectModel;
+  return { ...project, constraints: Array.isArray(project.constraints) ? project.constraints : [] } as EngineeringProjectModel;
 }
