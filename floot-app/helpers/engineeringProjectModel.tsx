@@ -96,6 +96,9 @@ export const ENGINEERING_COMPONENT_LIBRARY: ReadonlyArray<EngineeringComponentDe
   { equipmentType: "escalator", kind: "newel", nameFa: "پایه هندریل", nameEn: "Newel assembly", descriptionFa: "مجموعه پایه و برگشت هندریل", material: "مشخصات سازنده لازم" },
   { equipmentType: "escalator", kind: "skirt-panel", nameFa: "اسکرت پنل", nameEn: "Skirt panel", descriptionFa: "پنل جانبی و فاصله تا پله", material: "مشخصات سازنده و استاندارد لازم" },
 ];
+export type EngineeringReviewStatus = "open" | "evidence" | "reviewed" | "not-applicable";
+export type EngineeringReviewItem = { id:string; category:string; title:string; reference?:string; edition?:string; status:EngineeringReviewStatus; evidenceUrl?:string; notes?:string; reviewedAt?:string };
+
 export type EngineeringProjectModel = {
   schemaVersion: 2;
   id: string;
@@ -112,6 +115,7 @@ export type EngineeringProjectModel = {
   joints?: CadJoint[];
   featureHistory?: EngineeringFeatureRecord[];
   analysisInputs?: Record<string, number>;
+  designReviews?: EngineeringReviewItem[];
   updatedAt: string;
 };
 export type EngineeringDerivedModel = {
@@ -155,12 +159,19 @@ export function createEngineeringProject(
   parameters?: EngineeringParameters,
 ): EngineeringProjectModel {
   const defaults = equipmentType === "elevator" ? DEFAULT_ELEVATOR_PARAMETERS : DEFAULT_ESCALATOR_PARAMETERS;
+  const reviewTitles=equipmentType==="elevator"?["ابعاد چاه، کابین و فواصل ایمنی","ظرفیت بار و بارگذاری کابین","سیستم تعلیق، طناب و کشش","محرکه، موتور و ترمز","کنترل سرعت، گاورنر و پاراشوت","درب‌ها، قفل‌ها و اینترلاک‌ها","نجات اضطراری و ارتباطات","سازه، ریل‌ها و اتصالات","برق، کنترل و سازگاری الکترومغناطیسی","دسترسی، علائم و الزامات کاربری"]:["هندسه، شیب و پاکت نصب","پله‌ها، زنجیر و مسیر برگشت","سرعت پله و هماهنگی هندریل","محرکه، گیربکس و ترمز","توقف اضطراری و تجهیزات حفاظتی","خرپا، تکیه‌گاه و اتصالات سازه‌ای","برق، کنترل و تجهیزات ایمنی","دسترسی، پاگردها و نگهداری"];
+  const designReviews:EngineeringReviewItem[]=reviewTitles.map(title=>({id:makeId(),category:equipmentType,title,status:"open"}));
   return {
     schemaVersion: 2, id: makeId(), name, equipmentType, revision: 1, units: "mm",
     parameters: { ...(parameters || defaults) } as EngineeringParameters,
-    partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [], joints: [], featureHistory: [],
+    partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [], joints: [], featureHistory: [], designReviews,
     updatedAt: new Date().toISOString(),
   };
+}
+
+export function updateEngineeringReview(project:EngineeringProjectModel,itemId:string,patch:Partial<EngineeringReviewItem>):EngineeringProjectModel {
+  const now=new Date().toISOString();
+  return {...project,designReviews:(project.designReviews||[]).map(item=>item.id===itemId?{...item,...patch,reviewedAt:patch.status==="reviewed"?now:item.reviewedAt}:item),revision:project.revision+1,updatedAt:now};
 }
 
 export function updateEngineeringAnalysisInputs(project: EngineeringProjectModel, patch: Record<string, number>): EngineeringProjectModel {
