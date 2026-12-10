@@ -158,7 +158,16 @@ export function exportProjectUrdf(project:EngineeringProjectModel,parts:Engineer
 }
 
 export function exportEngineeringBomCsv(parts:EngineeringPart[]):string {
-  const rows=[["Part ID","Name","Category","Material","Manufacturer","Manufacturer Part Number","Source Reference","Certification Reference","Density kg/m3","Volume mm3","Estimated Mass kg","Unit Cost","Currency","X mm","Y mm","Z mm","Width mm","Depth mm","Height mm"],...parts.map(p=>{const volume=p.occtMesh?.volumeMm3??p.width*p.depth*p.height;return [p.id,p.name,p.kind,p.material,p.manufacturer||"",p.manufacturerPartNumber||"",p.sourceReference||"",p.certificationReference||"",p.densityKgM3??"",volume,p.densityKgM3?volume/1e9*p.densityKgM3:"",p.unitCost??"",p.currency||"",p.x,p.y,p.z,p.width,p.depth,p.height]})];
+  const groups=new Map<string,EngineeringPart[]>();
+  for(const part of parts){
+    const key=JSON.stringify([part.kind,part.material,part.manufacturer||"",part.manufacturerPartNumber||"",part.width,part.depth,part.height,part.densityKgM3??null,part.unitCost??null,part.currency||""]);
+    const list=groups.get(key)||[];list.push(part);groups.set(key,list);
+  }
+  const rows=[["Part IDs","Name","Category","Quantity","Material","Manufacturer","Manufacturer Part Number","Source Reference","Certification Reference","Density kg/m3","Volume per unit mm3","Estimated Mass per unit kg","Estimated Total Mass kg","Unit Cost","Extended Cost","Currency","Width mm","Depth mm","Height mm"]];
+  for(const group of groups.values()){
+    const part=group[0],quantity=group.length,volume=part.occtMesh?.volumeMm3??part.width*part.depth*part.height,mass=part.densityKgM3?volume/1e9*part.densityKgM3:null;
+    rows.push([group.map(item=>item.id).join(";"),part.name,part.kind,quantity,part.material,part.manufacturer||"",part.manufacturerPartNumber||"",part.sourceReference||"",part.certificationReference||"",part.densityKgM3??"",volume,mass??"",mass===null?"":mass*quantity,part.unitCost??"",part.unitCost===undefined?"":part.unitCost*quantity,part.currency||"",part.width,part.depth,part.height]);
+  }
   return "\uFEFF"+rows.map(row=>row.map(csv).join(",")).join("\r\n");
 }
 
