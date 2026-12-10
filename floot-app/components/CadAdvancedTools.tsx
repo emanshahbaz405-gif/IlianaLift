@@ -14,8 +14,8 @@ type Props={
 };
 const relations:Array<{value:SketchConstraintKind;label:string}>=[
  {value:"horizontal",label:"افقی"},{value:"vertical",label:"عمودی"},{value:"parallel",label:"موازی"},{value:"perpendicular",label:"عمود"},
- {value:"coincident",label:"هم‌مکان"},{value:"equal",label:"هم‌اندازه"},{value:"concentric",label:"هم‌مرکز"},{value:"tangent",label:"مماس"},
- {value:"distance",label:"طول / فاصله"},{value:"radius",label:"شعاع"},{value:"angle",label:"زاویه"},{value:"horizontal-distance",label:"فاصله افقی"},{value:"vertical-distance",label:"فاصله عمودی"},{value:"midpoint",label:"نقطه میانی"},{value:"point-on-line",label:"نقطه روی خط"}
+ {value:"coincident",label:"هم‌مکان"},{value:"equal",label:"هم‌اندازه"},{value:"equal-radius",label:"شعاع برابر"},{value:"concentric",label:"هم‌مرکز"},{value:"tangent",label:"مماس"},
+ {value:"distance",label:"طول / فاصله"},{value:"radius",label:"شعاع اصلی"},{value:"minor-radius",label:"شعاع فرعی بیضی"},{value:"ellipse-ratio",label:"نسبت بیضی"},{value:"angle",label:"زاویه"},{value:"horizontal-distance",label:"فاصله افقی"},{value:"vertical-distance",label:"فاصله عمودی"},{value:"midpoint",label:"نقطه میانی"},{value:"point-on-line",label:"نقطه روی خط"},{value:"point-on-circle",label:"نقطه روی دایره"}
 ];
 export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPartsChange,onAssembliesChange,onSketchesChange,onJointsChange,onCreateSolid,onCreateOcctSolid,onCreateOcctPart}:Props){
  const [selected,setSelected]=useState<string[]>([]),[name,setName]=useState("مونتاژ جدید"),[delta,setDelta]=useState({x:0,y:0,z:0}),[parentAssemblyId,setParentAssemblyId]=useState("");
@@ -312,10 +312,11 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
  };
  const addConstraint=(kind:SketchConstraintKind)=>{
   if(!active||!active.entities.length)return;const target=active.entities[active.entities.length-1];
-  const needsTwo=!["distance","radius","horizontal","vertical","horizontal-distance","vertical-distance"].includes(kind);
+  const needsTwo= !["distance","radius","minor-radius","ellipse-ratio","horizontal","vertical","horizontal-distance","vertical-distance"].includes(kind);
   const ids=needsTwo?active.entities.slice(-2).map(e=>e.id):[target.id];
   if(needsTwo&&ids.length<2)return;
-  const c={id:createCadId(),kind,entityIds:ids,...(["distance","radius","horizontal-distance","vertical-distance"].includes(kind)?{value:target.dimensionMm||(target.radius?target.radius:100)}:kind==="angle"?{value:90}:{})};
+  const suggested=target.kind==="ellipse"?(kind==="minor-radius"?target.minorRadius:kind==="ellipse-ratio"?(target.minorRadius||1)/(target.radius||1):target.radius):target.dimensionMm||(target.radius?target.radius:100);
+  const c={id:createCadId(),kind,entityIds:ids,...(["distance","radius","minor-radius","ellipse-ratio","horizontal-distance","vertical-distance"].includes(kind)?{value:Math.max(0.001,Number(suggested)||1)}:kind==="angle"?{value:90}:{})};
   onSketchesChange(sketches.map(s=>s.id===active.id?solveSketchConstraints({...s,constraints:[...s.constraints,c]}):s));
  };
  const makeSolid=()=>{
