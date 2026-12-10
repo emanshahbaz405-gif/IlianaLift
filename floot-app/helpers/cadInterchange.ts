@@ -21,6 +21,30 @@ export function exportProjectDxf(parts: EngineeringPart[], view: "plan" | "eleva
   return out.join("\n");
 }
 
+export function exportCadSketchDxf(sketches:CadSketch[]):string {
+  const out=["0","SECTION","2","HEADER","9","$ACADVER","1","AC1015","9","$INSUNITS","70","4","0","ENDSEC","0","SECTION","2","TABLES","0","TABLE","2","LAYER","70",String(Math.max(1,sketches.length))];
+  const layerName=(name:string,index:number)=>("SKETCH_"+(index+1)+"_"+name).replace(/[^A-Za-z0-9_-]+/g,"_").slice(0,60)||("SKETCH_"+(index+1));
+  sketches.forEach((sketch,index)=>out.push("0","LAYER","2",layerName(sketch.name,index),"70","0","62",String(index%7+1),"6","CONTINUOUS"));
+  out.push("0","ENDTAB","0","ENDSEC","0","SECTION","2","ENTITIES");
+  sketches.forEach((sketch,index)=>{
+    const layer=layerName(sketch.name,index);
+    for(const entity of sketch.entities){
+      if(entity.kind==="circle"){
+        const center=entity.points[0]||{x:0,y:0};
+        out.push("0","CIRCLE","8",layer,"10",n(center.x),"20",n(center.y),"30",n(sketch.offsetMm||0),"40",n(Math.max(0,Number(entity.radius)||0)));
+      }else if(entity.kind==="ellipse"){
+        const center=entity.points[0]||{x:0,y:0},major=Math.max(1e-9,Number(entity.radius)||0),minor=Math.max(0,Math.min(major,Number(entity.minorRadius)||major));
+        out.push("0","ELLIPSE","8",layer,"10",n(center.x),"20",n(center.y),"30",n(sketch.offsetMm||0),"11",n(major),"21","0","31","0","210","0","220","0","230","1","40",n(minor/major),"41","0","42",String(Math.PI*2));
+      }else if(entity.points.length>=2){
+        out.push("0","LWPOLYLINE","8",layer,"90",String(entity.points.length),"70",entity.closed?"1":"0");
+        for(const point of entity.points)out.push("10",n(point.x),"20",n(point.y));
+      }
+    }
+  });
+  out.push("0","ENDSEC","0","EOF");
+  return out.join("\\n")+"\\n";
+}
+
 export function importDxfSketches(source: string): CadSketch[] {
   const lines=source.replace(/\r/g,"").split("\n"),pairs:Array<[number,string]>=[];
   for(let i=0;i+1<lines.length;i+=2){const code=Number(lines[i].trim());if(Number.isFinite(code))pairs.push([code,lines[i+1].trim()]);}
