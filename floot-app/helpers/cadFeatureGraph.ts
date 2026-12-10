@@ -2,11 +2,11 @@ import { deriveEngineeringProject, type EngineeringFeatureRecord, type Engineeri
 
 export type FeatureGraphResult = { ordered: EngineeringFeatureRecord[]; cycles: string[][]; missingInputs: Array<{featureId:string;partId:string}>; downstream: Record<string,string[]> };
 
-export function buildEngineeringFeatureGraph(project:EngineeringProjectModel):FeatureGraphResult {
+export function buildEngineeringFeatureGraph(project:EngineeringProjectModel,knownParts?:EngineeringPart[]):FeatureGraphResult {
   const features=(project.featureHistory||[]).filter(f=>f.status!=="removed");
   const byOutput=new Map<string,string>(),byId=new Map(features.map(feature=>[feature.id,feature]));
   for(const feature of features)if(feature.outputPartId)byOutput.set(feature.outputPartId,feature.id);
-  const existingParts=new Set(deriveEngineeringProject(project).parts.map(part=>part.id));
+  const existingParts=new Set((knownParts||deriveEngineeringProject(project).parts).map(part=>part.id));
   const dependencies=new Map<string,Set<string>>(),downstream:Record<string,string[]>={};
   const missingInputs:Array<{featureId:string;partId:string}>=[];
   for(const feature of features){
