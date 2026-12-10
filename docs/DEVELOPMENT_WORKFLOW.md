@@ -2,7 +2,7 @@
 
 ## Source of truth
 
-- The canonical repository is `emanshahbaz-gif/IlianaLift` (current GitHub owner: `emanshahbaz405-gif`).
+- The canonical repository is `emanshahbaz405-gif/IlianaLift` (current GitHub owner: `emanshahbaz405-gif`).
 - The canonical development branch is `main`.
 - GitHub is the authoritative source for application code, architecture, documentation, and reviewed changes.
 - Do not create parallel repositories or long-lived development branches for this project unless the owner explicitly changes this policy.
