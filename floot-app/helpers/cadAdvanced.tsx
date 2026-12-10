@@ -2,10 +2,10 @@ import type { EngineeringPart } from "./engineeringProjectModel";
 
 export type CadAssembly = { id: string; name: string; partIds: string[]; parentAssemblyId?: string };
 export type SketchEntity = { id: string; kind: "polyline" | "circle"; points: Array<{ x: number; y: number }>; radius?: number; dimensionMm?: number };
-export type SketchConstraintKind = "horizontal" | "vertical" | "parallel" | "perpendicular" | "coincident" | "equal" | "concentric" | "tangent";
-export type SketchConstraint = { id: string; kind: SketchConstraintKind; entityIds: string[] };
+export type SketchConstraintKind = "horizontal" | "vertical" | "parallel" | "perpendicular" | "coincident" | "equal" | "concentric" | "tangent" | "distance" | "radius";
+export type SketchConstraint = { id: string; kind: SketchConstraintKind; entityIds: string[]; value?: number };
 export type CadSketch = { id: string; name: string; plane: "XY" | "XZ" | "YZ"; entities: SketchEntity[]; constraints: SketchConstraint[]; solverStatus?: { converged: boolean; residual: number; iterations: number; message: string } };
-export type Interference = { first: EngineeringPart; second: EngineeringPart; overlapMm: { x: number; y: number; z: number }; method: "oriented-box-sat" };
+export type Interference = { first: EngineeringPart; second: EngineeringPart; penetrationMm: number; method: "oriented-box-sat" };
 
 type V3 = [number, number, number];
 const dot=(a:V3,b:V3)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -32,7 +32,7 @@ export function detectOrientedBoxInterferences(parts:EngineeringPart[],tolerance
   for(const aa of A.axes)for(const bb of B.axes){const c=cross(aa,bb);if(norm(c)>1e-8)axes.push(unit(c));}
   let minOverlap=Infinity,collides=true;
   for(const raw of axes){const axis=unit(raw),overlap=projectionRadius(A,axis)+projectionRadius(B,axis)-Math.abs(dot(delta,axis));if(overlap<=toleranceMm){collides=false;break;}minOverlap=Math.min(minOverlap,overlap);}
-  if(collides)result.push({first:a,second:b,overlapMm:{x:minOverlap,y:minOverlap,z:minOverlap},method:"oriented-box-sat"});
+  if(collides)result.push({first:a,second:b,penetrationMm:minOverlap,method:"oriented-box-sat"});
  }
  return result;
 }
@@ -74,7 +74,7 @@ export function solveSketchConstraints(sketch:CadSketch,maxIterations=120,tolera
    }
    else if(c.kind==="equal"&&b&&a.kind==="circle"&&b.kind==="circle"){const err=Math.abs((a.radius||0)-(b.radius||0));residual=Math.max(residual,err);b.radius=a.radius;}
    else if(c.kind==="equal"&&b&&a.kind==="polyline"&&b.kind==="polyline"&&a.points.length>1&&b.points.length>1){const la=dist(a.points[0],a.points[a.points.length-1]),lb=dist(b.points[0],b.points[b.points.length-1]),err=Math.abs(la-lb);residual=Math.max(residual,err);const angle=Math.atan2(b.points[b.points.length-1].y-b.points[0].y,b.points[b.points.length-1].x-b.points[0].x);rotateSegment(b,angle);const p=b.points[0],q=b.points[b.points.length-1],m=midpoint(p,q),half=la/2;b.points[0]={x:m.x-Math.cos(angle)*half,y:m.y-Math.sin(angle)*half};b.points[b.points.length-1]={x:m.x+Math.cos(angle)*half,y:m.y+Math.sin(angle)*half};}
-   else if(c.kind==="tangent"&&b&&a.kind==="circle"&&b.kind==="polyline"&&b.points.length>1){const center=a.points[0],p=b.points[0],q=b.points[b.points.length-1],dx=q.x-p.x,dy=q.y-p.y,len=Math.hypot(dx,dy)||1,d=Math.abs(dx*(p.y-center.y)-(p.x-center.x)*dy)/len,err=Math.abs(d-(a.radius||0));residual=Math.max(residual,err);const signed=(dx*(p.y-center.y)-(p.x-center.x)*dy)>=0?1:-1;a.points[0]={x:(p.x+q.x)/2-dy/len*(a.radius||0)*signed,y:(p.y+q.y)/2+dx/len*(a.radius||0)*signed};}
+   else if(c.kind==="distance"&&a.kind==="polyline"&&a.points.length>1&&typeof c.value==="number"){const p=a.points[0],q=a.points[a.points.length-1],len=dist(p,q)||1,err=Math.abs(len-c.value),angle=Math.atan2(q.y-p.y,q.x-p.x);residual=Math.max(residual,err);a.points[a.points.length-1]={x:p.x+Math.cos(angle)*c.value,y:p.y+Math.sin(angle)*c.value};}\n   else if(c.kind==="radius"&&a.kind==="circle"&&typeof c.value==="number"){const err=Math.abs((a.radius||0)-c.value);residual=Math.max(residual,err);a.radius=c.value;}\n   else if(c.kind==="tangent"&&b&&a.kind==="circle"&&b.kind==="polyline"&&b.points.length>1){const center=a.points[0],p=b.points[0],q=b.points[b.points.length-1],dx=q.x-p.x,dy=q.y-p.y,len=Math.hypot(dx,dy)||1,d=Math.abs(dx*(p.y-center.y)-(p.x-center.x)*dy)/len,err=Math.abs(d-(a.radius||0));residual=Math.max(residual,err);const signed=(dx*(p.y-center.y)-(p.x-center.x)*dy)>=0?1:-1;a.points[0]={x:(p.x+q.x)/2-dy/len*(a.radius||0)*signed,y:(p.y+q.y)/2+dx/len*(a.radius||0)*signed};}
   }
   if(residual<=tolerance)break;
  }
