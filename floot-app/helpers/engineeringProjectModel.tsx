@@ -22,7 +22,8 @@ export type EngineeringPart = {
   height: number;
   material: string;
   editable: boolean;
-  featureOperation?: string;\n  sourcePartIds?: string[];
+  featureOperation?: string;
+  sourcePartIds?: string[];
   rotationX?: number;
   rotationY?: number;
   rotationZ?: number;
@@ -183,7 +184,12 @@ export function addEngineeringPart(project: EngineeringProjectModel, part: Engin
   return { ...project, additionalParts: [...project.additionalParts, part], featureHistory: [...(project.featureHistory || []), feature].slice(-500), revision: project.revision + 1, updatedAt: now };
 }
 
-export function toggleEngineeringFeature(project: EngineeringProjectModel, featureId: string): EngineeringProjectModel {\n  const now = new Date().toISOString();\n  return { ...project, featureHistory: (project.featureHistory || []).map(feature => feature.id === featureId ? { ...feature, status: feature.status === "suppressed" ? "active" as const : "suppressed" as const } : feature), revision: project.revision + 1, updatedAt: now };\n}\n\nexport function removeEngineeringPart(project: EngineeringProjectModel, partId: string): EngineeringProjectModel {
+export function toggleEngineeringFeature(project: EngineeringProjectModel, featureId: string): EngineeringProjectModel {
+  const now = new Date().toISOString();
+  return { ...project, featureHistory: (project.featureHistory || []).map(feature => feature.id === featureId ? { ...feature, status: feature.status === "suppressed" ? "active" as const : "suppressed" as const } : feature), revision: project.revision + 1, updatedAt: now };
+}
+
+export function removeEngineeringPart(project: EngineeringProjectModel, partId: string): EngineeringProjectModel {
   const now = new Date().toISOString();
   return { ...project, additionalParts: project.additionalParts.filter(part => part.id !== partId), featureHistory: (project.featureHistory || []).map(feature => feature.outputPartId === partId ? { ...feature, status: "removed" as const } : feature), revision: project.revision + 1, updatedAt: now };
 }
