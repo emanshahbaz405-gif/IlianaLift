@@ -25,7 +25,7 @@ function makePart(name:string,kind:string,result:any,material:string):Engineerin
  const positions=Array.from(result.positions as ArrayLike<number>),normals=Array.from(result.normals as ArrayLike<number>),indices=Array.from(result.indices as ArrayLike<number>);
  let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
  for(let i=0;i<positions.length;i+=3){minX=Math.min(minX,positions[i]);maxX=Math.max(maxX,positions[i]);minY=Math.min(minY,positions[i+1]);maxY=Math.max(maxY,positions[i+1]);minZ=Math.min(minZ,positions[i+2]);maxZ=Math.max(maxZ,positions[i+2]);}
- return {id:crypto.randomUUID(),kind,name,x:minX,y:minY,z:minZ,width:Math.max(1,maxX-minX),depth:Math.max(1,maxY-minY),height:Math.max(1,maxZ-minZ),material,editable:true,occtMesh:{positions,normals,indices,brep:String(result.brep||""),volumeMm3:Number(result.volumeMm3||0),faceGroups:result.faceGroups?Array.from(result.faceGroups):undefined,faceGroupsIndexed:result.faceGroupsIndexed?Array.from(result.faceGroupsIndexed):undefined,topologyIdentity:result.topologyIdentity}};
+ return {id:crypto.randomUUID(),kind,name,featureOperation:kind,x:minX,y:minY,z:minZ,width:Math.max(1,maxX-minX),depth:Math.max(1,maxY-minY),height:Math.max(1,maxZ-minZ),material,editable:true,occtMesh:{positions,normals,indices,brep:String(result.brep||""),volumeMm3:Number(result.volumeMm3||0),faceGroups:result.faceGroups?Array.from(result.faceGroups):undefined,faceGroupsIndexed:result.faceGroupsIndexed?Array.from(result.faceGroupsIndexed):undefined,topologyIdentity:result.topologyIdentity}};
 }
 export default function CadInterchangePanel({project,parts,sketches,onImportPart,onImportSketches}:Props){
  const [selectedId,setSelectedId]=useState(parts.find(p=>p.occtMesh?.brep)?.id||"");
