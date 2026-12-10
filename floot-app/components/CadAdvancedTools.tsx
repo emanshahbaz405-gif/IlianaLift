@@ -10,7 +10,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,onPartsChang
  const collisions=useMemo(()=>detectAabbInterferences(parts),[parts]),active=sketches.find(s=>s.id===activeId);
  const createAssembly=()=>{if(selected.length>1)onAssembliesChange([...assemblies,{id:createCadId(),name:name.trim()||"مونتاژ جدید",partIds:selected}]);};
  const createSketch=()=>{const item:CadSketch={id:createCadId(),name:sketchName.trim()||"اسکچ جدید",plane:"XY",entities:[],constraints:[]};onSketchesChange([...sketches,item]);setActiveId(item.id);};
- const draw=(e:React.MouseEvent<SVGSVGElement>)=>{if(!active)return;const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*600,y:(e.clientY-r.top)/r.height*360;
+ const draw=(e:React.MouseEvent<SVGSVGElement>)=>{if(!active)return;const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*600,y=(e.clientY-r.top)/r.height*360;
   const entity:SketchEntity=mode==="circle"?{id:createCadId(),kind:"circle",points:[{x,y}],radius:Math.max(2,radius/4)}:{id:createCadId(),kind:"polyline",points:[...(active.entities.filter(v=>v.kind==="polyline").slice(-1)[0]?.points||[]),{x,y}]};
   onSketchesChange(sketches.map(s=>s.id===active.id?{...s,entities:[...s.entities,entity]}:s));
  };
