@@ -1,0 +1,206 @@
+import * as THREE from "three";
+import { MeshBVH } from "three-mesh-bvh";
+import type { EngineeringPart } from "./engineeringProjectModel";
+
+export type CadPoint = { x: number; y: number };
+export type CadGeometryDefinition = {
+  kind: "extrude" | "revolve";
+  plane: "XY" | "XZ" | "YZ";
+  profile: CadPoint[];
+  depthMm?: number;
+  segments?: number;
+};
+export type CadDimension = { id: string; entityId: string; kind: "length" | "radius" | "diameter"; value: number; driving: boolean };
+export type CadJoint = {
+  id: string;
+  kind: "fixed" | "revolute" | "slider" | "distance";
+  parentPartId: string;
+  childPartId: string;
+  offset: { x: number; y: number; z: number };
+  axis: "x" | "y" | "z";
+  value?: number;
+};
+export type CadSolveStatus = {
+  state: "under-constrained" | "fully-constrained" | "over-constrained" | "inconsistent";
+  converged: boolean;
+  degreesOfFreedom: number;
+  equationCount: number;
+  jacobianRank: number;
+  residual: number;
+  iterations: number;
+  message: string;
+};
+export type CadKernelSketch = {
+  id: string; name: string; plane: "XY" | "XZ" | "YZ";
+  entities: Array<{ id: string; kind: "polyline" | "circle"; points: CadPoint[]; radius?: number; dimensionMm?: number }>;
+  constraints: Array<{ id: string; kind: string; entityIds: string[]; value?: number }>;
+  dimensions?: CadDimension[];
+  solverStatus?: CadSolveStatus;
+};
+type Variable = { entityId: string; pointIndex: number; axis: "x" | "y" | "radius" };
+const cloneSketch = <T extends CadKernelSketch>(sketch: T): T => ({
+  ...sketch,
+  entities: sketch.entities.map(e => ({ ...e, points: e.points.map(p => ({ ...p })) })),
+  constraints: sketch.constraints.map(c => ({ ...c })),
+  dimensions: (sketch.dimensions || []).map(d => ({ ...d })),
+});
+const distance = (a: CadPoint, b: CadPoint) => Math.hypot(b.x-a.x,b.y-a.y);
+const last = (e: CadKernelSketch["entities"][number]) => e.points.length-1;
+function constraintResiduals(sketch: CadKernelSketch): number[] {
+  const byId = new Map(sketch.entities.map(e => [e.id,e]));
+  const values: number[] = [];
+  for (const c of sketch.constraints) {
+    const a=byId.get(c.entityIds[0]), b=byId.get(c.entityIds[1]);
+    if (!a) { values.push(1e3); continue; }
+    const p=a.points[0], q=a.points[last(a)];
+    const bp=b?.points[0], bq=b?.points[last(b!)];
+    const len=distance(p,q);
+    switch(c.kind) {
+      case "horizontal": values.push(q.y-p.y); break;
+      case "vertical": values.push(q.x-p.x); break;
+      case "coincident": if(bp) values.push(q.x-bp.x,q.y-bp.y); else values.push(1e3); break;
+      case "concentric": if(bp) values.push(p.x-bp.x,p.y-bp.y); else values.push(1e3); break;
+      case "parallel": if(bp&&bq) values.push(((q.x-p.x)*(bq.y-bp.y)-(q.y-p.y)*(bq.x-bp.x))/(Math.max(1e-9,len*distance(bp,bq)))); else values.push(1e3); break;
+      case "perpendicular": if(bp&&bq) values.push(((q.x-p.x)*(bq.x-bp.x)+(q.y-p.y)*(bq.y-bp.y))/(Math.max(1e-9,len*distance(bp,bq)))); else values.push(1e3); break;
+      case "equal":
+        if (b && a.kind==="circle" && b.kind==="circle") values.push((a.radius||0)-(b.radius||0));
+        else if(bp&&bq) values.push(len-distance(bp,bq));
+        else values.push(1e3);
+        break;
+      case "tangent":
+        if(a.kind==="circle"&&b?.kind==="polyline"&&bp&&bq) {
+          const dx=bq.x-bp.x,dy=bq.y-bp.y,dl=Math.hypot(dx,dy)||1;
+          values.push((Math.abs(dx*(bp.y-p.y)-(bp.x-p.x)*dy)/dl)-(a.radius||0));
+        } else values.push(1e3);
+        break;
+      case "distance": values.push(len-(c.value||0)); break;
+      case "radius": values.push((a.radius||0)-(c.value||0)); break;
+      default: values.push(1e3);
+    }
+  }
+  for(const d of sketch.dimensions||[]) if(d.driving) {
+    const e=byId.get(d.entityId);
+    if(!e) { values.push(1e3); continue; }
+    const actual=d.kind==="radius"?(e.radius||0):d.kind==="diameter"?2*(e.radius||0):e.kind==="circle"?(e.radius||0):distance(e.points[0],e.points[last(e)]);
+    values.push(actual-d.value);
+  }
+  return values;
+}
+function solveLinear(a:number[][],b:number[]):number[] {
+  const n=b.length, m=a.map((r,i)=>[...r,b[i]]);
+  for(let col=0;col<n;col++){
+    let pivot=col; for(let r=col+1;r<n;r++) if(Math.abs(m[r][col])>Math.abs(m[pivot][col])) pivot=r;
+    if(Math.abs(m[pivot][col])<1e-12) continue;
+    [m[col],m[pivot]]=[m[pivot],m[col]];
+    const d=m[col][col]; for(let j=col;j<=n;j++)m[col][j]/=d;
+    for(let r=0;r<n;r++) if(r!==col){const f=m[r][col];for(let j=col;j<=n;j++)m[r][j]-=f*m[col][j];}
+  }
+  return m.map((r,i)=>Math.abs(r[i])<1e-10?0:r[n]);
+}
+function matrixRank(input:number[][],epsilon=1e-7):number {
+  if(!input.length||!input[0]?.length)return 0;
+  const a=input.map(r=>[...r]);let rank=0,row=0;
+  for(let col=0;col<a[0].length&&row<a.length;col++){
+    let pivot=row;for(let r=row+1;r<a.length;r++)if(Math.abs(a[r][col])>Math.abs(a[pivot][col]))pivot=r;
+    if(Math.abs(a[pivot][col])<epsilon)continue;
+    [a[row],a[pivot]]=[a[pivot],a[row]];
+    const v=a[row][col];for(let j=col;j<a[row].length;j++)a[row][j]/=v;
+    for(let r=0;r<a.length;r++)if(r!==row){const f=a[r][col];for(let j=col;j<a[r].length;j++)a[r][j]-=f*a[row][j];}
+    rank++;row++;
+  }
+  return rank;
+}
+export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIterations=80,tolerance=1e-5):T {
+  const sketch=cloneSketch(source);
+  const vars:Variable[]=[];
+  for(const e of sketch.entities){e.points.forEach((_,i)=>{vars.push({entityId:e.id,pointIndex:i,axis:"x"},{entityId:e.id,pointIndex:i,axis:"y"});});if(e.kind==="circle")vars.push({entityId:e.id,pointIndex:0,axis:"radius"});}
+  const byId=new Map(sketch.entities.map(e=>[e.id,e]));
+  const get=(v:Variable)=>{const e=byId.get(v.entityId)!;return v.axis==="radius"?(e.radius||0):e.points[v.pointIndex][v.axis];};
+  const set=(v:Variable,n:number)=>{const e=byId.get(v.entityId)!;if(v.axis==="radius")e.radius=Math.max(1e-8,n);else e.points[v.pointIndex][v.axis]=n;};
+  let residuals=constraintResiduals(sketch), residual=Math.sqrt(residuals.reduce((s,v)=>s+v*v,0)),iteration=0,jacobian:number[][]=[];
+  const baseValues=vars.map(get);
+  for(iteration=0;iteration<maxIterations&&residual>tolerance&&vars.length&&residuals.length;iteration++){
+    const eps=1e-4;jacobian=vars.map(v=>{
+      const old=get(v);set(v,old+eps);const shifted=constraintResiduals(sketch);set(v,old);
+      return residuals.map((r,i)=>((shifted[i]??r)-r)/eps);
+    });
+    const jt=vars.map((_,i)=>residuals.reduce((s,r,j)=>s+jacobian[i][j]*r,0));
+    const normal=vars.map((_,i)=>vars.map((_,k)=>residuals.reduce((s,_r,j)=>s+jacobian[i][j]*jacobian[k][j],0)+(i===k?1e-6:0)));
+    const delta=solveLinear(normal,jt.map(v=>-v));
+    const before=vars.map(get);let accepted=false,step=1;
+    for(let attempt=0;attempt<8;attempt++,step*=0.5){
+      vars.forEach((v,i)=>set(v,before[i]+Math.max(-1000,Math.min(1000,delta[i]*step))));
+      const next=constraintResiduals(sketch),nextNorm=Math.sqrt(next.reduce((s,v)=>s+v*v,0));
+      if(nextNorm<residual){residuals=next;residual=nextNorm;accepted=true;break;}
+    }
+    if(!accepted){vars.forEach((v,i)=>set(v,before[i]));break;}
+  }
+  residuals=constraintResiduals(sketch);residual=Math.sqrt(residuals.reduce((s,v)=>s+v*v,0));
+  const eps=1e-4;
+  jacobian=vars.map(v=>{const old=get(v);set(v,old+eps);const shifted=constraintResiduals(sketch);set(v,old);return residuals.map((r,i)=>((shifted[i]??r)-r)/eps);});
+  const rows=residuals.map((_,i)=>vars.map((_,j)=>jacobian[j][i]));
+  const rank=matrixRank(rows),dof=Math.max(0,vars.length-rank),converged=residual<=tolerance;
+  const state:CadSolveStatus["state"]=!converged?"inconsistent":rows.length>rank?"over-constrained":dof===0?"fully-constrained":"under-constrained";
+  const messages={ "under-constrained":"قیود حل شده‌اند؛ مدل هنوز درجات آزادی دارد.", "fully-constrained":"مدل با تلرانس عددی کاملاً مقید شده است.", "over-constrained":"مدل حل شده اما قیود افزونه/بیش‌ازحد تعریف شده‌اند؛ بازبینی توصیه می‌شود.", "inconsistent":"قیود متناقض یا ناسازگارند؛ حل‌گر به باقیمانده قابل قبول نرسید." };
+  return {...sketch,solverStatus:{state,converged,degreesOfFreedom:dof,equationCount:rows.length,jacobianRank:rank,residual,iterations:iteration,message:messages[state]}} as T;
+}
+export function applyCadJoints(parts:EngineeringPart[],joints:CadJoint[]):EngineeringPart[] {
+  const result=parts.map(p=>({...p})),byId=new Map(result.map(p=>[p.id,p]));
+  for(let pass=0;pass<Math.max(1,joints.length);pass++) for(const j of joints){
+    const parent=byId.get(j.parentPartId),child=byId.get(j.childPartId);if(!parent||!child||parent.id===child.id)continue;
+    const offset={...j.offset};
+    if(j.kind==="slider")offset[j.axis]+=j.value||0;
+    if(j.kind==="distance"){const n=Math.hypot(offset.x,offset.y,offset.z)||1;offset.x=offset.x/n*(j.value||0);offset.y=offset.y/n*(j.value||0);offset.z=offset.z/n*(j.value||0);}
+    child.x=parent.x+offset.x;child.y=parent.y+offset.y;child.z=parent.z+offset.z;
+    if(j.kind==="fixed"){child.rotationX=parent.rotationX||0;child.rotationY=parent.rotationY||0;child.rotationZ=parent.rotationZ||0;}
+    if(j.kind==="revolute") {child.rotationX=parent.rotationX||0;child.rotationY=parent.rotationY||0;child.rotationZ=parent.rotationZ||0;}
+  }
+  return result;
+}
+export function createExtrudedProfile(profile:CadGeometryDefinition):THREE.BufferGeometry {
+  if(profile.profile.length<3)throw new Error("پروفیل اکسترود باید حداقل سه رأس داشته باشد.");
+  const shape=new THREE.Shape();shape.moveTo(profile.profile[0].x,profile.profile[0].y);
+  profile.profile.slice(1).forEach(p=>shape.lineTo(p.x,p.y));shape.closePath();
+  const geometry=new THREE.ExtrudeGeometry(shape,{depth:Math.max(0.1,profile.depthMm||1),bevelEnabled:false,curveSegments:24});
+  geometry.computeVertexNormals();
+  if(profile.plane==="XZ")geometry.rotateX(-Math.PI/2);
+  if(profile.plane==="YZ")geometry.rotateY(Math.PI/2);
+  return geometry;
+}
+export function createRevolvedProfile(profile:CadGeometryDefinition):THREE.BufferGeometry {
+  if(profile.profile.length<2)throw new Error("پروفیل دوران باید حداقل دو نقطه داشته باشد.");
+  const points=profile.profile.map(p=>new THREE.Vector2(Math.max(0,p.x),p.y));
+  const geometry=new THREE.LatheGeometry(points,Math.max(12,Math.min(128,profile.segments||48)));
+  if(profile.plane==="XZ")geometry.rotateX(Math.PI/2);
+  if(profile.plane==="YZ")geometry.rotateZ(Math.PI/2);
+  geometry.computeVertexNormals();return geometry;
+}
+export function detectMeshInterferences(parts:EngineeringPart[],toleranceMm=0.01):Array<{first:EngineeringPart;second:EngineeringPart;method:"mesh-bvh"}> {
+  const result:Array<{first:EngineeringPart;second:EngineeringPart;method:"mesh-bvh"}>=[];
+  const candidates=parts.filter(p=>p.kind!=="shaft"&&p.width>0&&p.depth>0&&p.height>0);
+  const meshes=candidates.map(part=>{
+    const geometry=part.cadGeometry? (part.cadGeometry.kind==="extrude"?createExtrudedProfile(part.cadGeometry):createRevolvedProfile(part.cadGeometry)):new THREE.BoxGeometry(part.width,part.height,part.depth);
+    const mesh=new THREE.Mesh(geometry);mesh.position.set(part.x+part.width/2,part.z+part.height/2,part.y+part.depth/2);
+    mesh.rotation.set(part.rotationX||0,part.rotationY||0,part.rotationZ||0);mesh.updateMatrixWorld(true);
+    return {part,mesh,bvh:new MeshBVH(geometry)};
+  });
+  for(let i=0;i<meshes.length;i++)for(let j=i+1;j<meshes.length;j++){
+    const a=meshes[i],b=meshes[j],relative=a.mesh.matrixWorld.clone().invert().multiply(b.mesh.matrixWorld);
+    if(a.bvh.intersectsGeometry(b.mesh.geometry,relative))result.push({first:a.part,second:b.part,method:"mesh-bvh"});
+  }
+  meshes.forEach(m=>m.mesh.geometry.dispose());
+  return result;
+}
+export function validateClosedProfile(points:CadPoint[]):{valid:boolean;area:number;message:string} {
+  if(points.length<3)return {valid:false,area:0,message:"پروفیل باید حداقل سه رأس داشته باشد."};
+  let area=0;for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];area+=a.x*b.y-b.x*a.y;}
+  area=Math.abs(area)/2;
+  if(area<1e-6)return {valid:false,area,message:"مساحت پروفیل صفر یا بسیار کوچک است."};
+  for(let i=0;i<points.length;i++)for(let j=i+1;j<points.length;j++){
+    if(Math.abs(i-j)<=1||(i===0&&j===points.length-1))continue;
+    const a=points[i],b=points[(i+1)%points.length],c=points[j],d=points[(j+1)%points.length];
+    const orient=(p:CadPoint,q:CadPoint,r:CadPoint)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);
+    if(orient(a,b,c)*orient(a,b,d)<0&&orient(c,d,a)*orient(c,d,b)<0)return {valid:false,area,message:"پروفیل خودمتقاطع است و قابل تبدیل به حجم نیست."};
+  }
+  return {valid:true,area,message:"پروفیل بسته و از نظر پایه هندسی معتبر است."};
+}

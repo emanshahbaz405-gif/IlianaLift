@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import styles from "./EngineeringViewport.module.css";
 import type { EngineeringPart, EngineeringEquipmentType } from "../helpers/engineeringProjectModel";
+import { createExtrudedProfile, createRevolvedProfile } from "../helpers/cadKernel";
 
 type Props = {
   parts: EngineeringPart[];
@@ -108,7 +109,14 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
     parts.forEach(part => {
       const x = part.x * unit, y = part.z * unit, z = part.y * unit;
       const w = Math.max(0.006, part.width * unit), h = Math.max(0.006, part.height * unit), d = Math.max(0.006, part.depth * unit);
-      if (equipmentType === "escalator" && (part.kind === "truss" || part.kind === "steps" || part.kind === "handrail")) {
+      if (part.cadGeometry) {
+        const geometry = part.cadGeometry.kind === "extrude" ? createExtrudedProfile(part.cadGeometry) : createRevolvedProfile(part.cadGeometry);
+        geometry.computeBoundingBox();
+        const localCenter = geometry.boundingBox?.getCenter(new THREE.Vector3()) || new THREE.Vector3();
+        geometry.translate(-localCenter.x, -localCenter.y, -localCenter.z);
+        geometry.scale(unit, unit, unit);
+        addMesh(part, geometry, x + w / 2, y + h / 2, z + d / 2);
+      } else if (equipmentType === "escalator" && (part.kind === "truss" || part.kind === "steps" || part.kind === "handrail")) {
         const truss = parts.find(item => item.kind === "truss");
         const run = part.kind === "truss" ? w : (truss?.width || part.width) * unit;
         const rise = part.kind === "truss" ? h : (truss?.height || part.height) * unit;

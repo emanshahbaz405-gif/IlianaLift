@@ -5,6 +5,8 @@ import { buildLiftCadModel, type LiftCadModel, type CadPart } from "./liftCadCor
 import type { EscalatorInput, EscalatorReport } from "./escalatorDesignEngine";
 import { calculateEscalator, renderEscalatorSvg } from "./escalatorDesignEngine";
 import type { CadAssembly, CadSketch } from "./cadAdvanced";
+import type { CadGeometryDefinition, CadJoint } from "./cadKernel";
+import { applyCadJoints } from "./cadKernel";
 
 export type EngineeringEquipmentType = "elevator" | "escalator";
 export type EngineeringParameters = LiftDesignInput | EscalatorInput;
@@ -23,6 +25,7 @@ export type EngineeringPart = {
   rotationX?: number;
   rotationY?: number;
   rotationZ?: number;
+  cadGeometry?: CadGeometryDefinition;
 };
 export type EngineeringComponentDefinition = {
   equipmentType: EngineeringEquipmentType;
@@ -61,6 +64,7 @@ export type EngineeringProjectModel = {
   constraints?: CadConstraint[];
   assemblies?: CadAssembly[];
   sketches?: CadSketch[];
+  joints?: CadJoint[];
   updatedAt: string;
 };
 export type EngineeringDerivedModel = {
@@ -107,7 +111,7 @@ export function createEngineeringProject(
   return {
     schemaVersion: 2, id: makeId(), name, equipmentType, revision: 1, units: "mm",
     parameters: { ...(parameters || defaults) } as EngineeringParameters,
-    partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [],
+    partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [], joints: [],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -134,6 +138,10 @@ export function updateEngineeringAssemblies(project: EngineeringProjectModel, as
 
 export function updateEngineeringSketches(project: EngineeringProjectModel, sketches: CadSketch[]): EngineeringProjectModel {
   return { ...project, sketches, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+}
+
+export function updateEngineeringJoints(project: EngineeringProjectModel, joints: CadJoint[]): EngineeringProjectModel {
+  return { ...project, joints, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
 export function updateEngineeringParts(project: EngineeringProjectModel, parts: EngineeringPart[]): EngineeringProjectModel {
@@ -182,7 +190,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel): Engi
       ...baseCadModel.parts.map((part: CadPart) => ({ ...part, ...project.partOverrides[part.id] })),
       ...project.additionalParts,
     ];
-    const parts = solveCadConstraints(unconstrainedParts, project.constraints || []);
+    const parts = applyCadJoints(solveCadConstraints(unconstrainedParts, project.constraints || []), project.joints || []);
     const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[] };
     const { renderCadPlan, renderCadElevation, renderCadIsometric } = requireLiftCadRenderers();
     return {
@@ -246,5 +254,5 @@ export function parseEngineeringProjectModel(value: unknown, expectedType?: Engi
   if (project.equipmentType !== "elevator" && project.equipmentType !== "escalator") throw new Error("نوع دستگاه در مدل پروژه معتبر نیست.");
   if (expectedType && project.equipmentType !== expectedType) throw new Error("این پروژه متعلق به نوع دستگاه دیگری است.");
   if (!project.parameters || typeof project.parameters !== "object" || !Array.isArray(project.additionalParts) || !project.partOverrides || typeof project.partOverrides !== "object") throw new Error("پارامترها یا اسمبلی پروژه ناقص است.");
-  return { ...project, constraints: Array.isArray(project.constraints) ? project.constraints : [], assemblies: Array.isArray(project.assemblies) ? project.assemblies : [], sketches: Array.isArray(project.sketches) ? project.sketches : [] } as EngineeringProjectModel;
+  return { ...project, constraints: Array.isArray(project.constraints) ? project.constraints : [], assemblies: Array.isArray(project.assemblies) ? project.assemblies : [], sketches: Array.isArray(project.sketches) ? project.sketches : [], joints: Array.isArray(project.joints) ? project.joints : [] } as EngineeringProjectModel;
 }
