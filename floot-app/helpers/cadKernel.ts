@@ -200,7 +200,6 @@ export function applyCadJoints(parts: EngineeringPart[], joints: CadJoint[]): En
     const x2 = v.x * cy + z1 * sy, z2 = -v.x * sy + z1 * cy;
     return { x: x2 * cz - y1 * sz, y: x2 * sz + y1 * cz, z: z2 };
   };
-  const applied = new Set<string>();
   while (pending.length) {
     const index = pending.findIndex(joint => !pending.some(other => other.childPartId === joint.parentPartId));
     if (index < 0) break;
@@ -232,7 +231,6 @@ export function applyCadJoints(parts: EngineeringPart[], joints: CadJoint[]): En
         child[key] = (child[key] || 0) + (joint.value || 0);
       }
     }
-    applied.add(joint.id);
   }
   return result;
 }
