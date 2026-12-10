@@ -1,4 +1,4 @@
-import type { EngineeringFeatureRecord, EngineeringProjectModel, EngineeringPart } from "./engineeringProjectModel";
+import { deriveEngineeringProject, type EngineeringFeatureRecord, type EngineeringProjectModel, type EngineeringPart } from "./engineeringProjectModel";
 
 export type FeatureGraphResult = { ordered: EngineeringFeatureRecord[]; cycles: string[][]; missingInputs: Array<{featureId:string;partId:string}>; downstream: Record<string,string[]> };
 
@@ -6,7 +6,7 @@ export function buildEngineeringFeatureGraph(project:EngineeringProjectModel):Fe
   const features=(project.featureHistory||[]).filter(f=>f.status!=="removed");
   const byOutput=new Map<string,string>(),byId=new Map(features.map(feature=>[feature.id,feature]));
   for(const feature of features)if(feature.outputPartId)byOutput.set(feature.outputPartId,feature.id);
-  const existingParts=new Set(project.additionalParts.map(part=>part.id));
+  const existingParts=new Set(deriveEngineeringProject(project).parts.map(part=>part.id));
   const dependencies=new Map<string,Set<string>>(),downstream:Record<string,string[]>={};
   const missingInputs:Array<{featureId:string;partId:string}>=[];
   for(const feature of features){
