@@ -24,38 +24,69 @@ export function exportProjectDxf(parts: EngineeringPart[], view: "plan" | "eleva
 export function importDxfSketches(source: string): CadSketch[] {
   const lines=source.replace(/\r/g,"").split("\n"),pairs:Array<[number,string]>=[];
   for(let i=0;i+1<lines.length;i+=2){const code=Number(lines[i].trim());if(Number.isFinite(code))pairs.push([code,lines[i+1].trim()]);}
-  const sketches:CadSketch[]=[];let active:Array<[number,string]> = [];let type="";
-  const flush=()=>{
-    if(!type)return;
-    const get=(code:number)=>active.filter(p=>p[0]===code).map(p=>Number(p[1]));
-    const id=crypto.randomUUID();let entity:any;
-    if(type==="LINE"){const a={x:get(10)[0]||0,y:get(20)[0]||0},b={x:get(11)[0]||0,y:get(21)[0]||0};entity={id,kind:"polyline",points:[a,b],closed:false};}
-    else if(type==="CIRCLE"){entity={id,kind:"circle",points:[{x:get(10)[0]||0,y:get(20)[0]||0}],radius:get(40)[0]||1,closed:true};}
-    else if(type==="ARC"){const cx=get(10)[0]||0,cy=get(20)[0]||0,r=get(40)[0]||1,start=(get(50)[0]||0)*Math.PI/180,end=(get(51)[0]||360)*Math.PI/180;let sweep=end-start;if(sweep<=0)sweep+=Math.PI*2;const points=Array.from({length:25},(_,i)=>{const a=start+sweep*i/24;return{x:cx+r*Math.cos(a),y:cy+r*Math.sin(a)}});entity={id,kind:"polyline",points,closed:false};}
-    else if(type==="ELLIPSE"){
-      const cx=get(10)[0]||0,cy=get(20)[0]||0,ax=get(11)[0]||1,ay=get(21)[0]||0,ratio=Math.max(.000001,get(40)[0]||1),start=get(41)[0]??0,end=get(42)[0]??Math.PI*2;
-      let sweep=end-start;if(sweep<=0)sweep+=Math.PI*2;
-      const count=Math.max(24,Math.ceil(64*sweep/(Math.PI*2))),points=Array.from({length:count+1},(_,i)=>{const t=start+sweep*i/count,minorX=-ay*ratio,minorY=ax*ratio;return{x:cx+ax*Math.cos(t)+minorX*Math.sin(t),y:cy+ay*Math.cos(t)+minorY*Math.sin(t)}});
-      const closed=Math.abs(sweep-Math.PI*2)<1e-5;entity={id,kind:"polyline",points:closed?points.slice(0,-1):points,closed};
-    }
-    else if(type==="SPLINE"){
-      const xs=get(10),ys=get(20),control=xs.map((x,i)=>({x,y:ys[i]??0}));if(control.length<2)throw new Error("DXF SPLINE حداقل دو نقطه کنترل لازم دارد.");const degree=Math.max(1,Math.min(5,control.length-1,Math.floor(get(71)[0]||3))),knots=get(40),weights=get(41),closed=((get(70)[0]||0)&1)===1;
-      const evaluate=(u:number)=>{
-        if(control.length<2)return control[0]||{x:0,y:0};
-        if(knots.length!==control.length+degree+1)return control[Math.min(control.length-1,Math.floor(u*(control.length-1)))];
-        let span=degree;while(span<control.length&&u>=knots[span+1])span++;span=Math.min(control.length-1,span);
-        const d=Array.from({length:degree+1},(_,j)=>{const index=span-degree+j,w=weights[index]||1;return{x:control[index].x*w,y:control[index].y*w,w};});
-        for(let r=1;r<=degree;r++)for(let j=degree;j>=r;j--){const index=span-degree+j,den=knots[index+degree-r+1]-knots[index],alpha=den===0?0:(u-knots[index])/den;d[j]={x:(1-alpha)*d[j-1].x+alpha*d[j].x,y:(1-alpha)*d[j-1].y+alpha*d[j].y,w:(1-alpha)*d[j-1].w+alpha*d[j].w};}
-        const point=d[degree];return{x:point.x/Math.max(1e-12,point.w),y:point.y/Math.max(1e-12,point.w)};
-      };
-      const start=knots.length?knots[degree]:0,end=knots.length?knots[control.length]:1,points=Array.from({length:Math.max(48,control.length*12)+1},(_,i)=>evaluate(start+(end-start)*i/Math.max(48,control.length*12)));
-      entity={id,kind:"polyline",points:closed?points.slice(0,-1):points,closed};
-    }
-    else if(type==="LWPOLYLINE"){const xs=get(10),ys=get(20),points=xs.map((x,i)=>({x,y:ys[i]??0}));const closed=((get(70)[0]||0)&1)===1;entity={id,kind:"polyline",points,closed};}
-    if(entity)sketches.push({id:crypto.randomUUID(),name:"DXF "+type+" "+(sketches.length+1),plane:"XY",offsetMm:0,entities:[entity],constraints:[],dimensions:[]});
-    type="";active=[];
+  const sketches:CadSketch[]=[];
+  const makeSketch=(type:string,entity:any)=>{
+    if(!entity)return;
+    const id=crypto.randomUUID();
+    sketches.push({id,name:"DXF "+type+" "+(sketches.length+1),plane:"XY",offsetMm:0,entities:[{...entity,id:crypto.randomUUID()}],constraints:[],dimensions:[]});
   };
-  for(const pair of pairs){if(pair[0]===0){flush();type=pair[1];}else active.push(pair);}flush();
+  const bulgedPolyline=(vertices:Array<{x:number;y:number;bulge?:number}>,closed:boolean)=>{
+    if(vertices.length<2)return null;
+    const points:{x:number;y:number}[]=[];
+    const segments=closed?vertices.length:vertices.length-1;
+    for(let i=0;i<segments;i++){
+      const a=vertices[i],b=vertices[(i+1)%vertices.length],bulge=Number(a.bulge)||0;
+      if(i===0)points.push({x:a.x,y:a.y});
+      if(Math.abs(bulge)<1e-10){points.push({x:b.x,y:b.y});continue;}
+      const dx=b.x-a.x,dy=b.y-a.y,chord=Math.hypot(dx,dy);
+      if(chord<1e-10){points.push({x:b.x,y:b.y});continue;}
+      const sweep=4*Math.atan(bulge),radius=chord*(1+bulge*bulge)/(4*Math.abs(bulge));
+      const midpoint={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+      const offset=chord*(1-bulge*bulge)/(4*bulge);
+      const center={x:midpoint.x-dy/chord*offset,y:midpoint.y+dx/chord*offset};
+      const startAngle=Math.atan2(a.y-center.y,a.x-center.x);
+      const count=Math.max(2,Math.ceil(Math.abs(sweep)/(Math.PI/24)));
+      for(let j=1;j<=count;j++){const angle=startAngle+sweep*j/count;points.push({x:center.x+radius*Math.cos(angle),y:center.y+radius*Math.sin(angle)});}
+    }
+    if(!closed&&points.length>1){const last=vertices[vertices.length-1];points[points.length-1]={x:last.x,y:last.y};}
+    if(closed&&points.length>1)points.pop();
+    return {kind:"polyline",points,closed};
+  };
+  const values=(entity:Array<[number,string]>,code:number)=>entity.filter(p=>p[0]===code).map(p=>Number(p[1]));
+  const parseSimple=(type:string,active:Array<[number,string]>)=>{
+    const get=(code:number)=>values(active,code);
+    const id=crypto.randomUUID();let entity:any;
+    if(type==="LINE"){entity={kind:"polyline",points:[{x:get(10)[0]||0,y:get(20)[0]||0},{x:get(11)[0]||0,y:get(21)[0]||0}],closed:false};}
+    else if(type==="CIRCLE"){entity={kind:"circle",points:[{x:get(10)[0]||0,y:get(20)[0]||0}],radius:get(40)[0]||1,closed:true};}
+    else if(type==="ARC"){const cx=get(10)[0]||0,cy=get(20)[0]||0,r=get(40)[0]||1,start=(get(50)[0]||0)*Math.PI/180,end=(get(51)[0]||360)*Math.PI/180;let sweep=end-start;if(sweep<=0)sweep+=Math.PI*2;const points=Array.from({length:Math.max(24,Math.ceil(96*sweep/(Math.PI*2)))+1},(_,i)=>{const a=start+sweep*i/(Math.max(24,Math.ceil(96*sweep/(Math.PI*2))));return{x:cx+r*Math.cos(a),y:cy+r*Math.sin(a)}});entity={kind:"polyline",points,closed:false};}
+    else if(type==="ELLIPSE"){const cx=get(10)[0]||0,cy=get(20)[0]||0,ax=get(11)[0]||1,ay=get(21)[0]||0,ratio=Math.max(.000001,get(40)[0]||1),start=get(41)[0]??0,end=get(42)[0]??Math.PI*2;let sweep=end-start;if(sweep<=0)sweep+=Math.PI*2;const count=Math.max(24,Math.ceil(96*sweep/(Math.PI*2))),points=Array.from({length:count+1},(_,i)=>{const t=start+sweep*i/count;return{x:cx+ax*Math.cos(t)-ay*ratio*Math.sin(t),y:cy+ay*Math.cos(t)+ax*ratio*Math.sin(t)}});entity={kind:"polyline",points:Math.abs(sweep-Math.PI*2)<1e-5?points.slice(0,-1):points,closed:Math.abs(sweep-Math.PI*2)<1e-5};}
+    else if(type==="SPLINE"){const xs=get(10),ys=get(20),control=xs.map((x,i)=>({x,y:ys[i]??0}));if(control.length<2)throw new Error("DXF SPLINE حداقل دو نقطه کنترل لازم دارد.");const degree=Math.max(1,Math.min(5,control.length-1,Math.floor(get(71)[0]||3))),knots=get(40),weights=get(41),closed=((get(70)[0]||0)&1)===1;const evaluate=(u:number)=>{if(knots.length!==control.length+degree+1)return control[Math.min(control.length-1,Math.floor(u*(control.length-1)))];let span=degree;while(span<control.length&&u>=knots[span+1])span++;span=Math.min(control.length-1,span);const d=Array.from({length:degree+1},(_,j)=>{const index=span-degree+j,w=weights[index]||1;return{x:control[index].x*w,y:control[index].y*w,w};});for(let r=1;r<=degree;r++)for(let j=degree;j>=r;j--){const index=span-degree+j,den=knots[index+degree-r+1]-knots[index],alpha=den===0?0:(u-knots[index])/den;d[j]={x:(1-alpha)*d[j-1].x+alpha*d[j].x,y:(1-alpha)*d[j-1].y+alpha*d[j].y,w:(1-alpha)*d[j-1].w+alpha*d[j].w};}const p=d[degree];return{x:p.x/Math.max(1e-12,p.w),y:p.y/Math.max(1e-12,p.w)};};const start=knots.length?knots[degree]:0,end=knots.length?knots[control.length]:1,count=Math.max(48,control.length*16),points=Array.from({length:count+1},(_,i)=>evaluate(start+(end-start)*i/count));entity={kind:"polyline",points:closed?points.slice(0,-1):points,closed};}
+    else if(type==="LWPOLYLINE"){const vertices:Array<{x:number;y:number;bulge?:number}>=[];let current:{x:number;y:number;bulge?:number}|null=null;for(const [code,value] of active){if(code===10){if(current)vertices.push(current);current={x:Number(value),y:0};}else if(current&&code===20)current.y=Number(value);else if(current&&code===42)current.bulge=Number(value);}if(current)vertices.push(current);entity=bulgedPolyline(vertices,((get(70)[0]||0)&1)===1);}
+    if(entity)makeSketch(type,{...entity,id});
+  };
+  for(let i=0;i<pairs.length;){
+    const [code,value]=pairs[i];
+    if(code!==0){i++;continue;}
+    if(value==="POLYLINE"){
+      const header:Array<[number,string]> = [];i++;
+      while(i<pairs.length&&pairs[i][0]!==0){header.push(pairs[i]);i++;}
+      const vertices:Array<{x:number;y:number;bulge?:number}>=[];
+      while(i<pairs.length&&pairs[i][0]===0&&pairs[i][1]==="VERTEX"){
+        i++;const block:Array<[number,string]>=[];
+        while(i<pairs.length&&pairs[i][0]!==0){block.push(pairs[i]);i++;}
+        vertices.push({x:values(block,10)[0]||0,y:values(block,20)[0]||0,bulge:values(block,42)[0]||0});
+      }
+      if(i<pairs.length&&pairs[i][0]===0&&pairs[i][1]==="SEQEND"){i++;while(i<pairs.length&&pairs[i][0]!==0)i++;}
+      const closed=((values(header,70)[0]||0)&1)===1;
+      makeSketch("POLYLINE",bulgedPolyline(vertices,closed));continue;
+    }
+    if(["LINE","CIRCLE","ARC","ELLIPSE","SPLINE","LWPOLYLINE"].includes(value)){
+      const type=value,active:Array<[number,string]> = [];i++;
+      while(i<pairs.length&&pairs[i][0]!==0){active.push(pairs[i]);i++;}
+      parseSimple(type,active);continue;
+    }
+    i++;
+  }
   if(!sketches.length)throw new Error("در فایل DXF موجودیت دوبعدی پشتیبانی‌شده‌ای پیدا نشد.");
   return sketches;
 }
