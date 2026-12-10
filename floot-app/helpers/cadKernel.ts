@@ -379,8 +379,10 @@ export function detectMeshInterferences(parts:EngineeringPart[],toleranceMm=0.01
     return {part,mesh,bvh:new MeshBVH(geometry),worldBounds};
   });
   const tolerance=Math.max(0,toleranceMm);
-  for(let i=0;i<meshes.length;i++)for(let j=i+1;j<meshes.length;j++){
-    const first=meshes[i],second=meshes[j];
+  const broadphase=meshes.sort((a,b)=>a.worldBounds.min.x-b.worldBounds.min.x);
+  for(let i=0;i<broadphase.length;i++)for(let j=i+1;j<broadphase.length;j++){
+    const first=broadphase[i],second=broadphase[j];
+    if(second.worldBounds.min.x>first.worldBounds.max.x+tolerance)break;
     if(!first.worldBounds.clone().expandByScalar(tolerance).intersectsBox(second.worldBounds))continue;
     const relative=first.mesh.matrixWorld.clone().invert().multiply(second.mesh.matrixWorld);
     const surfaceHit=first.bvh.intersectsGeometry(second.mesh.geometry,relative);
