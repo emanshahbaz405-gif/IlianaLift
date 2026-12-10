@@ -8,7 +8,7 @@ import type { CadAssembly, CadSketch } from "./cadAdvanced";
 import type { CadGeometryDefinition, CadJoint } from "./cadKernel";
 import { solveAssemblyKinematics, refreshSketchDrivenParts } from "./cadKernel";
 import type { EngineeringParameterDefinition } from "./parametricExpressions";
-import { evaluateEngineeringParameters, type EngineeringExpressionResult } from "./parametricExpressions";
+import { evaluateEngineeringParameters, type EngineeringExpressionResult, type EngineeringParameterDefinition } from "./parametricExpressions";
 
 export type EngineeringEquipmentType = "elevator" | "escalator";
 export type EngineeringParameters = LiftDesignInput | EscalatorInput;
@@ -185,6 +185,21 @@ export function evaluateProjectParameters(project:EngineeringProjectModel):Engin
   return evaluateEngineeringParameters(project.parametricDefinitions||[]);
 }
 
+export function resolveProjectParameterValues(project:EngineeringProjectModel):EngineeringParameters {
+  const values={...project.parameters} as Record<string,number|string>;
+  const evaluated=evaluateProjectParameters(project);
+  const targetDimensions:Record<string,{dimension:string;factor:number}>={
+    travelMm:{dimension:"length",factor:1},shaftWidthMm:{dimension:"length",factor:1},shaftDepthMm:{dimension:"length",factor:1},carWidthMm:{dimension:"length",factor:1},carDepthMm:{dimension:"length",factor:1},doorWidthMm:{dimension:"length",factor:1},pitMm:{dimension:"length",factor:1},overheadMm:{dimension:"length",factor:1},riseMm:{dimension:"length",factor:1},stepWidthMm:{dimension:"length",factor:1},stepPitchMm:{dimension:"length",factor:1},pitDepthMm:{dimension:"length",factor:1},
+    carMassKg:{dimension:"mass",factor:1},speedMs:{dimension:"speed",factor:1000},inclinationDeg:{dimension:"angle",factor:Math.PI/180},floors:{dimension:"scalar",factor:1},ratedPersons:{dimension:"scalar",factor:1},balanceFactor:{dimension:"scalar",factor:1},efficiency:{dimension:"scalar",factor:1},horizontalStepsTop:{dimension:"scalar",factor:1},horizontalStepsBottom:{dimension:"scalar",factor:1}
+  };
+  for(const definition of project.parametricDefinitions||[]){
+    const target=definition.targetParameter;const quantity=evaluated.values[definition.name];const spec=target?targetDimensions[target]:undefined;
+    if(!target||!quantity||!spec||quantity.dimension!==spec.dimension)continue;
+    values[target]=quantity.value/spec.factor;
+  }
+  return values as EngineeringParameters;
+}
+
 export function updateEngineeringAnalysisInputs(project: EngineeringProjectModel, patch: Record<string, number>): EngineeringProjectModel {
   return { ...project, analysisInputs: { ...(project.analysisInputs || {}), ...patch }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
@@ -272,7 +287,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel): Engi
   const suppressedPartIds = new Set((project.featureHistory || []).filter(feature => feature.status === "suppressed" && feature.outputPartId).map(feature => feature.outputPartId as string));
   const activeAdditionalParts = project.additionalParts.filter(part => !suppressedPartIds.has(part.id));
   if (project.equipmentType === "elevator") {
-    const parameters = project.parameters as LiftDesignInput;
+    const parameters = resolveProjectParameterValues(project) as LiftDesignInput;
     const calculation = liftDesignEngine(parameters);
     const baseCadModel = buildLiftCadModel(parameters, project.revision);
     const unconstrainedParts: EngineeringPart[] = [
@@ -295,7 +310,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel): Engi
       elevatorCadModel,
     };
   }
-  const parameters = project.parameters as EscalatorInput;
+  const parameters = resolveProjectParameterValues(project) as EscalatorInput;
   const calculation = calculateEscalator(parameters);
   const report = calculation;
   const width = Math.max(1, parameters.stepWidthMm);
