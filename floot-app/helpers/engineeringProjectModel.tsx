@@ -7,7 +7,6 @@ import { calculateEscalator, renderEscalatorSvg } from "./escalatorDesignEngine"
 import type { CadAssembly, CadSketch } from "./cadAdvanced";
 import type { CadGeometryDefinition, CadJoint } from "./cadKernel";
 import { solveAssemblyKinematics, refreshSketchDrivenParts } from "./cadKernel";
-import type { EngineeringParameterDefinition } from "./parametricExpressions";
 import { evaluateEngineeringParameters, type EngineeringExpressionResult, type EngineeringParameterDefinition } from "./parametricExpressions";
 
 export type EngineeringEquipmentType = "elevator" | "escalator";
