@@ -19,7 +19,7 @@ const relations:Array<{value:SketchConstraintKind;label:string}>=[
 ];
 export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPartsChange,onAssembliesChange,onSketchesChange,onJointsChange,onCreateSolid,onCreateOcctSolid,onCreateOcctPart}:Props){
  const [selected,setSelected]=useState<string[]>([]),[name,setName]=useState("مونتاژ جدید"),[delta,setDelta]=useState({x:0,y:0,z:0}),[parentAssemblyId,setParentAssemblyId]=useState("");
- const [jointKind,setJointKind]=useState<CadJoint["kind"]>("fixed"),[jointValue,setJointValue]=useState(0),[edgeModifierValue,setEdgeModifierValue]=useState(2);
+ const [jointKind,setJointKind]=useState<CadJoint["kind"]>("fixed"),[jointValue,setJointValue]=useState(0),[edgeModifierValue,setEdgeModifierValue]=useState(2),[shellFaceIndex,setShellFaceIndex]=useState(0);
  const [activeId,setActiveId]=useState(sketches[0]?.id||""),[sketchName,setSketchName]=useState("اسکچ جدید"),[sketchPlane,setSketchPlane]=useState<"XY"|"XZ"|"YZ">("XY"),[mode,setMode]=useState<"polyline"|"circle">("polyline"),[radius,setRadius]=useState(100),[dimensionMm,setDimensionMm]=useState(250),[dimensionKind,setDimensionKind]=useState<CadDimension["kind"]>("length");
  const [solidOperation,setSolidOperation]=useState<"extrude"|"revolve">("extrude"),[solidDepth,setSolidDepth]=useState(100),[solidName,setSolidName]=useState("قطعه ساخته‌شده از اسکچ");
  const [occtBusy,setOcctBusy]=useState(false),[occtMessage,setOcctMessage]=useState("");
@@ -64,6 +64,35 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
     };
     currentWorker.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker OCCT"));};
     currentWorker.postMessage({type:"build-sketch-solid",sketch:active,operation:solidOperation,depthMm:solidDepth,revolveAngleDeg:360});
+   });
+  }catch(error){setOcctMessage(error instanceof Error?error.message:String(error));}
+  finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
+ };
+ const makeShellOperation=async()=>{
+  const selectedSolids=selected.map(id=>parts.find(p=>p.id===id)).filter((p):p is EngineeringPart=>Boolean(p?.occtMesh?.brep));
+  if(selectedSolids.length!==1){setOcctMessage("برای پوسته‌سازی، دقیقاً یک قطعه ساخته‌شده با OCCT را انتخاب کنید.");return;}
+  setOcctBusy(true);setOcctMessage("در حال ایجاد پوسته توخالی با OCCT…");
+  let worker:Worker|undefined,blobUrl:string|undefined;
+  try{
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@66122254abc4b3eeab196678c417508208212dc9/floot-app/workers/occt-cad-worker.js";
+   const response=await fetch(workerUrl);if(!response.ok)throw new Error("دریافت Worker پوسته‌سازی ناموفق بود.");
+   const source=await response.text();blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
+   const current=worker,currentUrl=blobUrl;
+   await new Promise<void>((resolve,reject)=>{
+    const cleanup=()=>{current.terminate();URL.revokeObjectURL(currentUrl);};
+    current.onmessage=(event:MessageEvent)=>{
+     const data=event.data;
+     if(data?.type==="occt-solid-error"){cleanup();reject(new Error(data.message||"خطای پوسته‌سازی OCCT"));return;}
+     if(data?.type==="occt-modifier-result"){
+      cleanup();
+      onCreateOcctPart("پوسته توخالی",{
+       positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3)
+      });
+      setOcctMessage("پوسته توخالی ساخته شد · حجم "+Number(data.volumeMm3).toLocaleString("fa-IR")+" mm³");resolve();
+     }
+    };
+    current.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker OCCT"));};
+    current.postMessage({type:"shell-solid",faceIndex:shellFaceIndex,thickness:edgeModifierValue,brep:selectedSolids[0].occtMesh!.brep});
    });
   }catch(error){setOcctMessage(error instanceof Error?error.message:String(error));}
   finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
@@ -191,6 +220,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
    </section>
    <section className="space-y-2 rounded border p-3"><h3 className="font-bold">عملیات دقیق بولی OCCT</h3><p className="text-xs text-slate-500">دو قطعه OCCT-backed را از فهرست انتخاب کنید تا نتیجه B-rep جدید ساخته و به مدل مرکزی افزوده شود.</p><div className="flex flex-wrap gap-2"><button className="rounded border px-3 py-2 text-sm" disabled={selected.length!==2||occtBusy||selected.some(id=>!parts.find(p=>p.id===id)?.occtMesh?.brep)} onClick={()=>makeBooleanOperation("cut")}>تفریق (Cut)</button><button className="rounded border px-3 py-2 text-sm" disabled={selected.length!==2||occtBusy||selected.some(id=>!parts.find(p=>p.id===id)?.occtMesh?.brep)} onClick={()=>makeBooleanOperation("fuse")}>اتحاد (Fuse)</button><button className="rounded border px-3 py-2 text-sm" disabled={selected.length!==2||occtBusy||selected.some(id=>!parts.find(p=>p.id===id)?.occtMesh?.brep)} onClick={()=>makeBooleanOperation("common")}>اشتراک (Common)</button></div></section>
    <section className="space-y-2 rounded border p-3"><h3 className="font-bold">Fillet / Chamfer دقیق OCCT</h3><p className="text-xs text-slate-500">یک قطعه OCCT-backed انتخاب کنید. عملیات روی یال‌های قابل‌پردازش آن اجرا می‌شود و قطعه اصلی حفظ خواهد شد.</p><div className="flex flex-wrap items-center gap-2"><label className="text-xs">شعاع / فاصله mm<input aria-label="مقدار فیلتِر یا پخ" className="mr-2 min-h-10 w-24 rounded border px-2" type="number" min="0.01" step="0.1" value={edgeModifierValue} onChange={e=>setEdgeModifierValue(Math.max(0.01,Number(e.target.value)||0.01))}/></label><button className="rounded border px-3 py-2 text-sm" disabled={selected.length!==1||occtBusy||!parts.find(p=>p.id===selected[0])?.occtMesh?.brep} onClick={()=>makeEdgeModifier("fillet")}>گردکردن یال‌ها</button><button className="rounded border px-3 py-2 text-sm" disabled={selected.length!==1||occtBusy||!parts.find(p=>p.id===selected[0])?.occtMesh?.brep} onClick={()=>makeEdgeModifier("chamfer")}>پخ‌زنی یال‌ها</button></div></section>
+   <section className="space-y-2 rounded border p-3"><h3 className="font-bold">Shell · پوسته‌سازی دقیق OCCT</h3><p className="text-xs text-slate-500">یک قطعه OCCT-backed انتخاب کنید، شماره سطح بازشونده را از ترتیب توپولوژی OCCT وارد کنید و ضخامت پوسته را تعیین کنید.</p><div className="flex flex-wrap items-center gap-2"><label className="text-xs">شماره سطح<input aria-label="شماره سطح برای بازکردن" className="mr-2 min-h-10 w-20 rounded border px-2" type="number" min="0" step="1" value={shellFaceIndex} onChange={e=>setShellFaceIndex(Math.max(0,Math.floor(Number(e.target.value)||0)))}/></label><label className="text-xs">ضخامت mm<input aria-label="ضخامت پوسته" className="mr-2 min-h-10 w-24 rounded border px-2" type="number" min="0.01" step="0.1" value={edgeModifierValue} onChange={e=>setEdgeModifierValue(Math.max(0.01,Number(e.target.value)||0.01))}/></label><button className="rounded border px-3 py-2 text-sm" disabled={selected.length!==1||occtBusy||!parts.find(p=>p.id===selected[0])?.occtMesh?.brep} onClick={makeShellOperation}>ساخت پوسته</button></div></section>
    <section className="space-y-2 rounded border p-3"><h3 className="font-bold">برخوردسنجی هندسه واقعی · Mesh BVH</h3><b className={collisions.length?"text-red-700":"text-emerald-700"}>{collisions.length} برخورد مش شناسایی شد</b><div className="max-h-48 space-y-2 overflow-auto">{collisions.map((c,i)=><div key={c.first.id+c.second.id} className="rounded border border-red-200 bg-red-50 p-2 text-xs"><b>{i+1}. {c.first.name} ↔ {c.second.name}</b><p>برخورد مثلثی با BVH</p></div>)}</div><p className="text-xs leading-5 text-amber-800">برای پاکت‌های جعبه‌ای، مش مثلثی جعبه و برای قطعات ساخته‌شده از اسکچ، مش اکسترود/دوران بررسی می‌شود. دقت برخورد به کیفیت مش و تلرانس مدل وابسته است؛ تماس مماسی و تلرانس ساخت نیازمند کنترل جداگانه است.</p></section>
   </div>
   <section className="space-y-3 rounded border p-3"><div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">Sketch و قیود پارامتریک</h3><input aria-label="نام اسکچ" className="min-h-10 min-w-0 flex-1 rounded border px-2" value={sketchName} onChange={e=>setSketchName(e.target.value)}/><button className="min-h-10 rounded bg-slate-800 px-3 text-sm text-white" onClick={createSketch}>اسکچ جدید</button><select aria-label="انتخاب اسکچ" className="min-h-10 rounded border px-2" value={activeId} onChange={e=>setActiveId(e.target.value)}><option value="">انتخاب</option>{sketches.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
