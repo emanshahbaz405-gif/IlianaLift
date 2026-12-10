@@ -409,3 +409,8 @@ The first production-source integration slice has now been committed directly to
 - No existing Three.js functionality, old CAD geometry generator, project schema version, database schema, Floot runtime, or production deployment was removed or changed.
 
 **Next validation gate:** with explicit authorization, run typecheck/build and a focused browser test for a rectangle and circle on each sketch plane, save/load round-trip, transform/scale behavior, worker failure fallback, and small/large mesh persistence. Do not describe the integrated workflow as verified until that gate passes.
+
+
+### Integration delivery correction
+
+The CAD action now references the final profile-validation worker revision `64af8dbd99d0aecd6d4016d39de1eb0149835590` rather than the worker's first draft. On successful solid creation, both the elevator and escalator workspaces switch to their existing 3D view so the result is immediately visible in the same Three.js viewport.
