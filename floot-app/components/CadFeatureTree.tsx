@@ -1,5 +1,6 @@
 import React from "react";
-import type { EngineeringProjectModel } from "../helpers/engineeringProjectModel";\nimport { buildEngineeringFeatureGraph } from "../helpers/cadFeatureGraph";
+import type { EngineeringProjectModel } from "../helpers/engineeringProjectModel";
+import { buildEngineeringFeatureGraph } from "../helpers/cadFeatureGraph";
 
 type Props = {
   project: EngineeringProjectModel;
@@ -7,7 +8,8 @@ type Props = {
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
-  onRemovePart: (partId: string) => void;\n  onToggleFeature: (featureId: string) => void;
+  onRemovePart: (partId: string) => void;
+  onToggleFeature: (featureId: string) => void;
 };
 
 const labels: Record<string,string> = {
@@ -16,7 +18,8 @@ const labels: Record<string,string> = {
 };
 
 export default function CadFeatureTree({project,canUndo,canRedo,onUndo,onRedo,onRemovePart,onToggleFeature}:Props) {
-  const graph = buildEngineeringFeatureGraph(project);\n  const features = [...graph.ordered].reverse();
+  const graph = buildEngineeringFeatureGraph(project);
+  const features = [...graph.ordered].reverse();
   return <section className="mt-4 rounded-lg border bg-white p-4 text-slate-800">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div><span className="text-xs tracking-widest text-amber-700">PARAMETRIC HISTORY</span><h2 className="font-bold">درخت عملیات و تاریخچه مدل</h2><p className="text-xs text-slate-500">تاریخچه پروژه و بازگشت/تکرار تغییرات در نشست جاری</p></div>
