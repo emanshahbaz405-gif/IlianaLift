@@ -10,6 +10,7 @@ import { getEngineeringProjects } from "../endpoints/engineering/projects_GET.sc
 import { postSaveEngineeringProject } from "../endpoints/engineering/projects_POST.schema";
 import { parseEngineeringProjectModel } from "../helpers/engineeringProjectModel";
 import { toast } from "../helpers/toast";
+import EngineeringViewport from "../components/EngineeringViewport";
 
 type Drawing = "plan" | "elevation" | "iso";
 export default function CadWorkspacePage() {
@@ -49,7 +50,7 @@ export default function CadWorkspacePage() {
         <button className={styles.reset} onClick={()=>setEngineeringProject(old=>updateEngineeringParameters(old,DEFAULT_ELEVATOR_PARAMETERS))}>بازنشانی پارامترها</button>
       </aside>
       <section className={styles.panel}><div className={styles.drawingHead}><div><span>MODEL SPACE / {drawing.toUpperCase()}</span><h2>{drawing==="plan"?"پلان افقی":drawing==="elevation"?"مقطع قائم":"نمای ایزومتریک"}</h2></div><div className={styles.tabs}><button className={drawing==="plan"?styles.active:""} onClick={()=>setDrawing("plan")}>پلان 2D</button><button className={drawing==="elevation"?styles.active:""} onClick={()=>setDrawing("elevation")}>مقطع</button><button className={drawing==="iso"?styles.active:""} onClick={()=>setDrawing("iso")}>ایزومتریک</button></div></div>
-        <div className={styles.canvas} dangerouslySetInnerHTML={{__html:svg}}/><div className={styles.drawingActions}><button onClick={()=>download(`${project}-plan.dxf`,exportCadDxf(model),"application/dxf")}>خروجی CAD · DXF</button><button onClick={()=>download(`${project}-model.svg`,svg,"image/svg+xml")}>خروجی SVG</button><button onClick={()=>download(`${project}-model.json`,serializeEngineeringProject(engineeringProject),"application/json")}>ذخیره مدل مرکزی پارامتریک JSON</button></div>
+        {drawing==="iso"?<EngineeringViewport parts={derived.parts} equipmentType="elevator" bounds={derived.bounds} selectedPartId={selected} onSelectPart={setSelected}/>:<div className={styles.canvas} dangerouslySetInnerHTML={{__html:svg}}/>}<div className={styles.drawingActions}><button onClick={()=>download(`${project}-plan.dxf`,exportCadDxf(model),"application/dxf")}>خروجی CAD · DXF</button><button onClick={()=>download(`${project}-${drawing}.svg`,svg,"image/svg+xml")} disabled={drawing==="iso"}>خروجی SVG</button><button onClick={()=>download(`${project}-model.json`,serializeEngineeringProject(engineeringProject),"application/json")}>ذخیره مدل مرکزی پارامتریک JSON</button></div>
         <div className={styles.modelMeta}><span>واحد: mm</span><span>اجزای مدل: {model.parts.length}</span><span>ابعاد چاه: {model.bounds.width} × {model.bounds.depth}</span><span>ارتفاع کل: {model.bounds.height} mm</span></div>
       </section>
     </div>

@@ -1,0 +1,193 @@
+import React, { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import styles from "./EngineeringViewport.module.css";
+import type { EngineeringPart, EngineeringEquipmentType } from "../helpers/engineeringProjectModel";
+
+type Props = {
+  parts: EngineeringPart[];
+  equipmentType: EngineeringEquipmentType;
+  bounds: { width: number; depth: number; height: number };
+  selectedPartId?: string;
+  onSelectPart?: (id: string) => void;
+};
+
+const colors: Record<string, string> = {
+  shaft: "#91a7ba", car: "#397da8", door: "#e5bd63", "guide-rail": "#d4a84e",
+  counterweight: "#8d9ba8", buffer: "#c47d56", truss: "#54738b", steps: "#d5b66d",
+  handrail: "#e8d39b", landing: "#6e8799", drive: "#b78f3a", tension: "#8798a5", skirt: "#9baebc",
+};
+
+export default function EngineeringViewport({ parts, equipmentType, bounds, selectedPartId, onSelectPart }: Props) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const selectRef = useRef(onSelectPart);
+  const [error, setError] = useState("");
+  useEffect(() => { selectRef.current = onSelectPart; }, [onSelectPart]);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    } catch {
+      setError("مرورگر یا دستگاه، WebGL را برای نمایش سه‌بعدی در دسترس قرار نداده است.");
+      return;
+    }
+    setError("");
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(host.clientWidth || 640, host.clientHeight || 520);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setClearColor("#101d2c", 1);
+    host.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const maxDimension = Math.max(bounds.width, bounds.depth, bounds.height, 1);
+    const unit = 3.2 / maxDimension;
+    const center = new THREE.Vector3(bounds.width * unit / 2, bounds.height * unit / 2, bounds.depth * unit / 2);
+    const camera = new THREE.PerspectiveCamera(42, Math.max(host.clientWidth, 1) / Math.max(host.clientHeight, 1), 0.001, 100);
+    const target = center.clone();
+    const radiusBase = Math.max(4.5, maxDimension * unit * 1.55);
+    let radius = radiusBase;
+    let theta = Math.PI / 4;
+    let phi = Math.PI / 2.7;
+    const positionCamera = () => {
+      camera.position.set(target.x + radius * Math.sin(phi) * Math.sin(theta), target.y + radius * Math.cos(phi), target.z + radius * Math.sin(phi) * Math.cos(theta));
+      camera.lookAt(target);
+    };
+    positionCamera();
+    scene.add(new THREE.HemisphereLight("#dbeafe", "#26384b", 2.1));
+    const keyLight = new THREE.DirectionalLight("#fff1d2", 2.3);
+    keyLight.position.set(5, 8, 6);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight("#8db8dc", 1.1);
+    fillLight.position.set(-5, 3, -4);
+    scene.add(fillLight);
+    const gridSize = Math.max(bounds.width, bounds.depth, 1000) * unit * 1.5;
+    const grid = new THREE.GridHelper(gridSize, 24, "#52677c", "#293d51");
+    grid.position.set(center.x, 0, center.z);
+    scene.add(grid);
+    const axis = new THREE.AxesHelper(Math.max(0.7, maxDimension * unit * 0.28));
+    axis.position.set(0, 0.015, 0);
+    scene.add(axis);
+
+    const selectable: THREE.Object3D[] = [];
+    const addMesh = (part: EngineeringPart, geometry: THREE.BufferGeometry, x: number, y: number, z: number, rotationZ = 0) => {
+      const selected = part.id === selectedPartId;
+      const material = new THREE.MeshStandardMaterial({
+        color: selected ? "#ffd36e" : (colors[part.kind] || "#8fa6b8"),
+        roughness: 0.62,
+        metalness: part.kind === "guide-rail" || part.kind === "drive" ? 0.48 : 0.16,
+        transparent: part.kind === "shaft",
+        opacity: part.kind === "shaft" ? 0.13 : 1,
+        wireframe: part.kind === "shaft",
+      });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(x, y, z);
+      mesh.rotation.z = rotationZ;
+      mesh.userData.partId = part.id;
+      scene.add(mesh);
+      selectable.push(mesh);
+      if (part.kind !== "shaft") {
+        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: selected ? "#fff0bd" : "#d6e0e8", transparent: true, opacity: 0.55 }));
+        edges.position.copy(mesh.position);
+        edges.rotation.copy(mesh.rotation);
+        edges.userData.partId = part.id;
+        scene.add(edges);
+      }
+    };
+
+    parts.forEach(part => {
+      const x = part.x * unit, y = part.z * unit, z = part.y * unit;
+      const w = Math.max(0.006, part.width * unit), h = Math.max(0.006, part.height * unit), d = Math.max(0.006, part.depth * unit);
+      if (equipmentType === "escalator" && (part.kind === "truss" || part.kind === "steps" || part.kind === "handrail")) {
+        const truss = parts.find(item => item.kind === "truss");
+        const run = part.kind === "truss" ? w : (truss?.width || part.width) * unit;
+        const rise = part.kind === "truss" ? h : (truss?.height || part.height) * unit;
+        const diagonal = Math.sqrt(run * run + rise * rise);
+        const angle = Math.atan2(rise, Math.max(run, 0.001));
+        if (part.kind === "truss") {
+          addMesh(part, new THREE.BoxGeometry(diagonal, Math.max(0.045, rise * 0.045), d), x + run / 2, y + rise / 2, z + d / 2, angle);
+        } else if (part.kind === "handrail") {
+          addMesh(part, new THREE.BoxGeometry(diagonal, Math.max(0.025, h * 0.035), Math.max(0.025, d)), x + run / 2, y + rise / 2, z + d / 2, angle);
+        } else {
+          const pitch = Math.max(0.08, h);
+          const count = Math.max(8, Math.min(42, Math.round(diagonal / pitch)));
+          for (let i = 0; i < count; i++) {
+            const t = (i + 0.5) / count;
+            addMesh(part, new THREE.BoxGeometry(diagonal / count * 0.82, Math.max(0.025, 0.055), Math.max(0.06, d * 0.82)), x + run * t, y + rise * t + 0.07, z + d / 2, angle);
+          }
+        }
+      } else {
+        addMesh(part, new THREE.BoxGeometry(w, h, d), x + w / 2, y + h / 2, z + d / 2);
+      }
+    });
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let dragging = false;
+    let moved = false;
+    let lastX = 0;
+    let lastY = 0;
+    const onDown = (event: PointerEvent) => { dragging = true; moved = false; lastX = event.clientX; lastY = event.clientY; renderer.domElement.setPointerCapture(event.pointerId); };
+    const onMove = (event: PointerEvent) => {
+      if (!dragging) return;
+      const dx = event.clientX - lastX, dy = event.clientY - lastY;
+      if (Math.abs(dx) + Math.abs(dy) > 2) moved = true;
+      theta -= dx * 0.008;
+      phi = Math.max(0.18, Math.min(Math.PI - 0.18, phi + dy * 0.008));
+      lastX = event.clientX; lastY = event.clientY;
+      positionCamera();
+    };
+    const onUp = (event: PointerEvent) => {
+      dragging = false;
+      if (moved) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hit = raycaster.intersectObjects(selectable, true).find(item => item.object.userData.partId);
+      if (hit?.object.userData.partId) selectRef.current?.(String(hit.object.userData.partId));
+    };
+    const onWheel = (event: WheelEvent) => { event.preventDefault(); radius = Math.max(radiusBase * 0.45, Math.min(radiusBase * 4, radius * Math.exp(event.deltaY * 0.001))); positionCamera(); };
+    renderer.domElement.addEventListener("pointerdown", onDown);
+    renderer.domElement.addEventListener("pointermove", onMove);
+    renderer.domElement.addEventListener("pointerup", onUp);
+    renderer.domElement.addEventListener("pointercancel", onUp);
+    renderer.domElement.addEventListener("wheel", onWheel, { passive: false });
+    const resizeObserver = new ResizeObserver(() => {
+      if (!host.clientWidth || !host.clientHeight) return;
+      camera.aspect = host.clientWidth / host.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(host.clientWidth, host.clientHeight);
+    });
+    resizeObserver.observe(host);
+    let frame = 0;
+    const render = () => { renderer.render(scene, camera); frame = requestAnimationFrame(render); };
+    render();
+
+    return () => {
+      cancelAnimationFrame(frame);
+      resizeObserver.disconnect();
+      renderer.domElement.removeEventListener("pointerdown", onDown);
+      renderer.domElement.removeEventListener("pointermove", onMove);
+      renderer.domElement.removeEventListener("pointerup", onUp);
+      renderer.domElement.removeEventListener("pointercancel", onUp);
+      renderer.domElement.removeEventListener("wheel", onWheel);
+      scene.traverse(object => {
+        if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) {
+          object.geometry.dispose();
+          const material = object.material;
+          if (Array.isArray(material)) material.forEach(item => item.dispose()); else material.dispose();
+        }
+      });
+      renderer.dispose();
+      if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement);
+    };
+  }, [parts, equipmentType, bounds.width, bounds.depth, bounds.height, selectedPartId]);
+
+  return <div className={styles.frame}>
+    <div className={styles.toolbar}><span>مدل سه‌بعدی پارامتریک · {equipmentType === "elevator" ? "آسانسور" : "پله‌برقی"}</span><small>کشیدن: چرخش · چرخ ماوس: بزرگ‌نمایی · انتخاب قطعه: لمس/کلیک</small></div>
+    <div className={styles.viewport} ref={hostRef}>{error && <div className={styles.error}>{error}</div>}</div>
+    <div className={styles.footer}><span>ابعاد مرجع: {Math.round(bounds.width).toLocaleString("fa-IR")} × {Math.round(bounds.depth).toLocaleString("fa-IR")} × {Math.round(bounds.height).toLocaleString("fa-IR")} mm</span><span>{parts.length} جزء در اسمبلی · واحد مدل: mm</span></div>
+  </div>;
+}
