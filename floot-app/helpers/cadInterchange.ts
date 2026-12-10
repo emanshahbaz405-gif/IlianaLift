@@ -42,7 +42,7 @@ export function exportCadSketchDxf(sketches:CadSketch[]):string {
     }
   });
   out.push("0","ENDSEC","0","EOF");
-  return out.join("\\n")+"\\n";
+  return out.join("\n")+"\n";
 }
 
 export function importDxfSketches(source: string): CadSketch[] {
