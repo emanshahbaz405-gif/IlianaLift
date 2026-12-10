@@ -309,8 +309,24 @@ export function createRevolvedProfile(profile:CadGeometryDefinition):THREE.Buffe
   if(profile.plane==="YZ")geometry.rotateZ(Math.PI/2);
   geometry.computeVertexNormals();return geometry;
 }
-export function detectMeshInterferences(parts:EngineeringPart[],toleranceMm=0.01):Array<{first:EngineeringPart;second:EngineeringPart;method:"mesh-bvh"}> {
-  const result:Array<{first:EngineeringPart;second:EngineeringPart;method:"mesh-bvh"}>=[];
+function hasInteriorVertex(target:{bvh:MeshBVH;mesh:THREE.Mesh},candidate:THREE.Mesh):boolean {
+  const position=candidate.geometry.getAttribute("position");
+  if(!position||position.count<4)return false;
+  const inverse=target.mesh.matrixWorld.clone().invert();
+  const direction=new THREE.Vector3(1,0.371390676,0.173205081).normalize();
+  const stride=Math.max(1,Math.floor(position.count/48));
+  for(let i=0;i<position.count;i+=stride){
+    const point=new THREE.Vector3().fromBufferAttribute(position,i).applyMatrix4(candidate.matrixWorld).applyMatrix4(inverse);
+    const ray=new THREE.Ray(point,direction);
+    const hits=target.bvh.raycast(ray,THREE.DoubleSide).filter(hit=>hit.distance>1e-6).sort((x,y)=>x.distance-y.distance);
+    let unique=0,lastDistance=-Infinity;
+    for(const hit of hits){if(Math.abs(hit.distance-lastDistance)>1e-5){unique++;lastDistance=hit.distance;}}
+    if(unique%2===1)return true;
+  }
+  return false;
+}
+export function detectMeshInterferences(parts:EngineeringPart[],toleranceMm=0.01):Array<{first:EngineeringPart;second:EngineeringPart;method:"mesh-bvh"|"mesh-containment"}> {
+  const result:Array<{first:EngineeringPart;second:EngineeringPart;method:"mesh-bvh"|"mesh-containment"}>=[];
   const candidates=parts.filter(part=>part.kind!=="shaft"&&part.width>0&&part.depth>0&&part.height>0);
   const meshes=candidates.map(part=>{
     const geometry=part.cadGeometry
@@ -332,12 +348,11 @@ export function detectMeshInterferences(parts:EngineeringPart[],toleranceMm=0.01
   const tolerance=Math.max(0,toleranceMm);
   for(let i=0;i<meshes.length;i++)for(let j=i+1;j<meshes.length;j++){
     const first=meshes[i],second=meshes[j];
-    const expanded=first.worldBounds.clone().expandByScalar(tolerance);
-    if(!expanded.intersectsBox(second.worldBounds))continue;
+    if(!first.worldBounds.clone().expandByScalar(tolerance).intersectsBox(second.worldBounds))continue;
     const relative=first.mesh.matrixWorld.clone().invert().multiply(second.mesh.matrixWorld);
-    if(first.bvh.intersectsGeometry(second.mesh.geometry,relative)){
-      result.push({first:first.part,second:second.part,method:"mesh-bvh"});
-    }
+    const surfaceHit=first.bvh.intersectsGeometry(second.mesh.geometry,relative);
+    const contained=!surfaceHit&&(hasInteriorVertex(first,second.mesh)||hasInteriorVertex(second,first.mesh));
+    if(surfaceHit||contained)result.push({first:first.part,second:second.part,method:surfaceHit?"mesh-bvh":"mesh-containment"});
   }
   meshes.forEach(item=>item.mesh.geometry.dispose());
   return result;
