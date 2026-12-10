@@ -87,7 +87,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
      if(data?.type==="occt-loft-result"){
       cleanup();
       onCreateOcctPart("حجم Loft · "+sections.length+" مقطع",{
-       positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3)
+       positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3),faceGroups:data.faceGroups?Array.from(data.faceGroups as Int32Array):undefined,faceGroupsIndexed:data.faceGroupsIndexed?Array.from(data.faceGroupsIndexed as Int32Array):undefined,topologyIdentity:data.topologyIdentity
       });
       setOcctMessage("حجم Loft دقیق ساخته شد · "+sections.length+" مقطع · حجم "+Number(data.volumeMm3).toLocaleString("fa-IR")+" mm³");resolve();
      }
@@ -116,8 +116,8 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
      if(data?.type==="occt-pattern-result"){
       cleanup();
       onCreateOcctPart("الگوی "+(operation==="linear"?"خطی":"دایره‌ای")+" · "+patternCount+" نمونه",{
-       positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3)
-      });
+       positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3),faceGroups:data.faceGroups?Array.from(data.faceGroups as Int32Array):undefined,faceGroupsIndexed:data.faceGroupsIndexed?Array.from(data.faceGroupsIndexed as Int32Array):undefined,topologyIdentity:data.topologyIdentity
+      },[selectedSolids[0].id]);
       setOcctMessage("الگوی دقیق OCCT ساخته شد · "+patternCount+" نمونه · حجم "+Number(data.volumeMm3).toLocaleString("fa-IR")+" mm³");resolve();
      }
     };
@@ -145,8 +145,8 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
      if(data?.type==="occt-modifier-result"){
       cleanup();
       onCreateOcctPart("پوسته توخالی",{
-       positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3)
-      });
+       positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3),faceGroups:data.faceGroups?Array.from(data.faceGroups as Int32Array):undefined,faceGroupsIndexed:data.faceGroupsIndexed?Array.from(data.faceGroupsIndexed as Int32Array):undefined,topologyIdentity:data.topologyIdentity
+      },[selectedSolids[0].id]);
       setOcctMessage("پوسته توخالی ساخته شد · حجم "+Number(data.volumeMm3).toLocaleString("fa-IR")+" mm³");resolve();
      }
     };
@@ -258,8 +258,8 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
      if(data?.type==="occt-boolean-result"){
       cleanup();
       onCreateOcctPart("نتیجه بولی "+(operation==="cut"?"تفریق":operation==="fuse"?"اتحاد":"اشتراک"),{
-       positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3)
-      });
+       positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3),faceGroups:data.faceGroups?Array.from(data.faceGroups as Int32Array):undefined,faceGroupsIndexed:data.faceGroupsIndexed?Array.from(data.faceGroupsIndexed as Int32Array):undefined,topologyIdentity:data.topologyIdentity
+      },selectedSolids.map(p=>p.id));
       setOcctMessage("عملیات بولی دقیق OCCT انجام شد · حجم "+Number(data.volumeMm3).toLocaleString("fa-IR")+" mm³");resolve();
      }
     };
