@@ -436,3 +436,10 @@ Known boundaries remain: sketch arcs/splines and robust nested-loop containment/
 The existing advanced CAD panel now exposes OCCT-backed Cut, Fuse and Common operations. The user selects exactly two OCCT-backed parts in the existing part-selection list; the worker reloads both persisted B-reps, performs the exact OCCT Boolean, validates and tessellates the result, serializes the resulting B-rep, and inserts the new part into the central project model. The same panel is connected to both elevator and escalator workspaces. The original source parts are preserved.
 
 This is source integration only; no runtime validation or Boolean test was run. Robust behavior for non-manifold inputs, disjoint results, very large assemblies and tolerance-sensitive contacts remains unverified.
+
+
+### Edge finishing operations
+
+The advanced CAD panel now exposes OCCT Fillet and Chamfer operations for one selected OCCT-backed part. The worker resolves a single solid, gathers its edges, applies the requested radius or setback, and returns a new validated/tessellated B-rep part while preserving the original. The numeric value is user-editable in millimetres. This first UI applies the operation to all edges; per-edge selection and variable radii are not yet exposed.
+
+This source change has not been built or executed. OCCT can legitimately reject a requested radius or edge set when local geometry cannot support the blend; such failures are surfaced to the CAD panel rather than silently replaced by approximate geometry.
