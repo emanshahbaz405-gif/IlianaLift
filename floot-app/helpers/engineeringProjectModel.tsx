@@ -4,6 +4,7 @@ import { liftDesignEngine } from "./liftDesignEngine";
 import { buildLiftCadModel, type LiftCadModel, type CadPart } from "./liftCadCore";
 import type { EscalatorInput, EscalatorReport } from "./escalatorDesignEngine";
 import { calculateEscalator, renderEscalatorSvg } from "./escalatorDesignEngine";
+import type { CadAssembly, CadSketch } from "./cadAdvanced";
 
 export type EngineeringEquipmentType = "elevator" | "escalator";
 export type EngineeringParameters = LiftDesignInput | EscalatorInput;
@@ -58,6 +59,8 @@ export type EngineeringProjectModel = {
   partOverrides: Record<string, Partial<EngineeringPart>>;
   additionalParts: EngineeringPart[];
   constraints?: CadConstraint[];
+  assemblies?: CadAssembly[];
+  sketches?: CadSketch[];
   updatedAt: string;
 };
 export type EngineeringDerivedModel = {
@@ -123,6 +126,27 @@ export function updateEngineeringParameters<T extends EngineeringProjectModel>(
 
 export function updateEngineeringConstraints(project: EngineeringProjectModel, constraints: CadConstraint[]): EngineeringProjectModel {
   return { ...project, constraints, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+}
+
+export function updateEngineeringAssemblies(project: EngineeringProjectModel, assemblies: CadAssembly[]): EngineeringProjectModel {
+  return { ...project, assemblies, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+}
+
+export function updateEngineeringSketches(project: EngineeringProjectModel, sketches: CadSketch[]): EngineeringProjectModel {
+  return { ...project, sketches, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+}
+
+export function updateEngineeringParts(project: EngineeringProjectModel, parts: EngineeringPart[]): EngineeringProjectModel {
+  const baseIds = new Set(parts.filter(part => !project.additionalParts.some(extra => extra.id === part.id)).map(part => part.id));
+  const additionalIds = new Set(project.additionalParts.map(part => part.id));
+  const partOverrides = { ...project.partOverrides };
+  for (const part of parts) {
+    if (!additionalIds.has(part.id) && baseIds.has(part.id)) {
+      const { id, ...patch } = part;
+      partOverrides[id] = patch;
+    }
+  }
+  return { ...project, partOverrides, additionalParts: parts.filter(part => additionalIds.has(part.id)), revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
 export function updateEngineeringProjectName(project: EngineeringProjectModel, name: string): EngineeringProjectModel {
@@ -222,5 +246,5 @@ export function parseEngineeringProjectModel(value: unknown, expectedType?: Engi
   if (project.equipmentType !== "elevator" && project.equipmentType !== "escalator") throw new Error("نوع دستگاه در مدل پروژه معتبر نیست.");
   if (expectedType && project.equipmentType !== expectedType) throw new Error("این پروژه متعلق به نوع دستگاه دیگری است.");
   if (!project.parameters || typeof project.parameters !== "object" || !Array.isArray(project.additionalParts) || !project.partOverrides || typeof project.partOverrides !== "object") throw new Error("پارامترها یا اسمبلی پروژه ناقص است.");
-  return { ...project, constraints: Array.isArray(project.constraints) ? project.constraints : [] } as EngineeringProjectModel;
+  return { ...project, constraints: Array.isArray(project.constraints) ? project.constraints : [], assemblies: Array.isArray(project.assemblies) ? project.assemblies : [], sketches: Array.isArray(project.sketches) ? project.sketches : [] } as EngineeringProjectModel;
 }
