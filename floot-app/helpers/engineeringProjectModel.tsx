@@ -26,6 +26,7 @@ export type EngineeringPart = {
   rotationY?: number;
   rotationZ?: number;
   cadGeometry?: CadGeometryDefinition;
+  occtMesh?: { positions: number[]; normals: number[]; indices: number[]; brep: string; volumeMm3: number };
 };
 export type EngineeringComponentDefinition = {
   equipmentType: EngineeringEquipmentType;
