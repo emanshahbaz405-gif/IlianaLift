@@ -3,7 +3,7 @@ const WASM_URL = "https://cdn.jsdelivr.net/npm/occt-wasm@5.27.0/dist/occt-wasm.w
 
 self.addEventListener("message", async (event) => {
   const data = event.data;
-  if (!data || !["build-sketch-solid", "mesh-brep", "import-step", "import-brep", "export-step", "export-brep", "inspect-brep"].includes(data.type)) return;
+  if (!data || !["build-sketch-solid", "mesh-brep", "import-step", "import-brep", "export-step", "export-brep", "inspect-brep", "boolean-op"].includes(data.type)) return;
   const started = performance.now();
   let kernel;
   const handles = [];
@@ -12,7 +12,14 @@ self.addEventListener("message", async (event) => {
   try {
     kernel = await OcctKernel.init({ wasm: WASM_URL });
     let solid;
-    if (data.type === "export-step" || data.type === "export-brep" || data.type === "inspect-brep") {
+    if (data.type === "boolean-op") {
+      const first = kernel.fromBREP(data.firstBrep);
+      const second = kernel.fromBREP(data.secondBrep);
+      handles.push(first, second);
+      const operation = data.operation === "fuse" ? "fuse" : data.operation === "common" ? "common" : "cut";
+      solid = operation === "fuse" ? kernel.fuse(first, second) : operation === "common" ? kernel.common(first, second) : kernel.cut(first, second);
+      handles.push(solid);
+    } else if (data.type === "export-step" || data.type === "export-brep" || data.type === "inspect-brep") {
       solid = kernel.fromBREP(data.brep);
       handles.push(solid);
       const valid = kernel.isValid(solid);
@@ -107,7 +114,7 @@ self.addEventListener("message", async (event) => {
     const mesh = kernel.tessellate(solid, { linearDeflection: 0.1, angularDeflection: 0.35 });
     const brep = kernel.toBREP(solid);
     const payload = {
-      type: data.type === "import-step" || data.type === "import-brep" ? "occt-import-result" : "occt-solid-result",
+      type: data.type === "import-step" || data.type === "import-brep" ? "occt-import-result" : data.type === "boolean-op" ? "occt-boolean-result" : "occt-solid-result",
       sourceFormat: data.type === "import-step" ? "STEP" : data.type === "import-brep" ? "BREP" : undefined,
       topology: { solids: countSubShapes(solid, "solid"), shells: countSubShapes(solid, "shell"), faces: countSubShapes(solid, "face"), edges: countSubShapes(solid, "edge"), vertices: countSubShapes(solid, "vertex") },
       operation: data.operation === "revolve" ? "revolve" : "extrude",
