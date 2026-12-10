@@ -50,7 +50,8 @@ export async function recomputeEngineeringFeatureGraph(
   if(graph.cycles.length)throw new Error("Feature graph contains dependency cycles; recompute stopped before changing project data.");
   if(graph.missingInputs.length)throw new Error("Feature graph contains missing input parts; recompute stopped before changing project data.");
   const originalParts=deriveEngineeringProject(project).parts.map(part=>({...part}));
-  let workingParts=originalParts.map(part=>({...part}));
+  const featureOutputIds=new Set(graph.ordered.map(feature=>feature.outputPartId).filter((id):id is string=>Boolean(id)));
+  let workingParts=originalParts.filter(part=>!featureOutputIds.has(part.id)).map(part=>({...part}));
   const completed:string[]=[],blocked:string[]=[];
   const failed:Array<{featureId:string;message:string}>=[];
   const completedSet=new Set<string>();
