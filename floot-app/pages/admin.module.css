@@ -1,0 +1,29 @@
+.page{min-height:100vh;padding:clamp(22px,5vw,56px);background:var(--background);color:var(--foreground)}
+.header{max-width:1180px;margin:0 auto 28px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
+.back{display:inline-block;color:var(--muted-foreground);text-decoration:none;font-size:13px;margin-bottom:20px}
+.eyebrow{font-size:11px;letter-spacing:.14em;color:var(--primary);font-weight:700;margin:0 0 8px}
+.header h1{font-size:clamp(28px,4vw,40px);margin:0}
+.subtitle{color:var(--muted-foreground);margin:10px 0 0;line-height:1.8}
+.stats{max-width:1180px;margin:0 auto 24px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.stats article{padding:20px;border:1px solid var(--border);border-radius:14px;background:var(--card);display:flex;flex-direction:column;gap:12px}
+.stats span{font-size:13px;color:var(--muted-foreground)}
+.stats strong{font-size:30px;font-variant-numeric:tabular-nums}
+.panel{max-width:1180px;margin:0 auto;background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.panelHead{padding:22px;display:flex;justify-content:space-between;align-items:center;gap:18px;border-bottom:1px solid var(--border)}
+.panelHead h2{font-size:19px;margin:0 0 6px}
+.panelHead p{font-size:12px;color:var(--muted-foreground);margin:0}
+.search{width:min(100%,320px)}
+.tableWrap{width:100%;overflow-x:auto}
+.table{width:100%;border-collapse:collapse;text-align:right;min-width:720px}
+.table th,.table td{padding:15px 20px;border-bottom:1px solid var(--border);vertical-align:middle}
+.table th{font-size:12px;color:var(--muted-foreground);font-weight:600;background:var(--surface)}
+.table td{font-size:13px}
+.table tbody tr:last-child td{border-bottom:0}
+.table td strong,.email{display:block}
+.email{font-size:12px;color:var(--muted-foreground);direction:ltr;text-align:right;margin-top:4px}
+.roleSelect{width:132px}
+.state,.error{padding:28px;text-align:center;color:var(--muted-foreground)}
+.error{color:var(--error)}
+.note{max-width:1180px;margin:18px auto 0;padding:16px 18px;border-right:3px solid var(--warning);background:var(--muted);border-radius:8px;font-size:13px}
+.note p{margin:6px 0 0;color:var(--muted-foreground);line-height:1.8}
+@media(max-width:760px){.header{align-items:flex-start;flex-direction:column}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.panelHead{align-items:stretch;flex-direction:column}.search{width:100%}.table th,.table td{padding:13px 14px}}

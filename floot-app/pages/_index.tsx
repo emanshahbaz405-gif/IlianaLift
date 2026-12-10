@@ -1,9 +1,11 @@
 import React, { useState } from "react";
 import styles from "./_index.module.css";
+import { useAuth } from "../helpers/useAuth";
 
 export default function HomePage() {
   const [language, setLanguage] = useState<"fa" | "en">("fa");
   const [menuOpen, setMenuOpen] = useState(false);
+  const { authState } = useAuth();
   const fa = language === "fa";
   const c = fa ? {
     nav:["خدمات ما","راهکارها","آزمایشگاه مهندسی","درباره ما"], cta:"درخواست مشاوره",
@@ -33,7 +35,7 @@ export default function HomePage() {
     <header className={styles.header}><a className={styles.brand} href="#top" aria-label="IlianaLift"><img src="/_cdn/static/801e8539-8878-48f0-9024-d041f0380192-iliana-lift-logo.webp" alt="IlianaLift"/><span>ILIANA<span>LIFT</span></span></a>
       <button className={styles.menuToggle} onClick={()=>setMenuOpen(!menuOpen)} aria-label={menuOpen?"Close menu":"Open menu"}>{menuOpen?"×":"☰"}</button>
       <nav className={`${styles.nav} ${menuOpen?styles.navOpen:""}`}><a href="#services" onClick={closeMenu}>{c.nav[0]}</a><a href="#solutions" onClick={closeMenu}>{c.nav[1]}</a><a href="/cad-workspace" onClick={closeMenu}>{c.nav[2]}</a><a href="#about" onClick={closeMenu}>{c.nav[3]}</a></nav>
-      <div className={styles.actions}><button className={styles.lang} onClick={()=>setLanguage(fa?"en":"fa")}>{fa?"EN":"فا"}</button><a className={styles.headerCta} href="/login">{fa?"حساب کاربری":"Account"}</a><a className={styles.headerCta} href="#contact">{c.cta}<span>↗</span></a></div>
+      <div className={styles.actions}><button className={styles.lang} onClick={()=>setLanguage(fa?"en":"fa")}>{fa?"EN":"فا"}</button><a className={styles.headerCta} href="/login">{fa?"حساب کاربری":"Account"}</a>{authState.type === "authenticated" && authState.user.role === "admin" ? <a className={styles.headerCta} href="/admin">{fa?"مدیریت":"Admin"}</a> : null}<a className={styles.headerCta} href="#contact">{c.cta}<span>↗</span></a></div>
     </header>
     <section className={styles.hero} id="top"><div className={styles.heroBackdrop}/><div className={styles.heroContent}><span className={styles.eyebrow}><i/>{c.eyebrow}</span><h1>{c.title}</h1><p>{c.intro}</p><div className={styles.heroButtons}><a className={styles.goldButton} href="#contact">{c.cta}<span>↗</span></a><a className={styles.outlineButton} href="#services">{c.explore}<span>←</span></a></div><div className={styles.heroNote}><span className={styles.noteLine}/>{c.note}</div></div>
       <div className={styles.heroArt} aria-label="Architectural elevator shaft illustration"><div className={styles.artLabel}>IL / ENGINEERING<br/>VERTICAL MOBILITY</div><div className={styles.tower}><div className={styles.towerGrid}/><div className={styles.towerRail}/><div className={styles.towerRail2}/><div className={styles.liftCar}><div/><span/><b/></div><div className={styles.floorLine}/><div className={styles.floorLine2}/></div><div className={styles.artCaption}><span>01 — 06</span><span>{fa?"طراحی تا نگهداری":"DESIGN TO MAINTENANCE"}</span></div></div>
