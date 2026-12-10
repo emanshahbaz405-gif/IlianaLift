@@ -84,7 +84,8 @@ export function exportProjectIfc4(project:EngineeringProjectModel,parts:Engineer
     const coords=Array.from({length:vertexCount},(_,i)=>"("+n(mesh.positions[i*3])+","+n(mesh.positions[i*3+1])+","+n(mesh.positions[i*3+2])+")").join(",");
     const triangles=Array.from({length:Math.floor(mesh.indices.length/3)},(_,i)=>"("+(mesh.indices[i*3]+1)+","+(mesh.indices[i*3+1]+1)+","+(mesh.indices[i*3+2]+1)+")").join(",");
     const pointList=add("IFCCARTESIANPOINTLIST3D(("+coords+"))");
-    const faceSet=add("IFCTRIANGULATEDFACESET(#"+pointList+",$,.T.,("+triangles+"),$)");
+    const closedFlag=!part.occtMesh||Number(part.occtMesh.volumeMm3)>0?".T.":".F.";
+    const faceSet=add("IFCTRIANGULATEDFACESET(#"+pointList+",$,"+closedFlag+",("+triangles+"),$)");
     const representation=add("IFCSHAPEREPRESENTATION(#"+context+",'Body','Tessellation',(#"+faceSet+"))");
     const shape=add("IFCPRODUCTDEFINITIONSHAPE($,$,(#"+representation+"))");
     const placement=add("IFCLOCALPLACEMENT($,#"+world+")");
