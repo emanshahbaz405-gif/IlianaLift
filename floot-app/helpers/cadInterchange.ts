@@ -105,6 +105,33 @@ export function exportProjectIfc4(project:EngineeringProjectModel,parts:Engineer
   return header+"\n"+entities.join("\n")+"\nENDSEC;\nEND-ISO-10303-21;\n";
 }
 
+export function exportProjectObj(parts:EngineeringPart[]):string {
+  const lines=["# IlianaLift mesh exchange · units: mm"];let offset=1;
+  for(const part of parts){
+    const mesh=part.occtMesh?.positions?.length&&part.occtMesh?.indices?.length?{positions:part.occtMesh.positions,indices:part.occtMesh.indices}:boxMesh(part);
+    lines.push("o "+String(part.name).replace(/[^a-zA-Z0-9_]+/g,"_"));
+    for(let i=0;i<mesh.positions.length;i+=3)lines.push("v "+n(mesh.positions[i])+" "+n(mesh.positions[i+1])+" "+n(mesh.positions[i+2]));
+    for(let i=0;i<mesh.indices.length;i+=3)lines.push("f "+(mesh.indices[i]+offset)+" "+(mesh.indices[i+1]+offset)+" "+(mesh.indices[i+2]+offset));
+    offset+=mesh.positions.length/3;
+  }
+  return lines.join("\n")+"\n";
+}
+
+export function exportProjectUrdf(project:EngineeringProjectModel,parts:EngineeringPart[]):string {
+  const safe=(value:string)=>value.replace(/[^a-zA-Z0-9_]+/g,"_").replace(/^_+|_+$/g,"")||"link";
+  const links=parts.map(part=>{
+    const name=safe(part.id),x=(part.x+part.width/2)/1000,y=(part.y+part.depth/2)/1000,z=(part.z+part.height/2)/1000;
+    return "  <link name=\""+name+"\">\n    <visual><origin xyz=\""+n(x)+" "+n(y)+" "+n(z)+"\" rpy=\"0 0 0\"/><geometry><box size=\""+n(part.width/1000)+" "+n(part.depth/1000)+" "+n(part.height/1000)+"\"/></geometry><material name=\""+safe(part.material)+"\"/></visual>\n    <collision><origin xyz=\""+n(x)+" "+n(y)+" "+n(z)+"\" rpy=\"0 0 0\"/><geometry><box size=\""+n(part.width/1000)+" "+n(part.depth/1000)+" "+n(part.height/1000)+"\"/></geometry></collision>\n  </link>";
+  });
+  const joints=(project.joints||[]).filter(j=>parts.some(p=>p.id===j.parentPartId)&&parts.some(p=>p.id===j.childPartId)).map(j=>{
+    const type=j.kind==="fixed"?"fixed":j.kind==="slider"||j.kind==="cylindrical"||j.kind==="planar"?"prismatic":j.kind==="ball"?"floating":"revolute";
+    const axis=j.axis==="x"?"1 0 0":j.axis==="y"?"0 1 0":"0 0 1",origin=(j.offset.x/1000)+" "+(j.offset.y/1000)+" "+(j.offset.z/1000);
+    const mimic=j.kind==="gear"||j.kind==="belt"?"<mimic joint=\"joint_"+safe(j.parentPartId)+"\" multiplier=\""+n(-(j.ratio||1))+"\" offset=\""+n(j.value||0)+"\"/>":"";
+    return "  <joint name=\"joint_"+safe(j.childPartId)+"\" type=\""+type+"\"><parent link=\""+safe(j.parentPartId)+"\"/><child link=\""+safe(j.childPartId)+"\"/><origin xyz=\""+origin+"\" rpy=\"0 0 0\"/><axis xyz=\""+axis+"\"/><limit lower=\"-6.283\" upper=\"6.283\" effort=\"10000\" velocity=\"10\"/>"+mimic+"</joint>";
+  });
+  return "<?xml version=\"1.0\"?>\n<robot name=\""+safe(project.name)+"\">\n"+links.join("\n")+"\n"+joints.join("\n")+"\n</robot>\n";
+}
+
 export function exportEngineeringBomCsv(parts:EngineeringPart[]):string {
   const rows=[["Part ID","Name","Category","Material","Manufacturer","Manufacturer Part Number","Source Reference","X mm","Y mm","Z mm","Width mm","Depth mm","Height mm","Volume mm3"],...parts.map(p=>[p.id,p.name,p.kind,p.material,p.manufacturer||"",p.manufacturerPartNumber||"",p.sourceReference||"",p.x,p.y,p.z,p.width,p.depth,p.height,p.occtMesh?.volumeMm3??""])];
   return "\uFEFF"+rows.map(row=>row.map(csv).join(",")).join("\r\n");
