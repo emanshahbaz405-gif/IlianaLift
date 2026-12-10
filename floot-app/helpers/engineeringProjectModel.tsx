@@ -190,7 +190,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel): Engi
       ...baseCadModel.parts.map((part: CadPart) => ({ ...part, ...project.partOverrides[part.id] })),
       ...project.additionalParts,
     ];
-    const parts = refreshSketchDrivenParts(applyCadJoints(solveCadConstraints(unconstrainedParts, project.constraints || []), project.joints || []), project.sketches || []);
+    const parts = applyCadJoints(refreshSketchDrivenParts(solveCadConstraints(unconstrainedParts, project.constraints || []), project.sketches || []), project.joints || []);
     const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[] };
     const { renderCadPlan, renderCadElevation, renderCadIsometric } = requireLiftCadRenderers();
     return {
@@ -220,7 +220,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel): Engi
     ...baseParts.map(part => ({ ...part, ...project.partOverrides[part.id] })),
     ...project.additionalParts,
   ];
-  const parts = refreshSketchDrivenParts(applyCadJoints(solveCadConstraints(unconstrainedParts, project.constraints || []), project.joints || []), project.sketches || []);
+  const parts = applyCadJoints(refreshSketchDrivenParts(solveCadConstraints(unconstrainedParts, project.constraints || []), project.sketches || []), project.joints || []);
   return {
     project, calculation, parts,
     bounds: { width: report.overallEnvelopeLengthMm, depth: width + 180, height: parameters.riseMm + parameters.pitDepthMm },
