@@ -7,6 +7,8 @@ import { calculateEscalator, renderEscalatorSvg } from "./escalatorDesignEngine"
 import type { CadAssembly, CadSketch } from "./cadAdvanced";
 import type { CadGeometryDefinition, CadJoint } from "./cadKernel";
 import { solveAssemblyKinematics, refreshSketchDrivenParts } from "./cadKernel";
+import type { EngineeringParameterDefinition } from "./parametricExpressions";
+import { evaluateEngineeringParameters, type EngineeringExpressionResult } from "./parametricExpressions";
 
 export type EngineeringEquipmentType = "elevator" | "escalator";
 export type EngineeringParameters = LiftDesignInput | EscalatorInput;
@@ -115,6 +117,7 @@ export type EngineeringProjectModel = {
   joints?: CadJoint[];
   featureHistory?: EngineeringFeatureRecord[];
   analysisInputs?: Record<string, number>;
+  parametricDefinitions?: EngineeringParameterDefinition[];
   designReviews?: EngineeringReviewItem[];
   updatedAt: string;
 };
@@ -172,6 +175,14 @@ export function createEngineeringProject(
 export function updateEngineeringReview(project:EngineeringProjectModel,itemId:string,patch:Partial<EngineeringReviewItem>):EngineeringProjectModel {
   const now=new Date().toISOString();
   return {...project,designReviews:(project.designReviews||[]).map(item=>item.id===itemId?{...item,...patch,reviewedAt:patch.status==="reviewed"?now:item.reviewedAt}:item),revision:project.revision+1,updatedAt:now};
+}
+
+export function updateEngineeringParameterDefinitions(project:EngineeringProjectModel,definitions:EngineeringParameterDefinition[]):EngineeringProjectModel {
+  return {...project,parametricDefinitions:definitions,revision:project.revision+1,updatedAt:new Date().toISOString()};
+}
+
+export function evaluateProjectParameters(project:EngineeringProjectModel):EngineeringExpressionResult {
+  return evaluateEngineeringParameters(project.parametricDefinitions||[]);
 }
 
 export function updateEngineeringAnalysisInputs(project: EngineeringProjectModel, patch: Record<string, number>): EngineeringProjectModel {
