@@ -9,7 +9,7 @@ type Props = {
   onUndo: () => void;
   onRedo: () => void;
   onRemovePart: (partId: string) => void;
-  onToggleFeature: (featureId: string) => void;
+  onToggleFeature: (featureId: string) => void;\n  onRenameFeature: (featureId: string, label: string) => void;
 };
 
 const labels: Record<string,string> = {
@@ -17,7 +17,7 @@ const labels: Record<string,string> = {
   "cad-solid":"عملیات مدل‌سازی", delete:"حذف قطعه", import:"ورود هندسه"
 };
 
-export default function CadFeatureTree({project,canUndo,canRedo,onUndo,onRedo,onRemovePart,onToggleFeature}:Props) {
+export default function CadFeatureTree({project,canUndo,canRedo,onUndo,onRedo,onRemovePart,onToggleFeature,onRenameFeature}:Props) {
   const graph = buildEngineeringFeatureGraph(project);
   const features = [...graph.ordered].reverse();
   return <section className="mt-4 rounded-lg border bg-white p-4 text-slate-800">
@@ -31,7 +31,7 @@ export default function CadFeatureTree({project,canUndo,canRedo,onUndo,onRedo,on
       {features.map((feature,index)=>{
         const part=project.additionalParts.find(item=>item.id===feature.outputPartId);
         return <li key={feature.id} className="flex flex-wrap items-center justify-between gap-2 rounded border-b py-2 text-sm">
-          <div className="min-w-0"><b>{labels[feature.operation]||feature.operation}</b><span className="mr-2">{feature.label}</span><small className="mr-2 text-slate-400">#{features.length-index}</small><div className="text-xs text-slate-400">{new Date(feature.createdAt).toLocaleString()}</div></div>
+          <div className="min-w-0"><b>{labels[feature.operation]||feature.operation}</b><input aria-label="ویرایش نام عملیات" className="mr-2 max-w-48 rounded border px-2 py-1 text-xs" defaultValue={feature.label} onBlur={e=>onRenameFeature(feature.id,e.target.value)}/><small className="mr-2 text-slate-400">#{features.length-index}</small><div className="text-xs text-slate-400">{new Date(feature.createdAt).toLocaleString()}</div></div>
           {part && <div className="flex gap-1"><button type="button" className="min-h-9 rounded border px-2 text-xs" onClick={()=>onToggleFeature(feature.id)}>{feature.status==="suppressed"?"فعال‌سازی":"مخفی‌سازی"}</button><button type="button" className="min-h-9 rounded border px-2 text-xs text-red-700" onClick={()=>onRemovePart(part.id)}>حذف خروجی</button></div>}
           {!part && <span className="text-xs text-slate-400">{feature.status==="removed"?"حذف‌شده":feature.status==="suppressed"?"مخفی":"بدون خروجی فعال"}</span>}
         </li>;
