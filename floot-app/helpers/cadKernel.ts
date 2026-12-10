@@ -254,20 +254,35 @@ export function createRevolvedProfile(profile:CadGeometryDefinition):THREE.Buffe
 }
 export function detectMeshInterferences(parts:EngineeringPart[],toleranceMm=0.01):Array<{first:EngineeringPart;second:EngineeringPart;method:"mesh-bvh"}> {
   const result:Array<{first:EngineeringPart;second:EngineeringPart;method:"mesh-bvh"}>=[];
-  const candidates=parts.filter(p=>p.kind!=="shaft"&&p.width>0&&p.depth>0&&p.height>0);
+  const candidates=parts.filter(part=>part.kind!=="shaft"&&part.width>0&&part.depth>0&&part.height>0);
   const meshes=candidates.map(part=>{
-    const geometry=part.cadGeometry? (part.cadGeometry.kind==="extrude"?createExtrudedProfile(part.cadGeometry):createRevolvedProfile(part.cadGeometry)):new THREE.BoxGeometry(part.width,part.height,part.depth);
+    const geometry=part.cadGeometry
+      ? (part.cadGeometry.kind==="extrude"?createExtrudedProfile(part.cadGeometry):createRevolvedProfile(part.cadGeometry))
+      : new THREE.BoxGeometry(part.width,part.height,part.depth);
     geometry.computeBoundingBox();
-    if(part.cadGeometry){const center=geometry.boundingBox?.getCenter(new THREE.Vector3())||new THREE.Vector3();geometry.translate(-center.x,-center.y,-center.z);}
-    const mesh=new THREE.Mesh(geometry);mesh.position.set(part.x+part.width/2,part.z+part.height/2,part.y+part.depth/2);
-    mesh.rotation.set(part.rotationX||0,part.rotationY||0,part.rotationZ||0);mesh.updateMatrixWorld(true);
-    return {part,mesh,bvh:new MeshBVH(geometry)};
+    if(part.cadGeometry){
+      const center=geometry.boundingBox?.getCenter(new THREE.Vector3())||new THREE.Vector3();
+      geometry.translate(-center.x,-center.y,-center.z);
+      geometry.computeBoundingBox();
+    }
+    const mesh=new THREE.Mesh(geometry);
+    mesh.position.set(part.x+part.width/2,part.z+part.height/2,part.y+part.depth/2);
+    mesh.rotation.set(part.rotationX||0,part.rotationY||0,part.rotationZ||0);
+    mesh.updateMatrixWorld(true);
+    const worldBounds=new THREE.Box3().setFromObject(mesh);
+    return {part,mesh,bvh:new MeshBVH(geometry),worldBounds};
   });
+  const tolerance=Math.max(0,toleranceMm);
   for(let i=0;i<meshes.length;i++)for(let j=i+1;j<meshes.length;j++){
-    const a=meshes[i],b=meshes[j],relative=a.mesh.matrixWorld.clone().invert().multiply(b.mesh.matrixWorld);
-    if(a.bvh.intersectsGeometry(b.mesh.geometry,relative))result.push({first:a.part,second:b.part,method:"mesh-bvh"});
+    const first=meshes[i],second=meshes[j];
+    const expanded=first.worldBounds.clone().expandByScalar(tolerance);
+    if(!expanded.intersectsBox(second.worldBounds))continue;
+    const relative=first.mesh.matrixWorld.clone().invert().multiply(second.mesh.matrixWorld);
+    if(first.bvh.intersectsGeometry(second.mesh.geometry,relative)){
+      result.push({first:first.part,second:second.part,method:"mesh-bvh"});
+    }
   }
-  meshes.forEach(m=>m.mesh.geometry.dispose());
+  meshes.forEach(item=>item.mesh.geometry.dispose());
   return result;
 }
 export function sketchEntityToProfile(entity:{kind:"polyline"|"circle";points:CadPoint[];radius?:number},operation:"extrude"|"revolve"):CadPoint[] {
