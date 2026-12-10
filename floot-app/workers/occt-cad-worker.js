@@ -24,12 +24,19 @@ self.addEventListener("message", async (event) => {
       let edges = [];
       if (entity.kind === "circle") {
         const center = to3(entity.points[0]);
+        const radius = Number(entity.radius || 0);
+        if (!Number.isFinite(radius) || radius <= 0) throw new Error("شعاع دایره باید بزرگ‌تر از صفر باشد.");
         const normal = plane === "XY" ? {x:0,y:0,z:1} : plane === "XZ" ? {x:0,y:-1,z:0} : {x:1,y:0,z:0};
-        edges.push(kernel.makeCircleEdge(center, normal, Math.max(0.001, Number(entity.radius || 0))));
+        edges.push(kernel.makeCircleEdge(center, normal, radius));
       } else {
-        const points = entity.points || [];
+        const points = [...(entity.points || [])];
+        if (points.length > 2 && Math.hypot(points[0].x-points[points.length-1].x, points[0].y-points[points.length-1].y) < 1e-6) points.pop();
         if (points.length < 3) throw new Error("پروفیل چندخطی حداقل به سه رأس نیاز دارد.");
-        for (let i=0;i<points.length;i++) edges.push(kernel.makeLineEdge(to3(points[i]),to3(points[(i+1)%points.length])));
+        for (let i=0;i<points.length;i++) {
+          const next = points[(i+1)%points.length];
+          if (Math.hypot(points[i].x-next.x, points[i].y-next.y) < 1e-6) throw new Error("پروفیل دارای ضلع با طول صفر است.");
+          edges.push(kernel.makeLineEdge(to3(points[i]),to3(next)));
+        }
       }
       handles.push(...edges);
       const wire = kernel.makeWire(edges); handles.push(wire);
