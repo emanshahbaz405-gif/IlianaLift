@@ -30,6 +30,8 @@ export type EngineeringPart = {
   description?: string;
   groupId?: string;
   groupIndex?: number;
+  assemblyPath?: string[];
+  color?: string;
   rotationX?: number;
   rotationY?: number;
   rotationZ?: number;
