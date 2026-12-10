@@ -177,8 +177,10 @@ self.addEventListener("message", async (event) => {
       const operation = data.operation === "revolve" ? "revolve" : "extrude";
       if (operation === "revolve") {
         const axis = plane === "XY"
-          ? {point:{x:0,y:0,z:0},direction:{x:0,y:1,z:0}}
-          : {point:{x:0,y:0,z:0},direction:{x:0,y:0,z:1}};
+          ? {point:{x:0,y:0,z:offset},direction:{x:0,y:1,z:0}}
+          : plane === "XZ"
+            ? {point:{x:0,y:-offset,z:0},direction:{x:0,y:0,z:1}}
+            : {point:{x:offset,y:0,z:0},direction:{x:0,y:0,z:1}};
         const angleDeg = Math.min(360, Math.max(1, Number(data.revolveAngleDeg || 360)));
         solid = kernel.revolve(face, axis, angleDeg * Math.PI / 180);
       } else {
