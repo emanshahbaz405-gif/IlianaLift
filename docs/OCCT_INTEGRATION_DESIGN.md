@@ -385,3 +385,27 @@ Observed output:
 - The package's compiled WASM is LGPL-2.1-only WITH OCCT-exception-1.0; the wrapper has its own MIT OR Apache-2.0 license. The exact license texts and source references must accompany any distributed application build, and the delivered WASM must remain replaceable as required.
 
 **Decision after PoC:** proceed to a second, still-isolated stage for profile-driven extrusion/revolution, shape validity diagnostics, independent STEP round-trip validation, and mobile cold-start measurements. Keep the existing CAD implementation as the fallback. Do not yet migrate project persistence or assembly solving.
+
+
+## 16. First in-workspace OCCT integration — 2026-12-10
+
+The first production-source integration slice has now been committed directly to GitHub `main`; no Floot runtime or project API was used for these edits.
+
+### Implemented in the existing CAD source
+
+- Added `floot-app/workers/occt-cad-worker.js`, pinned to `occt-wasm@5.27.0`. It builds a face from a closed polyline or circle, extrudes along the selected XY/XZ/YZ sketch plane, validates the resulting OCCT shape, computes volume, tessellates it, and serializes the B-rep.
+- Added an explicit **Build solid with OCCT** action to the existing `CadAdvancedTools` Sketch panel. The previous custom Three.js solid-generation action remains available as a separate fallback.
+- Extended `EngineeringPart` with optional OCCT B-rep/mesh data. The B-rep, mesh, volume and source sketch feature metadata travel with the existing engineering project model and therefore remain part of the current save/load JSON flow.
+- Extended the existing `EngineeringViewport` to render OCCT tessellation through its current Three.js scene, preserving selection, edge display, transforms, camera and the existing renderer. OCCT geometry is preferred when present; otherwise the previous CAD geometry path is retained.
+- Connected the feature action in both the elevator and escalator CAD workspaces.
+
+### Current scope and explicit limitations
+
+- The integrated OCCT command currently creates **extruded solids** from one closed polyline or circle. The legacy fallback still provides its existing extrusion/revolution workflow. OCCT revolution, holes/multiple loops, arcs/splines, Boolean editing UI, feature history editing and topology selection are not part of this first slice.
+- The worker and WASM are fetched from version/commit-pinned jsDelivr URLs and the Worker is started through a Blob URL to avoid the cross-origin Worker restriction observed in the earlier PoC. Production asset hosting, CSP review, offline behavior and Android device compatibility remain open.
+- OCCT mesh arrays and the serialized B-rep are stored in the project's JSON model so the generated solid survives save/load without a live kernel handle. This can increase project JSON size for dense meshes; mesh deflection and persistence size need measurement before large assemblies.
+- The current CAD sketch canvas uses its existing 1 drawing-unit = 1 mm convention. This integration preserves that convention but does not independently calibrate it against manufacturer drawings or engineering standards.
+- No typecheck, build, browser run, automated test, STEP round-trip, or device test was run for this integration slice. The earlier isolated OCCT PoC evidence does not validate this new in-workspace path.
+- No existing Three.js functionality, old CAD geometry generator, project schema version, database schema, Floot runtime, or production deployment was removed or changed.
+
+**Next validation gate:** with explicit authorization, run typecheck/build and a focused browser test for a rectangle and circle on each sketch plane, save/load round-trip, transform/scale behavior, worker failure fallback, and small/large mesh persistence. Do not describe the integrated workflow as verified until that gate passes.
