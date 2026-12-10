@@ -1,0 +1,144 @@
+import type { EngineeringPart, EngineeringProjectModel } from "./engineeringProjectModel";
+import type { CadSketch } from "./cadAdvanced";
+
+const clean = (value: unknown) => String(value ?? "").replace(/'/g,"''").replace(/[\r\n]/g," ");
+const n = (value: number) => Number.isFinite(value) ? Number(value.toFixed(5)).toString() : "0";
+const csv = (value: unknown) => '"' + String(value ?? "").replace(/"/g,'""') + '"';
+
+export function exportProjectDxf(parts: EngineeringPart[], view: "plan" | "elevation" = "plan"): string {
+  const out: string[] = ["0","SECTION","2","HEADER","9","$ACADVER","1","AC1015","9","$INSUNITS","70","4","0","ENDSEC","0","SECTION","2","TABLES","0","TABLE","2","LAYER","70","4"];
+  for (const [name,color] of [["PARTS",7],["STRUCTURE",8],["ANNOTATION",2],["DIMENSIONS",4]] as Array<[string,number]>) out.push("0","LAYER","2",name,"70","0","62",String(color),"6","CONTINUOUS");
+  out.push("0","ENDTAB","0","ENDSEC","0","SECTION","2","ENTITIES");
+  for (const part of parts) {
+    const x=part.x, y=view==="plan"?part.y:part.z, w=part.width, h=view==="plan"?part.depth:part.height;
+    const points=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+    out.push("0","LWPOLYLINE","8",part.kind==="shaft"||part.kind==="truss"?"STRUCTURE":"PARTS","90","4","70","1");
+    for(const [px,py] of points)out.push("10",n(px),"20",n(py));
+    out.push("0","TEXT","8","ANNOTATION","10",n(x),"20",n(y+h+25),"30","0","40","18","1",clean(part.name));
+    out.push("0","TEXT","8","DIMENSIONS","10",n(x),"20",n(y-25),"40","12","1",clean(view==="plan"?"W "+part.width+" · D "+part.depth+" mm":"W "+part.width+" · H "+part.height+" mm"));
+  }
+  out.push("0","ENDSEC","0","EOF");
+  return out.join("\n");
+}
+
+export function importDxfSketches(source: string): CadSketch[] {
+  const lines=source.replace(/\r/g,"").split("\n"),pairs:Array<[number,string]>=[];
+  for(let i=0;i+1<lines.length;i+=2){const code=Number(lines[i].trim());if(Number.isFinite(code))pairs.push([code,lines[i+1].trim()]);}
+  const sketches:CadSketch[]=[];let active:Array<[number,string]> = [];let type="";
+  const flush=()=>{
+    if(!type)return;
+    const get=(code:number)=>active.filter(p=>p[0]===code).map(p=>Number(p[1]));
+    const id=crypto.randomUUID();let entity:any;
+    if(type==="LINE"){const a={x:get(10)[0]||0,y:get(20)[0]||0},b={x:get(11)[0]||0,y:get(21)[0]||0};entity={id,kind:"polyline",points:[a,b],closed:false};}
+    else if(type==="CIRCLE"){entity={id,kind:"circle",points:[{x:get(10)[0]||0,y:get(20)[0]||0}],radius:get(40)[0]||1,closed:true};}
+    else if(type==="ARC"){const cx=get(10)[0]||0,cy=get(20)[0]||0,r=get(40)[0]||1,start=(get(50)[0]||0)*Math.PI/180,end=(get(51)[0]||360)*Math.PI/180;let sweep=end-start;if(sweep<=0)sweep+=Math.PI*2;const points=Array.from({length:25},(_,i)=>{const a=start+sweep*i/24;return{x:cx+r*Math.cos(a),y:cy+r*Math.sin(a)}});entity={id,kind:"polyline",points,closed:false};}
+    else if(type==="LWPOLYLINE"||type==="POLYLINE"){const xs=get(10),ys=get(20),points=xs.map((x,i)=>({x,y:ys[i]??0}));const closed=((get(70)[0]||0)&1)===1;entity={id,kind:"polyline",points,closed};}
+    if(entity)sketches.push({id:crypto.randomUUID(),name:"DXF "+type+" "+(sketches.length+1),plane:"XY",offsetMm:0,entities:[entity],constraints:[],dimensions:[]});
+    type="";active=[];
+  };
+  for(const pair of pairs){if(pair[0]===0){flush();type=pair[1];}else active.push(pair);}flush();
+  if(!sketches.length)throw new Error("در فایل DXF موجودیت دوبعدی پشتیبانی‌شده‌ای پیدا نشد.");
+  return sketches;
+}
+
+function boxMesh(part:EngineeringPart) {
+  const x=part.x,y=part.y,z=part.z,w=part.width,d=part.depth,h=part.height;
+  const positions=[x,y,z,x+w,y,z,x+w,y+d,z,x,y+d,z,x,y,z+h,x+w,y,z+h,x+w,y+d,z+h,x,y+d,z+h];
+  const indices=[0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7];
+  const normals=Array.from({length:positions.length},(_,i)=>i%3===2?1:0);
+  return {positions,normals,indices};
+}
+
+export function exportProjectIfc4(project:EngineeringProjectModel,parts:EngineeringPart[]):string {
+  const entities:string[]=[];let next=1;
+  const add=(body:string)=>{const id=next++;entities.push("#"+id+"="+body+";");return id;};
+  const guid=()=>crypto.randomUUID().replace(/-/g,"").slice(0,22);
+  const ownerPerson=add("IFCPERSON($,$,'IlianaLift',$,$,$,$,$)");
+  const organization=add("IFCORGANIZATION($,'IlianaLift','Engineering',$,$)");
+  const owner=add("IFCPERSONANDORGANIZATION(#"+ownerPerson+",#"+organization+",$)");
+  const app=add("IFCAPPLICATION(#"+organization+",'1.0','IlianaLift Engineering','ILIANA-LIFT')");
+  const timestamp=Math.floor(Date.now()/1000);
+  const history=add("IFCOWNERHISTORY(#"+owner+",#"+app+",$,.ADDED.,$,$,$,"+timestamp+")");
+  const origin=add("IFCCARTESIANPOINT((0.,0.,0.))");
+  const zDir=add("IFCDIRECTION((0.,0.,1.))"),xDir=add("IFCDIRECTION((1.,0.,0.))");
+  const world=add("IFCAXIS2PLACEMENT3D(#"+origin+",#"+zDir+",#"+xDir+")");
+  const context=add("IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-5,#"+world+",$)");
+  const lengthUnit=add("IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.)");
+  const areaUnit=add("IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.)");
+  const volumeUnit=add("IFCSIUNIT(*,.VOLUMEUNIT.,$,.CUBIC_METRE.)");
+  const units=add("IFCUNITASSIGNMENT((#"+lengthUnit+",#"+areaUnit+",#"+volumeUnit+"))");
+  const projectId=add("IFCPROJECT('"+guid()+"',#"+history+",'"+clean(project.name)+"',$,$,$,$,(#"+context+"),#"+units+")");
+  const sitePlacement=add("IFCLOCALPLACEMENT($,#"+world+")");
+  const site=add("IFCSITE('"+guid()+"',#"+history+",'Site',$,$,#"+sitePlacement+",$,$,.ELEMENT.,$,$,$,$,$)");
+  const buildingPlacement=add("IFCLOCALPLACEMENT($,#"+world+")");
+  const building=add("IFCBUILDING('"+guid()+"',#"+history+",'Building',$,$,#"+buildingPlacement+",$,$,.ELEMENT.,$,$,$)");
+  const storeyPlacement=add("IFCLOCALPLACEMENT($,#"+world+")");
+  const storey=add("IFCBUILDINGSTOREY('"+guid()+"',#"+history+",'Engineering Level',$,$,#"+storeyPlacement+",$,$,.ELEMENT.,0.)");
+  add("IFCRELAGGREGATES('"+guid()+"',#"+history+",$,$,#"+projectId+",(#"+site+"))");
+  add("IFCRELAGGREGATES('"+guid()+"',#"+history+",$,$,#"+site+",(#"+building+"))");
+  add("IFCRELAGGREGATES('"+guid()+"',#"+history+",$,$,#"+building+",(#"+storey+"))");
+  const products:number[]=[];
+  for(const part of parts){
+    const mesh=part.occtMesh?.positions?.length&&part.occtMesh?.indices?.length?{positions:part.occtMesh.positions,indices:part.occtMesh.indices}:boxMesh(part);
+    const vertexCount=Math.floor(mesh.positions.length/3);if(vertexCount<3||mesh.indices.length<3)continue;
+    const coords=Array.from({length:vertexCount},(_,i)=>"("+n(mesh.positions[i*3])+","+n(mesh.positions[i*3+1])+","+n(mesh.positions[i*3+2])+")").join(",");
+    const triangles=Array.from({length:Math.floor(mesh.indices.length/3)},(_,i)=>"("+(mesh.indices[i*3]+1)+","+(mesh.indices[i*3+1]+1)+","+(mesh.indices[i*3+2]+1)+")").join(",");
+    const pointList=add("IFCCARTESIANPOINTLIST3D(("+coords+"))");
+    const faceSet=add("IFCTRIANGULATEDFACESET(#"+pointList+",$,.T.,("+triangles+"),$)");
+    const representation=add("IFCSHAPEREPRESENTATION(#"+context+",'Body','Tessellation',(#"+faceSet+"))");
+    const shape=add("IFCPRODUCTDEFINITIONSHAPE($,$,(#"+representation+"))");
+    const placement=add("IFCLOCALPLACEMENT($,#"+world+")");
+    const product=add("IFCBUILDINGELEMENTPROXY('"+guid()+"',#"+history+",'"+clean(part.name)+"','"+clean(part.kind)+"','"+clean(part.material)+"',#"+placement+",#"+shape+",'"+clean(part.id)+"',.NOTDEFINED.)");
+    products.push(product);
+    const materialProp=add("IFCPROPERTYSINGLEVALUE('Material',$,IFCLABEL('"+clean(part.material)+"'),$)");
+    const widthProp=add("IFCPROPERTYSINGLEVALUE('WidthMm',$,IFCLENGTHMEASURE("+n(part.width)+"),$)");
+    const depthProp=add("IFCPROPERTYSINGLEVALUE('DepthMm',$,IFCLENGTHMEASURE("+n(part.depth)+"),$)");
+    const heightProp=add("IFCPROPERTYSINGLEVALUE('HeightMm',$,IFCLENGTHMEASURE("+n(part.height)+"),$)");
+    const pset=add("IFCPROPERTYSET('"+guid()+"',#"+history+",'Pset_IlianaLiftPart',$,(#"+materialProp+",#"+widthProp+",#"+depthProp+",#"+heightProp+"))");
+    add("IFCRELDEFINESBYPROPERTIES('"+guid()+"',#"+history+",$,$,(#"+product+"),#"+pset+")");
+  }
+  if(products.length)add("IFCRELCONTAINEDINSPATIALSTRUCTURE('"+guid()+"',#"+history+",$,$,("+products.map(id=>"#"+id).join(",")+"),#"+storey+")");
+  const header=["ISO-10303-21;","HEADER;","FILE_DESCRIPTION(('ViewDefinition [ReferenceView_V1.2]'),'2;1');","FILE_NAME('"+clean(project.name)+".ifc','"+new Date().toISOString()+"',('IlianaLift'),('IlianaLift'),'IlianaLift Engineering','IlianaLift','');","FILE_SCHEMA(('IFC4'));","ENDSEC;","DATA;"].join("\n");
+  return header+"\n"+entities.join("\n")+"\nENDSEC;\nEND-ISO-10303-21;\n";
+}
+
+export function exportEngineeringBomCsv(parts:EngineeringPart[]):string {
+  const rows=[["Part ID","Name","Category","Material","X mm","Y mm","Z mm","Width mm","Depth mm","Height mm","Volume mm3"],...parts.map(p=>[p.id,p.name,p.kind,p.material,p.x,p.y,p.z,p.width,p.depth,p.height,p.occtMesh?.volumeMm3??""])];
+  return "\uFEFF"+rows.map(row=>row.map(csv).join(",")).join("\r\n");
+}
+
+export function exportModelicaTemplate(project:EngineeringProjectModel):string {
+  const p=project.parameters as Record<string,number|string>;
+  const lines=project.equipmentType==="elevator"?[
+    "model IlianaLiftElevatorDynamics",
+    "  parameter Real ratedMass_kg = "+n(Number(p.carMassKg)||900)+";",
+    "  parameter Real travel_m = "+n((Number(p.travelMm)||18000)/1000)+";",
+    "  parameter Real ratedSpeed_mps = "+n(Number(p.speedMs)||1)+";",
+    "  parameter Real gravity_mps2 = 9.80665;",
+    "  parameter Real equivalentMovingMass_kg = ratedMass_kg;",
+    "  Real position_m(start=0);",
+    "  Real velocity_mps(start=0);",
+    "  Real acceleration_mps2;",
+    "  input Real driveForce_N;",
+    "equation",
+    "  der(position_m) = velocity_mps;",
+    "  der(velocity_mps) = acceleration_mps2;",
+    "  equivalentMovingMass_kg * acceleration_mps2 = driveForce_N;",
+    "  assert(position_m >= -0.01 and position_m <= travel_m+0.01, \"Travel envelope exceeded\");",
+    "  annotation(experiment(StartTime=0,StopTime=20,Interval=0.01));",
+    "end IlianaLiftElevatorDynamics;"
+  ]:[
+    "model IlianaLiftEscalatorDynamics",
+    "  parameter Real rise_m = "+n((Number(p.riseMm)||5000)/1000)+";",
+    "  parameter Real stepPitch_m = "+n((Number(p.stepPitchMm)||400)/1000)+";",
+    "  parameter Real ratedSpeed_mps = "+n(Number(p.speedMs)||0.5)+";",
+    "  Real pathPosition_m(start=0);",
+    "  Real stepIndex;",
+    "equation",
+    "  der(pathPosition_m) = ratedSpeed_mps;",
+    "  stepIndex = pathPosition_m / stepPitch_m;",
+    "  annotation(experiment(StartTime=0,StopTime=60,Interval=0.01));",
+    "end IlianaLiftEscalatorDynamics;"
+  ];
+  return lines.join("\n")+"\n";
+}
