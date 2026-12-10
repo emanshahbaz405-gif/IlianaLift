@@ -135,7 +135,7 @@ export function exportProjectUrdf(project:EngineeringProjectModel,parts:Engineer
 }
 
 export function exportEngineeringBomCsv(parts:EngineeringPart[]):string {
-  const rows=[["Part ID","Name","Category","Material","Manufacturer","Manufacturer Part Number","Source Reference","X mm","Y mm","Z mm","Width mm","Depth mm","Height mm","Volume mm3"],...parts.map(p=>[p.id,p.name,p.kind,p.material,p.manufacturer||"",p.manufacturerPartNumber||"",p.sourceReference||"",p.x,p.y,p.z,p.width,p.depth,p.height,p.occtMesh?.volumeMm3??""])];
+  const rows=[["Part ID","Name","Category","Material","Manufacturer","Manufacturer Part Number","Source Reference","Certification Reference","Density kg/m3","Volume mm3","Estimated Mass kg","Unit Cost","Currency","X mm","Y mm","Z mm","Width mm","Depth mm","Height mm"],...parts.map(p=>{const volume=p.occtMesh?.volumeMm3??p.width*p.depth*p.height;return [p.id,p.name,p.kind,p.material,p.manufacturer||"",p.manufacturerPartNumber||"",p.sourceReference||"",p.certificationReference||"",p.densityKgM3??"",volume,p.densityKgM3?volume/1e9*p.densityKgM3:"",p.unitCost??"",p.currency||"",p.x,p.y,p.z,p.width,p.depth,p.height]})];
   return "\uFEFF"+rows.map(row=>row.map(csv).join(",")).join("\r\n");
 }
 
