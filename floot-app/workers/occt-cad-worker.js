@@ -1,0 +1,65 @@
+import { OcctKernel } from "https://cdn.jsdelivr.net/npm/occt-wasm@5.27.0/+esm";
+const WASM_URL = "https://cdn.jsdelivr.net/npm/occt-wasm@5.27.0/dist/occt-wasm.wasm";
+
+self.addEventListener("message", async (event) => {
+  const data = event.data;
+  if (!data || !["build-sketch-solid", "mesh-brep"].includes(data.type)) return;
+  const started = performance.now();
+  let kernel;
+  const handles = [];
+  const release = (shape) => { if (shape !== undefined) { try { kernel?.release(shape); } catch {} } };
+  try {
+    kernel = await OcctKernel.init({ wasm: WASM_URL });
+    let solid;
+    if (data.type === "mesh-brep") {
+      solid = kernel.fromBREP(data.brep);
+      handles.push(solid);
+    } else {
+      const sketch = data.sketch;
+      if (!sketch || !Array.isArray(sketch.entities) || !sketch.entities.length) throw new Error("اسکچ خالی است.");
+      const entity = [...sketch.entities].reverse().find(item => item.closed);
+      if (!entity) throw new Error("برای ساخت حجم، پروفیل بسته لازم است.");
+      const plane = sketch.plane || "XY";
+      const to3 = (p) => plane === "XY" ? {x:p.x,y:p.y,z:0} : plane === "XZ" ? {x:p.x,y:0,z:p.y} : {x:0,y:p.x,z:p.y};
+      let edges = [];
+      if (entity.kind === "circle") {
+        const center = to3(entity.points[0]);
+        const normal = plane === "XY" ? {x:0,y:0,z:1} : plane === "XZ" ? {x:0,y:-1,z:0} : {x:1,y:0,z:0};
+        edges.push(kernel.makeCircleEdge(center, normal, Math.max(0.001, Number(entity.radius || 0))));
+      } else {
+        const points = entity.points || [];
+        if (points.length < 3) throw new Error("پروفیل چندخطی حداقل به سه رأس نیاز دارد.");
+        for (let i=0;i<points.length;i++) edges.push(kernel.makeLineEdge(to3(points[i]),to3(points[(i+1)%points.length])));
+      }
+      handles.push(...edges);
+      const wire = kernel.makeWire(edges); handles.push(wire);
+      const face = kernel.makeFace(wire); handles.push(face);
+      const depth = Math.max(0.001, Number(data.depthMm || 100));
+      const vector = plane === "XY" ? [0,0,depth] : plane === "XZ" ? [0,-depth,0] : [depth,0,0];
+      solid = kernel.extrude(face, vector[0], vector[1], vector[2]);
+      handles.push(solid);
+    }
+    const valid = kernel.isValid(solid);
+    if (!valid) throw new Error("OCCT هندسه تولیدشده را معتبر تشخیص نداد.");
+    const volumeMm3 = kernel.getVolume(solid);
+    const mesh = kernel.tessellate(solid, { linearDeflection: 0.1, angularDeflection: 0.35 });
+    const brep = kernel.toBREP(solid);
+    const payload = {
+      type: "occt-solid-result",
+      valid,
+      volumeMm3,
+      brep,
+      elapsedMs: Math.round(performance.now()-started),
+      positions: mesh.positions,
+      normals: mesh.normals,
+      indices: mesh.indices
+    };
+    self.postMessage(payload, [mesh.positions.buffer, mesh.normals.buffer, mesh.indices.buffer]);
+  } catch (error) {
+    self.postMessage({type:"occt-solid-error",message:error instanceof Error?error.message:String(error),elapsedMs:Math.round(performance.now()-started)});
+  } finally {
+    for (const shape of handles.reverse()) release(shape);
+    try { kernel?.releaseAll(); } catch {}
+    try { kernel?.[Symbol.dispose](); } catch {}
+  }
+});
