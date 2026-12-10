@@ -453,3 +453,10 @@ The CAD panel now provides a shell operation for one selected OCCT-backed solid.
 ### Reusable solid patterns
 
 Linear and circular pattern commands are now available for one selected OCCT-backed solid. The panel exposes instance count, axis, linear spacing and circular sweep angle; OCCT produces a compound of exact repeated instances, which is stored as a new project part. The original source part remains unchanged. This is a geometry-level pattern operation; editable per-instance assembly constraints and independent instance suppression are not yet part of this slice.
+
+
+### Multi-section loft and sketch-plane offsets
+
+Sketch records now support a persisted normal offset in millimetres. The active Sketch panel exposes this offset, and the OCCT worker applies it to the correct normal direction for XY, XZ and YZ planes. A new Loft command accepts two or more selected closed sketches as section wires and creates a solid using OCCT's loft operation, with an optional ruled-surface mode. The result is inserted into the current engineering model and shown in the existing Three.js viewport.
+
+The first Loft workflow uses the largest closed loop in each section and does not yet support multiple nested holes per section, guide curves, section matching controls or an interactive 3D section-placement gizmo. Runtime behavior remains unverified because no build or test was run.
