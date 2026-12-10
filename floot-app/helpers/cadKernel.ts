@@ -42,7 +42,7 @@ export type CadSolveStatus = {
 export type CadKernelSketch = {
   id: string; name: string; plane: "XY" | "XZ" | "YZ"; offsetMm?: number;
   entities: Array<{ id: string; kind: "polyline" | "circle" | "ellipse"; points: CadPoint[]; radius?: number; minorRadius?: number; dimensionMm?: number }>;
-  constraints: Array<{ id: string; kind: string; entityIds: string[]; value?: number }>;
+  constraints: Array<{ id: string; kind: string; entityIds: string[]; value?: number; reference?: { points: CadPoint[]; radius?: number; minorRadius?: number } }>;
   dimensions?: CadDimension[];
   solverStatus?: CadSolveStatus;
 };
@@ -148,6 +148,23 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
       case "ellipse-ratio":
         values.push(first.kind === "ellipse" && (first.radius || 0) > 1e-9 ? (first.minorRadius || 0) / (first.radius || 1) - (constraint.value || 0) : 1e3);
         break;
+      case "point-on-ellipse": {
+        const ellipse = first.kind === "ellipse" ? first : second?.kind === "ellipse" ? second : undefined;
+        const pointEntity = ellipse === first ? second : first;
+        if (ellipse && pointEntity?.points[0]) {
+          const center = ellipse.points[0], rx = Math.max(1e-9, ellipse.radius || 0), ry = Math.max(1e-9, ellipse.minorRadius || 0);
+          values.push(((pointEntity.points[0].x-center.x)/rx)**2 + ((pointEntity.points[0].y-center.y)/ry)**2 - 1);
+        } else values.push(1e3);
+        break;
+      }
+      case "fixed": {
+        const reference = constraint.reference;
+        if (!reference || reference.points.length !== first.points.length) { values.push(1e3); break; }
+        first.points.forEach((point,index) => { values.push(point.x-reference.points[index].x, point.y-reference.points[index].y); });
+        if (reference.radius !== undefined) values.push((first.radius || 0)-reference.radius);
+        if (reference.minorRadius !== undefined) values.push((first.minorRadius || 0)-reference.minorRadius);
+        break;
+      }
       case "point-on-circle": {
         const circle = first.kind === "circle" ? first : second?.kind === "circle" ? second : undefined;
         const pointEntity = circle === first ? second : first;

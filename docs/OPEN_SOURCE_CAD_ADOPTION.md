@@ -101,3 +101,8 @@ Source integration only. No test suite, typecheck, production build, browser ses
 ### Persistent topology names
 - OCCT extraction now records face, edge and vertex hash sets. A per-part topology-name registry preserves stable IDs for subshapes whose hashes survive a rebuild and records unmatched/retired names explicitly rather than silently reassigning an old face or edge reference.
 - The current registry is conservative: hash-preserving identity is retained; changed hashes are marked unresolved and receive new IDs. This is not yet a full topological naming solution across arbitrary edits, split/merge operations or ambiguous symmetric geometry. OCCT evolution maps remain stored for a later lineage-aware resolver.
+
+
+### Sketch constraint solver extensions
+- The numerical Sketch solver now supports a fixed-geometry constraint that captures the selected entity's current point/radius state, plus point-on-ellipse constraints. The UI exposes both relations in the active Sketch panel.
+- The solver remains a custom numerical least-squares implementation, not a complete industrial Sketcher/PlaneGCS replacement. Arc/spline geometry, segment-level subelement constraints, robust branch selection and benchmark validation remain outstanding.
