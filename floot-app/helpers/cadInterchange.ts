@@ -174,7 +174,7 @@ export function importEngineeringProjectArchive(source:string):EngineeringProjec
   if(project.schemaVersion!==2)throw new Error("نسخه ساختار پروژه پشتیبانی نمی‌شود؛ فایل باید schemaVersion 2 باشد.");
   if(!["elevator","escalator"].includes(project.equipmentType))throw new Error("نوع تجهیزات پروژه معتبر نیست.");
   if(!project.parameters||typeof project.parameters!=="object"||!Array.isArray(project.additionalParts)||!project.partOverrides||typeof project.partOverrides!=="object")throw new Error("ساختار پارامترها یا قطعات پروژه ناقص است.");
-  for(const key of ["constraints","assemblies","sketches","joints","featureHistory"]){
+  for(const key of ["constraints","assemblies","sketches","joints","featureHistory","designReviews"]){
     if(project[key]!==undefined&&!Array.isArray(project[key]))throw new Error("ساختار "+key+" در فایل پروژه معتبر نیست.");
   }
   for(const part of project.additionalParts){
