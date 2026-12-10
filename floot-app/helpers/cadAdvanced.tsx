@@ -3,7 +3,7 @@ import { detectMeshInterferences, solveSketchNumerically, type CadKernelSketch, 
 
 export type CadAssembly = { id: string; name: string; partIds: string[]; parentAssemblyId?: string };
 export type SketchEntity = { id: string; kind: "polyline" | "circle" | "ellipse"; points: Array<{ x: number; y: number }>; radius?: number; minorRadius?: number; dimensionMm?: number; closed?: boolean };
-export type SketchConstraintKind = "horizontal" | "vertical" | "parallel" | "perpendicular" | "coincident" | "equal" | "concentric" | "tangent" | "distance" | "radius" | "angle" | "horizontal-distance" | "vertical-distance" | "midpoint" | "point-on-line";
+export type SketchConstraintKind = "horizontal" | "vertical" | "parallel" | "perpendicular" | "coincident" | "equal" | "equal-radius" | "concentric" | "tangent" | "distance" | "radius" | "minor-radius" | "ellipse-ratio" | "angle" | "horizontal-distance" | "vertical-distance" | "midpoint" | "point-on-line" | "point-on-circle";
 export type SketchConstraint = { id: string; kind: SketchConstraintKind; entityIds: string[]; value?: number };
 export type CadSketch = CadKernelSketch & { entities: SketchEntity[]; constraints: SketchConstraint[] };
 export type Interference = { first: EngineeringPart; second: EngineeringPart; method: "mesh-bvh" | "mesh-containment" };
