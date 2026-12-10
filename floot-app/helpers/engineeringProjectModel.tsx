@@ -185,7 +185,7 @@ export function evaluateProjectParameters(project:EngineeringProjectModel):Engin
 }
 
 export function resolveProjectParameterValues(project:EngineeringProjectModel):EngineeringParameters {
-  const values={...project.parameters} as Record<string,number|string>;
+  const values={...project.parameters} as unknown as Record<string,number|string>;
   const evaluated=evaluateProjectParameters(project);
   const targetDimensions:Record<string,{dimension:string;factor:number}>={
     travelMm:{dimension:"length",factor:1},shaftWidthMm:{dimension:"length",factor:1},shaftDepthMm:{dimension:"length",factor:1},carWidthMm:{dimension:"length",factor:1},carDepthMm:{dimension:"length",factor:1},doorWidthMm:{dimension:"length",factor:1},pitMm:{dimension:"length",factor:1},overheadMm:{dimension:"length",factor:1},riseMm:{dimension:"length",factor:1},stepWidthMm:{dimension:"length",factor:1},stepPitchMm:{dimension:"length",factor:1},pitDepthMm:{dimension:"length",factor:1},
