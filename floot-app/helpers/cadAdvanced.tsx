@@ -6,7 +6,7 @@ export type SketchEntity = { id: string; kind: "polyline" | "circle"; points: Ar
 export type SketchConstraintKind = "horizontal" | "vertical" | "parallel" | "perpendicular" | "coincident" | "equal" | "concentric" | "tangent" | "distance" | "radius";
 export type SketchConstraint = { id: string; kind: SketchConstraintKind; entityIds: string[]; value?: number };
 export type CadSketch = CadKernelSketch & { entities: SketchEntity[]; constraints: SketchConstraint[] };
-export type Interference = { first: EngineeringPart; second: EngineeringPart; method: "mesh-bvh" };
+export type Interference = { first: EngineeringPart; second: EngineeringPart; method: "mesh-bvh" | "mesh-containment" };
 export type { CadJoint };
 
 export function detectOrientedBoxInterferences(parts: EngineeringPart[]): Interference[] {
