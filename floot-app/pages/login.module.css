@@ -1,0 +1,12 @@
+.page{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 18px;background:var(--background);color:var(--foreground)}
+.brand{font-size:20px;letter-spacing:.16em;font-weight:800;text-decoration:none;color:inherit;margin-bottom:24px}
+.brand span{color:var(--primary)}
+.panel{width:min(100%,480px);padding:clamp(24px,5vw,42px);border:1px solid var(--border);border-radius:18px;background:var(--card);box-shadow:0 20px 70px #00000012}
+.kicker{font-size:11px;letter-spacing:.16em;color:var(--muted-foreground);font-weight:700}
+.panel h1{font-size:clamp(24px,5vw,32px);margin:12px 0 8px}
+.intro{color:var(--muted-foreground);line-height:1.8;margin:0 0 24px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border-radius:10px;background:var(--muted);margin-bottom:24px}
+.tabs button{border:0;border-radius:7px;padding:11px;background:transparent;color:var(--muted-foreground);font:inherit;cursor:pointer}
+.tabs .active{background:var(--card);color:var(--foreground);box-shadow:0 1px 4px #00000014}
+.back{display:block;text-align:center;margin-top:22px;color:var(--muted-foreground);font-size:13px;text-decoration:none}
+.foot{margin-top:24px;color:var(--muted-foreground);font-size:11px;letter-spacing:.08em;text-align:center}
