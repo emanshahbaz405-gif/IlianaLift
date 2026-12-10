@@ -264,7 +264,7 @@ export function updateEngineeringPart(project: EngineeringProjectModel, partId: 
 
 export function addEngineeringPart(project: EngineeringProjectModel, part: EngineeringPart): EngineeringProjectModel {
   const now = new Date().toISOString();
-  const feature: EngineeringFeatureRecord = { id: makeId(), operation: part.featureOperation || part.cadGeometry?.kind || "create", label: part.name, outputPartId: part.id, inputPartIds: part.sourcePartIds || [], createdAt: now, status: "active" };
+  const feature: EngineeringFeatureRecord = { id: makeId(), operation: part.featureOperation || part.cadGeometry?.kind || "create", label: part.name, outputPartId: part.id, inputPartIds: part.sourcePartIds || [], parameters: { partSnapshot: JSON.parse(JSON.stringify(part)), sourcePartIds: [...(part.sourcePartIds || [])] }, createdAt: now, status: "active" };
   return { ...project, additionalParts: [...project.additionalParts, part], featureHistory: [...(project.featureHistory || []), feature].slice(-500), revision: project.revision + 1, updatedAt: now };
 }
 
