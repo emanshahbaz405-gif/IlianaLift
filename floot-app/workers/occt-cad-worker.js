@@ -3,7 +3,7 @@ const WASM_URL = "https://cdn.jsdelivr.net/npm/occt-wasm@5.27.0/dist/occt-wasm.w
 
 self.addEventListener("message", async (event) => {
   const data = event.data;
-  if (!data || !["build-sketch-solid", "mesh-brep"].includes(data.type)) return;
+  if (!data || !["build-sketch-solid", "mesh-brep", "import-step", "import-brep", "export-step"].includes(data.type)) return;
   const started = performance.now();
   let kernel;
   const handles = [];
@@ -11,8 +11,18 @@ self.addEventListener("message", async (event) => {
   try {
     kernel = await OcctKernel.init({ wasm: WASM_URL });
     let solid;
-    if (data.type === "mesh-brep") {
+    if (data.type === "export-step") {
       solid = kernel.fromBREP(data.brep);
+      handles.push(solid);
+      if (!kernel.isValid(solid)) throw new Error("B-rep ذخیره‌شده معتبر نیست و به STEP تبدیل نشد.");
+      const step = kernel.exportStep(solid, { unit: "mm", schema: "AP242" });
+      self.postMessage({ type: "occt-step-result", step, valid: true });
+      return;
+    } else if (data.type === "import-step") {
+      solid = kernel.importStep(data.text);
+      handles.push(solid);
+    } else if (data.type === "import-brep" || data.type === "mesh-brep") {
+      solid = kernel.fromBREP(data.text || data.brep);
       handles.push(solid);
     } else {
       const sketch = data.sketch;
@@ -80,7 +90,8 @@ self.addEventListener("message", async (event) => {
     const mesh = kernel.tessellate(solid, { linearDeflection: 0.1, angularDeflection: 0.35 });
     const brep = kernel.toBREP(solid);
     const payload = {
-      type: "occt-solid-result",
+      type: data.type === "import-step" || data.type === "import-brep" ? "occt-import-result" : "occt-solid-result",
+      sourceFormat: data.type === "import-step" ? "STEP" : data.type === "import-brep" ? "BREP" : undefined,
       operation: data.operation === "revolve" ? "revolve" : "extrude",
       valid,
       volumeMm3,
