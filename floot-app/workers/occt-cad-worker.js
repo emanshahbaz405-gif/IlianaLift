@@ -3,7 +3,7 @@ const WASM_URL = "https://cdn.jsdelivr.net/npm/occt-wasm@5.27.0/dist/occt-wasm.w
 
 self.addEventListener("message", async (event) => {
   const data = event.data;
-  if (!data || !["build-sketch-solid", "mesh-brep", "import-step", "import-brep", "export-step", "export-brep", "inspect-brep", "boolean-op", "edge-modifier", "shell-solid", "pattern-solid"].includes(data.type)) return;
+  if (!data || !["build-sketch-solid", "mesh-brep", "import-step", "import-brep", "export-step", "export-brep", "inspect-brep", "boolean-op", "edge-modifier", "shell-solid", "pattern-solid", "loft-solid"].includes(data.type)) return;
   const started = performance.now();
   let kernel;
   const handles = [];
@@ -12,7 +12,40 @@ self.addEventListener("message", async (event) => {
   try {
     kernel = await OcctKernel.init({ wasm: WASM_URL });
     let solid;
-    if (data.type === "pattern-solid") {
+    if (data.type === "loft-solid") {
+      const sections = Array.isArray(data.sections) ? data.sections : [];
+      if (sections.length < 2) throw new Error("برای Loft حداقل دو اسکچ مقطع لازم است.");
+      const wires = sections.map((section) => {
+        const plane = section.plane || "XY";
+        const offset = Number(section.offsetMm || 0);
+        const to3 = (p) => plane === "XY" ? {x:p.x,y:p.y,z:offset} : plane === "XZ" ? {x:p.x,y:-offset,z:p.y} : {x:offset,y:p.x,z:p.y};
+        const closed = (section.entities || []).filter(entity => entity.closed);
+        const area = (entity) => {
+          if (entity.kind === "circle") return Math.PI * Math.pow(Number(entity.radius || 0), 2);
+          const points = [...(entity.points || [])];
+          let value=0; for(let i=0;i<points.length;i++){const next=points[(i+1)%points.length];value+=points[i].x*next.y-next.x*points[i].y;}
+          return Math.abs(value/2);
+        };
+        const outer = [...closed].sort((a,b)=>area(b)-area(a))[0];
+        if (!outer) throw new Error("هر مقطع Loft باید یک پروفیل بسته داشته باشد.");
+        const edges=[];
+        if (outer.kind === "circle") {
+          const center=to3(outer.points?.[0]||{x:0,y:0}),radius=Number(outer.radius||0);
+          if(radius<=0)throw new Error("شعاع مقطع دایره‌ای باید مثبت باشد.");
+          const normal=plane==="XY"?{x:0,y:0,z:1}:plane==="XZ"?{x:0,y:-1,z:0}:{x:1,y:0,z:0};
+          edges.push(kernel.makeCircleEdge(center,normal,radius));
+        } else {
+          const points=[...(outer.points||[])];
+          if(points.length>2&&Math.hypot(points[0].x-points[points.length-1].x,points[0].y-points[points.length-1].y)<1e-6)points.pop();
+          if(points.length<3)throw new Error("پروفیل Loft حداقل سه رأس نیاز دارد.");
+          for(let i=0;i<points.length;i++){const next=points[(i+1)%points.length];edges.push(kernel.makeLineEdge(to3(points[i]),to3(next)));}
+        }
+        handles.push(...edges);
+        const wire=kernel.makeWire(edges);handles.push(wire);return wire;
+      });
+      solid = kernel.loft(wires, true, Boolean(data.ruled));
+      handles.push(solid);
+    } else if (data.type === "pattern-solid") {
       const source = kernel.fromBREP(data.brep);
       handles.push(source);
       const bodies = kernel.isSolid(source) ? [source] : kernel.getSubShapes(source, "solid");
@@ -100,7 +133,8 @@ self.addEventListener("message", async (event) => {
       const closed = sketch.entities.filter(item => item.closed);
       if (!closed.length) throw new Error("برای ساخت حجم، حداقل یک پروفیل بسته لازم است.");
       const plane = sketch.plane || "XY";
-      const to3 = (p) => plane === "XY" ? {x:p.x,y:p.y,z:0} : plane === "XZ" ? {x:p.x,y:0,z:p.y} : {x:0,y:p.x,z:p.y};
+      const offset = Number(sketch.offsetMm || 0);
+      const to3 = (p) => plane === "XY" ? {x:p.x,y:p.y,z:offset} : plane === "XZ" ? {x:p.x,y:-offset,z:p.y} : {x:offset,y:p.x,z:p.y};
       const area = (entity) => {
         if (entity.kind === "circle") return Math.PI * Math.pow(Number(entity.radius || 0), 2);
         const points = [...(entity.points || [])];
@@ -160,7 +194,7 @@ self.addEventListener("message", async (event) => {
     const mesh = kernel.tessellate(solid, { linearDeflection: 0.1, angularDeflection: 0.35 });
     const brep = kernel.toBREP(solid);
     const payload = {
-      type: data.type === "import-step" || data.type === "import-brep" ? "occt-import-result" : data.type === "boolean-op" ? "occt-boolean-result" : data.type === "edge-modifier" || data.type === "shell-solid" ? "occt-modifier-result" : data.type === "pattern-solid" ? "occt-pattern-result" : "occt-solid-result",
+      type: data.type === "import-step" || data.type === "import-brep" ? "occt-import-result" : data.type === "boolean-op" ? "occt-boolean-result" : data.type === "edge-modifier" || data.type === "shell-solid" ? "occt-modifier-result" : data.type === "pattern-solid" ? "occt-pattern-result" : data.type === "loft-solid" ? "occt-loft-result" : "occt-solid-result",
       sourceFormat: data.type === "import-step" ? "STEP" : data.type === "import-brep" ? "BREP" : undefined,
       topology: { solids: countSubShapes(solid, "solid"), shells: countSubShapes(solid, "shell"), faces: countSubShapes(solid, "face"), edges: countSubShapes(solid, "edge"), vertices: countSubShapes(solid, "vertex") },
       operation: data.operation === "revolve" ? "revolve" : "extrude",

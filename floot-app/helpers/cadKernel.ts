@@ -36,7 +36,7 @@ export type CadSolveStatus = {
   message: string;
 };
 export type CadKernelSketch = {
-  id: string; name: string; plane: "XY" | "XZ" | "YZ";
+  id: string; name: string; plane: "XY" | "XZ" | "YZ"; offsetMm?: number;
   entities: Array<{ id: string; kind: "polyline" | "circle"; points: CadPoint[]; radius?: number; dimensionMm?: number }>;
   constraints: Array<{ id: string; kind: string; entityIds: string[]; value?: number }>;
   dimensions?: CadDimension[];
