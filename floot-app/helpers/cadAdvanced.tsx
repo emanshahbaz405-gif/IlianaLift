@@ -1,6 +1,6 @@
 import type { EngineeringPart } from "./engineeringProjectModel";
 export type CadAssembly = { id: string; name: string; partIds: string[] };
-export type SketchEntity = { id: string; kind: "polyline" | "circle"; points: Array<{ x: number; y: number }>; radius?: number };
+export type SketchEntity = { id: string; kind: "polyline" | "circle"; points: Array<{ x: number; y: number }>; radius?: number; dimensionMm?: number };
 export type SketchConstraintKind = "horizontal" | "vertical" | "parallel" | "perpendicular" | "coincident" | "equal" | "concentric" | "tangent";
 export type SketchConstraint = { id: string; kind: SketchConstraintKind; entityIds: string[] };
 export type CadSketch = { id: string; name: string; plane: "XY" | "XZ" | "YZ"; entities: SketchEntity[]; constraints: SketchConstraint[] };
