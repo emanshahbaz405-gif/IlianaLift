@@ -3,7 +3,7 @@ const WASM_URL = "https://cdn.jsdelivr.net/npm/occt-wasm@5.27.0/dist/occt-wasm.w
 
 self.addEventListener("message", async (event) => {
   const data = event.data;
-  if (!data || !["build-sketch-solid", "mesh-brep", "import-step", "import-brep", "export-step"].includes(data.type)) return;
+  if (!data || !["build-sketch-solid", "mesh-brep", "import-step", "import-brep", "export-step", "export-brep", "inspect-brep"].includes(data.type)) return;
   const started = performance.now();
   let kernel;
   const handles = [];
@@ -11,14 +11,30 @@ self.addEventListener("message", async (event) => {
   try {
     kernel = await OcctKernel.init({ wasm: WASM_URL });
     let solid;
-    if (data.type === "export-step") {
+    if (data.type === "export-step" || data.type === "export-brep" || data.type === "inspect-brep") {
       solid = kernel.fromBREP(data.brep);
       handles.push(solid);
-      if (!kernel.isValid(solid)) throw new Error("B-rep ذخیره‌شده معتبر نیست و به STEP تبدیل نشد.");
-      const step = kernel.exportStep(solid, { unit: "mm", schema: "AP242" });
-      self.postMessage({ type: "occt-step-result", step, valid: true });
+      const valid = kernel.isValid(solid);
+      const topology = {
+        solids: kernel.getSubShapes(solid, "solid").length,
+        shells: kernel.getSubShapes(solid, "shell").length,
+        faces: kernel.getSubShapes(solid, "face").length,
+        edges: kernel.getSubShapes(solid, "edge").length,
+        vertices: kernel.getSubShapes(solid, "vertex").length
+      };
+      const volumeMm3 = kernel.getVolume(solid);
+      if (data.type === "export-step") {
+        if (!valid) throw new Error("B-rep ذخیره‌شده معتبر نیست و به STEP تبدیل نشد.");
+        const step = kernel.exportStep(solid, { unit: "mm", schema: "AP242" });
+        self.postMessage({ type: "occt-step-result", step, valid: true, volumeMm3, topology });
+      } else if (data.type === "export-brep") {
+        if (!valid) throw new Error("B-rep ذخیره‌شده معتبر نیست و صادر نشد.");
+        self.postMessage({ type: "occt-brep-result", brep: kernel.toBREP(solid), valid, volumeMm3, topology });
+      } else {
+        self.postMessage({ type: "occt-inspect-result", valid, volumeMm3, topology });
+      }
       return;
-    } else if (data.type === "import-step") {
+    }    } else if (data.type === "import-step") {
       solid = kernel.importStep(data.text);
       handles.push(solid);
     } else if (data.type === "import-brep" || data.type === "mesh-brep") {
@@ -92,6 +108,7 @@ self.addEventListener("message", async (event) => {
     const payload = {
       type: data.type === "import-step" || data.type === "import-brep" ? "occt-import-result" : "occt-solid-result",
       sourceFormat: data.type === "import-step" ? "STEP" : data.type === "import-brep" ? "BREP" : undefined,
+      topology: { solids: kernel.getSubShapes(solid, "solid").length, shells: kernel.getSubShapes(solid, "shell").length, faces: kernel.getSubShapes(solid, "face").length, edges: kernel.getSubShapes(solid, "edge").length, vertices: kernel.getSubShapes(solid, "vertex").length },
       operation: data.operation === "revolve" ? "revolve" : "extrude",
       valid,
       volumeMm3,
