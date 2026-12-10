@@ -143,6 +143,28 @@ export function exportEngineeringBomCsv(parts:EngineeringPart[]):string {
   return "\uFEFF"+rows.map(row=>row.map(csv).join(",")).join("\r\n");
 }
 
+export function exportEngineeringProjectArchive(project:EngineeringProjectModel):string {
+  const archive={format:"IlianaLift Engineering Project",formatVersion:1,exportedAt:new Date().toISOString(),units:"mm",project};
+  return JSON.stringify(archive,null,2);
+}
+
+export function importEngineeringProjectArchive(source:string):EngineeringProjectModel {
+  const parsed=JSON.parse(source);
+  const project=parsed?.format==="IlianaLift Engineering Project"?parsed.project:parsed;
+  if(!project||typeof project!=="object")throw new Error("فایل پروژه معتبر نیست.");
+  if(project.schemaVersion!==2)throw new Error("نسخه ساختار پروژه پشتیبانی نمی‌شود؛ فایل باید schemaVersion 2 باشد.");
+  if(!["elevator","escalator"].includes(project.equipmentType))throw new Error("نوع تجهیزات پروژه معتبر نیست.");
+  if(!project.parameters||typeof project.parameters!=="object"||!Array.isArray(project.additionalParts)||!project.partOverrides||typeof project.partOverrides!=="object")throw new Error("ساختار پارامترها یا قطعات پروژه ناقص است.");
+  for(const key of ["constraints","assemblies","sketches","joints","featureHistory"]){
+    if(project[key]!==undefined&&!Array.isArray(project[key]))throw new Error("ساختار "+key+" در فایل پروژه معتبر نیست.");
+  }
+  for(const part of project.additionalParts){
+    if(!part||typeof part.id!=="string"||typeof part.name!=="string")throw new Error("یکی از قطعات پروژه شناسه یا نام معتبر ندارد.");
+    if(part.occtMesh&&(!Array.isArray(part.occtMesh.positions)||!Array.isArray(part.occtMesh.indices)||typeof part.occtMesh.brep!=="string"))throw new Error("داده هندسه دقیق یکی از قطعات ناقص است.");
+  }
+  return {...project,updatedAt:new Date().toISOString()};
+}
+
 export function exportModelicaTemplate(project:EngineeringProjectModel):string {
   const p=project.parameters as Record<string,number|string>;
   const lines=project.equipmentType==="elevator"?[
