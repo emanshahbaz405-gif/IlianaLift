@@ -44,6 +44,7 @@ export type EngineeringPart = {
   rotationY?: number;
   rotationZ?: number;
   cadGeometry?: CadGeometryDefinition;
+  occtFeature?: { workerType: string; parameters: Record<string, unknown>; sourceSketchId?: string };
   occtMesh?: { positions: number[]; normals: number[]; indices: number[]; brep: string; volumeMm3: number; faceGroups?: number[]; faceGroupsIndexed?: number[]; topologyIdentity?: { faceHashes?: number[]; edgeHashes?: number[]; edgeFaceAdjacency?: { offsets: number[]; values: number[] } | null }; topologyEvolution?: Array<Record<string, number[]>> };
 };
 export type EngineeringFeatureRecord = { id: string; operation: string; label: string; outputPartId?: string; inputPartIds?: string[]; dependencies?: string[]; parameters?: Record<string, unknown>; createdAt: string; status: "active" | "suppressed" | "removed" };
@@ -271,7 +272,8 @@ export function updateEngineeringPart(project: EngineeringProjectModel, partId: 
 
 export function addEngineeringPart(project: EngineeringProjectModel, part: EngineeringPart): EngineeringProjectModel {
   const now = new Date().toISOString();
-  const feature: EngineeringFeatureRecord = { id: makeId(), operation: part.featureOperation || part.cadGeometry?.kind || "create", label: part.name, outputPartId: part.id, inputPartIds: part.sourcePartIds || [], parameters: { partSnapshot: JSON.parse(JSON.stringify(part)), sourcePartIds: [...(part.sourcePartIds || [])] }, createdAt: now, status: "active" };
+  const workerType = part.occtFeature?.workerType || (part.occtMesh?.brep && part.cadGeometry ? "build-sketch-solid" : part.featureOperation || part.cadGeometry?.kind || "create");
+  const feature: EngineeringFeatureRecord = { id: makeId(), operation: workerType, label: part.name, outputPartId: part.id, inputPartIds: part.sourcePartIds || [], parameters: { workerType, operationParameters: part.occtFeature?.parameters || (part.cadGeometry ? { operation: part.cadGeometry.kind, depthMm: part.cadGeometry.depthMm, revolveAngleDeg: part.cadGeometry.revolveAngleDeg, sourceSketchId: part.cadGeometry.sourceSketchId, sketchDefinition: part.cadGeometry } : {}), sourceSketchId: part.occtFeature?.sourceSketchId || part.cadGeometry?.sourceSketchId, partSnapshot: JSON.parse(JSON.stringify(part)), sourcePartIds: [...(part.sourcePartIds || [])] }, createdAt: now, status: "active" };
   return { ...project, additionalParts: [...project.additionalParts, part], featureHistory: [...(project.featureHistory || []), feature].slice(-500), revision: project.revision + 1, updatedAt: now };
 }
 

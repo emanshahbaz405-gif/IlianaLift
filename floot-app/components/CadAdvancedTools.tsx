@@ -10,7 +10,7 @@ type Props={
  onSketchesChange:(items:CadSketch[])=>void;onJointsChange:(items:CadJoint[])=>void;
  onCreateSolid:(definition:CadGeometryDefinition,name:string)=>void;
  onCreateOcctSolid:(definition:CadGeometryDefinition,name:string,result:NonNullable<EngineeringPart["occtMesh"]>)=>void;
- onCreateOcctPart:(name:string,result:NonNullable<EngineeringPart["occtMesh"]>,sourcePartIds?:string[])=>void;
+ onCreateOcctPart:(name:string,result:NonNullable<EngineeringPart["occtMesh"]>,sourcePartIds?:string[],feature?:{workerType:string;parameters:Record<string,unknown>;sourceSketchId?:string})=>void;
 };
 const relations:Array<{value:SketchConstraintKind;label:string}>=[
  {value:"horizontal",label:"افقی"},{value:"vertical",label:"عمودی"},{value:"parallel",label:"موازی"},{value:"perpendicular",label:"عمود"},
@@ -39,7 +39,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال آماده‌سازی موتور دقیق OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@aa542e94963f3cbd428fa42f2f9a90d24b441052/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@fcd3eb153bb8f45332a5702d4abf820ecf2c6c2f/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);
    if(!response.ok)throw new Error("دریافت Worker موتور OCCT ناموفق بود.");
    const source=await response.text();
@@ -76,7 +76,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال ساخت Loft دقیق با OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@aa542e94963f3cbd428fa42f2f9a90d24b441052/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@fcd3eb153bb8f45332a5702d4abf820ecf2c6c2f/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);if(!response.ok)throw new Error("دریافت Worker عملیات Loft ناموفق بود.");
    const source=await response.text();blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
@@ -89,7 +89,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
       cleanup();
       onCreateOcctPart("حجم Loft · "+sections.length+" مقطع",{
        positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3),faceGroups:data.faceGroups?Array.from(data.faceGroups as Int32Array):undefined,faceGroupsIndexed:data.faceGroupsIndexed?Array.from(data.faceGroupsIndexed as Int32Array):undefined,topologyIdentity:data.topologyIdentity,topologyEvolution:data.topologyEvolution
-      });
+      },[],{workerType:"loft-solid",parameters:{sectionSketchIds:loftSketchIds,ruled:loftRuled}});
       setOcctMessage("حجم Loft دقیق ساخته شد · "+sections.length+" مقطع · حجم "+Number(data.volumeMm3).toLocaleString("fa-IR")+" mm³");resolve();
      }
     };
@@ -105,7 +105,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال تولید الگوی دقیق در OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@aa542e94963f3cbd428fa42f2f9a90d24b441052/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@fcd3eb153bb8f45332a5702d4abf820ecf2c6c2f/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);if(!response.ok)throw new Error("دریافت Worker الگوی قطعات ناموفق بود.");
    const source=await response.text();blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
@@ -118,7 +118,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
       cleanup();
       onCreateOcctPart("الگوی "+(operation==="linear"?"خطی":"دایره‌ای")+" · "+patternCount+" نمونه",{
        positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3),faceGroups:data.faceGroups?Array.from(data.faceGroups as Int32Array):undefined,faceGroupsIndexed:data.faceGroupsIndexed?Array.from(data.faceGroupsIndexed as Int32Array):undefined,topologyIdentity:data.topologyIdentity,topologyEvolution:data.topologyEvolution
-      },[selectedSolids[0].id]);
+      },[selectedSolids[0].id],{workerType:"pattern-solid",parameters:{operation,axis:patternAxis,count:patternCount,spacing:patternSpacing,angleDeg:patternAngleDeg}});
       setOcctMessage("الگوی دقیق OCCT ساخته شد · "+patternCount+" نمونه · حجم "+Number(data.volumeMm3).toLocaleString("fa-IR")+" mm³");resolve();
      }
     };
@@ -134,7 +134,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال ایجاد پوسته توخالی با OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@aa542e94963f3cbd428fa42f2f9a90d24b441052/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@fcd3eb153bb8f45332a5702d4abf820ecf2c6c2f/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);if(!response.ok)throw new Error("دریافت Worker پوسته‌سازی ناموفق بود.");
    const source=await response.text();blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
@@ -147,7 +147,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
       cleanup();
       onCreateOcctPart("پوسته توخالی",{
        positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3),faceGroups:data.faceGroups?Array.from(data.faceGroups as Int32Array):undefined,faceGroupsIndexed:data.faceGroupsIndexed?Array.from(data.faceGroupsIndexed as Int32Array):undefined,topologyIdentity:data.topologyIdentity,topologyEvolution:data.topologyEvolution
-      },[selectedSolids[0].id]);
+      },[selectedSolids[0].id],{workerType:"shell-solid",parameters:{faceIndex:shellFaceIndex,thickness:edgeModifierValue}});
       setOcctMessage("پوسته توخالی ساخته شد · حجم "+Number(data.volumeMm3).toLocaleString("fa-IR")+" mm³");resolve();
      }
     };
@@ -163,7 +163,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال اجرای عملیات لبه در OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@aa542e94963f3cbd428fa42f2f9a90d24b441052/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@fcd3eb153bb8f45332a5702d4abf820ecf2c6c2f/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);if(!response.ok)throw new Error("دریافت Worker عملیات لبه ناموفق بود.");
    const source=await response.text();blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
@@ -176,7 +176,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
       cleanup();
       onCreateOcctPart("قطعه "+(operation==="fillet"?"لبه‌گرد":"پخ‌خورده"),{
        positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3),faceGroups:data.faceGroups?Array.from(data.faceGroups as Int32Array):undefined,faceGroupsIndexed:data.faceGroupsIndexed?Array.from(data.faceGroupsIndexed as Int32Array):undefined,topologyIdentity:data.topologyIdentity,topologyEvolution:data.topologyEvolution
-      },[selectedSolids[0].id]);
+      },[selectedSolids[0].id],{workerType:"edge-modifier",parameters:{operation,value:edgeModifierValue,edgeIndices:edgeIndex>=0?[edgeIndex]:undefined}});
       setOcctMessage("عملیات "+(operation==="fillet"?"Fillet":"Chamfer")+" در OCCT انجام شد · حجم "+Number(data.volumeMm3).toLocaleString("fa-IR")+" mm³");resolve();
      }
     };
@@ -190,7 +190,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال اجرای عملیات دقیق OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const url="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@aa542e94963f3cbd428fa42f2f9a90d24b441052/floot-app/workers/occt-cad-worker.js";
+   const url="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@fcd3eb153bb8f45332a5702d4abf820ecf2c6c2f/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(url);if(!response.ok)throw new Error("دریافت موتور OCCT ناموفق بود.");
    blobUrl=URL.createObjectURL(new Blob([await response.text()],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
@@ -200,7 +200,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
     current.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker OCCT"));};
     current.postMessage(payload);
    });
-   onCreateOcctPart(partName,{positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3),faceGroups:data.faceGroups?Array.from(data.faceGroups as Int32Array):undefined,faceGroupsIndexed:data.faceGroupsIndexed?Array.from(data.faceGroupsIndexed as Int32Array):undefined,topologyIdentity:data.topologyIdentity,topologyEvolution:data.topologyEvolution},Array.isArray(payload.sourcePartIds)?payload.sourcePartIds as string[]:[]);
+   onCreateOcctPart(partName,{positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3),faceGroups:data.faceGroups?Array.from(data.faceGroups as Int32Array):undefined,faceGroupsIndexed:data.faceGroupsIndexed?Array.from(data.faceGroupsIndexed as Int32Array):undefined,topologyIdentity:data.topologyIdentity,topologyEvolution:data.topologyEvolution},Array.isArray(payload.sourcePartIds)?payload.sourcePartIds as string[]:[],{workerType:String(payload.type),parameters:Object.fromEntries(Object.entries(payload).filter(([key])=>!["type","brep","firstBrep","secondBrep","sourcePartIds"].includes(key))),sourceSketchId:typeof payload.sourceSketchId==="string"?payload.sourceSketchId:undefined});
    setOcctMessage(partName+" ساخته شد · حجم "+Number(data.volumeMm3).toLocaleString("fa-IR")+" mm³");
   }catch(error){setOcctMessage(error instanceof Error?error.message:String(error));}
   finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
@@ -209,7 +209,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   if(!active){setOcctMessage("ابتدا اسکچ مقطع Sweep را انتخاب کنید.");return;}
   const profileEntity=[...active.entities].reverse().find(e=>e.closed);
   if(!profileEntity){setOcctMessage("اسکچ مقطع باید بسته باشد.");return;}
-  try{const path=JSON.parse(sweepPathText);if(!Array.isArray(path)||path.length<2)throw new Error("مسیر باید آرایه‌ای از حداقل دو نقطه سه‌بعدی باشد.");await runOcctFeature({type:"sweep-solid",profile:profileEntity,profilePlane:active.plane,profileOffsetMm:active.offsetMm||0,path},"occt-sweep-result","حجم Sweep");}catch(error){setOcctMessage(error instanceof Error?error.message:"مسیر Sweep معتبر نیست.");}
+  try{const path=JSON.parse(sweepPathText);if(!Array.isArray(path)||path.length<2)throw new Error("مسیر باید آرایه‌ای از حداقل دو نقطه سه‌بعدی باشد.");await runOcctFeature({type:"sweep-solid",profile:profileEntity,profilePlane:active.plane,profileOffsetMm:active.offsetMm||0,path,sourceSketchId:active.id,sourcePartIds:[]},"occt-sweep-result","حجم Sweep");}catch(error){setOcctMessage(error instanceof Error?error.message:"مسیر Sweep معتبر نیست.");}
  };
  const makePrimitiveOperation=()=>runOcctFeature({type:"primitive-solid",primitive:primitiveType,parameters:{...primitiveSize,origin:{x:0,y:0,z:0}}},"occt-primitive-result",primitiveType==="box"?"حجم مکعب‌مستطیل دقیق":"حجم استوانه دقیق");
  const makeHoleOperation=()=>{
@@ -233,7 +233,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال استخراج توپولوژی دقیق OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const url="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@aa542e94963f3cbd428fa42f2f9a90d24b441052/floot-app/workers/occt-cad-worker.js";
+   const url="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@fcd3eb153bb8f45332a5702d4abf820ecf2c6c2f/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(url);if(!response.ok)throw new Error("دریافت Worker توپولوژی ناموفق بود.");
    blobUrl=URL.createObjectURL(new Blob([await response.text()],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
@@ -253,7 +253,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال اجرای عملیات بولی دقیق در OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@aa542e94963f3cbd428fa42f2f9a90d24b441052/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@fcd3eb153bb8f45332a5702d4abf820ecf2c6c2f/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);if(!response.ok)throw new Error("دریافت Worker عملیات بولی ناموفق بود.");
    const source=await response.text();blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
@@ -266,7 +266,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
       cleanup();
       onCreateOcctPart("نتیجه بولی "+(operation==="cut"?"تفریق":operation==="fuse"?"اتحاد":"اشتراک"),{
        positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3),faceGroups:data.faceGroups?Array.from(data.faceGroups as Int32Array):undefined,faceGroupsIndexed:data.faceGroupsIndexed?Array.from(data.faceGroupsIndexed as Int32Array):undefined,topologyIdentity:data.topologyIdentity,topologyEvolution:data.topologyEvolution
-      },selectedSolids.map(p=>p.id));
+      },selectedSolids.map(p=>p.id),{workerType:"boolean-op",parameters:{operation}});
       setOcctMessage("عملیات بولی دقیق OCCT انجام شد · حجم "+Number(data.volumeMm3).toLocaleString("fa-IR")+" mm³");resolve();
      }
     };

@@ -73,3 +73,11 @@ Source integration only. No test suite, typecheck, production build, browser ses
 - Cyclic assembly joint graphs are no longer rejected solely because they contain a loop. The pose solver minimizes a combined residual system and reports a numerical Jacobian rank and estimated degrees of freedom.
 - Feature recomputation uses a working copy of the complete derived project parts and commits the new part list only when all executed features succeed; an executor failure returns the original part list.
 - These additions have not been typechecked, tested against benchmark mechanisms, or run through OCCT/browser workflows. They are implementation work, not validation evidence.
+
+
+## OCCT feature provenance wiring (source-level)
+
+- OCCT-generated parts now persist the worker operation identifier and its replay parameters alongside the B-rep snapshot and source-part lineage in the project feature record. This distinguishes operations such as Boolean, Hole, Shell, Fillet/Chamfer, Pattern, Loft, Sweep and transforms instead of recording every result as a generic CAD solid.
+- Sketch-created OCCT solids retain the source sketch ID and extrusion/revolution parameters. Sweep retains its sketch provenance and path parameters; Loft retains its section sketch IDs.
+- The CAD workspace and advanced tools now request the worker source from the immutable GitHub commit that contains the currently integrated OCCT worker, rather than an older pinned worker revision.
+- This is provenance and operation-dispatch groundwork; it does not yet provide an end-to-end replay executor or prove that every operation can be reconstructed after edits. Runtime validation was not run.
