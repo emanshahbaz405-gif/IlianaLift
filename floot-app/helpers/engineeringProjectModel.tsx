@@ -27,6 +27,10 @@ export type EngineeringPart = {
   manufacturer?: string;
   manufacturerPartNumber?: string;
   sourceReference?: string;
+  certificationReference?: string;
+  densityKgM3?: number;
+  unitCost?: number;
+  currency?: string;
   description?: string;
   groupId?: string;
   groupIndex?: number;
