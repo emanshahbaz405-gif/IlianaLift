@@ -2,7 +2,7 @@ import React from "react";
 import { CATEGORIES, CATEGORY_FIELDS, buildDefaultSpecs, type ElevatorCategory, type FieldDef, type Specs } from "../helpers/elevatorCatalog";
 import { computeEngineeringReport, getWarnings, validateSpecs } from "../helpers/elevatorCalculations";
 import type { LiftDesignInput } from "../helpers/liftDesignEngine";
-type Props = { profile?: { category: ElevatorCategory; specs: Specs }; onChange: (category: ElevatorCategory, specs: Specs) => void; };
+type Props = { profile?: { category: ElevatorCategory; specs: Specs }; onChange: (category: Exclude<ElevatorCategory, "escalator">, specs: Specs) => void; };
 const labels: Record<string,string> = { persons:"ظرفیت نفر",loadKg:"ظرفیت بار",stops:"تعداد توقف",floorHeightMm:"ارتفاع طبقه",speedMps:"سرعت نامی",cabinWidthMm:"عرض کابین",cabinDepthMm:"عمق کابین",cabinHeightMm:"ارتفاع کابین",doorType:"نوع درب",doorWidthMm:"عرض درب",finish:"پرداخت کابین",driveType:"نوع محرکه",arrangement:"آرایش موتورخانه",carMassKg:"جرم کابین",balanceRatio:"ضریب تعادل",efficiencyPercent:"بازده",serviceFactor:"ضریب سرویس",shaftClearanceWidthMm:"فضای افزوده عرض چاه",shaftClearanceDepthMm:"فضای افزوده عمق چاه",pitDepthMm:"عمق چاهک",overheadHeightMm:"ارتفاع بالاسری",platformLengthMm:"طول سکوی خودرو",platformWidthMm:"عرض سکوی خودرو" };
 const categories=CATEGORIES.filter((category):category is Exclude<ElevatorCategory,"escalator">=>category!=="escalator");
 export function legacySpecsToLiftParameters(category:Exclude<ElevatorCategory,"escalator">,specs:Specs):Partial<LiftDesignInput>{
