@@ -448,3 +448,8 @@ This source change has not been built or executed. OCCT can legitimately reject 
 ### Solid shelling
 
 The CAD panel now provides a shell operation for one selected OCCT-backed solid. It removes a chosen face by its OCCT face index and offsets the remaining boundary by the requested wall thickness using OCCT's shell operation. The result is stored as a new B-rep part; the source remains unchanged. This first control uses the kernel's face enumeration order, not a viewport face-picking interaction.
+
+
+### Reusable solid patterns
+
+Linear and circular pattern commands are now available for one selected OCCT-backed solid. The panel exposes instance count, axis, linear spacing and circular sweep angle; OCCT produces a compound of exact repeated instances, which is stored as a new project part. The original source part remains unchanged. This is a geometry-level pattern operation; editable per-instance assembly constraints and independent instance suppression are not yet part of this slice.
