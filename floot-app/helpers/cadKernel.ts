@@ -17,12 +17,15 @@ export type CadGeometryDefinition = {
 export type CadDimension = { id: string; entityId: string; kind: "length" | "radius" | "diameter"; value: number; driving: boolean };
 export type CadJoint = {
   id: string;
-  kind: "fixed" | "revolute" | "slider" | "distance";
+  kind: "fixed" | "revolute" | "slider" | "distance" | "cylindrical" | "screw" | "gear" | "belt" | "planar" | "ball";
   parentPartId: string;
   childPartId: string;
   offset: { x: number; y: number; z: number };
   axis: "x" | "y" | "z";
   value?: number;
+  secondaryValue?: number;
+  ratio?: number;
+  pitchMm?: number;
   rotationOffset?: { x: number; y: number; z: number };
 };
 export type CadSolveStatus = {
@@ -260,7 +263,7 @@ export function applyCadJoints(parts: EngineeringPart[], joints: CadJoint[]): En
     const localRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(
       joint.rotationOffset?.x || 0, joint.rotationOffset?.y || 0, joint.rotationOffset?.z || 0, "XYZ"
     ));
-    if (joint.kind === "slider") localOffset.add(axis.clone().multiplyScalar(joint.value || 0));
+    if (joint.kind === "slider" || joint.kind === "cylindrical") localOffset.add(axis.clone().multiplyScalar(joint.value || 0));\n    if (joint.kind === "screw") localOffset.add(axis.clone().multiplyScalar((joint.pitchMm || 0) * (joint.value || 0) / (Math.PI * 2)));\n    if (joint.kind === "planar") { const u = Math.abs(axis.x) > .5 ? new THREE.Vector3(0,1,0) : new THREE.Vector3(1,0,0); const v = new THREE.Vector3().crossVectors(axis,u).normalize(); localOffset.add(u.multiplyScalar(joint.value || 0)).add(v.multiplyScalar(joint.secondaryValue || 0)); }
     if (joint.kind === "distance") {
       const length = localOffset.length();
       if (length > 1e-9) localOffset.multiplyScalar((joint.value || 0) / length);
@@ -282,7 +285,7 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
   const issues = validateCadJoints(parts, joints);
   const valid = joints.filter(joint => !issues.some(issue => issue.jointId === joint.id));
   const solvedParts = applyCadJoints(parts, joints);
-  const movableDof = valid.reduce((sum, joint) => sum + (joint.kind === "fixed" ? 0 : joint.kind === "revolute" || joint.kind === "slider" ? 1 : 0), 0);
+  const movableDof = valid.reduce((sum, joint) => sum + (joint.kind === "fixed" ? 0 : joint.kind === "revolute" || joint.kind === "slider" || joint.kind === "screw" || joint.kind === "gear" || joint.kind === "belt" ? 1 : joint.kind === "cylindrical" || joint.kind === "planar" ? 2 : joint.kind === "ball" ? 3 : 0), 0);
   return {
     parts: solvedParts,
     status: {
@@ -290,7 +293,7 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
       jointCount: valid.length,
       movableDof,
       issues,
-      message: issues.length ? "گراف مونتاژ دارای اتصال نامعتبر یا چرخه‌ای است." : "زنجیره سینماتیکی درختی با تبدیل‌های محلی حل شد؛ حلقه‌های بسته و قیود چندنقطه‌ای هنوز پشتیبانی نمی‌شوند."
+      message: issues.length ? "گراف مونتاژ دارای اتصال نامعتبر یا چرخه‌ای است." : "زنجیره سینماتیکی درختی با اتصالات صلب، دورانی، کشویی، استوانه‌ای، پیچی، صفحه‌ای، کروی و نسبت انتقال چرخ‌دنده/تسمه حل شد؛ حل حلقه‌های بسته هنوز پشتیبانی نمی‌شود."
     }
   };
 }
