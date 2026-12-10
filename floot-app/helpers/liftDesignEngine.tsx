@@ -1,5 +1,5 @@
 export type LiftDesignInput = {
-  system: "passenger" | "freight" | "hospital" | "panoramic";
+  system: "passenger" | "freight" | "hospital" | "panoramic" | "home" | "car_lift" | "industrial";
   drive: "traction" | "hydraulic";
   floors: number;
   travelMm: number;
@@ -60,6 +60,9 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   if (input.doorWidthMm >= input.carWidthMm) warnings.push("Door width is equal to or greater than car width; review the entrance geometry.");
   if (input.travelMm / 1000 / input.speedMs < 2) warnings.push("Ideal travel time is very short; acceleration, leveling and door times are not included.");
   if (input.system === "hospital" && input.ratedPersons < 13) warnings.push("Hospital bed-lift dimensions and load need a dedicated bed/stretcher layout review.");
+  if (input.system === "home") warnings.push("Home-lift layout, travel, access, drive and rescue arrangements require a dedicated project review.");
+  if (input.system === "car_lift") warnings.push("Vehicle platform dimensions, axle loads, vehicle envelope and loading geometry are not evaluated by this passenger-car model.");
+  if (input.system === "industrial") warnings.push("Industrial lift duty, impact loads, goods handling and environmental conditions require application-specific calculations.");
   if (input.drive === "hydraulic" && input.speedMs > 1) warnings.push("Hydraulic drive speed selection needs specialist review for the selected duty and system architecture.");
   if (input.carMassKg === 0) warnings.push("Enter the measured or manufacturer-specified empty car mass before using the drive-load estimate.");
   warnings.push("The 75 kg/person value is a preliminary project assumption, not a code-approved capacity or car-area rule.");
