@@ -32,7 +32,7 @@ export function importDxfSketches(source: string): CadSketch[] {
     if(type==="LINE"){const a={x:get(10)[0]||0,y:get(20)[0]||0},b={x:get(11)[0]||0,y:get(21)[0]||0};entity={id,kind:"polyline",points:[a,b],closed:false};}
     else if(type==="CIRCLE"){entity={id,kind:"circle",points:[{x:get(10)[0]||0,y:get(20)[0]||0}],radius:get(40)[0]||1,closed:true};}
     else if(type==="ARC"){const cx=get(10)[0]||0,cy=get(20)[0]||0,r=get(40)[0]||1,start=(get(50)[0]||0)*Math.PI/180,end=(get(51)[0]||360)*Math.PI/180;let sweep=end-start;if(sweep<=0)sweep+=Math.PI*2;const points=Array.from({length:25},(_,i)=>{const a=start+sweep*i/24;return{x:cx+r*Math.cos(a),y:cy+r*Math.sin(a)}});entity={id,kind:"polyline",points,closed:false};}
-    else if(type==="LWPOLYLINE"||type==="POLYLINE"){const xs=get(10),ys=get(20),points=xs.map((x,i)=>({x,y:ys[i]??0}));const closed=((get(70)[0]||0)&1)===1;entity={id,kind:"polyline",points,closed};}
+    else if(type==="LWPOLYLINE"){const xs=get(10),ys=get(20),points=xs.map((x,i)=>({x,y:ys[i]??0}));const closed=((get(70)[0]||0)&1)===1;entity={id,kind:"polyline",points,closed};}
     if(entity)sketches.push({id:crypto.randomUUID(),name:"DXF "+type+" "+(sketches.length+1),plane:"XY",offsetMm:0,entities:[entity],constraints:[],dimensions:[]});
     type="";active=[];
   };
