@@ -1,0 +1,215 @@
+import type { LiftDesignInput, LiftDesignResult } from "./liftDesignEngine";
+import { liftDesignEngine } from "./liftDesignEngine";
+import { buildLiftCadModel, type LiftCadModel, type CadPart } from "./liftCadCore";
+import type { EscalatorInput, EscalatorReport } from "./escalatorDesignEngine";
+import { calculateEscalator, renderEscalatorSvg } from "./escalatorDesignEngine";
+
+export type EngineeringEquipmentType = "elevator" | "escalator";
+export type EngineeringParameters = LiftDesignInput | EscalatorInput;
+export type EngineeringPart = {
+  id: string;
+  kind: string;
+  name: string;
+  x: number;
+  y: number;
+  z: number;
+  width: number;
+  depth: number;
+  height: number;
+  material: string;
+  editable: boolean;
+};
+export type EngineeringComponentDefinition = {
+  equipmentType: EngineeringEquipmentType;
+  kind: string;
+  nameFa: string;
+  nameEn: string;
+  descriptionFa: string;
+  material: string;
+};
+
+export const ENGINEERING_COMPONENT_LIBRARY: ReadonlyArray<EngineeringComponentDefinition> = [
+  { equipmentType: "elevator", kind: "shaft", nameFa: "پاکت چاه", nameEn: "Shaft envelope", descriptionFa: "مرز هندسی چاه و محدوده نصب", material: "معماری / بتن" },
+  { equipmentType: "elevator", kind: "car", nameFa: "کابین", nameEn: "Elevator car", descriptionFa: "پاکت پارامتریک کابین و کف", material: "فولاد / مطابق سازنده" },
+  { equipmentType: "elevator", kind: "door", nameFa: "درب", nameEn: "Entrance doors", descriptionFa: "بازشوی طبقه و کابین", material: "سیستم درب سازنده" },
+  { equipmentType: "elevator", kind: "guide-rail", nameFa: "ریل راهنما", nameEn: "Guide rails", descriptionFa: "مسیر هدایت کابین و وزنه", material: "مقطع فولادی انتخابی" },
+  { equipmentType: "elevator", kind: "counterweight", nameFa: "وزنه تعادل", nameEn: "Counterweight", descriptionFa: "پاکت وزنه و قاب آن", material: "فولاد / وزنه پرکن" },
+  { equipmentType: "elevator", kind: "buffer", nameFa: "ضربه‌گیر", nameEn: "Buffers", descriptionFa: "محدوده مفهومی ضربه‌گیر چاهک", material: "مطابق گواهی سازنده" },
+  { equipmentType: "escalator", kind: "truss", nameFa: "خرپا", nameEn: "Escalator truss", descriptionFa: "سازه باربر مسیر شیب‌دار", material: "فولاد سازه‌ای" },
+  { equipmentType: "escalator", kind: "steps", nameFa: "پله و زنجیر", nameEn: "Steps and chain", descriptionFa: "مسیر گردش پله‌ها و زنجیر", material: "آلیاژ / مجموعه سازنده" },
+  { equipmentType: "escalator", kind: "handrail", nameFa: "هندریل", nameEn: "Handrail system", descriptionFa: "نوار هندریل و مسیر برگشت", material: "پلیمر / مجموعه سازنده" },
+  { equipmentType: "escalator", kind: "landing", nameFa: "پاگردها", nameEn: "Landings", descriptionFa: "پاگرد بالا و پایین و صفحات شانه‌ای", material: "فولاد / آلومینیوم" },
+  { equipmentType: "escalator", kind: "drive", nameFa: "ایستگاه محرکه", nameEn: "Drive station", descriptionFa: "پاکت اولیه موتور، گیربکس و ترمز", material: "مطابق سازنده" },
+  { equipmentType: "escalator", kind: "tension", nameFa: "ایستگاه کشش", nameEn: "Tension station", descriptionFa: "مجموعه تنظیم کشش زنجیر", material: "مطابق سازنده" },
+  { equipmentType: "escalator", kind: "skirt", nameFa: "پنل‌های جانبی", nameEn: "Skirt panels", descriptionFa: "پاکت پنل‌های جانبی و محافظ", material: "فولاد / استیل" },
+];
+export type EngineeringProjectModel = {
+  schemaVersion: 2;
+  id: string;
+  name: string;
+  equipmentType: EngineeringEquipmentType;
+  revision: number;
+  units: "mm";
+  parameters: EngineeringParameters;
+  partOverrides: Record<string, Partial<EngineeringPart>>;
+  additionalParts: EngineeringPart[];
+  updatedAt: string;
+};
+export type EngineeringDerivedModel = {
+  project: EngineeringProjectModel;
+  calculation: LiftDesignResult | EscalatorReport;
+  parts: EngineeringPart[];
+  bounds: { width: number; depth: number; height: number };
+  drawings: { plan: string; elevation: string; isometric: string };
+  elevatorCadModel?: LiftCadModel;
+};
+
+export const DEFAULT_ELEVATOR_PARAMETERS: LiftDesignInput = {
+  system: "passenger", drive: "traction", floors: 6, travelMm: 18000,
+  ratedPersons: 8, carWidthMm: 1100, carDepthMm: 1400, shaftWidthMm: 1800,
+  shaftDepthMm: 1900, doorWidthMm: 800, pitMm: 1400, overheadMm: 4200,
+  speedMs: 1, carMassKg: 900, balanceFactor: .45, efficiency: .8,
+};
+
+export const DEFAULT_ESCALATOR_PARAMETERS: EscalatorInput = {
+  riseMm: 5000, inclinationDeg: 30, stepWidthMm: 1000, speedMs: .5,
+  stepPitchMm: 400, horizontalStepsTop: 3, horizontalStepsBottom: 3, pitDepthMm: 1000,
+};
+
+function makeId(): string {
+  return crypto.randomUUID();
+}
+
+export function createEngineeringProject(
+  equipmentType: "elevator",
+  name?: string,
+  parameters?: LiftDesignInput,
+): EngineeringProjectModel;
+export function createEngineeringProject(
+  equipmentType: "escalator",
+  name?: string,
+  parameters?: EscalatorInput,
+): EngineeringProjectModel;
+export function createEngineeringProject(
+  equipmentType: EngineeringEquipmentType,
+  name = equipmentType === "elevator" ? "پروژه آسانسور جدید" : "پروژه پله‌برقی جدید",
+  parameters?: EngineeringParameters,
+): EngineeringProjectModel {
+  const defaults = equipmentType === "elevator" ? DEFAULT_ELEVATOR_PARAMETERS : DEFAULT_ESCALATOR_PARAMETERS;
+  return {
+    schemaVersion: 2, id: makeId(), name, equipmentType, revision: 1, units: "mm",
+    parameters: { ...(parameters || defaults) } as EngineeringParameters,
+    partOverrides: {}, additionalParts: [],
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function updateEngineeringParameters<T extends EngineeringProjectModel>(
+  project: T,
+  patch: Partial<EngineeringParameters>,
+): T {
+  return {
+    ...project,
+    parameters: { ...project.parameters, ...patch } as EngineeringParameters,
+    revision: project.revision + 1,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function updateEngineeringProjectName(project: EngineeringProjectModel, name: string): EngineeringProjectModel {
+  return { ...project, name, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+}
+
+export function touchEngineeringProject(project: EngineeringProjectModel): EngineeringProjectModel {
+  return { ...project, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+}
+
+export function updateEngineeringPart(project: EngineeringProjectModel, partId: string, patch: Partial<EngineeringPart>): EngineeringProjectModel {
+  const existing = project.additionalParts.find(part => part.id === partId);
+  if (existing) {
+    return { ...project, additionalParts: project.additionalParts.map(part => part.id === partId ? { ...part, ...patch } : part), revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  }
+  return { ...project, partOverrides: { ...project.partOverrides, [partId]: { ...project.partOverrides[partId], ...patch } }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+}
+
+export function addEngineeringPart(project: EngineeringProjectModel, part: EngineeringPart): EngineeringProjectModel {
+  return { ...project, additionalParts: [...project.additionalParts, part], revision: project.revision + 1, updatedAt: new Date().toISOString() };
+}
+
+export function removeEngineeringPart(project: EngineeringProjectModel, partId: string): EngineeringProjectModel {
+  return { ...project, additionalParts: project.additionalParts.filter(part => part.id !== partId), revision: project.revision + 1, updatedAt: new Date().toISOString() };
+}
+
+export function deriveEngineeringProject(project: EngineeringProjectModel): EngineeringDerivedModel {
+  if (project.equipmentType === "elevator") {
+    const parameters = project.parameters as LiftDesignInput;
+    const calculation = liftDesignEngine(parameters);
+    const baseCadModel = buildLiftCadModel(parameters, project.revision);
+    const parts: EngineeringPart[] = [
+      ...baseCadModel.parts.map((part: CadPart) => ({ ...part, ...project.partOverrides[part.id] })),
+      ...project.additionalParts,
+    ];
+    const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[] };
+    const { renderCadPlan, renderCadElevation, renderCadIsometric } = requireLiftCadRenderers();
+    return {
+      project, calculation, parts,
+      bounds: { ...elevatorCadModel.bounds },
+      drawings: {
+        plan: renderCadPlan(elevatorCadModel),
+        elevation: renderCadElevation(elevatorCadModel),
+        isometric: renderCadIsometric(elevatorCadModel),
+      },
+      elevatorCadModel,
+    };
+  }
+  const parameters = project.parameters as EscalatorInput;
+  const calculation = calculateEscalator(parameters);
+  const report = calculation;
+  const width = Math.max(1, parameters.stepWidthMm);
+  const baseParts: EngineeringPart[] = [
+    { id: "truss-main", kind: "truss", name: "Inclined truss envelope", x: 0, y: 0, z: 0, width: report.horizontalProjectionMm, depth: width, height: parameters.riseMm, material: "manufacturer-defined steel structure", editable: false },
+    { id: "landing-bottom", kind: "landing", name: "Lower landing envelope", x: 0, y: 0, z: 0, width: parameters.horizontalStepsBottom * parameters.stepPitchMm, depth: width, height: 250, material: "manufacturer-defined", editable: false },
+    { id: "landing-top", kind: "landing", name: "Upper landing envelope", x: report.horizontalProjectionMm, y: 0, z: parameters.riseMm, width: parameters.horizontalStepsTop * parameters.stepPitchMm, depth: width, height: 250, material: "manufacturer-defined", editable: false },
+    { id: "step-run", kind: "steps", name: "Step-chain path (conceptual count)", x: 0, y: 0, z: 0, width: report.inclinedTrussLengthMm, depth: width, height: parameters.stepPitchMm, material: "manufacturer-defined step assembly", editable: false },
+    { id: "handrail-left", kind: "handrail", name: "Left handrail envelope", x: 0, y: -90, z: 900, width: report.horizontalProjectionMm, depth: 90, height: parameters.riseMm, material: "manufacturer-defined", editable: false },
+    { id: "handrail-right", kind: "handrail", name: "Right handrail envelope", x: 0, y: width, z: 900, width: report.horizontalProjectionMm, depth: 90, height: parameters.riseMm, material: "manufacturer-defined", editable: false },
+  ];
+  const parts: EngineeringPart[] = [
+    ...baseParts.map(part => ({ ...part, ...project.partOverrides[part.id] })),
+    ...project.additionalParts,
+  ];
+  return {
+    project, calculation, parts,
+    bounds: { width: report.overallEnvelopeLengthMm, depth: width + 180, height: parameters.riseMm + parameters.pitDepthMm },
+    drawings: {
+      plan: renderEscalatorSvg(parameters, "plan"),
+      elevation: renderEscalatorSvg(parameters, "elevation"),
+      isometric: renderEscalatorSvg(parameters, "iso"),
+    },
+  };
+}
+
+function requireLiftCadRenderers() {
+  return {
+    renderCadPlan: (model: LiftCadModel) => renderLiftPlan(model),
+    renderCadElevation: (model: LiftCadModel) => renderLiftElevation(model),
+    renderCadIsometric: (model: LiftCadModel) => renderLiftIsometric(model),
+  };
+}
+
+// Re-exported wrappers keep the central project model as the single derivation entry point.
+import { renderCadPlan as renderLiftPlan, renderCadElevation as renderLiftElevation, renderCadIsometric as renderLiftIsometric } from "./liftCadCore";
+
+export function serializeEngineeringProject(project: EngineeringProjectModel): string {
+  return JSON.stringify({ ...project, derived: deriveEngineeringProject(project) }, null, 2);
+}
+
+export function parseEngineeringProjectModel(value: unknown, expectedType?: EngineeringEquipmentType): EngineeringProjectModel {
+  if (!value || typeof value !== "object") throw new Error("ساختار پروژه معتبر نیست.");
+  const project = value as Partial<EngineeringProjectModel>;
+  if (project.schemaVersion !== 2 || !project.id || !project.name || !project.revision || project.units !== "mm") throw new Error("نسخه یا مشخصات مدل پروژه پشتیبانی نمی‌شود.");
+  if (project.equipmentType !== "elevator" && project.equipmentType !== "escalator") throw new Error("نوع دستگاه در مدل پروژه معتبر نیست.");
+  if (expectedType && project.equipmentType !== expectedType) throw new Error("این پروژه متعلق به نوع دستگاه دیگری است.");
+  if (!project.parameters || typeof project.parameters !== "object" || !Array.isArray(project.additionalParts) || !project.partOverrides || typeof project.partOverrides !== "object") throw new Error("پارامترها یا اسمبلی پروژه ناقص است.");
+  return project as EngineeringProjectModel;
+}
