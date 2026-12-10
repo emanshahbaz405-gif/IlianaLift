@@ -19,6 +19,9 @@ export type EngineeringPart = {
   height: number;
   material: string;
   editable: boolean;
+  rotationX?: number;
+  rotationY?: number;
+  rotationZ?: number;
 };
 export type EngineeringComponentDefinition = {
   equipmentType: EngineeringEquipmentType;
