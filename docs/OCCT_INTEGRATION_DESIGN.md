@@ -480,3 +480,14 @@ These additions do not imply that every external project has been merged. Toubka
 The current feature tree is an operation log with a dependency-graph utility; it does not yet rebuild all B-reps deterministically after arbitrary parameter edits. Topological hashes are shape-local identifiers and are not a guarantee of persistent naming across recomputes. Face/edge indices are exposed for operation targeting but not yet selected directly by viewport picking. Assembly joints are evaluated in a tree; closed-loop mechanisms are not solved. DXF drawings are envelope-based, IFC output is faceted, and URDF/Modelica are starter exports. Supplier dimensions and certified data must be supplied from actual manufacturer documentation.
 
 No tests, builds, browser tests, Android tests, STEP/IFC round trips or large-assembly benchmarks were run for these changes.
+
+
+## 19. XCAF assembly exchange, HLR and topology evolution
+
+The worker uses XCAF STEP import to traverse product/assembly labels, compose component placements, and retain part names and colors when inserting imported STEP components into the central project model. XCAF assembly export writes a multi-part STEP AP242 assembly with per-component names and colors; GLB export uses the same XCAF document. Hidden-line removal exports a four-view SVG drawing from the exact B-rep compound.
+
+Supported modeling operations now attach OCCT face/edge evolution maps where the kernel exposes history (extrude, revolve, sweep, loft, Boolean, fillet, chamfer, shell, offset and rigid/scale transforms). The feature tree retains these maps alongside face/edge hashes and mesh face groups. They are operation-level evolution data, not a guarantee of persistent topological names through arbitrary edit sequences.
+
+The package is occt-wasm 5.27.0. Its wrapper/build tooling is MIT OR Apache-2.0 and its compiled WASM is LGPL-2.1-only WITH OCCT-exception-1.0. The WASM is loaded by URL in the browser worker; production must publish the corresponding license texts and source location, and users must retain the ability to replace the LGPL component. The kernel is single-threaded per instance, so heavy operations are kept in a dedicated Worker. IGES is not supported by this build; STEP is the exchange format.
+
+No build, runtime, browser, Android, STEP round-trip, GLB round-trip, or assembly benchmark was run for these source changes.
