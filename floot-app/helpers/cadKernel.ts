@@ -20,6 +20,7 @@ export type CadJoint = {
   offset: { x: number; y: number; z: number };
   axis: "x" | "y" | "z";
   value?: number;
+  rotationOffset?: { x: number; y: number; z: number };
 };
 export type CadSolveStatus = {
   state: "under-constrained" | "fully-constrained" | "over-constrained" | "inconsistent";
@@ -147,14 +148,24 @@ export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIt
 }
 export function applyCadJoints(parts:EngineeringPart[],joints:CadJoint[]):EngineeringPart[] {
   const result=parts.map(p=>({...p})),byId=new Map(result.map(p=>[p.id,p]));
+  const rotate=(v:{x:number;y:number;z:number},p:EngineeringPart)=>{
+    const rx=p.rotationX||0,ry=p.rotationY||0,rz=p.rotationZ||0;
+    const cx=Math.cos(rx),sx=Math.sin(rx),cy=Math.cos(ry),sy=Math.sin(ry),cz=Math.cos(rz),sz=Math.sin(rz);
+    const y1=v.y*cx-v.z*sx,z1=v.y*sx+v.z*cx,x2=v.x*cy+z1*sy,z2=-v.x*sy+z1*cy;
+    return {x:x2*cz-y1*sz,y:x2*sz+y1*cz,z:z2};
+  };
   for(let pass=0;pass<Math.max(1,joints.length);pass++) for(const j of joints){
     const parent=byId.get(j.parentPartId),child=byId.get(j.childPartId);if(!parent||!child||parent.id===child.id)continue;
-    const offset={...j.offset};
-    if(j.kind==="slider")offset[j.axis]+=j.value||0;
+    const offset=rotate(j.offset,parent);
+    if(j.kind==="slider"){const axis=rotate({x:j.axis==="x"?1:0,y:j.axis==="y"?1:0,z:j.axis==="z"?1:0},parent);offset.x+=axis.x*(j.value||0);offset.y+=axis.y*(j.value||0);offset.z+=axis.z*(j.value||0);}
     if(j.kind==="distance"){const n=Math.hypot(offset.x,offset.y,offset.z)||1;offset.x=offset.x/n*(j.value||0);offset.y=offset.y/n*(j.value||0);offset.z=offset.z/n*(j.value||0);}
     child.x=parent.x+offset.x;child.y=parent.y+offset.y;child.z=parent.z+offset.z;
-    if(j.kind==="fixed"){child.rotationX=parent.rotationX||0;child.rotationY=parent.rotationY||0;child.rotationZ=parent.rotationZ||0;}
-    if(j.kind==="revolute") {child.rotationX=parent.rotationX||0;child.rotationY=parent.rotationY||0;child.rotationZ=parent.rotationZ||0;}
+    if(j.kind==="fixed"||j.kind==="revolute"){
+      child.rotationX=(parent.rotationX||0)+(j.rotationOffset?.x||0);
+      child.rotationY=(parent.rotationY||0)+(j.rotationOffset?.y||0);
+      child.rotationZ=(parent.rotationZ||0)+(j.rotationOffset?.z||0);
+      if(j.kind==="revolute"){const key=j.axis==="x"?"rotationX":j.axis==="y"?"rotationY":"rotationZ";child[key]=(child[key]||0)+(j.value||0);}
+    }
   }
   return result;
 }
@@ -181,6 +192,8 @@ export function detectMeshInterferences(parts:EngineeringPart[],toleranceMm=0.01
   const candidates=parts.filter(p=>p.kind!=="shaft"&&p.width>0&&p.depth>0&&p.height>0);
   const meshes=candidates.map(part=>{
     const geometry=part.cadGeometry? (part.cadGeometry.kind==="extrude"?createExtrudedProfile(part.cadGeometry):createRevolvedProfile(part.cadGeometry)):new THREE.BoxGeometry(part.width,part.height,part.depth);
+    geometry.computeBoundingBox();
+    if(part.cadGeometry){const center=geometry.boundingBox?.getCenter(new THREE.Vector3())||new THREE.Vector3();geometry.translate(-center.x,-center.y,-center.z);}
     const mesh=new THREE.Mesh(geometry);mesh.position.set(part.x+part.width/2,part.z+part.height/2,part.y+part.depth/2);
     mesh.rotation.set(part.rotationX||0,part.rotationY||0,part.rotationZ||0);mesh.updateMatrixWorld(true);
     return {part,mesh,bvh:new MeshBVH(geometry)};
