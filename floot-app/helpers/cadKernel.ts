@@ -234,52 +234,62 @@ export function validateCadJoints(parts: EngineeringPart[], joints: CadJoint[]):
   return issues;
 }
 
+export type CadKinematicStatus = { solved: boolean; jointCount: number; movableDof: number; issues: CadJointIssue[]; message: string };
+
 export function applyCadJoints(parts: EngineeringPart[], joints: CadJoint[]): EngineeringPart[] {
   const result = parts.map(part => ({ ...part }));
   const byId = new Map(result.map(part => [part.id, part]));
   const issues = validateCadJoints(result, joints);
   const invalid = new Set(issues.map(issue => issue.jointId));
   const pending = joints.filter(joint => !invalid.has(joint.id));
-  const rotate = (v: { x: number; y: number; z: number }, part: EngineeringPart) => {
-    const rx = part.rotationX || 0, ry = part.rotationY || 0, rz = part.rotationZ || 0;
-    const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
-    const y1 = v.y * cx - v.z * sx, z1 = v.y * sx + v.z * cx;
-    const x2 = v.x * cy + z1 * sy, z2 = -v.x * sy + z1 * cy;
-    return { x: x2 * cz - y1 * sz, y: x2 * sz + y1 * cz, z: z2 };
-  };
+  const rootQuaternion = (part: EngineeringPart) => new THREE.Quaternion().setFromEuler(
+    new THREE.Euler(part.rotationX || 0, part.rotationY || 0, part.rotationZ || 0, "XYZ")
+  );
   while (pending.length) {
     const index = pending.findIndex(joint => !pending.some(other => other.childPartId === joint.parentPartId));
     if (index < 0) break;
     const [joint] = pending.splice(index, 1);
     const parent = byId.get(joint.parentPartId), child = byId.get(joint.childPartId);
     if (!parent || !child) continue;
-    const offset = rotate(joint.offset, parent);
-    if (joint.kind === "slider") {
-      const axis = rotate({ x: joint.axis === "x" ? 1 : 0, y: joint.axis === "y" ? 1 : 0, z: joint.axis === "z" ? 1 : 0 }, parent);
-      offset.x += axis.x * (joint.value || 0);
-      offset.y += axis.y * (joint.value || 0);
-      offset.z += axis.z * (joint.value || 0);
-    } else if (joint.kind === "distance") {
-      const length = Math.hypot(offset.x, offset.y, offset.z);
-      if (length > 1e-9) {
-        const scale = (joint.value || 0) / length;
-        offset.x *= scale; offset.y *= scale; offset.z *= scale;
-      }
+    const parentQ = rootQuaternion(parent);
+    const localOffset = new THREE.Vector3(joint.offset.x, joint.offset.y, joint.offset.z);
+    const axis = new THREE.Vector3(joint.axis === "x" ? 1 : 0, joint.axis === "y" ? 1 : 0, joint.axis === "z" ? 1 : 0).normalize();
+    const localRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+      joint.rotationOffset?.x || 0, joint.rotationOffset?.y || 0, joint.rotationOffset?.z || 0, "XYZ"
+    ));
+    if (joint.kind === "slider") localOffset.add(axis.clone().multiplyScalar(joint.value || 0));
+    if (joint.kind === "distance") {
+      const length = localOffset.length();
+      if (length > 1e-9) localOffset.multiplyScalar((joint.value || 0) / length);
     }
-    child.x = parent.x + offset.x;
-    child.y = parent.y + offset.y;
-    child.z = parent.z + offset.z;
-    if (joint.kind !== "distance") {
-      child.rotationX = (parent.rotationX || 0) + (joint.rotationOffset?.x || 0);
-      child.rotationY = (parent.rotationY || 0) + (joint.rotationOffset?.y || 0);
-      child.rotationZ = (parent.rotationZ || 0) + (joint.rotationOffset?.z || 0);
-      if (joint.kind === "revolute") {
-        const key = joint.axis === "x" ? "rotationX" : joint.axis === "y" ? "rotationY" : "rotationZ";
-        child[key] = (child[key] || 0) + (joint.value || 0);
-      }
+    const worldOffset = localOffset.applyQuaternion(parentQ);
+    const childPosition = new THREE.Vector3(parent.x, parent.y, parent.z).add(worldOffset);
+    let childQ = parentQ.clone().multiply(localRotation);
+    if (joint.kind === "revolute") {
+      childQ = parentQ.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axis, joint.value || 0)).multiply(localRotation);
     }
+    child.x = childPosition.x; child.y = childPosition.y; child.z = childPosition.z;
+    const euler = new THREE.Euler().setFromQuaternion(childQ, "XYZ");
+    child.rotationX = euler.x; child.rotationY = euler.y; child.rotationZ = euler.z;
   }
   return result;
+}
+
+export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoint[]): { parts: EngineeringPart[]; status: CadKinematicStatus } {
+  const issues = validateCadJoints(parts, joints);
+  const valid = joints.filter(joint => !issues.some(issue => issue.jointId === joint.id));
+  const solvedParts = applyCadJoints(parts, joints);
+  const movableDof = valid.reduce((sum, joint) => sum + (joint.kind === "fixed" ? 0 : joint.kind === "revolute" || joint.kind === "slider" ? 1 : 0), 0);
+  return {
+    parts: solvedParts,
+    status: {
+      solved: issues.length === 0,
+      jointCount: valid.length,
+      movableDof,
+      issues,
+      message: issues.length ? "گراف مونتاژ دارای اتصال نامعتبر یا چرخه‌ای است." : "زنجیره سینماتیکی درختی با تبدیل‌های محلی حل شد؛ حلقه‌های بسته و قیود چندنقطه‌ای هنوز پشتیبانی نمی‌شوند."
+    }
+  };
 }
 export function createExtrudedProfile(profile:CadGeometryDefinition):THREE.BufferGeometry {
   if(profile.profile.length<3)throw new Error("پروفیل اکسترود باید حداقل سه رأس داشته باشد.");
