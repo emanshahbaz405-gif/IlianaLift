@@ -15,7 +15,7 @@ type Props={
 const relations:Array<{value:SketchConstraintKind;label:string}>=[
  {value:"horizontal",label:"افقی"},{value:"vertical",label:"عمودی"},{value:"parallel",label:"موازی"},{value:"perpendicular",label:"عمود"},
  {value:"coincident",label:"هم‌مکان"},{value:"equal",label:"هم‌اندازه"},{value:"concentric",label:"هم‌مرکز"},{value:"tangent",label:"مماس"},
- {value:"distance",label:"طول / فاصله"},{value:"radius",label:"شعاع"}
+ {value:"distance",label:"طول / فاصله"},{value:"radius",label:"شعاع"},{value:"angle",label:"زاویه"},{value:"horizontal-distance",label:"فاصله افقی"},{value:"vertical-distance",label:"فاصله عمودی"},{value:"midpoint",label:"نقطه میانی"},{value:"point-on-line",label:"نقطه روی خط"}
 ];
 export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPartsChange,onAssembliesChange,onSketchesChange,onJointsChange,onCreateSolid,onCreateOcctSolid,onCreateOcctPart}:Props){
  const [selected,setSelected]=useState<string[]>([]),[name,setName]=useState("مونتاژ جدید"),[delta,setDelta]=useState({x:0,y:0,z:0}),[parentAssemblyId,setParentAssemblyId]=useState("");
@@ -286,10 +286,10 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
  };
  const addConstraint=(kind:SketchConstraintKind)=>{
   if(!active||!active.entities.length)return;const target=active.entities[active.entities.length-1];
-  const needsTwo=!["distance","radius","horizontal","vertical"].includes(kind);
+  const needsTwo=!["distance","radius","horizontal","vertical","horizontal-distance","vertical-distance"].includes(kind);
   const ids=needsTwo?active.entities.slice(-2).map(e=>e.id):[target.id];
   if(needsTwo&&ids.length<2)return;
-  const c={id:createCadId(),kind,entityIds:ids,...(kind==="distance"||kind==="radius"?{value:target.dimensionMm||(target.radius?target.radius:100)}:{})};
+  const c={id:createCadId(),kind,entityIds:ids,...(["distance","radius","horizontal-distance","vertical-distance"].includes(kind)?{value:target.dimensionMm||(target.radius?target.radius:100)}:kind==="angle"?{value:90}:{})};
   onSketchesChange(sketches.map(s=>s.id===active.id?solveSketchConstraints({...s,constraints:[...s.constraints,c]}):s));
  };
  const makeSolid=()=>{
