@@ -28,6 +28,7 @@ export type EngineeringPart = {
   cadGeometry?: CadGeometryDefinition;
   occtMesh?: { positions: number[]; normals: number[]; indices: number[]; brep: string; volumeMm3: number };
 };
+export type EngineeringFeatureRecord = { id: string; operation: string; label: string; outputPartId?: string; createdAt: string; status: "active" | "suppressed" | "removed" };
 export type EngineeringComponentDefinition = {
   equipmentType: EngineeringEquipmentType;
   kind: string;
@@ -66,6 +67,7 @@ export type EngineeringProjectModel = {
   assemblies?: CadAssembly[];
   sketches?: CadSketch[];
   joints?: CadJoint[];
+  featureHistory?: EngineeringFeatureRecord[];
   updatedAt: string;
 };
 export type EngineeringDerivedModel = {
@@ -112,7 +114,7 @@ export function createEngineeringProject(
   return {
     schemaVersion: 2, id: makeId(), name, equipmentType, revision: 1, units: "mm",
     parameters: { ...(parameters || defaults) } as EngineeringParameters,
-    partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [], joints: [],
+    partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [], joints: [], featureHistory: [],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -175,11 +177,14 @@ export function updateEngineeringPart(project: EngineeringProjectModel, partId: 
 }
 
 export function addEngineeringPart(project: EngineeringProjectModel, part: EngineeringPart): EngineeringProjectModel {
-  return { ...project, additionalParts: [...project.additionalParts, part], revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  const now = new Date().toISOString();
+  const feature: EngineeringFeatureRecord = { id: makeId(), operation: part.cadGeometry?.kind || "create", label: part.name, outputPartId: part.id, createdAt: now, status: "active" };
+  return { ...project, additionalParts: [...project.additionalParts, part], featureHistory: [...(project.featureHistory || []), feature].slice(-500), revision: project.revision + 1, updatedAt: now };
 }
 
 export function removeEngineeringPart(project: EngineeringProjectModel, partId: string): EngineeringProjectModel {
-  return { ...project, additionalParts: project.additionalParts.filter(part => part.id !== partId), revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  const now = new Date().toISOString();
+  return { ...project, additionalParts: project.additionalParts.filter(part => part.id !== partId), featureHistory: (project.featureHistory || []).map(feature => feature.outputPartId === partId ? { ...feature, status: "removed" as const } : feature), revision: project.revision + 1, updatedAt: now };
 }
 
 export function deriveEngineeringProject(project: EngineeringProjectModel): EngineeringDerivedModel {
@@ -255,5 +260,5 @@ export function parseEngineeringProjectModel(value: unknown, expectedType?: Engi
   if (project.equipmentType !== "elevator" && project.equipmentType !== "escalator") throw new Error("نوع دستگاه در مدل پروژه معتبر نیست.");
   if (expectedType && project.equipmentType !== expectedType) throw new Error("این پروژه متعلق به نوع دستگاه دیگری است.");
   if (!project.parameters || typeof project.parameters !== "object" || !Array.isArray(project.additionalParts) || !project.partOverrides || typeof project.partOverrides !== "object") throw new Error("پارامترها یا اسمبلی پروژه ناقص است.");
-  return { ...project, constraints: Array.isArray(project.constraints) ? project.constraints : [], assemblies: Array.isArray(project.assemblies) ? project.assemblies : [], sketches: Array.isArray(project.sketches) ? project.sketches : [], joints: Array.isArray(project.joints) ? project.joints : [] } as EngineeringProjectModel;
+  return { ...project, constraints: Array.isArray(project.constraints) ? project.constraints : [], assemblies: Array.isArray(project.assemblies) ? project.assemblies : [], sketches: Array.isArray(project.sketches) ? project.sketches : [], joints: Array.isArray(project.joints) ? project.joints : [], featureHistory: Array.isArray(project.featureHistory) ? project.featureHistory : [] } as EngineeringProjectModel;
 }
