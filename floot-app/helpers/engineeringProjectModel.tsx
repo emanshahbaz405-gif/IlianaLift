@@ -246,8 +246,8 @@ export function deriveEngineeringProject(project: EngineeringProjectModel): Engi
       ...activeAdditionalParts,
     ];
     const parts = solveAssemblyKinematics(refreshSketchDrivenParts(solveCadConstraints(unconstrainedParts, project.constraints || []), project.sketches || []), project.joints || []).parts;
-    const minX = Math.min(0, ...parts.map(part => part.x)), minY = Math.min(0, ...parts.map(part => part.y)), minZ = Math.min(0, ...parts.map(part => part.z));
-    const maxX = Math.max(baseCadModel.bounds.width, ...parts.map(part => part.x + part.width)), maxY = Math.max(baseCadModel.bounds.depth, ...parts.map(part => part.y + part.depth)), maxZ = Math.max(baseCadModel.bounds.height, ...parts.map(part => part.z + part.height));
+    const minX = parts.reduce((value, part) => Math.min(value, part.x), 0), minY = parts.reduce((value, part) => Math.min(value, part.y), 0), minZ = parts.reduce((value, part) => Math.min(value, part.z), 0);
+    const maxX = parts.reduce((value, part) => Math.max(value, part.x + part.width), baseCadModel.bounds.width), maxY = parts.reduce((value, part) => Math.max(value, part.y + part.depth), baseCadModel.bounds.depth), maxZ = parts.reduce((value, part) => Math.max(value, part.z + part.height), baseCadModel.bounds.height);
     const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[], bounds: { width: maxX - minX, depth: maxY - minY, height: maxZ - minZ } };
     const { renderCadPlan, renderCadElevation, renderCadIsometric } = requireLiftCadRenderers();
     return {
