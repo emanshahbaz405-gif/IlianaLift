@@ -460,3 +460,23 @@ Linear and circular pattern commands are now available for one selected OCCT-bac
 Sketch records now support a persisted normal offset in millimetres. The active Sketch panel exposes this offset, and the OCCT worker applies it to the correct normal direction for XY, XZ and YZ planes. A new Loft command accepts two or more selected closed sketches as section wires and creates a solid using OCCT's loft operation, with an optional ruled-surface mode. The result is inserted into the current engineering model and shown in the existing Three.js viewport.
 
 The first Loft workflow uses the largest closed loop in each section and does not yet support multiple nested holes per section, guide curves, section matching controls or an interactive 3D section-placement gizmo. Runtime behavior remains unverified because no build or test was run.
+
+
+## 17. Extended CAD, BIM and engineering tools
+
+The OCCT worker now includes sketch extrusion/revolution, multi-loop and ellipse profiles, multi-section loft with inner-loop subtraction, sweep, primitive solids, Boolean operations, fillet/chamfer (all edges or selected edge index), shell (selected face index), offset, linear/circular patterns, and rigid/scale transforms. It returns shape validity, B-rep, mesh, physical properties, bounding box, topology counts, optional face/edge hashes and face-group metadata.
+
+The main elevator and escalator workspaces now include:
+- Feature history tree, source-part lineage, suppression, rename, delete and in-session Undo/Redo.
+- Sketch plane offsets, ellipse geometry and additional numerical sketch relations.
+- Expanded assembly joint types and improved collision broadphase.
+- Supplier-ready generic component envelopes, group layout configurator and preliminary engineering-analysis panel.
+- STEP/BREP/STL, IFC4, DXF, SVG/print-to-PDF, OBJ, URDF, BOM CSV and Modelica starter exports/imports as described in docs/OPEN_SOURCE_CAD_ADOPTION.md.
+
+These additions do not imply that every external project has been merged. ToubkalCAD, FreeCAD, SolidCraft and Chamfera remain architecture references; web-ifc is used for browser IFC geometry import. The project still needs a formal dependency/license inventory for CDN-delivered modules.
+
+## 18. Remaining kernel and product work
+
+The current feature tree is an operation log with a dependency-graph utility; it does not yet rebuild all B-reps deterministically after arbitrary parameter edits. Topological hashes are shape-local identifiers and are not a guarantee of persistent naming across recomputes. Face/edge indices are exposed for operation targeting but not yet selected directly by viewport picking. Assembly joints are evaluated in a tree; closed-loop mechanisms are not solved. DXF drawings are envelope-based, IFC output is faceted, and URDF/Modelica are starter exports. Supplier dimensions and certified data must be supplied from actual manufacturer documentation.
+
+No tests, builds, browser tests, Android tests, STEP/IFC round trips or large-assembly benchmarks were run for these changes.
