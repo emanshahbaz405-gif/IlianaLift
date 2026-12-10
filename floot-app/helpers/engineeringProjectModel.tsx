@@ -107,7 +107,7 @@ export function createEngineeringProject(
   return {
     schemaVersion: 2, id: makeId(), name, equipmentType, revision: 1, units: "mm",
     parameters: { ...(parameters || defaults) } as EngineeringParameters,
-    partOverrides: {}, additionalParts: [], constraints: [],
+    partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [],
     updatedAt: new Date().toISOString(),
   };
 }
