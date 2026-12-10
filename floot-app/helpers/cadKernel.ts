@@ -327,19 +327,136 @@ export function applyCadJoints(parts: EngineeringPart[], joints: CadJoint[]): En
   return result;
 }
 
-export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoint[]): { parts: EngineeringPart[]; status: CadKinematicStatus } {
-  const issues = validateCadJoints(parts, joints);
-  const valid = joints.filter(joint => !issues.some(issue => issue.jointId === joint.id));
-  const solvedParts = applyCadJoints(parts, joints);
-  const movableDof = valid.reduce((sum, joint) => sum + (joint.kind === "fixed" ? 0 : joint.kind === "revolute" || joint.kind === "slider" || joint.kind === "screw" || joint.kind === "gear" || joint.kind === "belt" ? 1 : joint.kind === "cylindrical" || joint.kind === "planar" ? 2 : joint.kind === "ball" ? 3 : 0), 0);
+export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoint[]): { parts: EngineeringPart[]; status: CadKinematicStatus & { residual: number; iterations: number; jacobianRank: number; degreesOfFreedom: number } } {
+  const result = parts.map(part => ({ ...part }));
+  if (!result.length) return { parts: result, status: { solved: true, jointCount: 0, movableDof: 0, issues: [], residual: 0, iterations: 0, jacobianRank: 0, degreesOfFreedom: 0, message: "مونتاژ خالی است." } };
+  const byId = new Map(result.map(part => [part.id, part]));
+  const issues: CadJointIssue[] = [];
+  const valid = joints.filter(joint => {
+    if (!byId.has(joint.parentPartId) || !byId.has(joint.childPartId)) {
+      issues.push({ jointId: joint.id, code: "missing-part", message: "قطعه والد یا فرزند اتصال در مدل موجود نیست." });
+      return false;
+    }
+    if (joint.parentPartId === joint.childPartId) {
+      issues.push({ jointId: joint.id, code: "self-link", message: "یک قطعه نمی‌تواند به خودش متصل شود." });
+      return false;
+    }
+    return true;
+  });
+  const rootId = result[0].id;
+  type PoseVariable = { partId: string; axis: "x" | "y" | "z" | "rx" | "ry" | "rz" };
+  const variables: PoseVariable[] = [];
+  for (const part of result) if (part.id !== rootId) {
+    variables.push({ partId: part.id, axis: "x" }, { partId: part.id, axis: "y" }, { partId: part.id, axis: "z" },
+      { partId: part.id, axis: "rx" }, { partId: part.id, axis: "ry" }, { partId: part.id, axis: "rz" });
+  }
+  const get = (v: PoseVariable) => {
+    const part = byId.get(v.partId)!;
+    return v.axis === "x" ? part.x : v.axis === "y" ? part.y : v.axis === "z" ? part.z :
+      v.axis === "rx" ? (part.rotationX || 0) : v.axis === "ry" ? (part.rotationY || 0) : (part.rotationZ || 0);
+  };
+  const set = (v: PoseVariable, value: number) => {
+    const part = byId.get(v.partId)!;
+    if (v.axis === "x") part.x = value;
+    else if (v.axis === "y") part.y = value;
+    else if (v.axis === "z") part.z = value;
+    else if (v.axis === "rx") part.rotationX = value;
+    else if (v.axis === "ry") part.rotationY = value;
+    else part.rotationZ = value;
+  };
+  const poseQuaternion = (part: EngineeringPart) => new THREE.Quaternion().setFromEuler(new THREE.Euler(part.rotationX || 0, part.rotationY || 0, part.rotationZ || 0, "XYZ"));
+  const residualVector = (): number[] => {
+    const values: number[] = [];
+    for (const joint of valid) {
+      const parent = byId.get(joint.parentPartId)!, child = byId.get(joint.childPartId)!;
+      const parentQ = poseQuaternion(parent), childQ = poseQuaternion(child);
+      const localAxis = new THREE.Vector3(joint.axis === "x" ? 1 : 0, joint.axis === "y" ? 1 : 0, joint.axis === "z" ? 1 : 0);
+      const worldAxis = localAxis.clone().applyQuaternion(parentQ).normalize();
+      const offset = new THREE.Vector3(joint.offset.x, joint.offset.y, joint.offset.z);
+      const basisU = Math.abs(localAxis.x) > .5 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+      const basisV = new THREE.Vector3().crossVectors(localAxis, basisU).normalize();
+      if (joint.kind === "slider" || joint.kind === "cylindrical") offset.add(localAxis.clone().multiplyScalar(joint.value || 0));
+      if (joint.kind === "screw") offset.add(localAxis.clone().multiplyScalar((joint.pitchMm || 0) * (joint.value || 0) / (Math.PI * 2)));
+      if (joint.kind === "planar") offset.add(basisU.clone().multiplyScalar(joint.value || 0)).add(basisV.clone().multiplyScalar(joint.secondaryValue || 0));
+      if (joint.kind === "distance") {
+        const length = offset.length();
+        if (length > 1e-9) offset.multiplyScalar((joint.value || 0) / length);
+      }
+      const target = new THREE.Vector3(parent.x, parent.y, parent.z).add(offset.applyQuaternion(parentQ));
+      const delta = new THREE.Vector3(child.x, child.y, child.z).sub(target);
+      if (joint.kind === "distance") values.push(new THREE.Vector3(child.x - parent.x, child.y - parent.y, child.z - parent.z).length() - (joint.value || 0));
+      else if (joint.kind === "planar") values.push(delta.dot(worldAxis));
+      else if (joint.kind === "cylindrical") {
+        const u = basisU.clone().applyQuaternion(parentQ), v = basisV.clone().applyQuaternion(parentQ);
+        values.push(delta.dot(u), delta.dot(v));
+      } else values.push(delta.x, delta.y, delta.z);
+
+      if (["fixed", "slider"].includes(joint.kind)) {
+        const localRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(joint.rotationOffset?.x || 0, joint.rotationOffset?.y || 0, joint.rotationOffset?.z || 0, "XYZ"));
+        const targetRotation = parentQ.clone().multiply(localRotation);
+        const difference = targetRotation.invert().multiply(childQ).normalize();
+        values.push(difference.x * 200, difference.y * 200, difference.z * 200);
+      } else if (["revolute", "cylindrical", "screw", "planar", "gear", "belt"].includes(joint.kind)) {
+        const childAxis = localAxis.clone().applyQuaternion(childQ).normalize();
+        const alignment = new THREE.Vector3().crossVectors(worldAxis, childAxis);
+        values.push(alignment.x * 200, alignment.y * 200, alignment.z * 200);
+        if (joint.kind === "gear" || joint.kind === "belt" || joint.kind === "screw") {
+          const relative = parentQ.clone().invert().multiply(childQ).normalize();
+          const projection = new THREE.Vector3(relative.x, relative.y, relative.z).dot(localAxis);
+          const angle = 2 * Math.atan2(projection, relative.w);
+          const targetAngle = joint.kind === "screw" ? (joint.value || 0) : (joint.value || 0);
+          values.push((angle - targetAngle) * 100);
+        }
+      }
+    }
+    return values;
+  };
+  let residuals = residualVector();
+  const norm = (values: number[]) => Math.sqrt(values.reduce((sum, value) => sum + value * value, 0));
+  let residual = norm(residuals), iterations = 0, jacobian: number[][] = [];
+  const maxIterations = 45, tolerance = 0.05, epsilon = 1e-4;
+  for (; iterations < maxIterations && residual > tolerance && variables.length && residuals.length; iterations++) {
+    jacobian = variables.map(variable => {
+      const before = get(variable);
+      set(variable, before + epsilon);
+      const shifted = residualVector();
+      set(variable, before);
+      return residuals.map((value, index) => ((shifted[index] ?? value) - value) / epsilon);
+    });
+    const gradient = variables.map((_, i) => residuals.reduce((sum, value, j) => sum + jacobian[i][j] * value, 0));
+    const normal = variables.map((_, i) => variables.map((_, k) =>
+      residuals.reduce((sum, _value, j) => sum + jacobian[i][j] * jacobian[k][j], 0) + (i === k ? 1e-3 : 0)
+    ));
+    const delta = solveLinear(normal, gradient.map(value => -value));
+    const before = variables.map(get);
+    let accepted = false, scale = 1;
+    for (let attempt = 0; attempt < 9; attempt++, scale *= .5) {
+      variables.forEach((variable, index) => {
+        const limit = variable.axis === "x" || variable.axis === "y" || variable.axis === "z" ? 500 : .35;
+        set(variable, before[index] + Math.max(-limit, Math.min(limit, (delta[index] || 0) * scale)));
+      });
+      const next = residualVector(), nextNorm = norm(next);
+      if (nextNorm < residual) { residuals = next; residual = nextNorm; accepted = true; break; }
+    }
+    if (!accepted) { variables.forEach((variable, index) => set(variable, before[index])); break; }
+  }
+  residuals = residualVector(); residual = norm(residuals);
+  jacobian = variables.map(variable => {
+    const before = get(variable); set(variable, before + epsilon);
+    const shifted = residualVector(); set(variable, before);
+    return residuals.map((value, index) => ((shifted[index] ?? value) - value) / epsilon);
+  });
+  const rows = residuals.map((_, row) => variables.map((_, column) => jacobian[column]?.[row] || 0));
+  const rank = matrixRank(rows), degreesOfFreedom = Math.max(0, variables.length - rank);
+  const solved = issues.length === 0 && residual <= tolerance;
   return {
-    parts: solvedParts,
+    parts: result,
     status: {
-      solved: issues.length === 0,
-      jointCount: valid.length,
-      movableDof,
-      issues,
-      message: issues.length ? "گراف مونتاژ دارای اتصال نامعتبر یا چرخه‌ای است." : "زنجیره سینماتیکی درختی با اتصالات صلب، دورانی، کشویی، استوانه‌ای، پیچی، صفحه‌ای، کروی و نسبت انتقال چرخ‌دنده/تسمه حل شد؛ حل حلقه‌های بسته هنوز پشتیبانی نمی‌شود."
+      solved, jointCount: valid.length, movableDof: degreesOfFreedom, issues,
+      residual, iterations, jacobianRank: rank, degreesOfFreedom,
+      message: issues.length ? "برخی اتصالات به قطعات ناموجود یا اتصال خودارجاعی اشاره می‌کنند." :
+        solved ? "حل عددی قیود مونتاژ همگرا شد؛ چرخه‌ها و چند اتصال روی یک قطعه در دستگاه معادلات لحاظ شدند." :
+        "حل‌گر به تلرانس همگرایی نرسید؛ مقدار باقیمانده و وضعیت قیود باید بازبینی شود."
     }
   };
 }
