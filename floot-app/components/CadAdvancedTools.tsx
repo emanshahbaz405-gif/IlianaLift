@@ -2,7 +2,7 @@ import React,{useMemo,useState} from "react";
 import type {EngineeringPart} from "../helpers/engineeringProjectModel";
 import type {CadAssembly,CadSketch,SketchConstraintKind,SketchEntity,CadJoint} from "../helpers/cadAdvanced";
 import {createCadId,detectOrientedBoxInterferences,translateEngineeringParts,moveAssemblyTree,solveSketchConstraints} from "../helpers/cadAdvanced";
-import {validateClosedProfile,type CadGeometryDefinition} from "../helpers/cadKernel";
+import {validateClosedProfile,sketchEntityToProfile,type CadGeometryDefinition} from "../helpers/cadKernel";
 
 type Props={
  parts:EngineeringPart[];assemblies:CadAssembly[];sketches:CadSketch[];joints:CadJoint[];
@@ -18,11 +18,11 @@ const relations:Array<{value:SketchConstraintKind;label:string}>=[
 export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPartsChange,onAssembliesChange,onSketchesChange,onJointsChange,onCreateSolid}:Props){
  const [selected,setSelected]=useState<string[]>([]),[name,setName]=useState("مونتاژ جدید"),[delta,setDelta]=useState({x:0,y:0,z:0}),[parentAssemblyId,setParentAssemblyId]=useState("");
  const [jointKind,setJointKind]=useState<CadJoint["kind"]>("fixed"),[jointValue,setJointValue]=useState(0);
- const [activeId,setActiveId]=useState(sketches[0]?.id||""),[sketchName,setSketchName]=useState("اسکچ جدید"),[mode,setMode]=useState<"polyline"|"circle">("polyline"),[radius,setRadius]=useState(100),[dimensionMm,setDimensionMm]=useState(250);
+ const [activeId,setActiveId]=useState(sketches[0]?.id||""),[sketchName,setSketchName]=useState("اسکچ جدید"),[sketchPlane,setSketchPlane]=useState<"XY"|"XZ"|"YZ">("XY"),[mode,setMode]=useState<"polyline"|"circle">("polyline"),[radius,setRadius]=useState(100),[dimensionMm,setDimensionMm]=useState(250);
  const [solidOperation,setSolidOperation]=useState<"extrude"|"revolve">("extrude"),[solidDepth,setSolidDepth]=useState(100),[solidName,setSolidName]=useState("قطعه ساخته‌شده از اسکچ");
  const collisions=useMemo(()=>detectOrientedBoxInterferences(parts),[parts]),active=sketches.find(s=>s.id===activeId);
  const createAssembly=()=>{if(selected.length>1)onAssembliesChange([...assemblies,{id:createCadId(),name:name.trim()||"مونتاژ جدید",partIds:selected,...(parentAssemblyId?{parentAssemblyId}:{})}]);};
- const createSketch=()=>{const item:CadSketch={id:createCadId(),name:sketchName.trim()||"اسکچ جدید",plane:"XY",entities:[],constraints:[]};onSketchesChange([...sketches,item]);setActiveId(item.id);};
+ const createSketch=()=>{const item:CadSketch={id:createCadId(),name:sketchName.trim()||"اسکچ جدید",plane:sketchPlane,entities:[],constraints:[]};onSketchesChange([...sketches,item]);setActiveId(item.id);};
  const draw=(e:React.MouseEvent<SVGSVGElement>)=>{
   if(!active)return;const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*600,y=(e.clientY-r.top)/r.height*360;
   if(mode==="circle"){
@@ -49,13 +49,10 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
  const makeSolid=()=>{
   if(!active)return;const target=[...active.entities].reverse().find(e=>e.closed);
   if(!target)return;
-  let profile:CadGeometryDefinition["profile"];
-  if(target.kind==="circle"){
-   const center=target.points[0],r=target.radius||1;profile=Array.from({length:48},(_,i)=>({x:center.x+Math.cos(i*Math.PI/24)*r,y:center.y+Math.sin(i*Math.PI/24)*r}));
-  }else profile=target.points;
+  const profile=sketchEntityToProfile(target,solidOperation);
   const validation=validateClosedProfile(profile);
   if(!validation.valid)return;
-  onCreateSolid({kind:solidOperation,plane:active.plane,profile,depthMm:solidDepth,segments:64},solidName);
+  onCreateSolid({kind:solidOperation,plane:active.plane,profile,depthMm:solidDepth,segments:64,sourceSketchId:active.id},solidName);
  };
  const createJoint=()=>{
   if(selected.length<2)return;const parent=parts.find(p=>p.id===selected[0]),child=parts.find(p=>p.id===selected[1]);if(!parent||!child)return;
@@ -75,7 +72,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
    <section className="space-y-2 rounded border p-3"><h3 className="font-bold">برخوردسنجی هندسه واقعی · Mesh BVH</h3><b className={collisions.length?"text-red-700":"text-emerald-700"}>{collisions.length} برخورد مش شناسایی شد</b><div className="max-h-48 space-y-2 overflow-auto">{collisions.map((c,i)=><div key={c.first.id+c.second.id} className="rounded border border-red-200 bg-red-50 p-2 text-xs"><b>{i+1}. {c.first.name} ↔ {c.second.name}</b><p>برخورد مثلثی با BVH</p></div>)}</div><p className="text-xs leading-5 text-amber-800">برای پاکت‌های جعبه‌ای، مش مثلثی جعبه و برای قطعات ساخته‌شده از اسکچ، مش اکسترود/دوران بررسی می‌شود. دقت برخورد به کیفیت مش و تلرانس مدل وابسته است؛ تماس مماسی و تلرانس ساخت نیازمند کنترل جداگانه است.</p></section>
   </div>
   <section className="space-y-3 rounded border p-3"><div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">Sketch و قیود پارامتریک</h3><input aria-label="نام اسکچ" className="min-h-10 min-w-0 flex-1 rounded border px-2" value={sketchName} onChange={e=>setSketchName(e.target.value)}/><button className="min-h-10 rounded bg-slate-800 px-3 text-sm text-white" onClick={createSketch}>اسکچ جدید</button><select aria-label="انتخاب اسکچ" className="min-h-10 rounded border px-2" value={activeId} onChange={e=>setActiveId(e.target.value)}><option value="">انتخاب</option>{sketches.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-   {active?<><div className="flex flex-wrap items-center gap-3"><label className="text-sm">ابزار<select className="mr-2 min-h-10 rounded border px-2" value={mode} onChange={e=>setMode(e.target.value as "polyline"|"circle")}><option value="polyline">پروفیل چندخطی</option><option value="circle">دایره</option></select></label><label className="text-sm">شعاع mm<input className="mr-2 min-h-10 w-24 rounded border px-2" type="number" min="1" value={radius} onChange={e=>setRadius(Math.max(1,Number(e.target.value)))}/></label><label className="text-sm">طول قید mm<input className="mr-2 min-h-10 w-28 rounded border px-2" type="number" min="1" value={dimensionMm} onChange={e=>setDimensionMm(Math.max(1,Number(e.target.value)))}/></label><button className="min-h-10 rounded border px-3 text-sm" onClick={closeProfile}>بستن پروفیل</button></div>
+   {active?<><div className="flex flex-wrap items-center gap-3"><label className="text-sm">صفحه<select aria-label="صفحه اسکچ" className="mr-2 min-h-10 rounded border px-2" value={sketchPlane} onChange={e=>setSketchPlane(e.target.value as "XY"|"XZ"|"YZ")}><option value="XY">XY</option><option value="XZ">XZ</option><option value="YZ">YZ</option></select></label><label className="text-sm">ابزار<select className="mr-2 min-h-10 rounded border px-2" value={mode} onChange={e=>setMode(e.target.value as "polyline"|"circle")}><option value="polyline">پروفیل چندخطی</option><option value="circle">دایره</option></select></label><label className="text-sm">شعاع mm<input className="mr-2 min-h-10 w-24 rounded border px-2" type="number" min="1" value={radius} onChange={e=>setRadius(Math.max(1,Number(e.target.value)))}/></label><label className="text-sm">طول قید mm<input className="mr-2 min-h-10 w-28 rounded border px-2" type="number" min="1" value={dimensionMm} onChange={e=>setDimensionMm(Math.max(1,Number(e.target.value)))}/></label><button className="min-h-10 rounded border px-3 text-sm" onClick={closeProfile}>بستن پروفیل</button></div>
     <svg viewBox="0 0 600 360" role="img" aria-label="صفحه ترسیم اسکچ" onClick={draw} className="w-full cursor-crosshair rounded border bg-slate-50"><defs><pattern id="cad-sketch-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#dbe3eb"/></pattern></defs><rect width="600" height="360" fill="url(#cad-sketch-grid)"/>{active.entities.map(v=>v.kind==="circle"?<circle key={v.id} cx={v.points[0]?.x} cy={v.points[0]?.y} r={v.radius} fill="none" stroke="#b7791f" strokeWidth="2"/>:<polyline key={v.id} points={v.points.map(p=>p.x+","+p.y).join(" ")+(v.closed&&v.points.length?" "+v.points[0].x+","+v.points[0].y:"")} fill="none" stroke="#2563eb" strokeWidth="2"/>)}</svg>
     <div className="flex flex-wrap gap-2">{relations.map(r=><button key={r.value} className="min-h-9 rounded border px-2 text-xs" onClick={()=>addConstraint(r.value)}>{r.label}</button>)}</div>
     <p className="text-xs text-slate-600">هندسه {active.entities.length} · قید {active.constraints.length} · وضعیت: {active.solverStatus?.message||"حل‌گر اجرا نشده"}</p>

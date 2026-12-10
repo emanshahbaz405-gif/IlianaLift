@@ -9,6 +9,7 @@ export type CadGeometryDefinition = {
   profile: CadPoint[];
   depthMm?: number;
   segments?: number;
+  sourceSketchId?: string;
 };
 export type CadDimension = { id: string; entityId: string; kind: "length" | "radius" | "diameter"; value: number; driving: boolean };
 export type CadJoint = {
@@ -190,6 +191,30 @@ export function detectMeshInterferences(parts:EngineeringPart[],toleranceMm=0.01
   }
   meshes.forEach(m=>m.mesh.geometry.dispose());
   return result;
+}
+export function sketchEntityToProfile(entity:{kind:"polyline"|"circle";points:CadPoint[];radius?:number},operation:"extrude"|"revolve"):CadPoint[] {
+  let profile:CadPoint[];
+  if(entity.kind==="circle"){
+    const center=entity.points[0],r=entity.radius||1;
+    profile=Array.from({length:48},(_,i)=>({x:center.x+Math.cos(i*Math.PI/24)*r,y:center.y+Math.sin(i*Math.PI/24)*r}));
+  } else profile=entity.points.map(p=>({...p}));
+  return operation==="revolve"?profile.map(p=>({x:Math.abs(p.x-300),y:180-p.y})):profile;
+}
+export function refreshSketchDrivenParts<T extends EngineeringPart & {cadGeometry?:CadGeometryDefinition}>(parts:T[],sketches:Array<{id:string;entities:Array<{id:string;kind:"polyline"|"circle";points:CadPoint[];radius?:number;closed?:boolean}>}>):T[] {
+  const byId=new Map(sketches.map(s=>[s.id,s]));
+  return parts.map(part=>{
+    const definition=part.cadGeometry;if(!definition?.sourceSketchId)return part;
+    const sketch=byId.get(definition.sourceSketchId);const entity=sketch?.entities.slice().reverse().find(e=>e.closed);
+    if(!entity)return part;
+    const profile=sketchEntityToProfile(entity,definition.kind);
+    const valid=validateClosedProfile(profile);if(!valid.valid)return part;
+    const xs=profile.map(p=>p.x),ys=profile.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+    const radial=Math.max(1,...xs.map(x=>Math.abs(x)));
+    const width=definition.kind==="revolve"?radial*2:Math.max(1,maxX-minX);
+    const depth=definition.kind==="revolve"?radial*2:definition.plane==="XY"?Math.max(1,maxY-minY):Math.max(1,definition.depthMm||100);
+    const height=definition.kind==="revolve"?Math.max(1,maxY-minY):definition.plane==="XY"?Math.max(1,definition.depthMm||100):Math.max(1,maxY-minY);
+    return {...part,width,depth,height,cadGeometry:{...definition,profile}};
+  });
 }
 export function validateClosedProfile(points:CadPoint[]):{valid:boolean;area:number;message:string} {
   if(points.length<3)return {valid:false,area:0,message:"پروفیل باید حداقل سه رأس داشته باشد."};

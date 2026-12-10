@@ -6,7 +6,7 @@ import type { EscalatorInput, EscalatorReport } from "./escalatorDesignEngine";
 import { calculateEscalator, renderEscalatorSvg } from "./escalatorDesignEngine";
 import type { CadAssembly, CadSketch } from "./cadAdvanced";
 import type { CadGeometryDefinition, CadJoint } from "./cadKernel";
-import { applyCadJoints } from "./cadKernel";
+import { applyCadJoints, refreshSketchDrivenParts } from "./cadKernel";
 
 export type EngineeringEquipmentType = "elevator" | "escalator";
 export type EngineeringParameters = LiftDesignInput | EscalatorInput;
@@ -190,7 +190,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel): Engi
       ...baseCadModel.parts.map((part: CadPart) => ({ ...part, ...project.partOverrides[part.id] })),
       ...project.additionalParts,
     ];
-    const parts = applyCadJoints(solveCadConstraints(unconstrainedParts, project.constraints || []), project.joints || []);
+    const parts = refreshSketchDrivenParts(applyCadJoints(solveCadConstraints(unconstrainedParts, project.constraints || []), project.joints || []), project.sketches || []);
     const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[] };
     const { renderCadPlan, renderCadElevation, renderCadIsometric } = requireLiftCadRenderers();
     return {
@@ -220,7 +220,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel): Engi
     ...baseParts.map(part => ({ ...part, ...project.partOverrides[part.id] })),
     ...project.additionalParts,
   ];
-  const parts = solveCadConstraints(unconstrainedParts, project.constraints || []);
+  const parts = refreshSketchDrivenParts(applyCadJoints(solveCadConstraints(unconstrainedParts, project.constraints || []), project.joints || []), project.sketches || []);
   return {
     project, calculation, parts,
     bounds: { width: report.overallEnvelopeLengthMm, depth: width + 180, height: parameters.riseMm + parameters.pitDepthMm },
