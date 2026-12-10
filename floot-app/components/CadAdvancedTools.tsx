@@ -33,6 +33,16 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   const entities=previous?active.entities.map(v=>v.id===previous.id?{...v,points:[...v.points,{x,y}],dimensionMm}:v):[...active.entities,{id:createCadId(),kind:"polyline" as const,dimensionMm,points:[{x,y}],closed:false}];
   onSketchesChange(sketches.map(s=>s.id===active.id?{...s,entities}:s));
  };
+ const updateDrivingDimension=(id:string,value:number)=>{
+  if(!active||!Number.isFinite(value)||value<=0)return;
+  const dimensions=(active.dimensions||[]).map(d=>d.id===id?{...d,value}:d);
+  onSketchesChange(sketches.map(s=>s.id===active.id?solveSketchConstraints({...s,dimensions}):s));
+ };
+ const removeDrivingDimension=(id:string)=>{
+  if(!active)return;
+  const dimensions=(active.dimensions||[]).filter(d=>d.id!==id);
+  onSketchesChange(sketches.map(s=>s.id===active.id?solveSketchConstraints({...s,dimensions}):s));
+ };
  const addDrivingDimension=()=>{
   if(!active)return;const target=active.entities[active.entities.length-1];if(!target)return;
   if((dimensionKind==="length"&&target.kind!=="polyline")||(dimensionKind!=="length"&&target.kind!=="circle"))return;
@@ -82,6 +92,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
     <div className="flex flex-wrap gap-2">{relations.map(r=><button key={r.value} className="min-h-9 rounded border px-2 text-xs" onClick={()=>addConstraint(r.value)}>{r.label}</button>)}</div>
     <p className="text-xs text-slate-600">محدوده ترسیم ۶۰۰×۳۶۰ میلی‌متر · هر واحد ترسیم برابر ۱ mm · هندسه {active.entities.length} · قید {active.constraints.length} · اندازه محرک {(active.dimensions||[]).length} · وضعیت: {active.solverStatus?.message||"حل‌گر اجرا نشده"}</p>
     {active.solverStatus&&<p className="text-xs text-slate-500">درجات آزادی: {active.solverStatus.degreesOfFreedom} · رتبه ژاکوبین: {active.solverStatus.jacobianRank}/{active.solverStatus.equationCount} · باقیمانده: {active.solverStatus.residual.toExponential(2)} · تکرار: {active.solverStatus.iterations}</p>}
+    {(active.dimensions||[]).length>0&&<div className="space-y-2 rounded border p-2"><b className="text-xs">اندازه‌های محرک قابل ویرایش</b>{(active.dimensions||[]).map(d=><div key={d.id} className="flex items-center gap-2 text-xs"><span className="min-w-16">{d.kind==="length"?"طول":d.kind==="radius"?"شعاع":"قطر"} · {active.entities.find(e=>e.id===d.entityId)?.kind==="circle"?"دایره":"پروفیل"}</span><input aria-label="ویرایش مقدار اندازه" type="number" min="0.001" step="0.1" className="min-h-9 w-28 rounded border px-2" value={d.value} onChange={e=>updateDrivingDimension(d.id,Number(e.target.value))}/><span>mm</span><button className="rounded border px-2 py-1" onClick={()=>removeDrivingDimension(d.id)}>حذف</button></div>)}</div>}
     <div className="rounded border-t pt-3"><b className="text-sm">تبدیل پروفیل به حجم سه‌بعدی</b><div className="mt-2 flex flex-wrap gap-2"><input aria-label="نام قطعه حجمی" className="min-h-10 min-w-0 flex-1 rounded border px-2" value={solidName} onChange={e=>setSolidName(e.target.value)}/><select aria-label="نوع ساخت حجم" className="min-h-10 rounded border px-2" value={solidOperation} onChange={e=>setSolidOperation(e.target.value as "extrude"|"revolve")}><option value="extrude">اکسترود</option><option value="revolve">دوران ۳۶۰ درجه</option></select><input aria-label="عمق اکسترود" type="number" min="1" className="min-h-10 w-24 rounded border px-2" value={solidDepth} onChange={e=>setSolidDepth(Math.max(1,Number(e.target.value)))}/><button className="rounded bg-amber-700 px-3 text-sm text-white" disabled={!active.entities.some(e=>e.closed)} onClick={makeSolid}>ساخت قطعه سه‌بعدی</button></div><p className="mt-1 text-xs text-slate-500">پروفیل بسته به مش سه‌بعدی تبدیل می‌شود؛ اکسترود و دوران در محیط Three.js ساخته می‌شوند، نه به‌عنوان B-rep پارامتریک یا فایل STEP.</p></div>
    </>:<p className="text-sm text-slate-500">یک اسکچ جدید ایجاد کنید.</p>}
   </section>
