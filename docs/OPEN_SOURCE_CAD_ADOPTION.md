@@ -89,3 +89,5 @@ Source integration only. No test suite, typecheck, production build, browser ses
 - The Feature Tree exposes an explicit OCCT recompute action. Recompute uses the existing transactional graph service: it stages outputs in memory and applies the new part list only if every active feature succeeds; a failure leaves the prior project parts untouched.
 - Older feature records without replay parameters retain their stored B-rep snapshot; they are not falsely represented as regenerated. Full persistent topology remapping and replay for every imported/legacy operation remain later stages.
 - This implementation is source-level only and was not typechecked, tested, or run in a browser.
+
+- Editing a sketch that is referenced by an active extrusion/revolution, Sweep or Loft feature now triggers an OCCT dependency-graph recompute in the active CAD workspace. The sketch change is retained with an explicit error notification if a dependent rebuild fails; prior solid outputs are not partially replaced.
