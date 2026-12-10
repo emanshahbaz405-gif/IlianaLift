@@ -34,7 +34,7 @@ export type EngineeringPart = {
   rotationY?: number;
   rotationZ?: number;
   cadGeometry?: CadGeometryDefinition;
-  occtMesh?: { positions: number[]; normals: number[]; indices: number[]; brep: string; volumeMm3: number; faceGroups?: number[]; faceGroupsIndexed?: number[]; topologyIdentity?: { faceHashes?: number[]; edgeHashes?: number[]; edgeFaceAdjacency?: { offsets: number[]; values: number[] } | null }; topologyEvolution?: Record<string, number[]> };
+  occtMesh?: { positions: number[]; normals: number[]; indices: number[]; brep: string; volumeMm3: number; faceGroups?: number[]; faceGroupsIndexed?: number[]; topologyIdentity?: { faceHashes?: number[]; edgeHashes?: number[]; edgeFaceAdjacency?: { offsets: number[]; values: number[] } | null }; topologyEvolution?: Array<Record<string, number[]>> };
 };
 export type EngineeringFeatureRecord = { id: string; operation: string; label: string; outputPartId?: string; inputPartIds?: string[]; dependencies?: string[]; parameters?: Record<string, unknown>; createdAt: string; status: "active" | "suppressed" | "removed" };
 export type EngineeringComponentDefinition = {
