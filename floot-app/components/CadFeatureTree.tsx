@@ -1,5 +1,5 @@
 import React from "react";
-import type { EngineeringProjectModel } from "../helpers/engineeringProjectModel";
+import type { EngineeringProjectModel } from "../helpers/engineeringProjectModel";\nimport { buildEngineeringFeatureGraph } from "../helpers/cadFeatureGraph";
 
 type Props = {
   project: EngineeringProjectModel;
@@ -16,13 +16,13 @@ const labels: Record<string,string> = {
 };
 
 export default function CadFeatureTree({project,canUndo,canRedo,onUndo,onRedo,onRemovePart,onToggleFeature}:Props) {
-  const features = [...(project.featureHistory || [])].reverse();
+  const graph = buildEngineeringFeatureGraph(project);\n  const features = [...graph.ordered].reverse();
   return <section className="mt-4 rounded-lg border bg-white p-4 text-slate-800">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div><span className="text-xs tracking-widest text-amber-700">PARAMETRIC HISTORY</span><h2 className="font-bold">درخت عملیات و تاریخچه مدل</h2><p className="text-xs text-slate-500">تاریخچه پروژه و بازگشت/تکرار تغییرات در نشست جاری</p></div>
       <div className="flex gap-2"><button type="button" className="min-h-10 rounded border px-3 text-sm disabled:opacity-40" disabled={!canUndo} onClick={onUndo}>↶ بازگشت</button><button type="button" className="min-h-10 rounded border px-3 text-sm disabled:opacity-40" disabled={!canRedo} onClick={onRedo}>↷ تکرار</button></div>
     </header>
-    <div className="mt-3 flex items-center justify-between text-xs text-slate-500"><span>{features.length} عملیات ثبت‌شده</span><span>REV {project.revision} · حداکثر ۳۰ گام Undo در نشست جاری</span></div>
+    <div className="mt-3 flex items-center justify-between text-xs text-slate-500"><span>{features.length} عملیات ثبت‌شده</span><span>REV {project.revision} · حداکثر ۳۰ گام Undo در نشست جاری</span></div>{graph.cycles.length>0&&<p className="rounded bg-amber-50 p-2 text-xs text-amber-900">چرخه وابستگی در درخت عملیات شناسایی شد؛ بازسازی خودکار متوقف می‌شود.</p>}{graph.missingInputs.length>0&&<p className="rounded bg-amber-50 p-2 text-xs text-amber-900">{graph.missingInputs.length} ورودی عملیات در مدل پیدا نشد.</p>}
     <ol className="mt-2 max-h-72 space-y-1 overflow-auto border-r-2 border-slate-200 pr-3">
       {features.length===0 && <li className="py-3 text-sm text-slate-500">با ایجاد قطعه‌های جدید، عملیات در اینجا ثبت می‌شود.</li>}
       {features.map((feature,index)=>{
