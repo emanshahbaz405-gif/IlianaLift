@@ -8,6 +8,7 @@ import type { CadAssembly, CadSketch } from "./cadAdvanced";
 import type { CadGeometryDefinition, CadJoint } from "./cadKernel";
 import { solveAssemblyKinematics, refreshSketchDrivenParts } from "./cadKernel";
 import { evaluateEngineeringParameters, type EngineeringExpressionResult, type EngineeringParameterDefinition } from "./parametricExpressions";
+import type { ManufacturerEvidence } from "./manufacturerEvidence";
 
 export type EngineeringEquipmentType = "elevator" | "escalator";
 export type EngineeringParameters = LiftDesignInput | EscalatorInput;
@@ -27,6 +28,7 @@ export type EngineeringPart = {
   sourcePartIds?: string[];
   manufacturer?: string;
   manufacturerPartNumber?: string;
+  manufacturerEvidence?: ManufacturerEvidence;
   sourceReference?: string;
   certificationReference?: string;
   densityKgM3?: number;
