@@ -38,7 +38,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال آماده‌سازی موتور دقیق OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@d95aa3ee618eac48d067dcca09c9d340d414aee8/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@37ca7e376a0cf6039adc72754efde8b11ae92198/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);
    if(!response.ok)throw new Error("دریافت Worker موتور OCCT ناموفق بود.");
    const source=await response.text();
@@ -75,7 +75,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال ساخت Loft دقیق با OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@d95aa3ee618eac48d067dcca09c9d340d414aee8/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@37ca7e376a0cf6039adc72754efde8b11ae92198/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);if(!response.ok)throw new Error("دریافت Worker عملیات Loft ناموفق بود.");
    const source=await response.text();blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
@@ -104,7 +104,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال تولید الگوی دقیق در OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@d95aa3ee618eac48d067dcca09c9d340d414aee8/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@37ca7e376a0cf6039adc72754efde8b11ae92198/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);if(!response.ok)throw new Error("دریافت Worker الگوی قطعات ناموفق بود.");
    const source=await response.text();blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
@@ -133,7 +133,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال ایجاد پوسته توخالی با OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@d95aa3ee618eac48d067dcca09c9d340d414aee8/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@37ca7e376a0cf6039adc72754efde8b11ae92198/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);if(!response.ok)throw new Error("دریافت Worker پوسته‌سازی ناموفق بود.");
    const source=await response.text();blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
@@ -162,7 +162,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال اجرای عملیات لبه در OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@d95aa3ee618eac48d067dcca09c9d340d414aee8/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@37ca7e376a0cf6039adc72754efde8b11ae92198/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);if(!response.ok)throw new Error("دریافت Worker عملیات لبه ناموفق بود.");
    const source=await response.text();blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
@@ -191,7 +191,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال اجرای عملیات بولی دقیق در OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@d95aa3ee618eac48d067dcca09c9d340d414aee8/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@37ca7e376a0cf6039adc72754efde8b11ae92198/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);if(!response.ok)throw new Error("دریافت Worker عملیات بولی ناموفق بود.");
    const source=await response.text();blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
