@@ -111,3 +111,8 @@ Source integration only. No test suite, typecheck, production build, browser ses
 ### Assembly motion driver
 - The assembly solver now supports a driven revolute coordinate in addition to the existing slider and screw parameters. A frame-based motion sampler solves a sequence of poses from a selected revolute/slider/screw joint and reports convergence diagnostics per frame.
 - The active CAD workspace exposes driver range, frame count and a frame scrubber that applies the selected solved pose to the project model. This is a numerical kinematic preview, not a dynamic simulation with mass, inertia, friction, motor torque or certified mechanism validation.
+
+
+### Exact B-rep interference check
+- The OCCT worker now accepts an interference-check request and evaluates pairwise B-rep common volumes for OCCT-backed parts. Results distinguish volumetric interference, zero-volume geometric contact and per-pair calculation errors. The UI keeps the mesh/BVH broadphase-style preview and adds an explicit exact-kernel check.
+- The exact check is pairwise and capped at 3,000 pairs per request. Parts without stored B-rep geometry are excluded; the result is geometric overlap evidence, not a tolerance/clearance or safety compliance assessment.

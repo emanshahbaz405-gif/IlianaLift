@@ -1,6 +1,6 @@
 import { OcctKernel, JoinType, renderMultiviewSVG, XCAFDocument } from "https://cdn.jsdelivr.net/npm/occt-wasm@5.27.0/+esm";
 const WASM_URL="https://cdn.jsdelivr.net/npm/occt-wasm@5.27.0/dist/occt-wasm.wasm";
-const TYPES=["build-sketch-solid","hole-solid","loft-solid","sweep-solid","primitive-solid","boolean-op","edge-modifier","shell-solid","pattern-solid","offset-solid","transform-solid","import-step","import-brep","mesh-brep","export-step","export-brep","export-stl","inspect-brep","section-brep","render-drawing","export-assembly-step","export-glb","import-xcaf-step"];
+const TYPES=["build-sketch-solid","hole-solid","loft-solid","sweep-solid","primitive-solid","boolean-op","edge-modifier","shell-solid","pattern-solid","offset-solid","transform-solid","import-step","import-brep","mesh-brep","export-step","export-brep","export-stl","inspect-brep","section-brep","render-drawing","export-assembly-step","export-glb","import-xcaf-step","interference-check"];
 const v=p=>({x:Number(p?.x)||0,y:Number(p?.y)||0,z:Number(p?.z)||0});
 const point=(p,plane,offset)=>plane==="XY"?{x:p.x,y:p.y,z:offset}:plane==="XZ"?{x:p.x,y:-offset,z:p.y}:{x:offset,y:p.x,z:p.y};
 self.addEventListener("message",async({data})=>{
@@ -18,6 +18,28 @@ self.addEventListener("message",async({data})=>{
  const finish=(shape,type,extra={})=>{const details=info(shape);if(!details.valid)throw Error("OCCT هندسه خروجی را نامعتبر تشخیص داد.");const options={linearDeflection:Number(data.linearDeflection||.1),angularDeflection:Number(data.angularDeflection||.35)};const mesh=typeof kernel.meshShape==="function"?kernel.meshShape(shape,options):kernel.tessellate(shape,options),brep=kernel.toBREP(shape);const payload={type,brep,positions:mesh.positions,normals:mesh.normals,indices:mesh.indices,faceGroups:mesh.faceGroups||null,faceGroupsIndexed:mesh.faceGroupsIndexed||null,topologyEvolution,...details,elapsedMs:Math.round(performance.now()-started),...extra};const transfers=[mesh.positions.buffer,mesh.normals.buffer,mesh.indices.buffer];if(mesh.faceGroups?.buffer)transfers.push(mesh.faceGroups.buffer);if(mesh.faceGroupsIndexed?.buffer)transfers.push(mesh.faceGroupsIndexed.buffer);self.postMessage(payload,transfers);};
  try{
   kernel=await OcctKernel.init({wasm:WASM_URL});let shape;
+  if(data.type==="interference-check"){
+    const source=Array.isArray(data.parts)?data.parts.filter(part=>part?.brep&&part?.id):[];
+    const pairCount=source.length*(source.length-1)/2;
+    if(pairCount>3000)throw Error("برای جلوگیری از مصرف بیش از حد حافظه، بررسی دقیق به حداکثر ۳۰۰۰ جفت قطعه محدود شده است.");
+    const results=[];
+    const volumeTolerance=Math.max(1e-9,Number(data.volumeToleranceMm3||.001));
+    for(let i=0;i<source.length;i++)for(let j=i+1;j<source.length;j++){
+      const first=keep(kernel.fromBREP(String(source[i].brep))),second=keep(kernel.fromBREP(String(source[j].brep)));
+      try{
+        const common=keep(kernel.common(first,second));
+        const overlapVolumeMm3=Math.max(0,Number(kernel.getVolume(common)||0));
+        const topology=counts(common);
+        if(overlapVolumeMm3>volumeTolerance||topology.face>0||topology.edge>0||topology.vertex>0){
+          results.push({firstId:String(source[i].id),secondId:String(source[j].id),overlapVolumeMm3,topology,valid:kernel.isValid(common),kind:overlapVolumeMm3>volumeTolerance?"volume-interference":"geometric-contact"});
+        }
+      }catch(error){
+        results.push({firstId:String(source[i].id),secondId:String(source[j].id),kind:"calculation-error",message:error instanceof Error?error.message:String(error)});
+      }
+    }
+    self.postMessage({type:"occt-interference-result",results,checkedPairs:pairCount,volumeToleranceMm3:volumeTolerance});
+    return;
+  }
   if(data.type==="build-sketch-solid")shape=build(data.sketch,data.operation,data.depthMm,data.revolveAngleDeg);
   else if(data.type==="hole-solid"){
     const base=keep(kernel.fromBREP(data.brep)),axis=data.axis||"z",origin=v(data.origin),radius=Math.max(.01,Number(data.diameter)/2),depth=Math.max(.01,Number(data.depth));
