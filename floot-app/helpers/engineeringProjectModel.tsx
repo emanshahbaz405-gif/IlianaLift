@@ -22,7 +22,7 @@ export type EngineeringPart = {
   height: number;
   material: string;
   editable: boolean;
-  featureOperation?: string;
+  featureOperation?: string;\n  sourcePartIds?: string[];
   rotationX?: number;
   rotationY?: number;
   rotationZ?: number;
