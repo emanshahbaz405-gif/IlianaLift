@@ -100,7 +100,8 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         } else values.push(1e3);
         break;
       case "equal":
-        if (second && first.kind === "circle" && second.kind === "circle")
+      case "equal-radius":
+        if (second && (first.kind === "circle" || first.kind === "ellipse") && (second.kind === "circle" || second.kind === "ellipse"))
           values.push((first.radius || 0) - (second.radius || 0));
         else if (firstEnds && secondEnds)
           values.push(length - distance(secondEnds[0], secondEnds[1]));
@@ -139,8 +140,21 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         values.push(firstEnds ? length - (constraint.value || 0) : 1e3);
         break;
       case "radius":
-        values.push(first.kind === "circle" ? (first.radius || 0) - (constraint.value || 0) : 1e3);
+        values.push(first.kind === "circle" || first.kind === "ellipse" ? (first.radius || 0) - (constraint.value || 0) : 1e3);
         break;
+      case "minor-radius":
+        values.push(first.kind === "ellipse" ? (first.minorRadius || 0) - (constraint.value || 0) : 1e3);
+        break;
+      case "ellipse-ratio":
+        values.push(first.kind === "ellipse" && (first.radius || 0) > 1e-9 ? (first.minorRadius || 0) / (first.radius || 1) - (constraint.value || 0) : 1e3);
+        break;
+      case "point-on-circle": {
+        const circle = first.kind === "circle" ? first : second?.kind === "circle" ? second : undefined;
+        const pointEntity = circle === first ? second : first;
+        if (circle && pointEntity?.points[0]) values.push(distance(circle.points[0], pointEntity.points[0]) - (circle.radius || 0));
+        else values.push(1e3);
+        break;
+      }
       default:
         values.push(1e3);
     }
