@@ -403,9 +403,15 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
         if (joint.kind === "gear" || joint.kind === "belt" || joint.kind === "screw") {
           const relative = parentQ.clone().invert().multiply(childQ).normalize();
           const projection = new THREE.Vector3(relative.x, relative.y, relative.z).dot(localAxis);
-          const angle = 2 * Math.atan2(projection, relative.w);
-          const targetAngle = joint.kind === "screw" ? (joint.value || 0) : (joint.value || 0);
-          values.push((angle - targetAngle) * 100);
+          const childAngle = 2 * Math.atan2(projection, relative.w);
+          if (joint.kind === "gear" || joint.kind === "belt") {
+            const parentEuler = new THREE.Euler().setFromQuaternion(parentQ, "XYZ");
+            const parentAngle = joint.axis === "x" ? parentEuler.x : joint.axis === "y" ? parentEuler.y : parentEuler.z;
+            const ratio = Number.isFinite(joint.ratio) ? Number(joint.ratio) : 1;
+            values.push((childAngle + ratio * parentAngle - (joint.value || 0)) * 100);
+          } else {
+            values.push((childAngle - (joint.value || 0)) * 100);
+          }
         }
       }
     }
