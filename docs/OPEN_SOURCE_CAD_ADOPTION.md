@@ -10,8 +10,9 @@ IlianaLift remains the primary application and project model. OCCT is the author
 - OCCT worker runs away from the UI thread and returns B-rep plus tessellated mesh.
 - Sketch-based extrusion and revolution, multi-loop profiles with holes, ellipse profiles, multi-section loft with nested loops, and path sweep.
 - Primitive box/cylinder creation, Boolean cut/fuse/common, fillet, chamfer, shell, offset, linear/circular patterns, translate/rotate/mirror/scale.
-- STEP AP242 import/export, BREP import/export, STL export.
-- Shape validation, volume, area, center of mass, inertia tensor, bounding box, topology counts, face/edge hashes and mesh face-group metadata.
+- STEP AP242 import/export through XCAF with assembly names, component placements and colors; BREP import/export, STL export, multi-part STEP assembly and GLB export.
+- Shape validation, volume, area, center of mass, inertia tensor, bounding box, topology counts, face/edge hashes, ordered OCCT evolution maps for supported operations and mesh face-group metadata.
+- OCCT hidden-line removal multi-view SVG generation for B-rep assemblies.
 - Three.js remains the viewport; legacy custom geometry remains available as a fallback.
 
 ### Sketch and constraints
@@ -31,7 +32,7 @@ IlianaLift remains the primary application and project model. OCCT is the author
 - Preliminary engineering screens for elevator rope/load/traction/power/braking estimates and escalator drive/step/handrail estimates. These are engineering screening calculations with explicit assumptions, not a standards-compliance or safety certification engine.
 
 ### Interchange and downstream tools
-- DXF import for LINE, CIRCLE, ARC and LWPOLYLINE; ARC is approximated into a polyline on import.
+- DXF import for LINE, CIRCLE, ARC and LWPOLYLINE; ARC is approximated into a polyline on import. STEP/XCAF import preserves product names, colors, nested assembly structure and instance placements.
 - DXF plan/elevation envelope export, drawing SVG export and browser print-to-PDF workflow.
 - IFC4 import through web-ifc geometry streaming and IFC4 faceted-mesh export with spatial structure and IlianaLift part properties.
 - BOM CSV with manufacturer references, OBJ mesh export, URDF assembly skeleton export and Modelica starter templates.
@@ -52,11 +53,11 @@ IlianaLift remains the primary application and project model. OCCT is the author
 ## Known engineering gaps
 
 The following are intentionally not represented as complete:
-- Persistent topological naming across arbitrary edits and robust face/edge picking directly in the viewport.
+- Persistent topological naming across arbitrary edits and robust face/edge picking directly in the viewport. Evolution maps are retained for operations that expose OCCT history, but patterns/imports and all operation sequences are not yet fully remapped into persistent user-facing names.
 - Full OCAF document persistence, transaction undo/redo, and feature recomputation for every operation.
 - Closed-loop assembly constraint solving, full DOF/Jacobian analysis, and motion simulation.
 - Exact arc/spline/ellipse constraint solver coverage and full industrial sketch workbench.
-- Production hidden-line removal, fully dimensioned manufacturing drawings, native DWG authoring and drawing-sheet standards.
+- Fully dimensioned manufacturing drawing sheets, native DWG authoring, full annotation standards and HLR-to-DXF conversion. HLR currently exports multi-view SVG for B-rep assemblies.
 - Complete IFC LOD/LOI authoring, XDE assembly metadata round-trip, and manufacturer-certified BIM component libraries.
 - Traffic analysis, standards-aware elevator/escalator safety verification, certified calculations and supplier-specific design rules.
 - Large-model memory/performance profiling and Android-device validation.
