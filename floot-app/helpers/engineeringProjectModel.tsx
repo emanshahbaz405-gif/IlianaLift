@@ -195,16 +195,20 @@ export function removeEngineeringPart(project: EngineeringProjectModel, partId: 
 }
 
 export function deriveEngineeringProject(project: EngineeringProjectModel): EngineeringDerivedModel {
+  const suppressedPartIds = new Set((project.featureHistory || []).filter(feature => feature.status === "suppressed" && feature.outputPartId).map(feature => feature.outputPartId as string));
+  const activeAdditionalParts = project.additionalParts.filter(part => !suppressedPartIds.has(part.id));
   if (project.equipmentType === "elevator") {
     const parameters = project.parameters as LiftDesignInput;
     const calculation = liftDesignEngine(parameters);
     const baseCadModel = buildLiftCadModel(parameters, project.revision);
     const unconstrainedParts: EngineeringPart[] = [
       ...baseCadModel.parts.map((part: CadPart) => ({ ...part, ...project.partOverrides[part.id] })),
-      ...project.additionalParts,
+      ...activeAdditionalParts,
     ];
     const parts = solveAssemblyKinematics(refreshSketchDrivenParts(solveCadConstraints(unconstrainedParts, project.constraints || []), project.sketches || []), project.joints || []).parts;
-    const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[] };
+    const minX = Math.min(0, ...parts.map(part => part.x)), minY = Math.min(0, ...parts.map(part => part.y)), minZ = Math.min(0, ...parts.map(part => part.z));
+    const maxX = Math.max(baseCadModel.bounds.width, ...parts.map(part => part.x + part.width)), maxY = Math.max(baseCadModel.bounds.depth, ...parts.map(part => part.y + part.depth)), maxZ = Math.max(baseCadModel.bounds.height, ...parts.map(part => part.z + part.height));
+    const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[], bounds: { width: maxX - minX, depth: maxY - minY, height: maxZ - minZ } };
     const { renderCadPlan, renderCadElevation, renderCadIsometric } = requireLiftCadRenderers();
     return {
       project, calculation, parts,
@@ -231,7 +235,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel): Engi
   ];
   const unconstrainedParts: EngineeringPart[] = [
     ...baseParts.map(part => ({ ...part, ...project.partOverrides[part.id] })),
-    ...project.additionalParts,
+    ...activeAdditionalParts,
   ];
   const parts = solveAssemblyKinematics(refreshSketchDrivenParts(solveCadConstraints(unconstrainedParts, project.constraints || []), project.sketches || []), project.joints || []).parts;
   return {
