@@ -1,4 +1,5 @@
 import type { LiftDesignInput, LiftDesignResult } from "./liftDesignEngine";
+import { buildDefaultSpecs, type ElevatorCategory, type Specs } from "./elevatorCatalog";
 import { solveCadConstraints, type CadConstraint } from "./parametricCad";
 import { liftDesignEngine } from "./liftDesignEngine";
 import { buildLiftCadModel, type LiftCadModel, type CadPart } from "./liftCadCore";
@@ -120,6 +121,7 @@ export type EngineeringProjectModel = {
   analysisInputs?: Record<string, number>;
   parametricDefinitions?: EngineeringParameterDefinition[];
   designReviews?: EngineeringReviewItem[];
+  legacyDesign?: { category: ElevatorCategory; specs: Specs };
   updatedAt: string;
 };
 export type EngineeringDerivedModel = {
@@ -169,8 +171,13 @@ export function createEngineeringProject(
     schemaVersion: 2, id: makeId(), name, equipmentType, revision: 1, units: "mm",
     parameters: { ...(parameters || defaults) } as EngineeringParameters,
     partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [], joints: [], featureHistory: [], designReviews,
+    legacyDesign: equipmentType === "elevator" ? { category: "passenger", specs: buildDefaultSpecs("passenger") } : undefined,
     updatedAt: new Date().toISOString(),
   };
+}
+
+export function updateLegacyDesignProfile(project: EngineeringProjectModel, category: ElevatorCategory, specs: Specs): EngineeringProjectModel {
+  return { ...project, legacyDesign: { category, specs: { ...specs } }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
 export function updateEngineeringReview(project:EngineeringProjectModel,itemId:string,patch:Partial<EngineeringReviewItem>):EngineeringProjectModel {
@@ -363,5 +370,5 @@ export function parseEngineeringProjectModel(value: unknown, expectedType?: Engi
   if (project.equipmentType !== "elevator" && project.equipmentType !== "escalator") throw new Error("نوع دستگاه در مدل پروژه معتبر نیست.");
   if (expectedType && project.equipmentType !== expectedType) throw new Error("این پروژه متعلق به نوع دستگاه دیگری است.");
   if (!project.parameters || typeof project.parameters !== "object" || !Array.isArray(project.additionalParts) || !project.partOverrides || typeof project.partOverrides !== "object") throw new Error("پارامترها یا اسمبلی پروژه ناقص است.");
-  return { ...project, constraints: Array.isArray(project.constraints) ? project.constraints : [], assemblies: Array.isArray(project.assemblies) ? project.assemblies : [], sketches: Array.isArray(project.sketches) ? project.sketches : [], joints: Array.isArray(project.joints) ? project.joints : [], featureHistory: Array.isArray(project.featureHistory) ? project.featureHistory : [] } as EngineeringProjectModel;
+  return { ...project, legacyDesign: project.legacyDesign || (project.equipmentType === "elevator" ? { category: "passenger", specs: buildDefaultSpecs("passenger") } : undefined), constraints: Array.isArray(project.constraints) ? project.constraints : [], assemblies: Array.isArray(project.assemblies) ? project.assemblies : [], sketches: Array.isArray(project.sketches) ? project.sketches : [], joints: Array.isArray(project.joints) ? project.joints : [], featureHistory: Array.isArray(project.featureHistory) ? project.featureHistory : [] } as EngineeringProjectModel;
 }
