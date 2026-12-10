@@ -1,0 +1,39 @@
+import React from "react";
+import type { EngineeringProjectModel } from "../helpers/engineeringProjectModel";
+
+type Props = {
+  project: EngineeringProjectModel;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  onRemovePart: (partId: string) => void;
+};
+
+const labels: Record<string,string> = {
+  extrude:"Extrude · اکسترود", revolve:"Revolve · دوران", create:"ساخت قطعه", edit:"ویرایش قطعه",
+  "cad-solid":"عملیات مدل‌سازی", delete:"حذف قطعه", import:"ورود هندسه"
+};
+
+export default function CadFeatureTree({project,canUndo,canRedo,onUndo,onRedo,onRemovePart}:Props) {
+  const features = [...(project.featureHistory || [])].reverse();
+  return <section className="mt-4 rounded-lg border bg-white p-4 text-slate-800">
+    <header className="flex flex-wrap items-center justify-between gap-3">
+      <div><span className="text-xs tracking-widest text-amber-700">PARAMETRIC HISTORY</span><h2 className="font-bold">درخت عملیات و تاریخچه مدل</h2><p className="text-xs text-slate-500">تاریخچه پروژه و بازگشت/تکرار تغییرات در نشست جاری</p></div>
+      <div className="flex gap-2"><button type="button" className="min-h-10 rounded border px-3 text-sm disabled:opacity-40" disabled={!canUndo} onClick={onUndo}>↶ بازگشت</button><button type="button" className="min-h-10 rounded border px-3 text-sm disabled:opacity-40" disabled={!canRedo} onClick={onRedo}>↷ تکرار</button></div>
+    </header>
+    <div className="mt-3 flex items-center justify-between text-xs text-slate-500"><span>{features.length} عملیات ثبت‌شده</span><span>REV {project.revision} · حداکثر ۳۰ گام Undo در نشست جاری</span></div>
+    <ol className="mt-2 max-h-72 space-y-1 overflow-auto border-r-2 border-slate-200 pr-3">
+      {features.length===0 && <li className="py-3 text-sm text-slate-500">با ایجاد قطعه‌های جدید، عملیات در اینجا ثبت می‌شود.</li>}
+      {features.map((feature,index)=>{
+        const part=project.additionalParts.find(item=>item.id===feature.outputPartId);
+        return <li key={feature.id} className="flex flex-wrap items-center justify-between gap-2 rounded border-b py-2 text-sm">
+          <div className="min-w-0"><b>{labels[feature.operation]||feature.operation}</b><span className="mr-2">{feature.label}</span><small className="mr-2 text-slate-400">#{features.length-index}</small><div className="text-xs text-slate-400">{new Date(feature.createdAt).toLocaleString()}</div></div>
+          {part && <button type="button" className="min-h-9 rounded border px-2 text-xs text-red-700" onClick={()=>onRemovePart(part.id)}>حذف خروجی</button>}
+          {!part && <span className="text-xs text-slate-400">{feature.status==="removed"?"حذف‌شده":"بدون خروجی فعال"}</span>}
+        </li>;
+      })}
+    </ol>
+    <p className="mt-2 text-xs leading-5 text-slate-500">Undo/Redo برای تغییرات همین نشست است. تاریخچه عملیات در مشخصات پروژه ذخیره می‌شود؛ بازسازی خودکار B-rep از پارامترهای قدیمی هنوز به همه انواع عملیات متصل نشده است.</p>
+  </section>;
+}
