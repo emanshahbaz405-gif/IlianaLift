@@ -1,0 +1,1 @@
+import { CATEGORY_FIELDS, type ElevatorCategory, type FieldKey, type Specs } from './elevatorCatalog';
