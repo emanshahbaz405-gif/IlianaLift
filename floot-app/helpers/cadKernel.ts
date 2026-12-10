@@ -49,42 +49,89 @@ const cloneSketch = <T extends CadKernelSketch>(sketch: T): T => ({
 const distance = (a: CadPoint, b: CadPoint) => Math.hypot(b.x-a.x,b.y-a.y);
 const last = (e: CadKernelSketch["entities"][number]) => e.points.length-1;
 function constraintResiduals(sketch: CadKernelSketch): number[] {
-  const byId = new Map(sketch.entities.map(e => [e.id,e]));
+  const byId = new Map(sketch.entities.map(entity => [entity.id, entity]));
   const values: number[] = [];
-  for (const c of sketch.constraints) {
-    const a=byId.get(c.entityIds[0]), b=byId.get(c.entityIds[1]);
-    if (!a) { values.push(1e3); continue; }
-    const p=a.points[0], q=a.points[last(a)];
-    const bp=b?.points[0], bq=b?.points[last(b!)];
-    const len=distance(p,q);
-    switch(c.kind) {
-      case "horizontal": values.push(q.y-p.y); break;
-      case "vertical": values.push(q.x-p.x); break;
-      case "coincident": if(bp) values.push(q.x-bp.x,q.y-bp.y); else values.push(1e3); break;
-      case "concentric": if(bp) values.push(p.x-bp.x,p.y-bp.y); else values.push(1e3); break;
-      case "parallel": if(bp&&bq) values.push(((q.x-p.x)*(bq.y-bp.y)-(q.y-p.y)*(bq.x-bp.x))/(Math.max(1e-9,len*distance(bp,bq)))); else values.push(1e3); break;
-      case "perpendicular": if(bp&&bq) values.push(((q.x-p.x)*(bq.x-bp.x)+(q.y-p.y)*(bq.y-bp.y))/(Math.max(1e-9,len*distance(bp,bq)))); else values.push(1e3); break;
-      case "equal":
-        if (b && a.kind==="circle" && b.kind==="circle") values.push((a.radius||0)-(b.radius||0));
-        else if(bp&&bq) values.push(len-distance(bp,bq));
+  const endpoints = (entity: CadKernelSketch["entities"][number]) =>
+    entity.kind === "polyline" && entity.points.length >= 2
+      ? [entity.points[0], entity.points[entity.points.length - 1]] as const
+      : null;
+  for (const constraint of sketch.constraints) {
+    const first = byId.get(constraint.entityIds[0]);
+    const second = byId.get(constraint.entityIds[1]);
+    if (!first) { values.push(1e3); continue; }
+    const firstEnds = endpoints(first);
+    const secondEnds = second ? endpoints(second) : null;
+    const start = first.points[0];
+    const finish = first.points[first.points.length - 1];
+    const length = firstEnds ? distance(firstEnds[0], firstEnds[1]) : 0;
+    switch (constraint.kind) {
+      case "horizontal":
+        values.push(firstEnds ? firstEnds[1].y - firstEnds[0].y : 1e3);
+        break;
+      case "vertical":
+        values.push(firstEnds ? firstEnds[1].x - firstEnds[0].x : 1e3);
+        break;
+      case "coincident":
+        if (second) values.push(finish.x - second.points[0].x, finish.y - second.points[0].y);
         else values.push(1e3);
         break;
-      case "tangent":
-        if(a.kind==="circle"&&b?.kind==="polyline"&&bp&&bq) {
-          const dx=bq.x-bp.x,dy=bq.y-bp.y,dl=Math.hypot(dx,dy)||1;
-          values.push((Math.abs(dx*(bp.y-p.y)-(bp.x-p.x)*dy)/dl)-(a.radius||0));
+      case "concentric":
+        if (first.kind === "circle" && second?.kind === "circle")
+          values.push(start.x - second.points[0].x, start.y - second.points[0].y);
+        else values.push(1e3);
+        break;
+      case "parallel":
+        if (firstEnds && secondEnds) {
+          const [p, q] = firstEnds, [r, t] = secondEnds;
+          values.push(((q.x-p.x)*(t.y-r.y)-(q.y-p.y)*(t.x-r.x)) / Math.max(1e-9, length*distance(r,t)));
         } else values.push(1e3);
         break;
-      case "distance": values.push(len-(c.value||0)); break;
-      case "radius": values.push((a.radius||0)-(c.value||0)); break;
-      default: values.push(1e3);
+      case "perpendicular":
+        if (firstEnds && secondEnds) {
+          const [p, q] = firstEnds, [r, t] = secondEnds;
+          values.push(((q.x-p.x)*(t.x-r.x)+(q.y-p.y)*(t.y-r.y)) / Math.max(1e-9, length*distance(r,t)));
+        } else values.push(1e3);
+        break;
+      case "equal":
+        if (second && first.kind === "circle" && second.kind === "circle")
+          values.push((first.radius || 0) - (second.radius || 0));
+        else if (firstEnds && secondEnds)
+          values.push(length - distance(secondEnds[0], secondEnds[1]));
+        else values.push(1e3);
+        break;
+      case "tangent": {
+        const circle = first.kind === "circle" ? first : second?.kind === "circle" ? second : undefined;
+        const line = first.kind === "polyline" ? first : second?.kind === "polyline" ? second : undefined;
+        const lineEnds = line ? endpoints(line) : null;
+        if (circle && lineEnds) {
+          const [p, q] = lineEnds, center = circle.points[0];
+          const dx = q.x-p.x, dy = q.y-p.y, lineLength = Math.hypot(dx,dy);
+          values.push(lineLength > 1e-9 ? Math.abs(dx*(p.y-center.y)-(p.x-center.x)*dy)/lineLength-(circle.radius||0) : 1e3);
+        } else values.push(1e3);
+        break;
+      }
+      case "distance":
+        values.push(firstEnds ? length - (constraint.value || 0) : 1e3);
+        break;
+      case "radius":
+        values.push(first.kind === "circle" ? (first.radius || 0) - (constraint.value || 0) : 1e3);
+        break;
+      default:
+        values.push(1e3);
     }
   }
-  for(const d of sketch.dimensions||[]) if(d.driving) {
-    const e=byId.get(d.entityId);
-    if(!e) { values.push(1e3); continue; }
-    const actual=d.kind==="radius"?(e.radius||0):d.kind==="diameter"?2*(e.radius||0):e.kind==="circle"?(e.radius||0):distance(e.points[0],e.points[last(e)]);
-    values.push(actual-d.value);
+  for (const dimension of sketch.dimensions || []) {
+    if (!dimension.driving) continue;
+    const entity = byId.get(dimension.entityId);
+    if (!entity) { values.push(1e3); continue; }
+    if (dimension.kind === "radius" || dimension.kind === "diameter") {
+      if (entity.kind !== "circle") { values.push(1e3); continue; }
+      const radius = entity.radius || 0;
+      values.push((dimension.kind === "diameter" ? radius * 2 : radius) - dimension.value);
+    } else {
+      const line = endpoints(entity);
+      values.push(line ? distance(line[0], line[1]) - dimension.value : 1e3);
+    }
   }
   return values;
 }
