@@ -96,3 +96,8 @@ Source integration only. No test suite, typecheck, production build, browser ses
 ### Persistent feature history refinements
 - Feature records now carry an explicit record version and are no longer silently truncated after 500 additions. Removed operations remain visible in the history tree instead of disappearing from the UI.
 - Recompute preserves legacy or non-OCCT part snapshots when no replay executor exists for their operation; supported OCCT operations still rebuild from their saved definitions. This avoids treating ordinary library parts as failed OCCT features.
+
+
+### Persistent topology names
+- OCCT extraction now records face, edge and vertex hash sets. A per-part topology-name registry preserves stable IDs for subshapes whose hashes survive a rebuild and records unmatched/retired names explicitly rather than silently reassigning an old face or edge reference.
+- The current registry is conservative: hash-preserving identity is retained; changed hashes are marked unresolved and receive new IDs. This is not yet a full topological naming solution across arbitrary edits, split/merge operations or ambiguous symmetric geometry. OCCT evolution maps remain stored for a later lineage-aware resolver.

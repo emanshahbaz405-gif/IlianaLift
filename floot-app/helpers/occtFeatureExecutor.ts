@@ -1,4 +1,5 @@
 import type { EngineeringFeatureRecord, EngineeringPart, EngineeringProjectModel } from "./engineeringProjectModel";
+import { reconcilePersistentTopologyNames } from "./persistentTopology";
 
 const WORKER_URL = "https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@fcd3eb153bb8f45332a5702d4abf820ecf2c6c2f/floot-app/workers/occt-cad-worker.js";
 
