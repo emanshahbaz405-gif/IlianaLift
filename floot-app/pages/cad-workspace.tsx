@@ -24,6 +24,8 @@ export default function CadWorkspacePage() {
   const [drawing,setDrawing] = useState<Drawing>("plan");
   const project = engineeringProject.name;
   const [selected,setSelected] = useState("car-main");
+  const [cadExchangeBusy,setCadExchangeBusy] = useState(false);
+  const [cadExchangeMessage,setCadExchangeMessage] = useState("");
   const queryClient = useQueryClient();
   const projectsQuery = useQuery({ queryKey: ["engineering", "projects"], queryFn: getEngineeringProjects });
   const saveMutation = useMutation({ mutationFn: postSaveEngineeringProject, onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["engineering", "projects"] }); toast.success("پروژه مهندسی در حساب شما ذخیره شد."); }, onError: error => toast.error(error instanceof Error ? error.message : "ذخیره پروژه انجام نشد.") });
@@ -36,6 +38,51 @@ export default function CadWorkspacePage() {
   const update = (key:keyof LiftDesignInput,value:number|string) => { setEngineeringProject(old=>updateEngineeringParameters(old,{[key]:value} as Partial<LiftDesignInput>)); };
   const field = (label:string,key:keyof LiftDesignInput,unit:string,step=1) => <label className={styles.field} key={key}><span>{label}<small>{unit}</small></span><input type="number" step={step} value={Number(input[key])} onChange={e=>update(key,Number(e.target.value))}/></label>;
   const download = (name:string,content:string,type:string) => { const url=URL.createObjectURL(new Blob([content],{type})); const a=document.createElement("a"); a.href=url; a.download=name; a.click(); URL.revokeObjectURL(url); };
+  const runOcctWorker = async (message:Record<string,unknown>) => {
+    const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@cbd04ddf9fe5806cb48ff98676f66c36d8ed173e/floot-app/workers/occt-cad-worker.js";
+    const response=await fetch(workerUrl);
+    if(!response.ok)throw new Error("دریافت موتور تبادل OCCT ناموفق بود.");
+    const source=await response.text();
+    const blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));
+    const worker=new Worker(blobUrl,{type:"module"});
+    return await new Promise<any>((resolve,reject)=>{
+      const cleanup=()=>{worker.terminate();URL.revokeObjectURL(blobUrl);};
+      worker.onmessage=(event:MessageEvent)=>{
+        const data=event.data;
+        if(data?.type==="occt-solid-error"){cleanup();reject(new Error(data.message||"خطای OCCT"));return;}
+        if(data?.type==="occt-step-result"||data?.type==="occt-import-result"){cleanup();resolve(data);}
+      };
+      worker.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker OCCT"));};
+      worker.postMessage(message);
+    });
+  };
+  const exportSelectedStep = async () => {
+    if(!selectedPart?.occtMesh)return;
+    setCadExchangeBusy(true);setCadExchangeMessage("در حال آماده‌سازی STEP AP242…");
+    try{
+      const result=await runOcctWorker({type:"export-step",brep:selectedPart.occtMesh.brep});
+      download(`${selectedPart.name.replace(/[^\\p{L}\\p{N}-]+/gu,"-")}.step`,String(result.step),"model/step");
+      setCadExchangeMessage("فایل STEP AP242 با واحد میلی‌متر آماده شد.");
+    }catch(error){setCadExchangeMessage(error instanceof Error?error.message:String(error));}
+    finally{setCadExchangeBusy(false);}
+  };
+  const importCadFile = async (event:React.ChangeEvent<HTMLInputElement>) => {
+    const file=event.target.files?.[0];if(!file)return;
+    setCadExchangeBusy(true);setCadExchangeMessage(`در حال ورود ${file.name} با OCCT…`);
+    try{
+      const text=await file.text();
+      const extension=file.name.toLowerCase().split(".").pop();
+      const result=await runOcctWorker({type:extension==="brep"?"import-brep":"import-step",text});
+      const positions=Array.from(result.positions as Float32Array),normals=Array.from(result.normals as Float32Array),indices=Array.from(result.indices as Uint32Array);
+      let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity,minZ=Infinity,maxZ=-Infinity;
+      for(let i=0;i<positions.length;i+=3){minX=Math.min(minX,positions[i]);maxX=Math.max(maxX,positions[i]);minY=Math.min(minY,positions[i+1]);maxY=Math.max(maxY,positions[i+1]);minZ=Math.min(minZ,positions[i+2]);maxZ=Math.max(maxZ,positions[i+2]);}
+      const id=crypto.randomUUID();
+      const part={id,kind:"cad-solid",name:file.name.replace(/\\.(step|stp|brep)$/i,""),x:Number.isFinite(minX)?minX:0,y:Number.isFinite(minY)?minY:0,z:Number.isFinite(minZ)?minZ:0,width:Math.max(1,maxX-minX),depth:Math.max(1,maxY-minY),height:Math.max(1,maxZ-minZ),material:`OCCT imported ${result.sourceFormat}`,editable:true,occtMesh:{positions,normals,indices,brep:String(result.brep),volumeMm3:Number(result.volumeMm3)}};
+      setEngineeringProject(old=>addEngineeringPart(old,part));setSelected(id);setDrawing("iso");
+      setCadExchangeMessage(`مدل ${result.sourceFormat} وارد شد · حجم ${Number(result.volumeMm3).toLocaleString("fa-IR")} mm³ · اعتبار هندسی: ${result.valid?"تأیید OCCT":"نامعتبر"}`);
+    }catch(error){setCadExchangeMessage(error instanceof Error?error.message:String(error));}
+    finally{setCadExchangeBusy(false);event.target.value="";}
+  };
   const partCounts = (kind:string) => model.parts.filter(p=>p.kind===kind).length;
   const selectedPart = model.parts.find(p=>p.id===selected);
   const editSelected = (key:keyof CadPart,value:string|number) => { if(!selectedPart || !selectedPart.editable) return; setEngineeringProject(old=>updateEngineeringPart(old,selected,{[key]:value})); };
@@ -54,7 +101,7 @@ export default function CadWorkspacePage() {
         <button className={styles.reset} onClick={()=>setEngineeringProject(old=>updateEngineeringParameters(old,DEFAULT_ELEVATOR_PARAMETERS))}>بازنشانی پارامترها</button>
       </aside>
       <section className={styles.panel}><div className={styles.drawingHead}><div><span>MODEL SPACE / {drawing.toUpperCase()}</span><h2>{drawing==="plan"?"پلان افقی":drawing==="elevation"?"مقطع قائم":"نمای ایزومتریک"}</h2></div><div className={styles.tabs}><button className={drawing==="plan"?styles.active:""} onClick={()=>setDrawing("plan")}>پلان 2D</button><button className={drawing==="elevation"?styles.active:""} onClick={()=>setDrawing("elevation")}>مقطع</button><button className={drawing==="iso"?styles.active:""} onClick={()=>setDrawing("iso")}>ایزومتریک</button></div></div>
-        {drawing==="iso"?<EngineeringViewport parts={derived.parts} equipmentType="elevator" bounds={derived.bounds} selectedPartId={selected} onSelectPart={setSelected} onTransformPart={(id,patch)=>setEngineeringProject(old=>updateEngineeringPart(old,id,patch))}/>:<div className={styles.canvas} dangerouslySetInnerHTML={{__html:svg}}/>}<div className={styles.drawingActions}><button onClick={()=>download(`${project}-plan.dxf`,exportCadDxf(model),"application/dxf")}>خروجی CAD · DXF</button><button onClick={()=>download(`${project}-${drawing}.svg`,svg,"image/svg+xml")} disabled={drawing==="iso"}>خروجی SVG</button><button onClick={()=>download(`${project}-model.json`,serializeEngineeringProject(engineeringProject),"application/json")}>ذخیره مدل مرکزی پارامتریک JSON</button></div>
+        {drawing==="iso"?<EngineeringViewport parts={derived.parts} equipmentType="elevator" bounds={derived.bounds} selectedPartId={selected} onSelectPart={setSelected} onTransformPart={(id,patch)=>setEngineeringProject(old=>updateEngineeringPart(old,id,patch))}/>:<div className={styles.canvas} dangerouslySetInnerHTML={{__html:svg}}/>}<div className={styles.drawingActions}><button onClick={()=>download(`${project}-plan.dxf`,exportCadDxf(model),"application/dxf")}>خروجی CAD · DXF</button><button disabled={!selectedPart?.occtMesh||cadExchangeBusy} onClick={exportSelectedStep}>{cadExchangeBusy?"در حال پردازش…":"خروجی STEP AP242"}</button><label className="cursor-pointer rounded border px-3 py-2 text-xs">ورود STEP / BREP<input className="hidden" type="file" accept=".step,.stp,.brep" disabled={cadExchangeBusy} onChange={importCadFile}/></label>{cadExchangeMessage&&<span role="status" className="text-xs">{cadExchangeMessage}</span>}<button onClick={()=>download(`${project}-${drawing}.svg`,svg,"image/svg+xml")} disabled={drawing==="iso"}>خروجی SVG</button><button onClick={()=>download(`${project}-model.json`,serializeEngineeringProject(engineeringProject),"application/json")}>ذخیره مدل مرکزی پارامتریک JSON</button></div>
         <div className={styles.modelMeta}><span>واحد: mm</span><span>اجزای مدل: {model.parts.length}</span><span>ابعاد چاه: {model.bounds.width} × {model.bounds.depth}</span><span>ارتفاع کل: {model.bounds.height} mm</span></div>
       </section>
     </div>
