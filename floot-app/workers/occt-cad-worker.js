@@ -3,7 +3,7 @@ const WASM_URL = "https://cdn.jsdelivr.net/npm/occt-wasm@5.27.0/dist/occt-wasm.w
 
 self.addEventListener("message", async (event) => {
   const data = event.data;
-  if (!data || !["build-sketch-solid", "mesh-brep", "import-step", "import-brep", "export-step", "export-brep", "inspect-brep", "boolean-op"].includes(data.type)) return;
+  if (!data || !["build-sketch-solid", "mesh-brep", "import-step", "import-brep", "export-step", "export-brep", "inspect-brep", "boolean-op", "edge-modifier"].includes(data.type)) return;
   const started = performance.now();
   let kernel;
   const handles = [];
@@ -12,7 +12,20 @@ self.addEventListener("message", async (event) => {
   try {
     kernel = await OcctKernel.init({ wasm: WASM_URL });
     let solid;
-    if (data.type === "boolean-op") {
+    if (data.type === "edge-modifier") {
+      const source = kernel.fromBREP(data.brep);
+      handles.push(source);
+      const bodies = kernel.isSolid(source) ? [source] : kernel.getSubShapes(source, "solid");
+      if (bodies.length !== 1) throw new Error("برای فیلتِر یا پخ، قطعه باید دقیقاً یک حجم مستقل داشته باشد.");
+      if (bodies[0] !== source) handles.push(...bodies);
+      const edges = kernel.getSubShapes(bodies[0], "edge");
+      handles.push(...edges);
+      if (!edges.length) throw new Error("یال قابل پردازشی در قطعه پیدا نشد.");
+      const value = Number(data.value);
+      if (!Number.isFinite(value) || value <= 0) throw new Error("مقدار فیلتِر یا پخ باید بزرگ‌تر از صفر باشد.");
+      solid = data.operation === "chamfer" ? kernel.chamfer(bodies[0], edges, value) : kernel.fillet(bodies[0], edges, value);
+      handles.push(solid);
+    } else if (data.type === "boolean-op") {
       const first = kernel.fromBREP(data.firstBrep);
       const second = kernel.fromBREP(data.secondBrep);
       handles.push(first, second);
@@ -114,7 +127,7 @@ self.addEventListener("message", async (event) => {
     const mesh = kernel.tessellate(solid, { linearDeflection: 0.1, angularDeflection: 0.35 });
     const brep = kernel.toBREP(solid);
     const payload = {
-      type: data.type === "import-step" || data.type === "import-brep" ? "occt-import-result" : data.type === "boolean-op" ? "occt-boolean-result" : "occt-solid-result",
+      type: data.type === "import-step" || data.type === "import-brep" ? "occt-import-result" : data.type === "boolean-op" ? "occt-boolean-result" : data.type === "edge-modifier" ? "occt-modifier-result" : "occt-solid-result",
       sourceFormat: data.type === "import-step" ? "STEP" : data.type === "import-brep" ? "BREP" : undefined,
       topology: { solids: countSubShapes(solid, "solid"), shells: countSubShapes(solid, "shell"), faces: countSubShapes(solid, "face"), edges: countSubShapes(solid, "edge"), vertices: countSubShapes(solid, "vertex") },
       operation: data.operation === "revolve" ? "revolve" : "extrude",
