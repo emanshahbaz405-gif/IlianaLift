@@ -278,9 +278,11 @@ export function deriveEngineeringProject(project: EngineeringProjectModel): Engi
     ...activeAdditionalParts,
   ];
   const parts = solveAssemblyKinematics(refreshSketchDrivenParts(solveCadConstraints(unconstrainedParts, project.constraints || []), project.sketches || []), project.joints || []).parts;
+  const baseBounds = { width: report.overallEnvelopeLengthMm, depth: width + 180, height: parameters.riseMm + parameters.pitDepthMm };
+  const bounds = { width: parts.reduce((value, part) => Math.max(value, part.x + part.width), baseBounds.width), depth: parts.reduce((value, part) => Math.max(value, part.y + part.depth), baseBounds.depth), height: parts.reduce((value, part) => Math.max(value, part.z + part.height), baseBounds.height) };
   return {
     project, calculation, parts,
-    bounds: { width: report.overallEnvelopeLengthMm, depth: width + 180, height: parameters.riseMm + parameters.pitDepthMm },
+    bounds,
     drawings: {
       plan: renderEscalatorSvg(parameters, "plan"),
       elevation: renderEscalatorSvg(parameters, "elevation"),
