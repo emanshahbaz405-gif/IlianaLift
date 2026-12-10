@@ -397,15 +397,15 @@ export function detectMeshInterferences(parts:EngineeringPart[],toleranceMm=0.01
   meshes.forEach(item=>item.mesh.geometry.dispose());
   return result;
 }
-export function sketchEntityToProfile(entity:{kind:"polyline"|"circle";points:CadPoint[];radius?:number},operation:"extrude"|"revolve"):CadPoint[] {
+export function sketchEntityToProfile(entity:{kind:"polyline"|"circle"|"ellipse";points:CadPoint[];radius?:number;minorRadius?:number},operation:"extrude"|"revolve"):CadPoint[] {
   let profile:CadPoint[];
-  if(entity.kind==="circle"){
-    const center=entity.points[0],r=entity.radius||1;
-    profile=Array.from({length:48},(_,i)=>({x:center.x+Math.cos(i*Math.PI/24)*r,y:center.y+Math.sin(i*Math.PI/24)*r}));
+  if(entity.kind==="circle"||entity.kind==="ellipse"){
+    const center=entity.points[0],rx=entity.radius||1,ry=entity.kind==="ellipse"?(entity.minorRadius||rx):rx;
+    profile=Array.from({length:64},(_,i)=>({x:center.x+Math.cos(i*Math.PI/32)*rx,y:center.y+Math.sin(i*Math.PI/32)*ry}));
   } else profile=entity.points.map(p=>({...p}));
   return operation==="revolve"?profile.map(p=>({x:Math.abs(p.x-300),y:180-p.y})):profile;
 }
-export function refreshSketchDrivenParts<T extends EngineeringPart & {cadGeometry?:CadGeometryDefinition}>(parts:T[],sketches:Array<{id:string;entities:Array<{id:string;kind:"polyline"|"circle";points:CadPoint[];radius?:number;closed?:boolean}>}>):T[] {
+export function refreshSketchDrivenParts<T extends EngineeringPart & {cadGeometry?:CadGeometryDefinition}>(parts:T[],sketches:Array<{id:string;entities:Array<{id:string;kind:"polyline"|"circle"|"ellipse";points:CadPoint[];radius?:number;minorRadius?:number;closed?:boolean}>}>):T[] {
   const byId=new Map(sketches.map(s=>[s.id,s]));
   return parts.map(part=>{
     const definition=part.cadGeometry;if(!definition?.sourceSketchId)return part;
