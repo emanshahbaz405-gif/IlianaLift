@@ -160,7 +160,7 @@ export function createEngineeringProject(
 ): EngineeringProjectModel {
   const defaults = equipmentType === "elevator" ? DEFAULT_ELEVATOR_PARAMETERS : DEFAULT_ESCALATOR_PARAMETERS;
   const reviewTitles=equipmentType==="elevator"?["ابعاد چاه، کابین و فواصل ایمنی","ظرفیت بار و بارگذاری کابین","سیستم تعلیق، طناب و کشش","محرکه، موتور و ترمز","کنترل سرعت، گاورنر و پاراشوت","درب‌ها، قفل‌ها و اینترلاک‌ها","نجات اضطراری و ارتباطات","سازه، ریل‌ها و اتصالات","برق، کنترل و سازگاری الکترومغناطیسی","دسترسی، علائم و الزامات کاربری"]:["هندسه، شیب و پاکت نصب","پله‌ها، زنجیر و مسیر برگشت","سرعت پله و هماهنگی هندریل","محرکه، گیربکس و ترمز","توقف اضطراری و تجهیزات حفاظتی","خرپا، تکیه‌گاه و اتصالات سازه‌ای","برق، کنترل و تجهیزات ایمنی","دسترسی، پاگردها و نگهداری"];
-  const designReviews:EngineeringReviewItem[]=reviewTitles.map(title=>({id:makeId(),category:equipmentType,title,status:"open"}));
+  const designReviews:EngineeringReviewItem[]=reviewTitles.map(title=>({id:makeId(),category:equipmentType,title,status:"open" as const}));
   return {
     schemaVersion: 2, id: makeId(), name, equipmentType, revision: 1, units: "mm",
     parameters: { ...(parameters || defaults) } as EngineeringParameters,
