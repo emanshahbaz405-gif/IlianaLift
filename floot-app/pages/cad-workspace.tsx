@@ -22,6 +22,7 @@ import EngineeringAnalysisPanel from "../components/EngineeringAnalysisPanel";
 import EngineeringDesignReviewPanel from "../components/EngineeringDesignReviewPanel";
 import EngineeringParameterExpressionPanel from "../components/EngineeringParameterExpressionPanel";
 import SheetMetalPanelTool from "../components/SheetMetalPanelTool";
+import ShaftWizard from "../components/ShaftWizard";
 import { updateEngineeringAnalysisInputs, updateEngineeringReview } from "../helpers/engineeringProjectModel";
 import { useEngineeringProjectHistory } from "../helpers/engineeringHistory";
 import { updateEngineeringConstraints, updateEngineeringAssemblies, updateEngineeringSketches, updateEngineeringParts, updateEngineeringJoints, toggleEngineeringFeature, updateEngineeringFeatureLabel } from "../helpers/engineeringProjectModel";
@@ -147,6 +148,7 @@ export default function CadWorkspacePage() {
       <CadInterchangePanel project={engineeringProject} parts={derived.parts} sketches={engineeringProject.sketches||[]} drawings={derived.drawings} onImportPart={part=>setEngineeringProject(old=>addEngineeringPart(old,part))} onImportSketches={items=>setEngineeringProject(old=>updateEngineeringSketches(old,[...(old.sketches||[]),...items]))} onImportProject={setEngineeringProject}/>
       <EngineeringCatalogPanel equipmentType={engineeringProject.equipmentType} parts={derived.parts} onAdd={part=>setEngineeringProject(old=>addEngineeringPart(old,part))}/>
       <EquipmentGroupConfigurator equipmentType={engineeringProject.equipmentType} project={engineeringProject} parts={derived.parts} onGenerate={generated=>setEngineeringProject(old=>{let next=old;for(const part of old.additionalParts.filter(item=>item.groupId==="equipment-group"))next=removeEngineeringPart(next,part.id);for(const part of generated)next=addEngineeringPart(next,part);return next;})}/>
+      <ShaftWizard value={input} onApply={patch=>setEngineeringProject(old=>updateEngineeringParameters(old,patch))}/>
       <EngineeringParameterExpressionPanel project={engineeringProject} onChange={setEngineeringProject}/>
       <SheetMetalPanelTool/>
       <EngineeringAnalysisPanel project={engineeringProject} onChange={patch=>setEngineeringProject(old=>updateEngineeringAnalysisInputs(old,patch))}/>
