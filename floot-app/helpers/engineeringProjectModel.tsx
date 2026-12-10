@@ -24,6 +24,12 @@ export type EngineeringPart = {
   editable: boolean;
   featureOperation?: string;
   sourcePartIds?: string[];
+  manufacturer?: string;
+  manufacturerPartNumber?: string;
+  sourceReference?: string;
+  description?: string;
+  groupId?: string;
+  groupIndex?: number;
   rotationX?: number;
   rotationY?: number;
   rotationZ?: number;
@@ -54,6 +60,35 @@ export const ENGINEERING_COMPONENT_LIBRARY: ReadonlyArray<EngineeringComponentDe
   { equipmentType: "escalator", kind: "drive", nameFa: "ایستگاه محرکه", nameEn: "Drive station", descriptionFa: "پاکت اولیه موتور، گیربکس و ترمز", material: "مطابق سازنده" },
   { equipmentType: "escalator", kind: "tension", nameFa: "ایستگاه کشش", nameEn: "Tension station", descriptionFa: "مجموعه تنظیم کشش زنجیر", material: "مطابق سازنده" },
   { equipmentType: "escalator", kind: "skirt", nameFa: "پنل‌های جانبی", nameEn: "Skirt panels", descriptionFa: "پاکت پنل‌های جانبی و محافظ", material: "فولاد / استیل" },
+  { equipmentType: "elevator", kind: "machine", nameFa: "ماشین محرکه", nameEn: "Traction machine", descriptionFa: "پاکت پارامتریک موتور و گیربکس", material: "مشخصات سازنده لازم" },
+  { equipmentType: "elevator", kind: "traction-sheave", nameFa: "فلکه کشش", nameEn: "Traction sheave", descriptionFa: "فلکه و شیارهای طناب", material: "مشخصات سازنده لازم" },
+  { equipmentType: "elevator", kind: "brake", nameFa: "ترمز", nameEn: "Machine brake", descriptionFa: "مجموعه ترمز محرکه", material: "گواهی و مشخصات سازنده لازم" },
+  { equipmentType: "elevator", kind: "governor", nameFa: "گاورنر", nameEn: "Overspeed governor", descriptionFa: "محدوده گاورنر و طناب آن", material: "گواهی سازنده لازم" },
+  { equipmentType: "elevator", kind: "safety-gear", nameFa: "پاراشوت", nameEn: "Safety gear", descriptionFa: "مجموعه ایمنی کابین/وزنه", material: "گواهی سازنده لازم" },
+  { equipmentType: "elevator", kind: "hoist-rope", nameFa: "طناب تعلیق", nameEn: "Suspension ropes", descriptionFa: "مسیر و تعداد طناب‌های تعلیق", material: "مشخصات طناب و سازنده لازم" },
+  { equipmentType: "elevator", kind: "compensation", nameFa: "زنجیر جبران", nameEn: "Compensation chain", descriptionFa: "مسیر زنجیر یا طناب جبران", material: "مشخصات سازنده لازم" },
+  { equipmentType: "elevator", kind: "door-operator", nameFa: "مکانیزم درب", nameEn: "Door operator", descriptionFa: "محرک و مکانیزم درب کابین", material: "مشخصات سازنده لازم" },
+  { equipmentType: "elevator", kind: "guide-shoe", nameFa: "کفشک راهنما", nameEn: "Guide shoes", descriptionFa: "کفشک لغزشی یا رولری", material: "مشخصات سازنده لازم" },
+  { equipmentType: "elevator", kind: "rail-bracket", nameFa: "براکت ریل", nameEn: "Rail brackets", descriptionFa: "براکت و اتصالات ریل", material: "مقطع و محاسبات سازه‌ای لازم" },
+  { equipmentType: "elevator", kind: "controller", nameFa: "تابلو کنترل", nameEn: "Lift controller", descriptionFa: "پاکت تابلو و تجهیزات کنترل", material: "مشخصات سازنده لازم" },
+  { equipmentType: "elevator", kind: "traveling-cable", nameFa: "کابل متحرک", nameEn: "Traveling cable", descriptionFa: "مسیر کابل متحرک کابین", material: "مشخصات سازنده لازم" },
+  { equipmentType: "elevator", kind: "car-frame", nameFa: "یوک و شاسی کابین", nameEn: "Car sling and frame", descriptionFa: "قاب و شاسی باربر کابین", material: "محاسبات سازه‌ای و سازنده لازم" },
+  { equipmentType: "elevator", kind: "pit-ladder", nameFa: "نردبان چاهک", nameEn: "Pit ladder", descriptionFa: "پاکت دسترسی چاهک", material: "مطابق مقررات محل نصب" },
+  { equipmentType: "elevator", kind: "overhead-beam", nameFa: "تیر سقف چاه", nameEn: "Overhead lifting beam", descriptionFa: "تیر حمل و نصب تجهیزات", material: "محاسبات سازه‌ای لازم" },
+  { equipmentType: "escalator", kind: "combplate", nameFa: "صفحه شانه‌ای", nameEn: "Comb plate", descriptionFa: "صفحه شانه‌ای ورودی و خروجی", material: "مشخصات سازنده لازم" },
+  { equipmentType: "escalator", kind: "step-roller", nameFa: "رولر پله", nameEn: "Step rollers", descriptionFa: "رولرهای اصلی و کمکی پله", material: "مشخصات سازنده لازم" },
+  { equipmentType: "escalator", kind: "step-chain", nameFa: "زنجیر پله", nameEn: "Step chain", descriptionFa: "زنجیرهای دو طرف مسیر پله", material: "مشخصات سازنده و کشش لازم" },
+  { equipmentType: "escalator", kind: "handrail-drive", nameFa: "محرک هندریل", nameEn: "Handrail drive", descriptionFa: "مجموعه محرک و رولرهای هندریل", material: "مشخصات سازنده لازم" },
+  { equipmentType: "escalator", kind: "balustrade", nameFa: "نرده و شیشه", nameEn: "Balustrade", descriptionFa: "پاکت نرده، شیشه و پایه‌ها", material: "مشخصات سازنده و شیشه ایمن لازم" },
+  { equipmentType: "escalator", kind: "drive-shaft", nameFa: "شفت محرک", nameEn: "Drive shaft", descriptionFa: "شفت و چرخ‌زنجیر محرک", material: "محاسبات محور و سازنده لازم" },
+  { equipmentType: "escalator", kind: "tension-carriage", nameFa: "کالسکه کشش", nameEn: "Tension carriage", descriptionFa: "مکانیزم کشش زنجیر پله", material: "مشخصات سازنده لازم" },
+  { equipmentType: "escalator", kind: "skirt-switch", nameFa: "کلید ایمنی پنل", nameEn: "Skirt safety switch", descriptionFa: "محدوده حسگر و کلید ایمنی", material: "گواهی سازنده لازم" },
+  { equipmentType: "escalator", kind: "emergency-stop", nameFa: "توقف اضطراری", nameEn: "Emergency stop", descriptionFa: "پاکت کلید توقف اضطراری", material: "گواهی و مشخصات سازنده لازم" },
+  { equipmentType: "escalator", kind: "escalator-brake", nameFa: "ترمز پله‌برقی", nameEn: "Escalator brake", descriptionFa: "مجموعه ترمز و محرک", material: "گواهی سازنده لازم" },
+  { equipmentType: "escalator", kind: "controller", nameFa: "تابلو کنترل", nameEn: "Escalator controller", descriptionFa: "پاکت تابلو و تجهیزات کنترل", material: "مشخصات سازنده لازم" },
+  { equipmentType: "escalator", kind: "track-system", nameFa: "ریل مسیر پله", nameEn: "Step track system", descriptionFa: "ریل‌های مسیر بالا، پایین و برگشت", material: "مشخصات سازنده لازم" },
+  { equipmentType: "escalator", kind: "newel", nameFa: "پایه هندریل", nameEn: "Newel assembly", descriptionFa: "مجموعه پایه و برگشت هندریل", material: "مشخصات سازنده لازم" },
+  { equipmentType: "escalator", kind: "skirt-panel", nameFa: "اسکرت پنل", nameEn: "Skirt panel", descriptionFa: "پنل جانبی و فاصله تا پله", material: "مشخصات سازنده و استاندارد لازم" },
 ];
 export type EngineeringProjectModel = {
   schemaVersion: 2;
