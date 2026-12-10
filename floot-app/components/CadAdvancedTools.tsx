@@ -19,7 +19,7 @@ const relations:Array<{value:SketchConstraintKind;label:string}>=[
 ];
 export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPartsChange,onAssembliesChange,onSketchesChange,onJointsChange,onCreateSolid,onCreateOcctSolid,onCreateOcctPart}:Props){
  const [selected,setSelected]=useState<string[]>([]),[name,setName]=useState("مونتاژ جدید"),[delta,setDelta]=useState({x:0,y:0,z:0}),[parentAssemblyId,setParentAssemblyId]=useState("");
- const [jointKind,setJointKind]=useState<CadJoint["kind"]>("fixed"),[jointValue,setJointValue]=useState(0),[edgeModifierValue,setEdgeModifierValue]=useState(2),[shellFaceIndex,setShellFaceIndex]=useState(0),[patternCount,setPatternCount]=useState(3),[patternSpacing,setPatternSpacing]=useState(100),[patternAxis,setPatternAxis]=useState<"x"|"y"|"z">("x"),[patternAngleDeg,setPatternAngleDeg]=useState(360),[loftSketchIds,setLoftSketchIds]=useState<string[]>([]),[loftRuled,setLoftRuled]=useState(false);
+ const [jointKind,setJointKind]=useState<CadJoint["kind"]>("fixed"),[jointValue,setJointValue]=useState(0),[edgeModifierValue,setEdgeModifierValue]=useState(2),[shellFaceIndex,setShellFaceIndex]=useState(0),[patternCount,setPatternCount]=useState(3),[patternSpacing,setPatternSpacing]=useState(100),[patternAxis,setPatternAxis]=useState<"x"|"y"|"z">("x"),[patternAngleDeg,setPatternAngleDeg]=useState(360),[loftSketchIds,setLoftSketchIds]=useState<string[]>([]),[loftRuled,setLoftRuled]=useState(false),[sweepPathText,setSweepPathText]=useState("[{\"x\":0,\"y\":0,\"z\":0},{\"x\":0,\"y\":0,\"z\":500},{\"x\":250,\"y\":0,\"z\":750}]"),[primitiveSize,setPrimitiveSize]=useState({width:100,depth:100,height:100,radius:50}),[offsetDistance,setOffsetDistance]=useState(2),[transformOperation,setTransformOperation]=useState<"translate"|"rotate"|"mirror"|"scale">("translate"),[transformValue,setTransformValue]=useState(100),[transformAxis,setTransformAxis]=useState<"x"|"y"|"z">("x");
  const [activeId,setActiveId]=useState(sketches[0]?.id||""),[sketchName,setSketchName]=useState("اسکچ جدید"),[sketchPlane,setSketchPlane]=useState<"XY"|"XZ"|"YZ">("XY"),[mode,setMode]=useState<"polyline"|"circle">("polyline"),[radius,setRadius]=useState(100),[dimensionMm,setDimensionMm]=useState(250),[dimensionKind,setDimensionKind]=useState<CadDimension["kind"]>("length");
  const [solidOperation,setSolidOperation]=useState<"extrude"|"revolve">("extrude"),[solidDepth,setSolidDepth]=useState(100),[solidName,setSolidName]=useState("قطعه ساخته‌شده از اسکچ");
  const [occtBusy,setOcctBusy]=useState(false),[occtMessage,setOcctMessage]=useState("");
@@ -38,7 +38,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال آماده‌سازی موتور دقیق OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@37ca7e376a0cf6039adc72754efde8b11ae92198/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@f2b1a6833710eab638e65c68a246734c5f402364/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);
    if(!response.ok)throw new Error("دریافت Worker موتور OCCT ناموفق بود.");
    const source=await response.text();
@@ -75,7 +75,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال ساخت Loft دقیق با OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@37ca7e376a0cf6039adc72754efde8b11ae92198/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@f2b1a6833710eab638e65c68a246734c5f402364/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);if(!response.ok)throw new Error("دریافت Worker عملیات Loft ناموفق بود.");
    const source=await response.text();blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
@@ -104,7 +104,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال تولید الگوی دقیق در OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@37ca7e376a0cf6039adc72754efde8b11ae92198/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@f2b1a6833710eab638e65c68a246734c5f402364/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);if(!response.ok)throw new Error("دریافت Worker الگوی قطعات ناموفق بود.");
    const source=await response.text();blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
@@ -133,7 +133,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال ایجاد پوسته توخالی با OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@37ca7e376a0cf6039adc72754efde8b11ae92198/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@f2b1a6833710eab638e65c68a246734c5f402364/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);if(!response.ok)throw new Error("دریافت Worker پوسته‌سازی ناموفق بود.");
    const source=await response.text();blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
@@ -162,7 +162,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   setOcctBusy(true);setOcctMessage("در حال اجرای عملیات لبه در OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@37ca7e376a0cf6039adc72754efde8b11ae92198/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@f2b1a6833710eab638e65c68a246734c5f402364/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);if(!response.ok)throw new Error("دریافت Worker عملیات لبه ناموفق بود.");
    const source=await response.text();blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
@@ -185,13 +185,49 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   }catch(error){setOcctMessage(error instanceof Error?error.message:String(error));}
   finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
  };
+ const runOcctFeature=async(payload:Record<string,unknown>,resultType:string,partName:string)=>{
+  setOcctBusy(true);setOcctMessage("در حال اجرای عملیات دقیق OCCT…");
+  let worker:Worker|undefined,blobUrl:string|undefined;
+  try{
+   const url="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@f2b1a6833710eab638e65c68a246734c5f402364/floot-app/workers/occt-cad-worker.js";
+   const response=await fetch(url);if(!response.ok)throw new Error("دریافت موتور OCCT ناموفق بود.");
+   blobUrl=URL.createObjectURL(new Blob([await response.text()],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
+   const current=worker,currentUrl=blobUrl;
+   const data=await new Promise<any>((resolve,reject)=>{
+    const cleanup=()=>{current.terminate();URL.revokeObjectURL(currentUrl);};
+    current.onmessage=(event:MessageEvent)=>{if(event.data?.type==="occt-solid-error"){cleanup();reject(new Error(event.data.message||"خطای OCCT"));}else if(event.data?.type===resultType){cleanup();resolve(event.data);}};
+    current.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker OCCT"));};
+    current.postMessage(payload);
+   });
+   onCreateOcctPart(partName,{positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3)});
+   setOcctMessage(partName+" ساخته شد · حجم "+Number(data.volumeMm3).toLocaleString("fa-IR")+" mm³");
+  }catch(error){setOcctMessage(error instanceof Error?error.message:String(error));}
+  finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
+ };
+ const makeSweepOperation=async()=>{
+  if(!active){setOcctMessage("ابتدا اسکچ مقطع Sweep را انتخاب کنید.");return;}
+  const profileEntity=[...active.entities].reverse().find(e=>e.closed);
+  if(!profileEntity){setOcctMessage("اسکچ مقطع باید بسته باشد.");return;}
+  try{const path=JSON.parse(sweepPathText);if(!Array.isArray(path)||path.length<2)throw new Error("مسیر باید آرایه‌ای از حداقل دو نقطه سه‌بعدی باشد.");await runOcctFeature({type:"sweep-solid",profile:profileEntity,profilePlane:active.plane,profileOffsetMm:active.offsetMm||0,path},"occt-sweep-result","حجم Sweep");}catch(error){setOcctMessage(error instanceof Error?error.message:"مسیر Sweep معتبر نیست.");}
+ };
+ const makePrimitiveOperation=()=>runOcctFeature({type:"primitive-solid",primitive:"box",parameters:primitiveSize},"occt-primitive-result","حجم مکعب‌مستطیل دقیق");
+ const makeOffsetOperation=()=>{
+  const part=parts.find(p=>p.id===selected[0]);if(selected.length!==1||!part?.occtMesh?.brep){setOcctMessage("برای Offset یک قطعه OCCT را انتخاب کنید.");return;}
+  return runOcctFeature({type:"offset-solid",brep:part.occtMesh.brep,distance:offsetDistance},"occt-modifier-result","قطعه Offset شده");
+ };
+ const makeTransformOperation=()=>{
+  const part=parts.find(p=>p.id===selected[0]);if(selected.length!==1||!part?.occtMesh?.brep){setOcctMessage("برای تبدیل هندسی یک قطعه OCCT را انتخاب کنید.");return;}
+  const axis=transformAxis==="x"?{x:1,y:0,z:0}:transformAxis==="y"?{x:0,y:1,z:0}:{x:0,y:0,z:1};
+  const parameters=transformOperation==="translate"?{x:transformAxis==="x"?transformValue:0,y:transformAxis==="y"?transformValue:0,z:transformAxis==="z"?transformValue:0}:transformOperation==="rotate"?{axis,angleDeg:transformValue}:transformOperation==="mirror"?{point:{x:0,y:0,z:0},normal:axis}:{center:{x:0,y:0,z:0},factor:Math.max(.001,transformValue/100)};
+  return runOcctFeature({type:"transform-solid",operation:transformOperation,parameters,brep:part.occtMesh.brep},"occt-transform-result","قطعه تبدیل‌شده");
+ };
  const makeBooleanOperation=async(operation:"cut"|"fuse"|"common")=>{
   const selectedSolids=selected.map(id=>parts.find(p=>p.id===id)).filter((p):p is EngineeringPart=>Boolean(p?.occtMesh?.brep));
   if(selectedSolids.length!==2){setOcctMessage("برای عملیات بولی دقیق، دقیقاً دو قطعه ساخته‌شده با OCCT را انتخاب کنید.");return;}
   setOcctBusy(true);setOcctMessage("در حال اجرای عملیات بولی دقیق در OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
-   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@37ca7e376a0cf6039adc72754efde8b11ae92198/floot-app/workers/occt-cad-worker.js";
+   const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@f2b1a6833710eab638e65c68a246734c5f402364/floot-app/workers/occt-cad-worker.js";
    const response=await fetch(workerUrl);if(!response.ok)throw new Error("دریافت Worker عملیات بولی ناموفق بود.");
    const source=await response.text();blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
@@ -278,6 +314,10 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
     <div className="space-y-2 text-xs text-slate-500">{assemblies.map(a=><div key={a.id} className="flex flex-wrap items-center gap-2"><span>{a.parentAssemblyId?"↳ ":""}{a.name} · {a.partIds.length} قطعه</span><button className="rounded border px-2 py-1" onClick={()=>onPartsChange(moveAssemblyTree(parts,assemblies,a.id,delta))}>حرکت زیرمونتاژ</button></div>)}</div>
    </section>
    <section className="space-y-2 rounded border p-3"><h3 className="font-bold">عملیات دقیق بولی OCCT</h3><p className="text-xs text-slate-500">دو قطعه OCCT-backed را از فهرست انتخاب کنید تا نتیجه B-rep جدید ساخته و به مدل مرکزی افزوده شود.</p><div className="flex flex-wrap gap-2"><button className="rounded border px-3 py-2 text-sm" disabled={selected.length!==2||occtBusy||selected.some(id=>!parts.find(p=>p.id===id)?.occtMesh?.brep)} onClick={()=>makeBooleanOperation("cut")}>تفریق (Cut)</button><button className="rounded border px-3 py-2 text-sm" disabled={selected.length!==2||occtBusy||selected.some(id=>!parts.find(p=>p.id===id)?.occtMesh?.brep)} onClick={()=>makeBooleanOperation("fuse")}>اتحاد (Fuse)</button><button className="rounded border px-3 py-2 text-sm" disabled={selected.length!==2||occtBusy||selected.some(id=>!parts.find(p=>p.id===id)?.occtMesh?.brep)} onClick={()=>makeBooleanOperation("common")}>اشتراک (Common)</button></div></section>
+   <section className="space-y-2 rounded border p-3"><h3 className="font-bold">Primitive · حجم‌های پایه دقیق</h3><div className="grid grid-cols-3 gap-2">{(["width","depth","height"] as const).map(k=><label key={k} className="text-xs">{k} mm<input className="mt-1 min-h-10 w-full rounded border px-2" type="number" min="0.1" value={primitiveSize[k]} onChange={e=>setPrimitiveSize(v=>({...v,[k]:Math.max(.1,Number(e.target.value)||.1)}))}/></label>)}</div><button className="rounded border px-3 py-2 text-sm" disabled={occtBusy} onClick={makePrimitiveOperation}>ساخت حجم پایه</button></section>
+   <section className="space-y-2 rounded border p-3"><h3 className="font-bold">Sweep · امتداد پروفیل روی مسیر سه‌بعدی</h3><p className="text-xs text-slate-500">یک اسکچ بسته را به‌عنوان مقطع فعال کنید و مسیر را به‌صورت نقاط XYZ برحسب میلی‌متر وارد کنید.</p><textarea aria-label="مسیر سه‌بعدی Sweep به صورت JSON" className="min-h-24 w-full rounded border p-2 font-mono text-xs" value={sweepPathText} onChange={e=>setSweepPathText(e.target.value)}/><button className="rounded border px-3 py-2 text-sm" disabled={!active||occtBusy} onClick={makeSweepOperation}>ساخت Sweep دقیق</button></section>
+   <section className="space-y-2 rounded border p-3"><h3 className="font-bold">Offset · تغییر ضخامت و فاصله سطحی</h3><div className="flex flex-wrap items-center gap-2"><label className="text-xs">فاصله signed mm<input className="mr-2 min-h-10 w-24 rounded border px-2" type="number" step=".1" value={offsetDistance} onChange={e=>setOffsetDistance(Number(e.target.value))}/></label><button className="rounded border px-3 py-2 text-sm" disabled={selected.length!==1||occtBusy||!parts.find(p=>p.id===selected[0])?.occtMesh?.brep} onClick={makeOffsetOperation}>اجرای Offset دقیق</button></div></section>
+   <section className="space-y-2 rounded border p-3"><h3 className="font-bold">Transform · انتقال، دوران، آینه و مقیاس</h3><div className="flex flex-wrap items-center gap-2"><select className="min-h-10 rounded border px-2 text-xs" value={transformOperation} onChange={e=>setTransformOperation(e.target.value as typeof transformOperation)}><option value="translate">انتقال</option><option value="rotate">دوران</option><option value="mirror">آینه</option><option value="scale">مقیاس درصدی</option></select><select className="min-h-10 rounded border px-2 text-xs" value={transformAxis} onChange={e=>setTransformAxis(e.target.value as typeof transformAxis)}><option value="x">محور X</option><option value="y">محور Y</option><option value="z">محور Z</option></select><input aria-label="مقدار تبدیل هندسی" className="min-h-10 w-24 rounded border px-2" type="number" value={transformValue} onChange={e=>setTransformValue(Number(e.target.value))}/><button className="rounded border px-3 py-2 text-sm" disabled={selected.length!==1||occtBusy||!parts.find(p=>p.id===selected[0])?.occtMesh?.brep} onClick={makeTransformOperation}>اعمال تبدیل هندسی</button></div><p className="text-xs text-slate-500">انتقال و زاویه دوران برحسب mm و درجه؛ مقیاس به‌صورت درصد نسبت به ۱۰۰.</p></section>
    <section className="space-y-2 rounded border p-3"><h3 className="font-bold">Fillet / Chamfer دقیق OCCT</h3><p className="text-xs text-slate-500">یک قطعه OCCT-backed انتخاب کنید. عملیات روی یال‌های قابل‌پردازش آن اجرا می‌شود و قطعه اصلی حفظ خواهد شد.</p><div className="flex flex-wrap items-center gap-2"><label className="text-xs">شعاع / فاصله mm<input aria-label="مقدار فیلتِر یا پخ" className="mr-2 min-h-10 w-24 rounded border px-2" type="number" min="0.01" step="0.1" value={edgeModifierValue} onChange={e=>setEdgeModifierValue(Math.max(0.01,Number(e.target.value)||0.01))}/></label><button className="rounded border px-3 py-2 text-sm" disabled={selected.length!==1||occtBusy||!parts.find(p=>p.id===selected[0])?.occtMesh?.brep} onClick={()=>makeEdgeModifier("fillet")}>گردکردن یال‌ها</button><button className="rounded border px-3 py-2 text-sm" disabled={selected.length!==1||occtBusy||!parts.find(p=>p.id===selected[0])?.occtMesh?.brep} onClick={()=>makeEdgeModifier("chamfer")}>پخ‌زنی یال‌ها</button></div></section>
    <section className="space-y-2 rounded border p-3"><h3 className="font-bold">Shell · پوسته‌سازی دقیق OCCT</h3><p className="text-xs text-slate-500">یک قطعه OCCT-backed انتخاب کنید، شماره سطح بازشونده را از ترتیب توپولوژی OCCT وارد کنید و ضخامت پوسته را تعیین کنید.</p><div className="flex flex-wrap items-center gap-2"><label className="text-xs">شماره سطح<input aria-label="شماره سطح برای بازکردن" className="mr-2 min-h-10 w-20 rounded border px-2" type="number" min="0" step="1" value={shellFaceIndex} onChange={e=>setShellFaceIndex(Math.max(0,Math.floor(Number(e.target.value)||0)))}/></label><label className="text-xs">ضخامت mm<input aria-label="ضخامت پوسته" className="mr-2 min-h-10 w-24 rounded border px-2" type="number" min="0.01" step="0.1" value={edgeModifierValue} onChange={e=>setEdgeModifierValue(Math.max(0.01,Number(e.target.value)||0.01))}/></label><button className="rounded border px-3 py-2 text-sm" disabled={selected.length!==1||occtBusy||!parts.find(p=>p.id===selected[0])?.occtMesh?.brep} onClick={makeShellOperation}>ساخت پوسته</button></div></section>
      <section className="space-y-2 rounded border p-3"><h3 className="font-bold">Loft · حجم‌سازی بین مقاطع</h3><p className="text-xs text-slate-500">دو یا چند اسکچ بسته با آفست‌های متفاوت انتخاب کنید؛ هر اسکچ یک مقطع از حجم خواهد بود.</p><div className="max-h-36 space-y-1 overflow-auto">{sketches.map(s=><label key={s.id} className="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" checked={loftSketchIds.includes(s.id)} onChange={()=>setLoftSketchIds(v=>v.includes(s.id)?v.filter(id=>id!==s.id):[...v,s.id])}/>{s.name}<small className="text-slate-400">{s.plane} · {s.offsetMm||0} mm</small></label>)}</div><div className="flex flex-wrap items-center gap-2"><label className="text-xs"><input type="checkbox" checked={loftRuled} onChange={e=>setLoftRuled(e.target.checked)}/> سطوح مستقیم (Ruled)</label><button className="rounded border px-3 py-2 text-sm" disabled={loftSketchIds.length<2||occtBusy} onClick={makeLoftOperation}>ساخت Loft دقیق</button></div></section>
