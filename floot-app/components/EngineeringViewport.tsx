@@ -109,7 +109,33 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
     parts.forEach(part => {
       const x = part.x * unit, y = part.z * unit, z = part.y * unit;
       const w = Math.max(0.006, part.width * unit), h = Math.max(0.006, part.height * unit), d = Math.max(0.006, part.depth * unit);
-      if (part.cadGeometry) {
+      if (part.occtMesh) {
+        const sourcePositions = part.occtMesh.positions;
+        const sourceNormals = part.occtMesh.normals;
+        const positions = new Float32Array(sourcePositions.length);
+        const normals = new Float32Array(sourceNormals.length);
+        for (let i = 0; i < sourcePositions.length; i += 3) {
+          positions[i] = sourcePositions[i];
+          positions[i + 1] = sourcePositions[i + 2];
+          positions[i + 2] = sourcePositions[i + 1];
+          normals[i] = sourceNormals[i];
+          normals[i + 1] = sourceNormals[i + 2];
+          normals[i + 2] = sourceNormals[i + 1];
+        }
+        const indices = Uint32Array.from(part.occtMesh.indices);
+        for (let i = 0; i + 2 < indices.length; i += 3) {
+          const swap = indices[i + 1]; indices[i + 1] = indices[i + 2]; indices[i + 2] = swap;
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+        geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+        geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+        geometry.computeBoundingBox();
+        const localCenter = geometry.boundingBox?.getCenter(new THREE.Vector3()) || new THREE.Vector3();
+        geometry.translate(-localCenter.x, -localCenter.y, -localCenter.z);
+        geometry.scale(unit, unit, unit);
+        addMesh(part, geometry, x + w / 2, y + h / 2, z + d / 2);
+      } else if (part.cadGeometry) {
         const geometry = part.cadGeometry.kind === "extrude" ? createExtrudedProfile(part.cadGeometry) : createRevolvedProfile(part.cadGeometry);
         geometry.computeBoundingBox();
         const localCenter = geometry.boundingBox?.getCenter(new THREE.Vector3()) || new THREE.Vector3();
