@@ -1,9 +1,9 @@
-import { OcctKernel } from "https://cdn.jsdelivr.net/npm/occt-wasm@5.27.0/+esm";
+import { OcctKernel, JoinType } from "https://cdn.jsdelivr.net/npm/occt-wasm@5.27.0/+esm";
 const WASM_URL = "https://cdn.jsdelivr.net/npm/occt-wasm@5.27.0/dist/occt-wasm.wasm";
 
 self.addEventListener("message", async (event) => {
   const data = event.data;
-  if (!data || !["build-sketch-solid", "mesh-brep", "import-step", "import-brep", "export-step", "export-brep", "inspect-brep", "boolean-op", "edge-modifier"].includes(data.type)) return;
+  if (!data || !["build-sketch-solid", "mesh-brep", "import-step", "import-brep", "export-step", "export-brep", "inspect-brep", "boolean-op", "edge-modifier", "shell-solid"].includes(data.type)) return;
   const started = performance.now();
   let kernel;
   const handles = [];
@@ -12,7 +12,21 @@ self.addEventListener("message", async (event) => {
   try {
     kernel = await OcctKernel.init({ wasm: WASM_URL });
     let solid;
-    if (data.type === "edge-modifier") {
+    if (data.type === "shell-solid") {
+      const source = kernel.fromBREP(data.brep);
+      handles.push(source);
+      const bodies = kernel.isSolid(source) ? [source] : kernel.getSubShapes(source, "solid");
+      if (bodies.length !== 1) throw new Error("برای پوسته‌سازی، قطعه باید دقیقاً یک حجم مستقل داشته باشد.");
+      if (bodies[0] !== source) handles.push(...bodies);
+      const faces = kernel.getSubShapes(bodies[0], "face");
+      handles.push(...faces);
+      const index = Math.floor(Number(data.faceIndex));
+      if (!Number.isInteger(index) || index < 0 || index >= faces.length) throw new Error("شماره سطح انتخاب‌شده خارج از محدوده است.");
+      const thickness = Number(data.thickness);
+      if (!Number.isFinite(thickness) || thickness <= 0) throw new Error("ضخامت پوسته باید بزرگ‌تر از صفر باشد.");
+      solid = kernel.shell(bodies[0], [faces[index]], thickness, 1e-6, JoinType.Arc);
+      handles.push(solid);
+    } else if (data.type === "edge-modifier") {
       const source = kernel.fromBREP(data.brep);
       handles.push(source);
       const bodies = kernel.isSolid(source) ? [source] : kernel.getSubShapes(source, "solid");
@@ -127,7 +141,7 @@ self.addEventListener("message", async (event) => {
     const mesh = kernel.tessellate(solid, { linearDeflection: 0.1, angularDeflection: 0.35 });
     const brep = kernel.toBREP(solid);
     const payload = {
-      type: data.type === "import-step" || data.type === "import-brep" ? "occt-import-result" : data.type === "boolean-op" ? "occt-boolean-result" : data.type === "edge-modifier" ? "occt-modifier-result" : "occt-solid-result",
+      type: data.type === "import-step" || data.type === "import-brep" ? "occt-import-result" : data.type === "boolean-op" ? "occt-boolean-result" : data.type === "edge-modifier" || data.type === "shell-solid" ? "occt-modifier-result" : "occt-solid-result",
       sourceFormat: data.type === "import-step" ? "STEP" : data.type === "import-brep" ? "BREP" : undefined,
       topology: { solids: countSubShapes(solid, "solid"), shells: countSubShapes(solid, "shell"), faces: countSubShapes(solid, "face"), edges: countSubShapes(solid, "edge"), vertices: countSubShapes(solid, "vertex") },
       operation: data.operation === "revolve" ? "revolve" : "extrude",
