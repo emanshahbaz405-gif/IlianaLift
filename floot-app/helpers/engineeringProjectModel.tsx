@@ -224,6 +224,12 @@ export function addEngineeringPart(project: EngineeringProjectModel, part: Engin
   return { ...project, additionalParts: [...project.additionalParts, part], featureHistory: [...(project.featureHistory || []), feature].slice(-500), revision: project.revision + 1, updatedAt: now };
 }
 
+export function updateEngineeringFeatureLabel(project: EngineeringProjectModel, featureId: string, label: string): EngineeringProjectModel {
+  const cleanLabel = label.trim();
+  if (!cleanLabel) return project;
+  return { ...project, featureHistory: (project.featureHistory || []).map(feature => feature.id === featureId ? { ...feature, label: cleanLabel } : feature), revision: project.revision + 1, updatedAt: new Date().toISOString() };
+}
+
 export function toggleEngineeringFeature(project: EngineeringProjectModel, featureId: string): EngineeringProjectModel {
   const now = new Date().toISOString();
   return { ...project, featureHistory: (project.featureHistory || []).map(feature => feature.id === featureId ? { ...feature, status: feature.status === "suppressed" ? "active" as const : "suppressed" as const } : feature), revision: project.revision + 1, updatedAt: now };
