@@ -1,4 +1,4 @@
-name: IlianaLift project core tests
+name: IlianaLift project core quality
 
 on:
   pull_request:
@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  project-core-tests:
-    name: Project schema and Worker ownership tests
+  project-core-quality:
+    name: Active app quality and project ownership tests
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -25,10 +25,18 @@ jobs:
           cache-dependency-path: engineering-app/package-lock.json
       - name: Install locked app dependencies
         run: npm ci --prefix engineering-app
-      - name: Run project and Worker tests
+      - name: Audit production dependencies
+        run: npm --prefix engineering-app audit --omit=dev --audit-level=high
+      - name: ESLint
+        run: npm --prefix engineering-app run lint
+      - name: TypeScript
+        run: npm --prefix engineering-app run typecheck
+      - name: Project schema and Worker ownership tests
         run: >-
           npx --yes vitest@3.2.4 run
           --globals
           --config engineering-app/vite.config.ts
           engineering-app/tests/projectDocument.test.ts
           cloudflare/worker/src/index.test.js
+      - name: Production build validation
+        run: npm --prefix engineering-app run build
