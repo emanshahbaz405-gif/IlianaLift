@@ -105,10 +105,43 @@ Each unit should be committed on this migration branch and reviewed against curr
 - CAD changes preserve current sketch/feature/OCCT behavior and project-model compatibility.
 - The legacy branch remains available until the owner approves final cleanup.
 
+## Detailed CAD file-by-file audit (2026-12-11)
+
+The 29-path compare result was narrowed to the CAD-related source files. The following comparisons were made between `migration/legacy-capability-transfer` and the corresponding active `main` files. These are source-level findings only; no runtime or geometric validation was run.
+
+| CAD area | Legacy source | Active main source | Source comparison | Disposition |
+|---|---|---|---|---|
+| Advanced Sketch/CAD tools | `floot-app/components/CadAdvancedTools.tsx` | `engineering-app/src/components/cad/CadAdvancedTools.tsx` | Active version has a typed `OcctWorkerResult` contract, including topology identity/evolution, interference result metadata, validity, surface area and center of mass. Legacy uses `any` for worker results. Main has the same main tool flows plus more explicit result typing. | No legacy-only capability found; keep active version. |
+| Constraint panel | `floot-app/components/CadConstraintPanel.tsx` | `engineering-app/src/components/cad/CadConstraintPanel.tsx` | Exact same blob SHA in the two refs. | Already identical; no port. |
+| Feature Tree | `floot-app/components/CadFeatureTree.tsx` | `engineering-app/src/components/cad/CadFeatureTree.tsx` | Both show feature history and topology change counts. Active version reads indexed evolution fields (`modifiedIndexed`, `generatedIndexed`, `deletedIndexed`); legacy reads non-indexed fields. | Main is newer; do not overwrite. |
+| Sketch constraint kernel | `floot-app/helpers/cadKernel.ts` | `engineering-app/src/engineering/cadKernel.ts` | Same 790-line kernel family. Main adds an early exit when the linear system cannot produce a delta (`if (!delta) break`) and has type-only adjustments around arc/NURBS sampling; no missing legacy solver capability was identified. | Main is safer/newer; no port. |
+| Feature dependency/recompute graph | `floot-app/helpers/cadFeatureGraph.ts` | `engineering-app/src/engineering/cadFeatureGraph.ts` | Exact same blob SHA. Includes dependency ordering, cycle/missing-input checks, suppression propagation, blocked downstream features and rollback on failure. | Already identical; no port. |
+| OCCT feature executor | `floot-app/helpers/occtFeatureExecutor.ts` | `engineering-app/src/engineering/occtFeatureExecutor.ts` | Main has a typed worker-result contract and carries topology identity/evolution through the mesh payload; legacy uses `any`. The operation routing is otherwise the same. | Main is newer; no port. |
+| Persistent topology/lineage | `floot-app/helpers/persistentTopology.ts` | `engineering-app/src/engineering/persistentTopology.ts` | Exact same blob SHA. The active implementation reconciles indexed OCCT evolution and composes cross-dimensional lineage through face/edge/vertex mappings. | Already identical; no port. |
+| OCCT worker | `floot-app/workers/occt-cad-worker.js` | `engineering-app/public/workers/occt-cad-worker.js` | Exact same blob SHA. Both expose sketch solid, Boolean, Loft, Sweep, Fillet/Chamfer, Shell, Hole, Pattern, Offset, transforms, import/export, inspection and interference operations. | Already identical; no port. |
+| Central engineering project model | `floot-app/helpers/engineeringProjectModel.tsx` | `engineering-app/src/engineering/engineeringProjectModel.tsx` | Exact same blob SHA. Feature records, B-rep data, source part IDs, sketch references and topology metadata are already present in active model. | Already identical; no port. |
+| Elevator/escalator workspaces | `floot-app/pages/cad-workspace.tsx`, `floot-app/pages/escalator-workspace.tsx` | `engineering-app/src/pages/AdvancedCadWorkbench.tsx` plus active workspace entry points | Legacy pages are provider-bound and much larger. Main composes elevator/escalator project state through the central model and reusable advanced workbench, including feature recompute and CAD tools. No proven unique CAD algorithm in the legacy page was found in this pass. | Do not copy pages; investigate only any specific workflow gap later. |
+
+### Specific requested operations
+
+- **Sketch / solver:** the active kernel supports the same family of numerical constraints and sketch sampling as the legacy kernel. This remains a custom numerical solver, not a fully industrial Sketcher solver. Main includes a guard for a failed linear solve. No legacy-only arc/spline/constraint solver behavior was identified.
+- **Feature Tree:** the active tree is aligned with the feature graph and indexed topology evolution. Its topology count display is more consistent with the indexed lineage records than the legacy version.
+- **Topology:** both branches use the same persistent topology implementation and the same OCCT worker source. The implementation uses OCCT evolution maps plus indexed face/edge/vertex incidence information; it is not merely hash matching. It still requires operation-specific validation for ambiguous/split/merge cases.
+- **Boolean:** the worker supports fuse, common/intersection and cut, and attempts to preserve OCCT history maps with a fallback to the corresponding Boolean operation.
+- **Fillet:** implemented through OCCT edge modification with history mapping; selection can be restricted to selected edge indices.
+- **Shell:** implemented through OCCT shelling of a selected face on a single solid, with history mapping and fallback.
+- **Loft:** implemented through OCCT loft across two or more closed sketch sections; the worker checks matching closed-loop counts and processes inner loops as cuts. This is a bounded implementation, not proof of arbitrary production-grade loft robustness.
+- **Validation status:** presence of an operation in the worker is not proof that all geometry cases succeed. No tests/builds or runtime geometry cases were executed in this audit.
+
+### CAD audit conclusion
+
+At this point, **no unique CAD capability has been found in the legacy branch that is absent from the active CAD implementation**. The meaningful differences found so far favor the active `engineering-app/` version: stronger TypeScript contracts, indexed topology-evolution display, and a solver failure guard. The legacy branch must remain untouched until the remaining changed files and commit history are accounted for, but there is currently no evidence supporting a CAD code port from it.
+
 ## Current phase status
 
-- Phase 1 in progress: branch divergence, all 29 changed paths, and initial active-app counterparts inspected.
+- Phase 1 in progress: branch divergence and all 29 changed paths inspected; detailed source comparison completed for the principal CAD kernel, panels, topology, feature graph, executor, OCCT worker and central model. Remaining non-CAD changed paths and commit-level history still require audit.
 - Confirmed: dashboard CRUD, project opening, duplicate/delete behavior, active CAD tools, and a separate active i18n system already exist under `engineering-app/` with Cloudflare API integration.
+- CAD audit finding: no unique legacy-only capability has been identified in Sketch/solver, Feature Tree, persistent topology, Boolean, Fillet, Shell or Loft. The active main implementation is equal or newer in the compared files.
 - Confirmed: the legacy migration branch's implementations are Floot-specific and must not be copied as-is.
 - Found documentation drift: root `README.md` still calls Floot active, while `cloudflare/worker/README.md` and the active API client document the Cloudflare application. Root README needs a separate correction after full path audit.
 - No source feature has yet been ported; current work is audit and architecture reconciliation.
