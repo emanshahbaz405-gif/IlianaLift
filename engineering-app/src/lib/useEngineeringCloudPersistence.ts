@@ -92,9 +92,9 @@ export function useEngineeringCloudPersistence(
     setStatus('saved');setMessage(`پروژه از نسخه ${result.revision} بازیابی شد.`);
   },[onRestore]);
   const restoreLocalDraft=useCallback(()=>{
-    if(!projectId)return;
+    const localProjectId=projectId||latest.current.id;
     try{
-      const raw=localStorage.getItem(draftKey(projectId));if(!raw)return;
+      const raw=localStorage.getItem(draftKey(localProjectId));if(!raw)return;
       const draft=JSON.parse(raw) as LocalDraft;
       if(draft.baseRevision!==revision.current){setStatus('conflict');setMessage('پیش‌نویس با نسخه فعلی سرور تعارض دارد و خودکار اعمال نشد.');return;}
       onRestore(deserializeEngineeringModel(draft.model));
