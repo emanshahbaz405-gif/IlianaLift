@@ -18,7 +18,8 @@ type Props={
 type OcctWorkerResult = {
  positions?: ArrayLike<number>; normals?: ArrayLike<number>; indices?: ArrayLike<number>;
  brep?: string; volumeMm3?: number; faceGroups?: ArrayLike<number>; faceGroupsIndexed?: ArrayLike<number>;
- topologyIdentity?: unknown; topologyEvolution?: unknown;
+ topologyIdentity?: NonNullable<EngineeringPart["occtMesh"]>["topologyIdentity"];
+ topologyEvolution?: NonNullable<EngineeringPart["occtMesh"]>["topologyEvolution"];
  topology?: { faces?: number; edges?: number }; valid?: boolean;
  results?: Array<{ firstId: string; secondId: string; overlapVolumeMm3?: number; kind: string; message?: string; topology?: Record<string, number> }>;
  checkedPairs?: number;
