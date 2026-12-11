@@ -166,7 +166,7 @@ export async function handle(request,env) {
     const row=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
     return json(projectRecord(row),201);
   }
-  const projectMatch=path.match(/^\\/api\\/projects\\/([\\w-]+)$/);
+  const projectMatch=path.match(/^\/api\/projects\/([\w-]+)$/);
   if (projectMatch) {
     const id=projectMatch[1];
     if (request.method==="GET") {
