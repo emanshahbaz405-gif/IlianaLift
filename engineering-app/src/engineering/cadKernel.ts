@@ -51,7 +51,6 @@ export type CadKernelSketch = {
 };
 type Variable = { entityId: string; pointIndex: number; axis: "x" | "y" | "radius" | "minorRadius" | "startAngle" | "endAngle" };
 type SketchEntity = CadKernelSketch["entities"][number];
-type SketchConstraint = CadKernelSketch["constraints"][number];
 
 const cloneSketch = <T extends CadKernelSketch>(sketch: T): T => ({
   ...sketch,
@@ -380,7 +379,7 @@ export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIt
       vars.forEach((variable,index)=>set(variable,before[index]+Math.max(-scale*.5,Math.min(scale*.5,delta[index]*scale*step))));
       const next=evaluate(),nextScore=norm(next);
       if(Number.isFinite(nextScore)&&nextScore<score-1e-12){
-        residuals=next;score=nextScore;accepted=true;acceptedSteps++;damping=Math.max(1e-12,damping*.35);break;
+        residuals=next;score=nextScore;accepted=true;damping=Math.max(1e-12,damping*.35);break;
       }
     }
     if(!accepted){vars.forEach((variable,index)=>set(variable,before[index]));damping=Math.min(1e12,damping*10);if(damping>=1e12)break;}
