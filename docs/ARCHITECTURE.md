@@ -99,3 +99,34 @@ Worker مسیرهایی برای ساخت حجم از Sketch، Primitive، Hole�
 - CI موفق، فقط مراحل مشخص‌شده در همان workflow را اثبات می‌کند؛ نه آزمون میدانی، مرورگر موبایل یا اعتبارسنجی هندسی کامل.
 - اجرای تست/Build محلی، تغییر DNS و انتشار Production باید مطابق مجوز فعلی مالک انجام شود.
 - هر ادعای عملیاتی باید به شواهد runtime زمان‌مند متکی باشد.
+
+
+## 10. تصمیم معماری مرحله ۱
+
+### Frontend منتخب
+
+برنامه اصلی محصول `engineering-app/` است: React + TypeScript + Vite. دلیل انتخاب، وجود صفحات محصول، AuthProvider، داشبورد پروژه، مدل مهندسی، رابط CAD و اتصال کدنویسی‌شده به API فعال است. سایت استاتیک ریشه، `en/` و `assets/` محتوای legacy هستند و نباید به‌صورت برنامه دوم توسعه داده شوند. `floot-app/` فقط snapshot مرجع است.
+
+### قرارداد اتصال API
+
+- Base URL از `VITE_API_BASE_URL` خوانده می‌شود؛ در نبود آن کد فعلی به Worker موقت `workers.dev` fallback می‌کند.
+- درخواست‌های احراز هویت و پروژه باید با `credentials: include` ارسال شوند تا cookie نشست همراه درخواست باشد.
+- مسیرهای احراز هویت: `POST /api/auth/signup`، `POST /api/auth/login`، `POST /api/auth/logout` و `GET /api/auth/me`.
+- مسیرهای پروژه: `GET/POST /api/projects`، `GET/PUT/DELETE /api/projects/:id`.
+- مدیریت کاربران: `GET /api/admin/users`؛ مجوز مدیر باید در Worker بررسی شود.
+- API و UI فعلی هنوز قرارداد نسخه‌دار عمومی برای مدل آسانسور/پله‌برقی ندارند؛ این کار در مرحله ۲ انجام می‌شود.
+
+### تفکیک محیط‌ها
+
+- Local frontend باید با `VITE_API_BASE_URL=http://127.0.0.1:8787` به Worker محلی متصل شود؛ فایل `engineering-app/.env.example` فقط نمونه غیرمحرمانه است.
+- Local D1 و migrationهای آن باید از production جدا باشند. هرگونه seed باید داده ساختگی باشد.
+- Preview مستقل هنوز پیکربندی نشده است. تا زمانی که Worker و D1 جداگانه preview ایجاد و تأیید نشده‌اند، workflow فقط CI است و deployment preview انجام نمی‌دهد.
+- Production فعلی: Worker `ilianalift-api` و D1 `ilianalift-app`. CI حق deploy یا تغییر منابع production ندارد.
+
+### Supabase و Floot
+
+کد Auth و project persistence در React از `api.ts` و Cloudflare Worker استفاده می‌کند. آثار `engineering-app/supabase/` و `floot-app/` تاریخی هستند؛ نه اتصال فعال و نه منبع مهاجرت خودکار. در این مرحله هیچ‌کدام حذف یا اجرا نمی‌شوند.
+
+### وضعیت CI
+
+CI باید فقط برنامه منتخب `engineering-app/` را نصب، lint، typecheck، test و build کند. تست‌های داخل `floot-app/` به‌عنوان تست برنامه فعال قابل اتکا نیستند. تست اولیه مرحله ۱ تنها قرارداد ساخت URL API را پوشش می‌دهد و جایگزین integration/e2e یا آزمون CAD نیست.
