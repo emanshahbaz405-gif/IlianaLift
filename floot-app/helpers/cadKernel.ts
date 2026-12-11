@@ -66,14 +66,17 @@ function pointAt(entity: SketchEntity, index?: number): CadPoint | undefined {
   return entity.points[clampIndex(index ?? 0,entity.points.length)];
 }
 function segmentAt(entity: SketchEntity, index?: number): [CadPoint,CadPoint] | null {
-  if (entity.kind !== "polyline" || entity.points.length < 2) return null;
-  if (index !== undefined) {
-    const i=clampIndex(index,entity.points.length);
-    return [entity.points[i],entity.points[(i+1)%entity.points.length]];
+  if (entity.kind === "polyline") {
+    if (entity.points.length < 2) return null;
+    if (index !== undefined) { const i=clampIndex(index,entity.points.length); return [entity.points[i],entity.points[(i+1)%entity.points.length]]; }
+    return entity.closed ? [entity.points[entity.points.length-1],entity.points[0]] : [entity.points[0],entity.points[entity.points.length-1]];
   }
-  return entity.closed
-    ? [entity.points[entity.points.length-1],entity.points[0]]
-    : [entity.points[0],entity.points[entity.points.length-1]];
+  if (entity.kind === "arc" || entity.kind === "spline") {
+    const sampled=sampleSketchEntity(entity,128); if(sampled.length<2)return null;
+    if(index!==undefined){const i=clampIndex(index,sampled.length-1);return [sampled[i],sampled[i+1]];}
+    return [sampled[0],sampled[sampled.length-1]];
+  }
+  return null;
 }
 const wrapAngle=(value:number)=>{while(value>Math.PI)value-=Math.PI*2;while(value< -Math.PI)value+=Math.PI*2;return value;};
 function constraintResiduals(sketch: CadKernelSketch): number[] {
@@ -97,14 +100,14 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
       case "point-coincident":
         if(p1&&p2)values.push(p1.x-p2.x,p1.y-p2.y);else invalid();break;
       case "concentric":
-        if(second&&["circle","ellipse"].includes(first.kind)&&["circle","ellipse"].includes(second.kind)&&p1&&p2)values.push(p1.x-p2.x,p1.y-p2.y);else invalid();break;
+        if(second&&["circle","ellipse","arc"].includes(first.kind)&&["circle","ellipse","arc"].includes(second.kind)&&p1&&p2)values.push(p1.x-p2.x,p1.y-p2.y);else invalid();break;
       case "parallel":
         if(s1&&s2){const a=s1[1].x-s1[0].x,b=s1[1].y-s1[0].y,c=s2[1].x-s2[0].x,d=s2[1].y-s2[0].y;values.push((a*d-b*c)/Math.max(1e-9,lineLength*distance(s2[0],s2[1])));}else invalid();break;
       case "perpendicular":
         if(s1&&s2){const a=s1[1].x-s1[0].x,b=s1[1].y-s1[0].y,c=s2[1].x-s2[0].x,d=s2[1].y-s2[0].y;values.push((a*c+b*d)/Math.max(1e-9,lineLength*distance(s2[0],s2[1])));}else invalid();break;
       case "equal":
         if(s1&&s2)values.push(distance(s1[0],s1[1])-distance(s2[0],s2[1]));
-        else if(second&&["circle","ellipse"].includes(first.kind)&&["circle","ellipse"].includes(second.kind))values.push((first.radius||0)-(second.radius||0));
+        else if(second&&["circle","ellipse","arc"].includes(first.kind)&&["circle","ellipse","arc"].includes(second.kind))values.push((first.radius||0)-(second.radius||0));
         else invalid();break;
       case "equal-radius":
         if(second&&["circle","ellipse"].includes(first.kind)&&["circle","ellipse"].includes(second.kind))values.push((first.radius||0)-(second.radius||0));else invalid();break;
@@ -136,7 +139,7 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
       case "radius":
         values.push(["circle","ellipse","arc"].includes(first.kind)?(first.radius||0)-(constraint.value||0):1e3);break;
       case "diameter":
-        values.push(["circle","ellipse"].includes(first.kind)?2*(first.radius||0)-(constraint.value||0):1e3);break;
+        values.push(["circle","ellipse","arc"].includes(first.kind)?2*(first.radius||0)-(constraint.value||0):1e3);break;
       case "minor-radius": values.push(first.kind==="ellipse"?(first.minorRadius||0)-(constraint.value||0):1e3);break;
       case "ellipse-ratio":
         values.push(first.kind==="ellipse"&&(first.radius||0)>1e-9?(first.minorRadius||0)/(first.radius||1)-(constraint.value||0):1e3);break;
@@ -146,7 +149,7 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         if(ellipse&&pt){const center=ellipse.points[0],rx=Math.max(1e-9,ellipse.radius||0),ry=Math.max(1e-9,ellipse.minorRadius||0);values.push(((pt.x-center.x)/rx)**2+((pt.y-center.y)/ry)**2-1);}else invalid();break;
       }
       case "point-on-circle":{
-        const circle=first.kind==="circle"?first:second?.kind==="circle"?second:undefined;
+        const circle=first.kind==="circle"||first.kind==="arc"?first:second?.kind==="circle"||second?.kind==="arc"?second:undefined;
         const pt=circle===first?p2:p1;
         if(circle&&pt)values.push(distance(circle.points[0],pt)-(circle.radius||0));else invalid();break;
       }
