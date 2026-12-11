@@ -19,6 +19,7 @@ import {
   postLogin,
 } from "../endpoints/auth/login_with_password_POST.schema";
 import { useAuth } from "../helpers/useAuth";
+import { useLanguage } from "../helpers/i18n";
 
 export type LoginFormData = z.infer<typeof schema>;
 
@@ -34,6 +35,7 @@ export const PasswordLoginForm: React.FC<PasswordLoginFormProps> = ({
   const [notice, setNotice] = useState<string | null>(null);
   const [resetting, setResetting] = useState(false);
   const { onLogin } = useAuth();
+  const { tr } = useLanguage();
   const navigate = useNavigate();
 
   const form = useForm({
@@ -56,14 +58,14 @@ export const PasswordLoginForm: React.FC<PasswordLoginFormProps> = ({
     } catch (err) {
       console.error("Login error:", err);
       setError(
-        err instanceof Error ? err.message : "Login failed. Please try again."
+        err instanceof Error ? tr(err.message) : tr("Login failed. Please try again.")
       );
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Keep "Forgot password?" reachable: it is the only way back in for an
+  // Keep tr("Forgot password?") reachable: it is the only way back in for an
   // account without a working password (it works even when sign-up is closed).
   if (resetting) {
     return (
@@ -74,7 +76,7 @@ export const PasswordLoginForm: React.FC<PasswordLoginFormProps> = ({
         onDone={() => {
           setResetting(false);
           setError(null);
-          setNotice("Password updated. Log in with your new password.");
+          setNotice(tr("Password updated. Log in with your new password."));
         }}
       />
     );
@@ -90,7 +92,7 @@ export const PasswordLoginForm: React.FC<PasswordLoginFormProps> = ({
         {error && <div className={styles.errorMessage}>{error}</div>}
 
         <FormItem name="email">
-          <FormLabel>Email</FormLabel>
+          <FormLabel>{tr(tr("Email"))}</FormLabel>
           <FormControl>
             <Input
               placeholder="your@email.com"
@@ -107,7 +109,7 @@ export const PasswordLoginForm: React.FC<PasswordLoginFormProps> = ({
         </FormItem>
 
         <FormItem name="password">
-          <FormLabel>Password</FormLabel>
+          <FormLabel>{tr(tr("Password"))}</FormLabel>
           <FormControl>
             <Input
               type="password"
@@ -145,7 +147,7 @@ export const PasswordLoginForm: React.FC<PasswordLoginFormProps> = ({
               Logging in...
             </span>
           ) : (
-            "Log In"
+            tr("Log In")
           )}
         </Button>
       </form>
