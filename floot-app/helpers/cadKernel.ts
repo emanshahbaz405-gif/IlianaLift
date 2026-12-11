@@ -65,6 +65,15 @@ function pointAt(entity: SketchEntity, index?: number): CadPoint | undefined {
   if (!entity.points.length) return undefined;
   return entity.points[clampIndex(index ?? 0,entity.points.length)];
 }
+function directionSegmentAt(entity:SketchEntity,index?:number):[CadPoint,CadPoint]|null {
+  if(entity.kind==="arc"||entity.kind==="spline"){
+    const sampled=sampleSketchEntity(entity,128);
+    if(sampled.length<2)return null;
+    const i=index===undefined?0:clampIndex(index,sampled.length-1);
+    return [sampled[i],sampled[i+1]];
+  }
+  return segmentAt(entity,index);
+}
 function segmentAt(entity: SketchEntity, index?: number): [CadPoint,CadPoint] | null {
   if (entity.kind === "polyline") {
     if (entity.points.length < 2) return null;
@@ -92,20 +101,22 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
     const p2=second?pointAt(second,constraint.secondPointIndex ?? 0):undefined;
     const s1=segmentAt(first,constraint.segmentIndex);
     const s2=second?segmentAt(second,constraint.secondSegmentIndex):null;
+    const d1=directionSegmentAt(first,constraint.segmentIndex);
+    const d2=second?directionSegmentAt(second,constraint.secondSegmentIndex):null;
     const lineLength=s1?distance(s1[0],s1[1]):0;
     const lineAngle=s1?Math.atan2(s1[1].y-s1[0].y,s1[1].x-s1[0].x):0;
     switch(constraint.kind){
-      case "horizontal": values.push(s1?s1[1].y-s1[0].y:1e3);break;
-      case "vertical": values.push(s1?s1[1].x-s1[0].x:1e3);break;
+      case "horizontal": values.push(d1?d1[1].y-d1[0].y:1e3);break;
+      case "vertical": values.push(d1?d1[1].x-d1[0].x:1e3);break;
       case "coincident":
       case "point-coincident":
         if(p1&&p2)values.push(p1.x-p2.x,p1.y-p2.y);else invalid();break;
       case "concentric":
         if(second&&["circle","ellipse","arc"].includes(first.kind)&&["circle","ellipse","arc"].includes(second.kind)&&p1&&p2)values.push(p1.x-p2.x,p1.y-p2.y);else invalid();break;
       case "parallel":
-        if(s1&&s2){const a=s1[1].x-s1[0].x,b=s1[1].y-s1[0].y,c=s2[1].x-s2[0].x,d=s2[1].y-s2[0].y;values.push((a*d-b*c)/Math.max(1e-9,lineLength*distance(s2[0],s2[1])));}else invalid();break;
+        if(d1&&d2){const a=d1[1].x-d1[0].x,b=d1[1].y-d1[0].y,c=d2[1].x-d2[0].x,d=d2[1].y-d2[0].y;values.push((a*d-b*c)/Math.max(1e-9,distance(d1[0],d1[1])*distance(d2[0],d2[1])));}else invalid();break;
       case "perpendicular":
-        if(s1&&s2){const a=s1[1].x-s1[0].x,b=s1[1].y-s1[0].y,c=s2[1].x-s2[0].x,d=s2[1].y-s2[0].y;values.push((a*c+b*d)/Math.max(1e-9,lineLength*distance(s2[0],s2[1])));}else invalid();break;
+        if(d1&&d2){const a=d1[1].x-d1[0].x,b=d1[1].y-d1[0].y,c=d2[1].x-d2[0].x,d=d2[1].y-d2[0].y;values.push((a*c+b*d)/Math.max(1e-9,distance(d1[0],d1[1])*distance(d2[0],d2[1])));}else invalid();break;
       case "equal":
         if(s1&&s2)values.push(distance(s1[0],s1[1])-distance(s2[0],s2[1]));
         else if(second&&["circle","ellipse","arc"].includes(first.kind)&&["circle","ellipse","arc"].includes(second.kind))values.push((first.radius||0)-(second.radius||0));
@@ -135,7 +146,7 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
       case "horizontal-distance": values.push(s1?(s1[1].x-s1[0].x)-(constraint.value||0):1e3);break;
       case "vertical-distance": values.push(s1?(s1[1].y-s1[0].y)-(constraint.value||0):1e3);break;
       case "angle":
-        if(s1&&s2)values.push(wrapAngle(Math.atan2(s2[1].y-s2[0].y,s2[1].x-s2[0].x)-lineAngle-(constraint.value||90)*Math.PI/180));else invalid();break;
+        if(d1&&d2)values.push(wrapAngle(Math.atan2(d2[1].y-d2[0].y,d2[1].x-d2[0].x)-Math.atan2(d1[1].y-d1[0].y,d1[1].x-d1[0].x)-(constraint.value||90)*Math.PI/180));else invalid();break;
       case "midpoint":
         if(s1&&p2)values.push((s1[0].x+s1[1].x)/2-p2.x,(s1[0].y+s1[1].y)/2-p2.y);else invalid();break;
       case "point-on-line":
@@ -162,7 +173,7 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
       case "point-on-circle":{
         const circle=first.kind==="circle"||first.kind==="arc"?first:second?.kind==="circle"||second?.kind==="arc"?second:undefined;
         const pt=circle===first?p2:p1;
-        if(circle&&pt)values.push(distance(circle.points[0],pt)-(circle.radius||0));else invalid();break;
+        if(circle&&pt){values.push(distance(circle.points[0],pt)-(circle.radius||0));if(circle.kind==="arc")values.push(angleOnArc(circle,Math.atan2(pt.y-circle.points[0].y,pt.x-circle.points[0].x))?0:1e3);}else invalid();break;
       }
       case "fixed":{
         const reference=constraint.reference;
