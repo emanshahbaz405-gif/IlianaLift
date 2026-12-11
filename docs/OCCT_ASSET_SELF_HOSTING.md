@@ -40,7 +40,7 @@ The exact filenames must be taken from the published `occt-wasm@5.27.0` package,
 4. Add the paired glue and WASM assets to first-party hosting. Keep generated binaries out of source-control history if the hosting platform provides a stable, versioned asset store; otherwise evaluate repository size and Git LFS limits before committing them.
 5. Update the worker to load the first-party glue module and WASM URL. The upstream API supports an explicit `createModule` plus `wasm` URL when the glue module must be loaded separately; use this only after checking the exact 5.27.0 package API.
 6. Centralize the worker and kernel asset URLs so CAD actions, feature recompute and import/export cannot drift to different revisions.
-7. Keep CDN fallback disabled in production. A development-only fallback must be explicit, observable and never silently mask a missing first-party asset.
+7. Apply the same asset-pair and integrity review to `web-ifc@0.0.71` before claiming IFC import is independent of third-party CDNs. Keep CDN fallback disabled in production. A development-only fallback must be explicit, observable and never silently mask a missing first-party asset.
 8. Verify with an authorized build and browser run: same-origin requests only, correct MIME/CORS, CSP, cold-cache and warm-cache loading, interrupted download behavior, Android memory limits, offline failure messaging and representative OCCT operations.
 9. Publish the exact license texts, source location and user replacement path required by the LGPL component before public release.
 

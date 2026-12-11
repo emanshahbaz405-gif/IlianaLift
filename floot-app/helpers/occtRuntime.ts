@@ -7,3 +7,10 @@
  */
 export const OCCT_CAD_WORKER_URL =
   "https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@af7f4feb879b01bd056edbab1a6b06ea3bd4221b/floot-app/workers/occt-cad-worker.js";
+
+/**
+ * IFC import worker is pinned separately until its web-ifc runtime assets
+ * are moved to first-party hosting.
+ */
+export const IFC_IMPORT_WORKER_URL =
+  "https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@544579869889a5410a399157ce0466bf623696c0/floot-app/workers/ifc-import-worker.js";
