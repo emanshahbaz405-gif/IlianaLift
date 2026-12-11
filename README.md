@@ -91,5 +91,6 @@ Endpointهای فعلی که در سورس Worker پیاده‌سازی شده�
 ### محیط‌ها
 
 - Local: از `engineering-app/.env.example` الگو بگیرید و Worker محلی را روی `127.0.0.1:8787` اجرا کنید. قبل از استفاده از D1 محلی، وضعیت migrationهای D1 را جداگانه بررسی کنید.
-- Preview: هنوز Worker/D1 مستقل preview و frontend preview تأییدشده‌ای وجود ندارد. تا ایجاد منابع جداگانه، preview نباید به D1 یا سرویس production اشاره کند.
+- Preview backend مستقل ایجاد شده است: Worker `ilianalift-api-preview` با D1 خالی `ilianalift-preview` در منطقه EU. آدرس API آن `https://ilianalift-api-preview.ilia-ghasemipor.workers.dev` است. این منابع هیچ اتصال یا داده مشترکی با production ندارند.
+- Frontend preview هنوز میزبانی نشده است. برای اجرای محلی React با backend preview از `engineering-app/.env.preview.example` استفاده کنید؛ CORS فعلاً فقط localhost را مجاز می‌کند.
 - Production: Worker فعلی و D1 ثبت‌شده؛ هر تغییر دامنه، secrets، migration یا انتشار frontend نیازمند تأیید جداگانه مالک است.
