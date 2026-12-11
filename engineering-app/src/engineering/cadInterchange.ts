@@ -47,16 +47,18 @@ export function exportCadSketchDxf(sketches:CadSketch[]):string {
   return out.join("\n")+"\n";
 }
 
+type ImportedDxfEntity = { kind: "polyline" | "circle"; points: Array<{x:number;y:number}>; radius?: number; closed?: boolean };
+
 export function importDxfSketches(source: string): CadSketch[] {
   const lines=source.replace(/\r/g,"").split("\n"),pairs:Array<[number,string]>=[];
   for(let i=0;i+1<lines.length;i+=2){const code=Number(lines[i].trim());if(Number.isFinite(code))pairs.push([code,lines[i+1].trim()]);}
   const sketches:CadSketch[]=[];
-  const makeSketch=(type:string,entity:any)=>{
+  const makeSketch=(type:string,entity:ImportedDxfEntity | null)=>{
     if(!entity)return;
     const id=crypto.randomUUID();
     sketches.push({id,name:"DXF "+type+" "+(sketches.length+1),plane:"XY",offsetMm:0,entities:[{...entity,id:crypto.randomUUID()}],constraints:[],dimensions:[]});
   };
-  const bulgedPolyline=(vertices:Array<{x:number;y:number;bulge?:number}>,closed:boolean)=>{
+  const bulgedPolyline=(vertices:Array<{x:number;y:number;bulge?:number}>,closed:boolean):ImportedDxfEntity | null=>{
     if(vertices.length<2)return null;
     const points:{x:number;y:number}[]=[];
     const segments=closed?vertices.length:vertices.length-1;
@@ -81,7 +83,7 @@ export function importDxfSketches(source: string): CadSketch[] {
   const values=(entity:Array<[number,string]>,code:number)=>entity.filter(p=>p[0]===code).map(p=>Number(p[1]));
   const parseSimple=(type:string,active:Array<[number,string]>)=>{
     const get=(code:number)=>values(active,code);
-    const id=crypto.randomUUID();let entity:any;
+    const id=crypto.randomUUID();let entity:ImportedDxfEntity | null=null;
     if(type==="LINE"){entity={kind:"polyline",points:[{x:get(10)[0]||0,y:get(20)[0]||0},{x:get(11)[0]||0,y:get(21)[0]||0}],closed:false};}
     else if(type==="CIRCLE"){entity={kind:"circle",points:[{x:get(10)[0]||0,y:get(20)[0]||0}],radius:get(40)[0]||1,closed:true};}
     else if(type==="ARC"){const cx=get(10)[0]||0,cy=get(20)[0]||0,r=get(40)[0]||1,start=(get(50)[0]||0)*Math.PI/180,end=(get(51)[0]||360)*Math.PI/180;let sweep=end-start;if(sweep<=0)sweep+=Math.PI*2;const points=Array.from({length:Math.max(24,Math.ceil(96*sweep/(Math.PI*2)))+1},(_,i)=>{const a=start+sweep*i/(Math.max(24,Math.ceil(96*sweep/(Math.PI*2))));return{x:cx+r*Math.cos(a),y:cy+r*Math.sin(a)}});entity={kind:"polyline",points,closed:false};}
