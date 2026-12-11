@@ -491,3 +491,14 @@ Supported modeling operations now attach OCCT face/edge evolution maps where the
 The package is occt-wasm 5.27.0. Its wrapper/build tooling is MIT OR Apache-2.0 and its compiled WASM is LGPL-2.1-only WITH OCCT-exception-1.0. The WASM is loaded by URL in the browser worker; production must publish the corresponding license texts and source location, and users must retain the ability to replace the LGPL component. The kernel is single-threaded per instance, so heavy operations are kept in a dedicated Worker. IGES is not supported by this build; STEP is the exchange format.
 
 No build, runtime, browser, Android, STEP round-trip, GLB round-trip, or assembly benchmark was run for these source changes.
+
+
+## 20. Runtime asset delivery and external dependency boundary
+
+The current active worker is approximately 21.8 KiB and is not the OCCT kernel binary. It imports the JavaScript package from `https://cdn.jsdelivr.net/npm/occt-wasm@5.27.0/+esm` and initializes the WASM from the matching jsDelivr package URL. The CAD UI itself fetches the worker from a commit-pinned jsDelivr GitHub URL. The pinned worker blob currently matches the worker tracked on `main`, but both delivery paths remain third-party CDN dependencies.
+
+The repository does not contain the generated Emscripten JavaScript glue or the compiled `.wasm` asset. Upstream documents the module as approximately 4.5 MB Brotli-compressed and supports explicit loading of a separately hosted glue module and WASM URL. Therefore self-hosting requires the paired glue and WASM assets, not merely copying the worker source.
+
+The current upstream 5.27.0 build requires WebAssembly SIMD, tail calls and WebAssembly exceptions. Browser compatibility and Android memory behavior must be included in the eventual acceptance gate. The exact package artifact, file list, checksums, MIME types and license notices must be captured before hosting.
+
+See `docs/OCCT_ASSET_SELF_HOSTING.md` for the asset ownership/cutover procedure and `docs/CAD_KERNEL_VALIDATION_PLAN.md` for the operation-specific acceptance matrix. No runtime, Floot configuration or production asset path was changed by this documentation update.

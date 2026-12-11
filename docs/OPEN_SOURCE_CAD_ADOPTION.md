@@ -121,7 +121,7 @@ Source integration only. No test suite, typecheck, production build, browser ses
 ### Sketch solver numerical core upgrade
 - The active Sketch solver now uses a central-difference Jacobian, scale-aware variable steps, adaptive Levenberg-style damping, pivoted linear solves, and a rank-based degree-of-freedom estimate. The status reports residual, iteration count and redundant scalar equations separately.
 - Constraint references can identify polyline segments and individual points instead of treating every polyline as one first-to-last chord. Added point-to-point, horizontal/vertical point distance, point locking, circle/ellipse point-on-curve and ellipse/circle radius relations to the supported 2D entity model.
-- This is a more capable in-house numerical solver, not a claim of full parity with a mature geometric constraint solver. It still lacks native arc/spline entities, robust branch/assembly selection, symbolic solving, and validation across degeneracies; no runtime tests or solver benchmarks were run in this change.
+- This is a more capable in-house numerical solver, not a claim of full parity with a mature geometric constraint solver. Arc and Spline entities have since been added to the sketch data model, but curve constraints and curve-to-kernel conversion remain approximate; Spline sampling is not a true NURBS solver. Robust branch/assembly selection, symbolic solving and validation across degeneracies remain open; no runtime tests or solver benchmarks were run.
 
 
 ### OCCT-backed persistent topology lineage
@@ -135,3 +135,8 @@ Source integration only. No test suite, typecheck, production build, browser ses
 - Sketch data now includes first-class circular Arc entities (center, radius, start/end angles) and Spline control-point entities. The numerical solver includes their editable parameters and approximate curve-length dimensions; radius dimensions accept Arc entities. The viewport and DXF export sample these curves as polylines, and OCCT profile/Loft input tessellates them into polyline edges. This is not yet exact OCCT analytic-curve preservation or a full NURBS constraint solver.
 - Persistent topology reconciliation now prevents a source face/edge identity from being reused on multiple descendants when OCCT history indicates a split. Split descendants receive distinct generated identities. Cross-dimensional parent links are only consumed directly for a single-step operation; chained operations leave those links unresolved rather than applying stale intermediate indices. This is a conservative source-level safeguard, not proof of correct lineage for all Boolean/Fillet/Shell/Loft combinations.
 - No tests, typecheck, build, browser run, or OCCT operation validation was performed.
+
+
+### Runtime dependency and hosting boundary
+
+The production OCCT worker still imports the pinned `occt-wasm@5.27.0` JavaScript package and WASM binary from jsDelivr; the CAD UI fetches the worker from a commit-pinned jsDelivr GitHub URL. The application source repository contains the worker source but not the generated JS glue or WASM binary. The experimental IFC import path also loads `web-ifc` from jsDelivr. These are external runtime dependencies, not vendored assets. The OCCT self-hosting procedure and required license/asset checks are tracked in `docs/OCCT_ASSET_SELF_HOSTING.md`.
