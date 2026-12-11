@@ -106,7 +106,7 @@ export function DesignerPage({ target, onNavigate }: DesignerPageProps) {
   }, [target]);
 
   useEffect(() => {
-    if (loadState !== 'ready' || !hasLocalEdits || draftCandidate || saveState === 'saved' || !name.trim()) return;
+    if (loadState !== 'ready' || !hasLocalEdits || draftCandidate || saveState === 'saved') return;
     const timer = window.setTimeout(() => {
       saveProjectDraft({ schemaVersion: 1, projectId, name: name.trim(), category, specs, savedAt: Date.now() });
     }, 650);
