@@ -15,7 +15,7 @@ function fakeD1(){
 
       if(sql.includes('FROM engineering_projects WHERE user_id=?'))return {results:[...projects.values()].filter(x=>x.user_id===args[0]).map(x=>({...x}))};
       if(sql.includes('FROM engineering_project_chunks WHERE snapshot_id=?'))return {results:[...(chunks.get(args[0])||[])].sort((a,b)=>a.chunk_index-b.chunk_index).map(x=>({...x}))};
-      if(sql.includes('FROM engineering_project_snapshots WHERE project_id=? AND user_id=?'))return {results:[...snapshots.values()].filter(x=>x.project_id===args[0]&&x.user_id===args[1]).map(x=>({...x}))};
+      if(sql.includes('FROM engineering_project_snapshots WHERE project_id=? AND user_id=?'))return {results:[...snapshots.values()].filter(x=>x.project_id===args[0]&&x.user_id===args[1]).sort((a,b)=>b.revision-a.revision).map(x=>({...x}))};
       return {results:[]};
   };
 
