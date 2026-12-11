@@ -80,7 +80,7 @@
 
 ### ۱.۶ زبان و ترجمه
 
-`src/i18n/translations.ts` شامل فرهنگ فارسی و انگلیسی برای صفحات قدیمی، فرم‌ها، دسته‌ها، داشبورد و گزارش است. در سورس فعلی Floot، رابط CAD و پله‌برقی عمدتاً متن فارسی مستقیم دارد و سیستم مرکزی معادل `LanguageProvider` قدیمی در `floot-app/` پیدا نشد. بنابراین تغییر زبان و ترجمه سراسری یک شکاف واقعی است؛ اما باید به‌صورت لایه i18n مشترک برای کل Floot منتقل شود، نه با کپی‌کردن متن‌ها به هر صفحه.
+`src/i18n/translations.ts` فرهنگ فارسی/انگلیسی برنامه قدیمی است. در شاخه انتقال، فرهنگ به `floot-app/helpers/translations.ts` منتقل و Provider مشترک در `floot-app/helpers/i18n.tsx` ایجاد شده است. Provider در `GlobalContextProviders` نصب می‌شود، زبان در مرورگر نگهداری می‌شود و `lang/dir` سند با انتخاب زبان به‌روزرسانی می‌شود. کلیدهای ترجمه قدیمی و نگاشت متن‌های رابط جدید در یک لایه مشترک قرار دارند. انتخابگر زبان به Home، داشبورد، CAD، پله‌برقی، ورود/ثبت‌نام، بازنشانی رمز و صفحه مدیریت متصل شده است. پنل‌های اصلی CAD نیز به‌تدریج از همین hook استفاده می‌کنند؛ ترجمه همه پیام‌های پویای OCCT/هندسه و تمام زیرپنل‌های پیچیده هنوز نیازمند تکمیل است. فرهنگ فعلی فقط فارسی و انگلیسی است و انتقال ۳۱ زبان ادعا نمی‌شود.
 
 ### ۱.۷ فایل‌ها و وابستگی‌های زیرساختی
 
@@ -99,7 +99,7 @@
 | SiteHeader / Footer / Logo | هدر صفحه اصلی و هدر دو محیط CAD | جزئی | لینک پروژه‌ها و مسیرهای اصلی اضافه شد؛ سربرگ/پابرگ کامل و زبان سراسری هنوز باقی است |
 | AuthPage / AuthProvider | `endpoints/auth/*`, `User.tsx`, `useAuth.tsx`, `ProtectedRoute.tsx` | جایگزین شده با پیاده‌سازی بومی | Supabase قدیمی را منتقل نکنیم |
 | Profile / role | `users`, نقش‌های admin/customer/partner و `pages/admin.tsx` | جایگزین شده؛ فیلد تلفن نیازمند تصمیم | نقش و دسترسی Floot مرجع؛ تلفن فقط در صورت نیاز محصول |
-| LanguageProvider / translations | مقصد جدید پیشنهادی: `floot-app/helpers/i18n.tsx` و Provider مشترک | منتقل نشده | انتقال فرهنگ fa/en و حذف متن‌های پراکنده از صفحات |
+| LanguageProvider / translations | `helpers/translations.ts`, `helpers/i18n.tsx`, `GlobalContextProviders` و صفحات فعال Floot | منتقل شده در شاخه؛ پوشش ترجمه زیرپنل‌ها در حال تکمیل | تکمیل پیام‌های پویای CAD/OCCT و بازبینی پوشش همه زیرپنل‌ها |
 | Dashboard list/open | `pages/projects.tsx`, `projects_GET` | منتقل شده در شاخه انتقال | فهرست مالک‌محور و بازکردن مستقیم مدل نسخه ۲ به صفحه درست متصل شد |
 | Duplicate | `duplicateEngineeringProject` + `projects.tsx` | منتقل شده در شاخه انتقال | کپی عمیق با شناسه مستقل و revision تازه به مدل مرکزی اضافه شد |
 | Delete | `projects_DELETE.ts` و `projects_DELETE.schema.ts` | منتقل شده در شاخه انتقال | حذف با احراز هویت و شرط مالکیت رکورد پیاده شد |
@@ -111,8 +111,8 @@
 | Legacy CAD envelope | `cadKernel.ts`, `occtFeatureExecutor.ts`, `EngineeringViewport.tsx` | جایگزین/گسترش یافته | از انتقال مدل جعبه‌ای قدیمی خودداری شود |
 | STEP/BREP/IFC exchange | `cadInterchange.ts`, `CadInterchangePanel.tsx`, OCCT worker | در Floot توسعه‌یافته | ادامه روی موتور فعال |
 | Admin user list | `pages/admin.tsx`, `endpoints/admin/*` | جایگزین شده | Supabase profiles منتقل نشوند |
-| PWA install/offline | قابلیت‌های runtime/hosting Floot؛ در سورس معادل صریح دیده نشد | نامشخص | پس از تکمیل جریان اصلی، نیاز محصول را مشخص کنیم |
-| Phone normalization | احراز هویت/پروفایل Floot | منتقل نشده | فقط در صورت حفظ فیلد تلفن و کاربرد آن منتقل شود |
+| PWA install/offline | فقط `engineering-app/public/manifest.json`, `public/sw.js` و `engineering-app/index.html` | موجود در برنامه قدیمی؛ در Floot فعال/قابل اثبات نیست | عدم کپی مستقیم؛ ابتدا باید مسیر static assets، manifest، service worker و دامنه runtime Floot مشخص شود |
+| Phone / profile | `floot-app/helpers/User.tsx`, جدول `users` و `auth/session_GET` | پروفایل پایه موجود؛ تلفن و صفحه ویرایش پروفایل موجود نیست | تصمیم محصول درباره شماره اختیاری/تأییدشده؛ سپس migration و endpoint امن خود-ویرایش بدون Supabase |
 
 ## ۳. موارد تکراری و منبع حقیقت
 
@@ -156,3 +156,29 @@
 ## ۶. محدودیت اعتبار این ممیزی
 
 این سند بر اساس فهرست ۶۵ مسیر داخل `engineering-app/` و محتوای سورس مرتبط، و مقایسه مسیرهای متناظر در `floot-app/` تهیه شده است. تست، Build، اجرای مرورگر، مهاجرت داده یا بررسی runtime انجام نشده است. وضعیت «موجود» به معنی وجود کد/اتصال در سورس است، نه تأیید عملکرد عملیاتی.
+
+
+## ۷. به‌روزرسانی وضعیت انتقال زبان، PWA و پروفایل — ۲۰۲۶-۱۲-۱۱
+
+### زبان
+- فرهنگ `fa/en` از برنامه قدیمی به `floot-app/helpers/translations.ts` منتقل شد.
+- `floot-app/helpers/i18n.tsx` شامل `LanguageProvider`، hook مشترک، قالب‌بندی locale و کنترل تغییر زبان است.
+- Provider در `components/_globalContextProviders.tsx` نصب شده است.
+- صفحه‌های Home، Projects، CAD، Escalator، Login، Admin و فرم‌های ورود/ثبت‌نام/بازنشانی رمز به سیستم مشترک وصل شده‌اند.
+- تعدادی از پنل‌های CAD و مهندسی نیز به hook مشترک متصل شده‌اند. پوشش کامل `CadAdvancedTools`، `CadInterchangePanel` و تمام پیام‌های runtime/نام‌های کتابخانه هنوز نهایی نیست؛ بنابراین این مرحله از نظر معماری انجام شده، اما QA ترجمه کامل هنوز باز است.
+- زبان‌های موجود در این انتقال فقط فارسی و انگلیسی هستند.
+
+### PWA
+- manifest، service worker و ثبت service worker فقط در `engineering-app/` قدیمی وجود دارند.
+- در ساختار `floot-app/` فایل manifest یا service worker مستقل پیدا نشد و این برنامه یک پروژه Vite مستقل با پوشه public قابل استقرار نیست.
+- کپی‌کردن service worker قدیمی به ریشه یا Floot بدون تعیین مسیرهای static و دامنه می‌تواند cache اشتباه یا تداخل ایجاد کند؛ پس PWA به‌صورت آگاهانه منتقل نشد.
+- تصمیم فعلی: PWA تا تأیید مسیر استقرار و پشتیبانی فایل‌های static در runtime Floot معلق بماند.
+
+### پروفایل
+- مدل کاربر فعال Floot شامل `id`, `email`, `displayName`, `avatarUrl` و `role` است.
+- جدول `users` و endpoint نشست همین فیلدها را پوشش می‌دهند؛ صفحه خودخدمتی برای ویرایش پروفایل و فیلد تلفن در مدل فعلی وجود ندارد.
+- شماره تلفن فقط در مدل قدیمی Supabase بوده و نباید کد یا schema قدیمی Supabase دوباره فعال شود.
+- تصمیم فعلی: داده پروفایل پایه Floot مرجع بماند؛ شماره تلفن تا تعیین نیاز محصول، هدف استفاده و اینکه صرفاً اختیاری است یا باید تأیید شود، به schema فعال اضافه نشود. در صورت تصویب، باید migration و endpoint محدود به مالک با اعتبارسنجی مناسب طراحی شود.
+
+### محدودیت اعتبار
+این به‌روزرسانی فقط بر اساس خواندن و ویرایش سورس و diff شاخه انجام شده است. هیچ تست، Build، CI، اجرای مرورگر، مهاجرت دیتابیس یا آزمون اجرایی انجام نشده است.
