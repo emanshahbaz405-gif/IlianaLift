@@ -15,25 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  active-cad-unit-tests:
-    name: Active CAD helper tests
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Run existing active CAD and calculation tests
-        run: >-
-          npx --yes vitest@3.2.4 run
-          --globals
-          floot-app/helpers/liftCadCore.spec.tsx
-          floot-app/helpers/liftDesignEngine.spec.tsx
-
-  legacy-engineering-app-quality:
-    name: Legacy engineering app lint, typecheck and build
+  engineering-app-quality:
+    name: Engineering app lint, typecheck, test and build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -55,5 +38,7 @@ jobs:
         run: npm run lint
       - name: TypeScript
         run: npm run typecheck
+      - name: Unit tests
+        run: npm test
       - name: Production build validation
         run: npm run build
