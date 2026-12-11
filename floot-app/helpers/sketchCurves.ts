@@ -31,7 +31,9 @@ export function sampleArcCurve(entity: SketchCurveDefinition, segments = 64): Sk
 export function sampleRationalBSpline(entity: SketchCurveDefinition, segments = 64): SketchCurvePoint[] | null {
   const points = entity.points; if (points.length < 2) return points.map(p => ({ ...p }));
   const degree = Math.max(1, Math.min(points.length - 1, Math.floor(entity.degree || 3))), knots = entity.knots || [];
-  if (!validKnots(points, degree, knots)) return null;
+  if (!knots.length) return null;
+  if (!validKnots(points, degree, knots)) throw new Error("بردار گره‌های NURBS با درجه و نقاط کنترل سازگار نیست.");
+  for (let index = 0; index < knots.length;) { let next=index+1; while(next<knots.length&&knots[next]===knots[index])next++; if(next-index>degree+1)throw new Error("تکرار گره NURBS از درجه منحنی بیشتر است."); index=next; }
   if (entity.weights && entity.weights.length !== points.length) throw new Error("تعداد وزن‌های NURBS باید با تعداد نقاط کنترل برابر باشد.");
   const weights = entity.weights || points.map(() => 1);
   if (weights.some(w => !Number.isFinite(w) || w <= 0)) throw new Error("وزن‌های NURBS باید مثبت و محدود باشند.");
