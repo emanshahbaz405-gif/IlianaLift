@@ -92,7 +92,7 @@ export const PasswordLoginForm: React.FC<PasswordLoginFormProps> = ({
         {error && <div className={styles.errorMessage}>{error}</div>}
 
         <FormItem name="email">
-          <FormLabel>{tr(tr("Email"))}</FormLabel>
+          <FormLabel>{tr("Email"))}</FormLabel>
           <FormControl>
             <Input
               placeholder="your@email.com"
@@ -109,7 +109,7 @@ export const PasswordLoginForm: React.FC<PasswordLoginFormProps> = ({
         </FormItem>
 
         <FormItem name="password">
-          <FormLabel>{tr(tr("Password"))}</FormLabel>
+          <FormLabel>{tr("Password"))}</FormLabel>
           <FormControl>
             <Input
               type="password"
