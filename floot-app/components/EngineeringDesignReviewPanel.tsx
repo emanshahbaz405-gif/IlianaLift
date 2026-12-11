@@ -1,5 +1,6 @@
 import React from "react";
 import type { EngineeringProjectModel, EngineeringReviewItem, EngineeringReviewStatus } from "../helpers/engineeringProjectModel";
+import { useLanguage } from "../helpers/i18n";
 
 type Props={project:EngineeringProjectModel;onUpdate:(id:string,patch:Partial<EngineeringReviewItem>)=>void};
 const statusOptions:Array<{value:EngineeringReviewStatus;label:string}>=[{value:"open",label:"در انتظار بررسی"},{value:"evidence",label:"مدرک ثبت شده"},{value:"reviewed",label:"بازبینی شده"},{value:"not-applicable",label:"نامرتبط"}];
