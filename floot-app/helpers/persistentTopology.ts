@@ -144,7 +144,7 @@ function stepMaps(record: TopologyEvolutionRecord): SourceMaps[] {
 function composeSourceMaps(
   sources: TopologySource[],
   evolution: TopologyEvolutionRecord[],
-): Array<{ source: TopologySource; maps: SourceMaps; crossMaps: CrossKindMaps }> {
+): Array<{ source: TopologySource; maps: SourceMaps; crossMaps: CrossKindMaps; deleted: Array<{ kind: TopologyKind; sourceIndex: number }> }> {
   const tracked = sources.map(source => {
     const identity = source.identity;
     const maps = emptySourceMaps();
@@ -153,9 +153,9 @@ function composeSourceMaps(
       const count = identity?.[hashField[kind]]?.length || 0;
       for (let index = 0; index < count; index++) maps[kind].set(index, { targets: [index], relation: "unchanged" });
     }
-    return { source, maps, crossMaps: emptyCrossKindMaps() };
+    return { source, maps, crossMaps: emptyCrossKindMaps(), deleted: [] };
   });
-  if (!evolution.length) return tracked.map(item => ({ ...item, maps: emptySourceMaps(), crossMaps: emptyCrossKindMaps() }));
+  if (!evolution.length) return tracked.map(item => ({ ...item, maps: emptySourceMaps(), crossMaps: emptyCrossKindMaps(), deleted: [] }));
   evolution.forEach((record, evolutionIndex) => {
     const mapsByInput = stepMaps(record);
     const crossRecords: Array<{ flat: number[] | undefined; sourceKind: TopologyKind; relation: IndexedMapEntry["relation"] }> = [
@@ -171,6 +171,21 @@ function composeSourceMaps(
         tracked[sourceIndex].maps = emptySourceMaps();
         tracked[sourceIndex].crossMaps = emptyCrossKindMaps();
         continue;
+      }
+      const deletedRecords: Array<{ kind: TopologyKind; flat: number[] | undefined }> = [
+        { kind: "face", flat: record.deletedIndexed },
+        { kind: "edge", flat: record.edgeDeletedIndexed },
+      ];
+      for (const deletedRecord of deletedRecords) {
+        for (const item of decodeDeletedRecords(deletedRecord.flat)) {
+          if (item.input !== inputIndex) continue;
+          for (const [originalIndex, current] of tracked[sourceIndex].maps[deletedRecord.kind]) {
+            if (current.targets.includes(item.source) &&
+              !tracked[sourceIndex].deleted.some(entry => entry.kind === deletedRecord.kind && entry.sourceIndex === originalIndex)) {
+              tracked[sourceIndex].deleted.push({ kind: deletedRecord.kind, sourceIndex: originalIndex });
+            }
+          }
+        }
       }
       const nextCross = emptyCrossKindMaps();
       for (const sourceKind of ["face", "edge", "vertex"] as TopologyKind[]) {
@@ -272,7 +287,7 @@ export function reconcilePersistentTopologyNames(
     parentMap[targetKind].set(targetIndex, list);
   };
   const deletedLinks: TopologyLineageLink[] = [];
-  for (const { source, maps, crossMaps } of sourceMaps) {
+  for (const { source, maps, crossMaps, deleted } of sourceMaps) {
     for (const kind of ["face", "edge", "vertex"] as TopologyKind[]) {
       const oldNames = source.identity?.persistentNames?.[kindPlural[kind]] || [];
       for (const [sourceIndex, mapped] of maps[kind]) {
@@ -282,15 +297,13 @@ export function reconcilePersistentTopologyNames(
           addParent(kind, targetIndex, { id: sourceId, relation: mapped.relation, sourceKind: kind, sourceIndex, partId: source.partId });
         }
       }
-      const deletedField = kind === "face" ? evolution[0]?.deletedIndexed : kind === "edge" ? evolution[0]?.edgeDeletedIndexed : undefined;
-      for (const item of decodeDeletedRecords(deletedField)) {
-        if (inputSources[item.input]?.partId !== source.partId) continue;
-        const sourceName = oldNames[item.source];
-        if (sourceName) deletedLinks.push({
-          operationId: featureId, kind, relation: "deleted", inputPartId: source.partId,
-          sourceIndex: item.source, sourceId: sourceName.id, targetIndices: [], targetIds: [], mapping: "occt-history",
-        });
-      }
+    }
+    for (const item of deleted) {
+      const sourceName = source.identity?.persistentNames?.[kindPlural[item.kind]]?.[item.sourceIndex];
+      if (sourceName) deletedLinks.push({
+        operationId: featureId, kind: item.kind, relation: "deleted", inputPartId: source.partId,
+        sourceIndex: item.sourceIndex, sourceId: sourceName.id, targetIndices: [], targetIds: [], mapping: "occt-history",
+      });
     }
   }
   // Compose cross-dimensional OCCT history through every operation in a feature chain.
