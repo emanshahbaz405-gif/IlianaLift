@@ -178,6 +178,17 @@ export function createEngineeringProject(
   };
 }
 
+export function duplicateEngineeringProject(project: EngineeringProjectModel, suffix = " - کپی"): EngineeringProjectModel {
+  const copy = JSON.parse(JSON.stringify(project)) as EngineeringProjectModel;
+  return {
+    ...copy,
+    id: makeId(),
+    name: `${project.name}${suffix}`,
+    revision: 1,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export function updateLegacyDesignProfile(project: EngineeringProjectModel, category: ElevatorCategory, specs: Specs): EngineeringProjectModel {
   return { ...project, legacyDesign: { category, specs: { ...specs } }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
