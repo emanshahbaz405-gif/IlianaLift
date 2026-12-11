@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import type { CadGeometryDefinition } from "../helpers/cadKernel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { EscalatorInput, EscalatorReport } from "../helpers/escalatorDesignEngine";
@@ -28,7 +29,29 @@ export default function EscalatorWorkspacePage() {
   const [drawing, setDrawing] = useState<Drawing>("elevation");
   const [selectedPartId, setSelectedPartId] = useState<string>("");
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedProjectId = searchParams.get("projectId");
   const projectsQuery = useQuery({ queryKey: ["engineering", "projects"], queryFn: getEngineeringProjects });
+  useEffect(() => {
+    if (!requestedProjectId || !projectsQuery.data) return;
+    const saved = projectsQuery.data.projects.find(item => item.id === requestedProjectId);
+    if (!saved) {
+      toast.error("پروژه در فهرست حساب پیدا نشد.");
+    } else {
+      try {
+        setEngineeringProject(parseEngineeringProjectModel(saved.specs, "escalator"));
+        setSelectedPartId("truss-main");
+        toast.success("پروژه پله‌برقی از مدل مرکزی بارگذاری شد.");
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "بارگذاری پروژه ناموفق بود.");
+      }
+    }
+    setSearchParams(current => {
+      const next = new URLSearchParams(current);
+      next.delete("projectId");
+      return next;
+    }, { replace: true });
+  }, [requestedProjectId, projectsQuery.data]);
   const saveMutation = useMutation({ mutationFn: postSaveEngineeringProject, onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["engineering", "projects"] }); toast.success("پروژه پله‌برقی در حساب شما ذخیره شد."); }, onError: error => toast.error(error instanceof Error ? error.message : "ذخیره پروژه انجام نشد.") });
   const projectName = engineeringProject.name;
   const derived = useMemo(() => deriveEngineeringProject(engineeringProject), [engineeringProject]);
@@ -39,7 +62,7 @@ export default function EscalatorWorkspacePage() {
   const download = (name: string, content: string, type: string) => { const url = URL.createObjectURL(new Blob([content], { type })); const anchor = document.createElement("a"); anchor.href = url; anchor.download = name; anchor.click(); URL.revokeObjectURL(url); };
   return <main dir="rtl" className="min-h-screen bg-slate-100 px-3 py-6 text-slate-800 sm:px-6">
     <div className="mx-auto max-w-7xl space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-900 p-4 text-white"><div><a href="/" className="font-bold tracking-widest">ILIANA<span className="text-amber-300">LIFT</span></a><h1 className="mt-2 text-xl font-bold">موتور طراحی پارامتریک پله‌برقی</h1><p className="text-xs text-slate-300">ESCALATOR DESIGN & ENGINEERING WORKSPACE</p></div><a href="/cad-workspace" className="min-h-11 rounded border border-slate-500 px-4 py-3 text-sm">بازگشت به طراحی آسانسور</a></header>
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-900 p-4 text-white"><div><a href="/" className="font-bold tracking-widest">ILIANA<span className="text-amber-300">LIFT</span></a><h1 className="mt-2 text-xl font-bold">موتور طراحی پارامتریک پله‌برقی</h1><p className="text-xs text-slate-300">ESCALATOR DESIGN & ENGINEERING WORKSPACE</p></div><div className="flex flex-wrap gap-2"><a href="/projects" className="min-h-11 rounded border border-slate-500 px-4 py-3 text-sm">پروژه‌های من</a><a href="/cad-workspace" className="min-h-11 rounded border border-slate-500 px-4 py-3 text-sm">بازگشت به طراحی آسانسور</a></div></header>
       <section className="flex flex-wrap items-end gap-3 rounded-lg border bg-white p-4"><label className="grid min-w-56 flex-1 gap-1 text-sm">نام پروژه<input className="min-h-11 rounded border px-3" value={projectName} onChange={event => setEngineeringProject(old => updateEngineeringProjectName(old,event.target.value))}/></label><span className="text-xs text-slate-500">REV {engineeringProject.revision} · mm · مدل مرکزی v2</span><button className="min-h-11 rounded bg-slate-800 px-4 text-xs text-white" disabled={saveMutation.isPending} onClick={()=>saveMutation.mutate({project:engineeringProject})}>{saveMutation.isPending?"در حال ذخیره…":"ذخیره در حساب"}</button><select className="min-h-11 rounded border px-3 text-xs" defaultValue="" onChange={event=>{const saved=projectsQuery.data?.projects.find(item=>item.id===event.target.value);if(saved){try{setEngineeringProject(parseEngineeringProjectModel(saved.specs,"escalator"));toast.success("پروژه بارگذاری شد.");}catch(error){toast.error(error instanceof Error?error.message:"بارگذاری پروژه ناموفق بود.");}}event.target.value="";}}><option value="">بارگذاری پروژه ذخیره‌شده</option>{(projectsQuery.data?.projects||[]).filter(item=>item.category==="escalator").map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></section>
       <div className="grid gap-4 xl:grid-cols-[330px_minmax(0,1fr)]">
         <aside className="space-y-4 rounded-lg border bg-white p-4"><h2 className="font-bold">پارامترهای اصلی پله‌برقی</h2><div className="grid gap-3">{field("ارتفاع جابه‌جایی عمودی","riseMm","mm")}{field("زاویه شیب","inclinationDeg","degree",.5)}{field("عرض مفید پله","stepWidthMm","mm")}{field("سرعت نامی","speedMs","m/s",.05)}{field("گام پله (فرض مدل)","stepPitchMm","mm")}{field("تعداد پله تخت بالا","horizontalStepsTop","step")}{field("تعداد پله تخت پایین","horizontalStepsBottom","step")}{field("عمق فضای انتهایی","pitDepthMm","mm")}</div><button className="min-h-11 w-full rounded bg-slate-800 px-3 py-2 text-sm text-white" onClick={() => setEngineeringProject(old => updateEngineeringParameters(old,DEFAULT_ESCALATOR_PARAMETERS))}>بازنشانی پارامترها</button><p className="text-xs leading-6 text-slate-500">گام پله، نواحی تخت و عمق انتهایی ورودی‌های مفهومی هستند و باید با نقشه و کاتالوگ سازنده تطبیق داده شوند.</p></aside>
