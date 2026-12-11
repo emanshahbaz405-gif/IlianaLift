@@ -56,7 +56,7 @@ function fakeD1(){
   }
   return {
     projects,snapshots,chunks,
-    prepare(sql){let args=[];return {bind(...values){args=values;return this;},first:()=>first(sql,args),all:()=>all(sql,args),run:()=>execute(sql,args)};},
+    prepare(sql){let args=[];const item={sql,get args(){return args;},bind(...values){args=values;return this;},first:()=>first(sql,args),all:()=>all(sql,args),run:()=>execute(sql,args)};return item;},
     async batch(items){return Promise.all(items.map(item=>execute(item.sql,item.args)));}
   };
 }
