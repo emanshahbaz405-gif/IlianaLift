@@ -29,19 +29,33 @@ Recover useful capabilities from the legacy migration branch without merging its
 7. Do not delete legacy source, migrations, or branches until the inventory is closed and the owner explicitly approves cleanup.
 8. No tests, builds, CI, deployment, database mutation, or production DNS changes are included in this migration phase unless separately authorized.
 
+## Corrected active-application map from source inspection
+
+The initial table below described intended porting before the current application paths had been fully checked. Direct source inspection on `main` changes the disposition substantially:
+
+- The active React application is `engineering-app/`, not `floot-app/`. The repository README still describes Floot as active, so README is stale and must be reconciled separately after the application map is complete.
+- The Cloudflare Worker is `cloudflare/worker/src/index.js`; its README documents auth/session endpoints and full project CRUD routes (`GET/POST /api/projects`, `GET/PUT/DELETE /api/projects/:id`).
+- The React API client is `engineering-app/src/lib/api.ts`; project CRUD client functions are in `engineering-app/src/lib/projects.ts`.
+- `engineering-app/src/pages/DashboardPage.tsx` already lists projects, opens them, duplicates them through `createProject`, and deletes them through the Cloudflare API client. Thus the legacy Floot dashboard's primary user capabilities already have a Cloudflare-era counterpart; the Floot page itself should not be ported.
+- The active app already contains `engineering-app/src/components/cad/CadAdvancedTools.tsx`, with sketch/constraint/assembly/interference/OCCT-related functionality. The legacy branch's similarly named `floot-app/components/CadAdvancedTools.tsx` is a different implementation and must not overwrite the active component.
+- The legacy branch's i18n provider and translation files live under `floot-app/helpers/`; the active app has its own `engineering-app/src/i18n/` system. Only missing translation strings or UX gaps should be ported after a key-by-key comparison.
+- The legacy branch's delete endpoint uses Floot's Kysely database and session helpers. It is not compatible with the Cloudflare Worker and is already functionally represented by the Cloudflare DELETE route plus `engineering-app/src/lib/projects.ts`.
+
+Consequently, the initial assumption that the project dashboard and core CAD tools need to be ported is not supported by the active source tree. The right next step is a capability-by-capability comparison against `engineering-app/` and `cloudflare/worker/`, not adding parallel `floot-app/` pages to main.
+
 ## Legacy capability inventory and disposition
 
 | Capability in legacy branch | Evidence in legacy diff/source | Required disposition for Cloudflare main |
 |---|---|---|
-| Project dashboard and project listing | `floot-app/pages/projects.tsx` | Port UI behavior to the active app and Cloudflare project-list API; enforce authenticated owner scoping server-side. |
-| Open saved project | Legacy dashboard maps a project record to the central model | Ensure project ID is loaded from Cloudflare API and restores the correct elevator/escalator workspace and model version. |
-| Duplicate project | Legacy `duplicateEngineeringProject` use in dashboard | Port deep-copy semantics only if not already present; create a new server-owned record and independent project identity. |
-| Delete project | Legacy `projects_DELETE` endpoint is Floot/Kysely-specific | Reimplement through Cloudflare Worker + D1; validate session, ownership, method, input and response contract. Never copy the legacy endpoint. |
-| Persian/English translations | `floot-app/helpers/i18n.tsx`, `translations.ts` | Port translation content and UX into the active app's existing localization architecture, if absent. Do not copy React/Floot provider wiring blindly. |
+| Project dashboard and project listing | `floot-app/pages/projects.tsx`; active `engineering-app/src/pages/DashboardPage.tsx` | Already represented in the active app. Do not port the Floot page; compare any small UX-only gaps. |
+| Open saved project | Active `DashboardPage.tsx` navigates to the designer using project ID | Existing active behavior; inspect project load path for category/model compatibility only. |
+| Duplicate project | Active `DashboardPage.tsx` calls Cloudflare-backed `createProject` with copied category/specs | Existing active behavior. Verify whether nested CAD model data is part of the active project's persisted schema before considering any enhancement. |
+| Delete project | Active Worker route `DELETE /api/projects/:id` and client `deleteProject` | Already represented. Do not port the Floot/Kysely endpoint. Review server-side owner scoping in Worker source. |
+| Persian/English translations | Legacy `floot-app/helpers/i18n.tsx`; active `engineering-app/src/i18n/` | Separate localization system already exists. Compare coverage and port only missing strings/behavior; do not copy provider wiring. |
 | Home/start and category selection | Legacy `floot-app/pages/_index.tsx` | Compare against the current public site and CAD entry flow; port only missing customer-facing behavior and preserve current brand/content. |
 | Elevator category catalog/spec form | Legacy branch references existing catalog and `LegacyLiftDesignerPanel` | Compare with current central model and active category catalog; avoid duplicating formulas, fields or conversion logic. |
 | Escalator project entry | Legacy `escalator-workspace.tsx` | Verify equivalent active workflow; port missing domain behavior without Floot-specific routing or storage. |
-| CAD advanced tools, constraints, feature tree, interchange and engineering panels | Legacy modifications under `floot-app/components/` | Treat as candidate UX/domain changes only. Compare individually with current CAD/OCCT implementation; never replace newer main implementations wholesale. |
+| CAD advanced tools, constraints, feature tree, interchange and engineering panels | Legacy changes under `floot-app/components/`; active `engineering-app/src/components/cad/CadAdvancedTools.tsx` | Active CAD already contains a separate implementation. Compare behavior and model contracts item-by-item; do not copy components wholesale. |
 | Admin dashboard additions | Legacy `floot-app/pages/admin.tsx` | Map to current Cloudflare role model and Worker authorization. Preserve admin-only server enforcement; do not trust client-side role checks. |
 | Password forms | Legacy Floot auth components | Do not port provider-specific auth calls. Compare UX only; current Cloudflare auth/session contract remains authoritative. |
 | PWA manifest/service worker | Identified in the old engineering-app inventory | Defer until production hosting/domain and cache-scope strategy are settled; do not copy a service worker with unverified scope. |
@@ -51,6 +65,7 @@ Recover useful capabilities from the legacy migration branch without merging its
 
 ### Phase 1 — Complete the source audit
 - Inspect all 29 changed paths and all 81 unique commits, not only the latest file snapshot.
+- Completed initial source-tree check: the legacy dashboard CRUD and CAD capabilities are already represented in `engineering-app/` with Cloudflare API integration; this is not yet a full feature-parity audit of every CAD panel.
 - Classify each change as: already present in main, reusable domain logic, reusable UI behavior, provider-specific/obsolete, or unsafe/unknown.
 - Identify any assets, migrations, tests, and files that are not represented in the current 29-file compare result.
 - Record exact target paths and evidence for each reusable item.
@@ -62,13 +77,12 @@ Recover useful capabilities from the legacy migration branch without merging its
 - Resolve conflicts with the active main implementation explicitly; no blind overwrite.
 
 ### Phase 3 — Port in small, reviewable units
-Recommended order:
-1. Project dashboard: list/open/duplicate/delete, backed by authenticated Cloudflare Worker APIs.
-2. Persian/English localization gaps in the current active application.
-3. Missing public start/category-selection UX, after comparison with the current website.
-4. Missing engineering/CAD UI behavior, one capability at a time, retaining active OCCT and central-model contracts.
-5. Admin/profile enhancements only after authorization and data requirements are specified.
-6. PWA only after deployment origin and service-worker scope are confirmed.
+No wholesale port is approved by the current evidence. First complete the parity audit, then implement only confirmed gaps:
+1. Confirm project load/save schema parity, especially advanced CAD model data and escalator projects.
+2. Compare all legacy CAD panel changes with the active `engineering-app/src/components/cad/` and related helpers; port only missing, technically compatible behavior.
+3. Compare Persian/English string coverage and missing public start/category-selection UX.
+4. Compare admin/profile behavior against Cloudflare Worker authorization and current D1 schema.
+5. Defer PWA until deployment origin and service-worker scope are confirmed.
 
 Each unit should be committed on this migration branch and reviewed against current main. Do not merge this branch as one large batch if independent PRs or commits can isolate risk.
 
@@ -93,7 +107,9 @@ Each unit should be committed on this migration branch and reviewed against curr
 
 ## Current phase status
 
-- Phase 1 started: branch divergence and current legacy diff paths inspected.
-- Legacy Floot migration document read; it is not an authoritative description of the current Cloudflare architecture.
-- No source feature has yet been ported by this document-only commit.
+- Phase 1 in progress: branch divergence, all 29 changed paths, and initial active-app counterparts inspected.
+- Confirmed: dashboard CRUD, project opening, duplicate/delete behavior, active CAD tools, and a separate active i18n system already exist under `engineering-app/` with Cloudflare API integration.
+- Confirmed: the legacy migration branch's implementations are Floot-specific and must not be copied as-is.
+- Found documentation drift: root `README.md` still calls Floot active, while `cloudflare/worker/README.md` and the active API client document the Cloudflare application. Root README needs a separate correction after full path audit.
+- No source feature has yet been ported; current work is audit and architecture reconciliation.
 - No tests, builds, CI, deployment, database writes, merge to main, or branch deletion performed.
