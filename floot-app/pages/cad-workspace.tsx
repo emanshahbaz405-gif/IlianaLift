@@ -6,7 +6,7 @@ import styles from "./cad-workspace.module.css";
 import editorStyles from "./cad-editor.module.css";
 import type { LiftDesignInput } from "../helpers/liftDesignEngine";
 import { exportCadDxf, createLibraryPart, LIFT_PART_LIBRARY, validateCadAssembly, type CadPart, type CadPartKind, type LiftCadModel } from "../helpers/liftCadCore";
-import { createEngineeringProject, deriveEngineeringProject, updateEngineeringParameters, updateEngineeringProjectName, updateEngineeringPart, addEngineeringPart, removeEngineeringPart, DEFAULT_ELEVATOR_PARAMETERS, serializeEngineeringProject, ENGINEERING_COMPONENT_LIBRARY } from "../helpers/engineeringProjectModel";
+import { createEngineeringProject, deriveEngineeringProject, updateEngineeringParameters, updateEngineeringProjectName, updateEngineeringPart, addEngineeringPart, removeEngineeringPart, DEFAULT_ELEVATOR_PARAMETERS, serializeEngineeringProject, ENGINEERING_COMPONENT_LIBRARY, updateEngineeringFeatureOutputs } from "../helpers/engineeringProjectModel";
 import type { LiftDesignResult } from "../helpers/liftDesignEngine";
 import { getEngineeringProjects } from "../endpoints/engineering/projects_GET.schema";
 import { postSaveEngineeringProject } from "../endpoints/engineering/projects_POST.schema";
@@ -48,14 +48,14 @@ export default function CadWorkspacePage() {
   const recomputeFeatures = async () => {
     const result = await recomputeEngineeringFeatureGraph(engineeringProject, createOcctFeatureExecutor(engineeringProject));
     if (result.rolledBack || result.failed.length) throw new Error(result.failed[0]?.message || "بازسازی Featureها انجام نشد و تغییرات اعمال نشدند.");
-    setEngineeringProject(old => updateEngineeringParts(old, result.parts));
+    setEngineeringProject(old => updateEngineeringFeatureOutputs(old, result.parts));
   };
   const handleToggleFeature = async (featureId:string) => {
     const candidate=toggleEngineeringFeature(engineeringProject,featureId);
     try {
       const result=await recomputeEngineeringFeatureGraph(candidate,createOcctFeatureExecutor(candidate));
       if(result.rolledBack||result.failed.length)throw new Error(result.failed[0]?.message||"بازسازی زنجیره Featureها انجام نشد.");
-      setEngineeringProject(old=>updateEngineeringParts(toggleEngineeringFeature(old,featureId),result.parts));
+      setEngineeringProject(old=>updateEngineeringFeatureOutputs(toggleEngineeringFeature(old,featureId),result.parts));
       toast.success("وضعیت Feature و تمام خروجی‌های وابسته بازسازی شد.");
     } catch(error) {
       toast.error("تغییر وضعیت Feature اعمال نشد؛ وابستگی‌ها حفظ شدند: "+(error instanceof Error?error.message:String(error)));
@@ -79,11 +79,10 @@ export default function CadWorkspacePage() {
     try {
       const result = await recomputeEngineeringFeatureGraph(nextProject, createOcctFeatureExecutor(nextProject));
       if (result.rolledBack || result.failed.length) throw new Error(result.failed[0]?.message || "بازسازی وابستگی‌ها انجام نشد.");
-      setEngineeringProject(old => updateEngineeringParts(updateEngineeringSketches(old, items), result.parts));
+      setEngineeringProject(old => updateEngineeringFeatureOutputs(updateEngineeringSketches(old, items), result.parts));
       toast.success("هندسه و Featureهای وابسته پس از تغییر Sketch بازسازی شدند.");
     } catch (error) {
-      setEngineeringProject(old => updateEngineeringSketches(old, items));
-      toast.error("Sketch ذخیره شد، اما بازسازی هندسه وابسته انجام نشد: " + (error instanceof Error ? error.message : String(error)));
+      toast.error("تغییر Sketch اعمال نشد؛ برای جلوگیری از ناسازگاری، مدل قبلی حفظ شد: " + (error instanceof Error ? error.message : String(error)));
     }
   };
   const baseModel = derived.elevatorCadModel!;
