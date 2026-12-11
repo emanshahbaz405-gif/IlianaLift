@@ -1,0 +1,57 @@
+import { apiUrl } from '@/lib/api';
+import type { EngineeringProjectModel } from '@/engineering/engineeringProjectModel';
+
+export interface EngineeringProjectSummary {
+  id:string; name:string; equipmentType:'elevator'|'escalator'; schemaVersion:number;
+  revision:number; createdAt:string; updatedAt:string; snapshotId?:string;
+}
+export interface EngineeringProjectSnapshot extends EngineeringProjectSummary {
+  snapshot:{id:string;revision:number;parentRevision:number|null;createdAt:string;document:EngineeringProjectModel};
+}
+export class EngineeringProjectConflictError extends Error {
+  constructor(public readonly currentRevision:number){super('This project was changed by another device. Reload it before saving.');this.name='EngineeringProjectConflictError';}
+}
+async function request<T>(path:string,init?:RequestInit):Promise<T>{
+  const response=await fetch(apiUrl(path),{...init,credentials:'include',headers:{'content-type':'application/json',...(init?.headers||{})}});
+  if(response.status===401)throw new Error('Authentication required');
+  if(response.status===404)throw new Error('Engineering project not found');
+  if(response.status===409){const body=await response.json().catch(()=>({}));throw new EngineeringProjectConflictError(Number(body.currentRevision||0));}
+  if(response.status===413)throw new Error('Engineering project exceeds the 5 MiB D1 document limit');
+  if(!response.ok)throw new Error('Engineering project request failed');
+  return response.json() as Promise<T>;
+}
+const typedArrays:Record<string,{new(length:number):ArrayBufferView & {length:number};from?(values:number[]):ArrayBufferView}> = {
+  Int8Array,Uint8Array,Uint8ClampedArray,Int16Array,Uint16Array,Int32Array,Uint32Array,Float32Array,Float64Array
+};
+function encodeModel(model:EngineeringProjectModel):string{
+  return JSON.stringify(model,(_key,value)=>{
+    if(ArrayBuffer.isView(value)&&!(value instanceof DataView))return {$ilianaTypedArray:value.constructor.name,data:Array.from(value as unknown as ArrayLike<number>)};
+    if(value instanceof ArrayBuffer)return {$ilianaArrayBuffer:Array.from(new Uint8Array(value))};
+    return value;
+  });
+}
+function decodeModel(raw:unknown):EngineeringProjectModel{
+  const value=JSON.parse(JSON.stringify(raw),(_key,item)=>{
+    if(item&&typeof item==='object'&&typeof item.$ilianaTypedArray==='string'&&Array.isArray(item.data)){
+      const Ctor=typedArrays[item.$ilianaTypedArray];if(!Ctor)throw new Error('Unsupported typed array in engineering snapshot');
+      return Ctor.from?Ctor.from(item.data):new Ctor(item.data.length);
+    }
+    if(item&&typeof item==='object'&&Array.isArray(item.$ilianaArrayBuffer))return new Uint8Array(item.$ilianaArrayBuffer).buffer;
+    return item;
+  });
+  return value as EngineeringProjectModel;
+}
+export async function listEngineeringProjects():Promise<EngineeringProjectSummary[]>{
+  const data=await request<{projects:EngineeringProjectSummary[]}>('/api/engineering-projects');return data.projects;
+}
+export async function loadEngineeringProject(id:string):Promise<EngineeringProjectSnapshot>{
+  const data=await request<EngineeringProjectSnapshot>(`/api/engineering-projects/${encodeURIComponent(id)}`);
+  if(!data.snapshot?.document||data.snapshot.revision!==data.revision)throw new Error('Engineering snapshot metadata mismatch');
+  return {...data,snapshot:{...data.snapshot,document:decodeModel(data.snapshot.document)}};
+}
+export async function createEngineeringProject(name:string,model:EngineeringProjectModel):Promise<EngineeringProjectSummary>{
+  return request('/api/engineering-projects',{method:'POST',body:JSON.stringify({name,document:JSON.parse(encodeModel(model))})});
+}
+export async function saveEngineeringProject(id:string,name:string,model:EngineeringProjectModel,expectedRevision:number):Promise<EngineeringProjectSummary>{
+  return request(`/api/engineering-projects/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify({name,document:JSON.parse(encodeModel(model)),expectedRevision})});
+}
