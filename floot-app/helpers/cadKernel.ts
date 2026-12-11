@@ -134,7 +134,7 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         if(p1&&p2)values.push((p2.y-p1.y)-(constraint.value||0));else invalid();break;
       case "distance": values.push(s1?distance(s1[0],s1[1])-(constraint.value||0):1e3);break;
       case "radius":
-        values.push(["circle","ellipse"].includes(first.kind)?(first.radius||0)-(constraint.value||0):1e3);break;
+        values.push(["circle","ellipse","arc"].includes(first.kind)?(first.radius||0)-(constraint.value||0):1e3);break;
       case "diameter":
         values.push(["circle","ellipse"].includes(first.kind)?2*(first.radius||0)-(constraint.value||0):1e3);break;
       case "minor-radius": values.push(first.kind==="ellipse"?(first.minorRadius||0)-(constraint.value||0):1e3);break;
@@ -219,7 +219,8 @@ export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIt
   const vars:Variable[]=[];
   for(const entity of sketch.entities){
     entity.points.forEach((_,pointIndex)=>{vars.push({entityId:entity.id,pointIndex,axis:"x"},{entityId:entity.id,pointIndex,axis:"y"});});
-    if(entity.kind==="circle")vars.push({entityId:entity.id,pointIndex:0,axis:"radius"});
+    if(entity.kind==="circle"||entity.kind==="arc")vars.push({entityId:entity.id,pointIndex:0,axis:"radius"});
+    if(entity.kind==="arc")vars.push({entityId:entity.id,pointIndex:0,axis:"startAngle"},{entityId:entity.id,pointIndex:0,axis:"endAngle"});
     if(entity.kind==="ellipse")vars.push({entityId:entity.id,pointIndex:0,axis:"radius"},{entityId:entity.id,pointIndex:0,axis:"minorRadius"});
   }
   const byId=new Map(sketch.entities.map(entity=>[entity.id,entity]));
@@ -228,6 +229,8 @@ export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIt
     const entity=byId.get(variable.entityId)!;
     if(variable.axis==="radius")entity.radius=Math.max(1e-8,value);
     else if(variable.axis==="minorRadius")entity.minorRadius=Math.max(1e-8,value);
+    else if(variable.axis==="startAngle")entity.startAngleRad=value;
+    else if(variable.axis==="endAngle")entity.endAngleRad=value;
     else entity.points[variable.pointIndex][variable.axis]=value;
   };
   const coordinates=sketch.entities.flatMap(entity=>entity.points.flatMap(point=>[point.x,point.y]));
