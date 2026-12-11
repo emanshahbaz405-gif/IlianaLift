@@ -301,11 +301,11 @@ export function reconcilePersistentTopologyNames(
     for (let index = 0; index < (hashes || []).length; index++) {
       const entries = parents.get(index) || [];
       const parentIds = [...new Set(entries.map(entry => entry.id))].sort();
-      const inherited = entries.filter(entry => entry.sourceKind === kind && entry.relation !== "generated");
+      const inherited = entries.filter(entry => entry.sourceKind === kind && entry.relation !== "generated");\n      const inheritedWasSplit = inherited.some(entry => (sourceTargetMultiplicity.get(entry.partId + "|" + entry.sourceKind + "|" + entry.id) || 0) > 1);
       let generation = 0;
       let id: string;
       let status: PersistentTopologyName["status"] = "new";
-      if (inherited.length === 1 && parentIds.length === 1) {
+      if (inherited.length === 1 && parentIds.length === 1 && !inheritedWasSplit) {
         id = inherited[0].id;
         status = "matched";
       } else if (inherited.length > 1 || (inherited.length === 1 && parentIds.length > 1)) {
