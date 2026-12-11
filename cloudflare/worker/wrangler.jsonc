@@ -1,0 +1,17 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "ilianalift-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-10",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "vars": { "APP_ORIGIN": "https://ilianalift.ir" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ilianalift-app",
+      "database_id": "c0da12db-bd1b-4450-bd76-744b188b891c"
+    }
+  ]
+}
