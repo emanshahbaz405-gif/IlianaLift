@@ -23,7 +23,7 @@ function describeProject(model: EngineeringProjectModel | null, record: Engineer
     car_lift: "آسانسور خودروبر",
     industrial: "آسانسور صنعتی",
   };
-  return labels[model.legacyDesign?.category || String(model.parameters.system)] || "آسانسور";
+  return labels[model.legacyDesign?.category || String((model.parameters as { system?: string }).system || record.category)] || "آسانسور";
 }
 
 export default function ProjectsPage() {
