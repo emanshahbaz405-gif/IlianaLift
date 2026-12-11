@@ -1,0 +1,173 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { translations, type TranslationKey } from "./translations";
+
+export type Language = keyof typeof translations;
+type Vars = Record<string, string | number>;
+type LanguageContextValue = {
+  lang: Language;
+  direction: "rtl" | "ltr";
+  setLang: (lang: Language) => void;
+  toggleLanguage: () => void;
+  t: (key: TranslationKey, vars?: Vars) => string;
+  tr: (text: string) => string;
+  formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string;
+  formatDate: (value: string | Date) => string;
+};
+const STORAGE_KEY = "iliana-lift-language";
+const LanguageContext = createContext<LanguageContextValue | null>(null);
+
+const activeScreenEnglish: Record<string, string> = {
+  "موتور طراحی پارامتریک پله‌برقی": "Parametric Escalator Design Engine",
+  "پروژه‌های من": "My Projects",
+  "بازگشت به طراحی آسانسور": "Back to Elevator Design",
+  "پارامترهای اصلی پله‌برقی": "Main Escalator Parameters",
+  "ارتفاع جابه‌جایی عمودی": "Vertical Rise",
+  "زاویه شیب": "Inclination Angle",
+  "عرض مفید پله": "Usable Step Width",
+  "سرعت نامی": "Rated Speed",
+  "گام پله (فرض مدل)": "Step Pitch (Model Assumption)",
+  "تعداد پله تخت بالا": "Top Landing Steps",
+  "تعداد پله تخت پایین": "Bottom Landing Steps",
+  "عمق فضای انتهایی": "End Pit Depth",
+  "بازنشانی پارامترها": "Reset Parameters",
+  "گام پله، نواحی تخت و عمق انتهایی ورودی‌های مفهومی هستند و باید با نقشه و کاتالوگ سازنده تطبیق داده شوند.": "Step pitch, landing zones and end depth are conceptual inputs and must be checked against manufacturer drawings and catalogs.",
+  "پلان افقی": "Plan View",
+  "مقطع جانبی و مسیر حرکت": "Side Elevation and Travel Path",
+  "مدل سه‌بعدی تعاملی": "Interactive 3D Model",
+  "پلان 2D": "2D Plan",
+  "مقطع": "Section",
+  "مدل 3D": "3D Model",
+  "خروجی نقشه SVG": "Export SVG Drawing",
+  "خروجی مدل مرکزی JSON": "Export Central Model JSON",
+  "گزارش محاسبات و کنترل مقدماتی · REV": "Calculation and Preliminary Review · REV",
+  "ورودی‌ها از نظر اولیه معتبرند": "Inputs Pass Preliminary Review",
+  "نیازمند اصلاح ورودی": "Inputs Need Review",
+  "طول شیب‌دار خرپا": "Inclined Truss Length",
+  "پیشروی افقی": "Horizontal Projection",
+  "طول پاکت کلی": "Overall Envelope Length",
+  "تعداد پله در مسیر شیب": "Steps Along Incline",
+  "فرکانس عبور پله": "Step Passage Frequency",
+  "اجزای مدل مرکزی": "Central Model Components",
+  "کتابخانه قطعات پله‌برقی": "Escalator Component Library",
+  "پاکت کلی": "Overall Envelope",
+  "خطا": "Error",
+  "هشدار": "Warning",
+  "موتور طراحی پارامتریک پله‌برقی": "Parametric Escalator Design Engine",
+  "مرکز طراحی و مهندسی آسانسور": "Elevator Design and Engineering Center",
+  "مرکز طراحی": "Design Center",
+  "طراحی پله‌برقی": "Escalator Design",
+  "محیط مدل‌سازی و نقشه‌کشی آسانسور": "Elevator Modeling and Drafting Workspace",
+  "مدل داده مرکزی نسخه ۲؛ محاسبات و نماها از یک منبع پارامتریک مشتق می‌شوند.": "Central data model v2; calculations and views are derived from one parametric source.",
+  "نام پروژه": "Project Name",
+  "در حال ذخیره…": "Saving…",
+  "ذخیره در حساب": "Save to Account",
+  "بارگذاری پروژه ذخیره‌شده": "Load Saved Project",
+  "پارامترهای مدل": "Model Parameters",
+  "سیستم و حرکت": "System and Motion",
+  "تعداد توقف": "Number of Stops",
+  "ارتفاع مسیر": "Travel Height",
+  "ظرفیت هدف": "Target Capacity",
+  "ابعاد اصلی · mm": "Main Dimensions · mm",
+  "عرض چاه": "Shaft Width",
+  "عمق چاه": "Shaft Depth",
+  "عرض کابین": "Car Width",
+  "عمق کابین": "Car Depth",
+  "عرض درب": "Door Width",
+  "چاهک": "Pit",
+  "اورهد": "Overhead",
+  "جرم و محرکه": "Mass and Drive",
+  "جرم کابین خالی": "Empty Car Mass",
+  "ضریب تعادل": "Balance Ratio",
+  "بازده فرضی": "Assumed Efficiency",
+  "مقطع قائم": "Elevation",
+  "نمای ایزومتریک": "Isometric View",
+  "گزارش محاسبات زنده مدل مرکزی": "Live Central Model Calculations",
+  "بار نامی تخمینی": "Estimated Rated Load",
+  "مساحت کابین": "Car Area",
+  "زمان حرکت ایده‌آل": "Ideal Travel Time",
+  "جرم وزنه تعادل": "Counterweight Mass",
+  "توان ماندگار تخمینی": "Estimated Steady-State Power",
+  "درخت قطعات و کتابخانه اولیه": "Part Tree and Starter Library",
+  "تعارض هندسی اولیه شناسایی نشد.": "No preliminary geometric conflicts detected.",
+  "قابل ویرایش": "Editable",
+  "مرجع قفل‌شده": "Locked Reference",
+  "پروژه در فهرست حساب پیدا نشد.": "Project was not found in your account.",
+  "پروژه از مدل مرکزی بارگذاری شد.": "Project loaded from the central model.",
+  "پروژه پله‌برقی از مدل مرکزی بارگذاری شد.": "Escalator project loaded from the central model.",
+  "بارگذاری پروژه ناموفق بود.": "Could not load the project.",
+  "دسته انتخاب‌شده برای محیط آسانسور معتبر نیست.": "The selected category is not valid for the elevator workspace.",
+  "پروژه مهندسی در حساب شما ذخیره شد.": "Engineering project saved to your account.",
+  "پروژه پله‌برقی در حساب شما ذخیره شد.": "Escalator project saved to your account.",
+  "ذخیره پروژه انجام نشد.": "Could not save the project.",
+  "بازسازی Featureها انجام نشد و تغییرات اعمال نشدند.": "Feature recompute failed; changes were not applied.",
+  "بازسازی زنجیره Featureها انجام نشد.": "Feature chain recompute failed.",
+  "وضعیت Feature و تمام خروجی‌های وابسته بازسازی شد.": "Feature state and all dependent outputs were recomputed.",
+  "تغییر وضعیت Feature اعمال نشد؛ وابستگی‌ها حفظ شدند: ": "Feature state change was not applied; dependencies were preserved: ",
+  "بازسازی وابستگی‌ها انجام نشد.": "Dependency recompute failed.",
+  "هندسه و Featureهای وابسته پس از تغییر Sketch بازسازی شدند.": "Geometry and dependent features were recomputed after the Sketch change.",
+  "تغییر Sketch اعمال نشد؛ برای جلوگیری از ناسازگاری، مدل قبلی حفظ شد: ": "Sketch change was not applied; the previous model was preserved to prevent inconsistency: ",
+  "دریافت موتور تبادل OCCT ناموفق بود.": "Could not load the OCCT exchange engine.",
+  "در حال آماده‌سازی STEP AP242…": "Preparing STEP AP242…",
+  "در حال آماده‌سازی فایل BREP…": "Preparing BREP file…",
+  "در حال کنترل توپولوژی و اعتبار B-rep…": "Checking B-rep topology and validity…",
+  "هندسه معتبر": "Valid geometry",
+  "هندسه نامعتبر": "Invalid geometry",
+  "در حال ذخیره…": "Saving…",
+  "ذخیره در حساب": "Save to Account",
+  "پروژه بارگذاری شد.": "Project loaded.",
+  "بار نامی تخمینی": "Estimated Rated Load",
+  "زمان حرکت ایده‌آل": "Ideal Travel Time",
+  "پلان افقی": "Plan View",
+  "خطا": "Error",
+  "هشدار": "Warning"
+};
+
+function getInitialLanguage(): Language {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    return saved === "en" || saved === "fa" ? saved : "fa";
+  } catch {
+    return "fa";
+  }
+}
+
+export function LanguageProvider({ children }: { children: ReactNode }) {
+  const [lang, setLang] = useState<Language>(getInitialLanguage);
+  const direction = lang === "fa" ? "rtl" : "ltr";
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = direction;
+    try { window.localStorage.setItem(STORAGE_KEY, lang); } catch { /* storage may be unavailable */ }
+  }, [lang, direction]);
+
+  const toggleLanguage = useCallback(() => setLang(current => current === "fa" ? "en" : "fa"), []);
+  const value = useMemo<LanguageContextValue>(() => {
+    const dictionary = translations[lang];
+    const reverse = new Map<string, string>();
+    for (const key of Object.keys(translations.en) as TranslationKey[]) reverse.set(translations.fa[key], translations.en[key]);
+    const t = (key: TranslationKey, vars?: Vars) => {
+      let result: string = dictionary[key];
+      if (vars) for (const [name, replacement] of Object.entries(vars)) result = result.split(`{${name}}`).join(String(replacement));
+      return result;
+    };
+    return {
+      lang, direction, setLang, toggleLanguage, t,
+      tr: (text: string) => lang === "fa" ? text : (activeScreenEnglish[text] || reverse.get(text) || text),
+      formatNumber: (number, options) => new Intl.NumberFormat(lang === "fa" ? "fa-IR" : "en-US", options).format(number),
+      formatDate: input => new Intl.DateTimeFormat(lang === "fa" ? "fa-IR" : "en-US", { year: "numeric", month: "short", day: "numeric" }).format(new Date(input))
+    };
+  }, [lang, direction, toggleLanguage]);
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+}
+
+export function useLanguage() {
+  const context = useContext(LanguageContext);
+  if (!context) throw new Error("useLanguage must be used within LanguageProvider");
+  return context;
+}
+
+export function LanguageToggle({ className = "" }: { className?: string }) {
+  const { lang, toggleLanguage } = useLanguage();
+  return <button type="button" className={className} onClick={toggleLanguage} aria-label={lang === "fa" ? "Switch language to English" : "تغییر زبان به فارسی"}>{lang === "fa" ? "English" : "فارسی"}</button>;
+}
