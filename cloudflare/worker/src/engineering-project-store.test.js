@@ -3,21 +3,20 @@ import { handleEngineeringProjectRoute } from './engineering-project-store.js';
 
 function fakeD1(){
   const projects=new Map(),snapshots=new Map(),chunks=new Map();
-  const statement=(sql,args)=>({
-    sql,args,
-    async first(){
+  const first=(sql,args)=>{
+
       if(sql.includes('FROM engineering_projects WHERE id=? AND user_id=?')){const row=projects.get(args[0]);return row&&row.user_id===args[1]?{...row}:null;}
       if(sql.includes('FROM engineering_projects WHERE id=?')){const row=projects.get(args[0]);return row?{...row}:null;}
       if(sql.includes('FROM engineering_project_snapshots WHERE id=?')){const row=snapshots.get(args[0]);return row&&row.project_id===args[1]&&row.user_id===args[2]?{...row}:null;}
       return null;
-    },
-    async all(){
+  };
+  const all=(sql,args)=>{
+
       if(sql.includes('FROM engineering_projects WHERE user_id=?'))return {results:[...projects.values()].filter(x=>x.user_id===args[0]).map(x=>({...x}))};
       if(sql.includes('FROM engineering_project_chunks WHERE snapshot_id=?'))return {results:[...(chunks.get(args[0])||[])].sort((a,b)=>a.chunk_index-b.chunk_index).map(x=>({...x}))};
       return {results:[]};
-    },
-    async run(){return execute(sql,args);}
-  });
+  };
+
   function execute(sql,args){
     if(sql.startsWith('INSERT INTO engineering_projects')){
       const [id,user_id,name,equipment_type]=args;
@@ -57,7 +56,7 @@ function fakeD1(){
   }
   return {
     projects,snapshots,chunks,
-    prepare(sql){let args=[];const q=statement(sql,args);return {bind(...values){args=values;q.args=args;return this;},first:()=>q.first(),all:()=>q.all(),run:()=>q.run()};},
+    prepare(sql){let args=[];return {bind(...values){args=values;return this;},first:()=>first(sql,args),all:()=>all(sql,args),run:()=>execute(sql,args)};},
     async batch(items){return Promise.all(items.map(item=>execute(item.sql,item.args)));}
   };
 }
@@ -70,7 +69,6 @@ describe('full engineering D1 snapshots',()=>{
     const created=await call(db,'/api/engineering-projects','user-a','POST',{name:'Lift A',document});
     const result=await created.json();
     expect(created.status).toBe(201);
-    expect(db.chunks.get((await call(db,'/api/engineering-projects/'+result.id,'user-a')).status===200?'unused':'unused')).toBeUndefined();
     const restored=await call(db,'/api/engineering-projects/'+result.id,'user-a');
     const data=await restored.json();
     expect(restored.status).toBe(200);
