@@ -1,9 +1,16 @@
 import { createContext } from 'react';
-import type { User } from '@supabase/supabase-js';
 import type { Profile } from '@/lib/profiles';
 
+export interface AuthUser {
+  id: string;
+  email: string;
+  full_name: string;
+  phone: string;
+  is_admin: boolean;
+}
+
 export interface AuthContextValue {
-  user: User | null;
+  user: AuthUser | null;
   profile: Profile | null;
   isAdmin: boolean;
   isLoading: boolean;
