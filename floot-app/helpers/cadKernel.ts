@@ -67,11 +67,17 @@ function pointAt(entity: SketchEntity, index?: number): CadPoint | undefined {
   return entity.points[clampIndex(index ?? 0,entity.points.length)];
 }
 function constraintPointAt(entity:SketchEntity,index?:number):CadPoint|undefined {
-  if(entity.kind==="arc"||entity.kind==="spline"){
+  if(entity.kind==="arc"){
     const points=sampleSketchEntity(entity,128);
     if(!points.length)return undefined;
     if(index===undefined||index===0)return points[0];
-    if(index===1||index===entity.points.length-1)return points[points.length-1];
+    if(index===1)return points[points.length-1];
+  }
+  if(entity.kind==="spline"){
+    const points=sampleSketchEntity(entity,128);
+    if(!points.length)return undefined;
+    if(index===undefined||index===0)return points[0];
+    if(index===entity.points.length-1)return points[points.length-1];
   }
   return pointAt(entity,index);
 }
