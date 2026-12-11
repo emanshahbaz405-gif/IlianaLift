@@ -59,3 +59,12 @@
 - Secrets باید در تنظیمات امن Cloudflare باشند و هرگز به Git commit نشوند.
 - هر تغییر schema باید migration نسخه‌دار و قابل بازبینی داشته باشد؛ migrationهای Supabase موجود در `engineering-app/supabase/` به D1 قابل اعمال نیستند.
 - هیچ Build، تست مرورگر یا آزمون امنیتی صرفاً با مشاهده این README تأیید نمی‌شود.
+
+
+## تفکیک محیط‌ها و قرارداد frontend
+
+- برنامه منتخب frontend در `engineering-app/` است و آدرس API را از `VITE_API_BASE_URL` می‌گیرد.
+- درخواست‌های نشست و پروژه از مرورگر باید cookie را با `credentials: include` ارسال کنند. سیاست CORS، origin و SameSite باید با دامنه واقعی frontend تطبیق داده شود؛ مقدار `APP_ORIGIN` به‌تنهایی اثبات اتصال دامنه نیست.
+- Local باید با `wrangler dev --local` و D1 محلی جدا از D1 production اجرا شود. قبل از استفاده از داده محلی، migrationهای D1 و مسیر آن‌ها را بازبینی کنید؛ migrationهای Supabase قابل اجرا روی D1 نیستند.
+- Preview مستقل هنوز ایجاد نشده است. هیچ تنظیم preview نباید از database ID یا secrets مربوط به production استفاده کند. CI فعلی فقط بررسی کد است و Worker یا frontend را deploy نمی‌کند.
+- Production فعلی همان Worker و D1 ثبت‌شده در ابتدای این سند است. این مرحله هیچ تغییری در Worker مستقر، D1، secrets، DNS یا دامنه ایجاد نمی‌کند.
