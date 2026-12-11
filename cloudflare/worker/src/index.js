@@ -1,3 +1,5 @@
+import { handleEngineeringProjectRoute } from "./engineering-project-store.js";
+
 const SESSION_SECONDS = 60 * 60 * 24 * 14;
 const PASSWORD_ITERATIONS = 310000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -152,6 +154,8 @@ export async function handle(request,env) {
   }
   const user=await currentUser(request,env);
   if (!user) return json({error:"unauthorized"},401);
+  const engineeringResponse=await handleEngineeringProjectRoute(request,env,user,path);
+  if (engineeringResponse) return engineeringResponse;
   if (request.method==="GET" && path==="/api/projects") {
     const rows=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects WHERE user_id=? ORDER BY updated_at DESC").bind(user.id).all();
     return json({projects:(rows.results||[]).map(projectRecord)});
