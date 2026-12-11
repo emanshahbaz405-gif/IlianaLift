@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+/* global describe, expect, it */
 import {
   createProjectDocument,
   isProjectDocumentV1,
