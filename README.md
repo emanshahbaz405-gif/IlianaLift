@@ -77,3 +77,20 @@ Endpointهای فعلی که در سورس Worker پیاده‌سازی شده�
 - محاسبات و هندسه تا زمان اعتبارسنجی مستقل، خروجی تأییدشده ساخت/نصب یا گواهی انطباق نیستند.
 - آمار، قیمت، گواهی و ادعاهای سازنده بدون منبع معتبر منتشر نشوند.
 - تغییر DNS، دامنه، انتشار Production یا عملیات مخرب داده فقط با تأیید صریح مالک انجام شود.
+
+
+## انتخاب frontend و وضعیت انتشار — مرحله ۱
+
+- برنامه اصلی منتخب برای توسعه محصول: `engineering-app/` (React + TypeScript + Vite). سایت استاتیک ریشه و `en/` محتوای قدیمی/مرجع هستند و تا زمان انتقال کنترل‌شده، frontend دوم محسوب نمی‌شوند.
+- `floot-app/` فقط snapshot تاریخی برای ممیزی است؛ از آن build، تست یا انتشار برنامه فعال انجام نمی‌شود.
+- اتصال احراز هویت و پروژه‌ها در کد React از طریق `src/lib/api.ts` به Cloudflare Worker انجام می‌شود. READMEهای قدیمی که adapter فعال Supabase را ادعا می‌کنند معتبر نیستند.
+- Worker فعلی `ilianalift-api` به D1 با binding برابر `DB` متصل است. هیچ migration قدیمی Supabase نباید اجرا شود.
+- استقرار Worker روی `workers.dev` تأیید شده است؛ اما میزبان frontend عمومی، custom domain و اینکه `engineering-app` در دامنه اصلی منتشر شده باشد هنوز تأیید نشده‌اند. مقدار `APP_ORIGIN` یا `VITE_API_BASE_URL` به‌تنهایی اثبات انتشار نیست.
+- CI صرفاً lint، typecheck، تست‌های تعریف‌شده و build را اعتبارسنجی می‌کند؛ CI هیچ deployment انجام نمی‌دهد.
+
+### محیط‌ها
+
+- Local: از `engineering-app/.env.example` الگو بگیرید و Worker محلی را روی `127.0.0.1:8787` اجرا کنید. قبل از استفاده از D1 محلی، وضعیت migrationهای D1 را جداگانه بررسی کنید.
+- Preview backend مستقل ایجاد شده است: Worker `ilianalift-api-preview` با D1 خالی `ilianalift-preview` در منطقه EU. آدرس API آن `https://ilianalift-api-preview.ilia-ghasemipor.workers.dev` است. این منابع هیچ اتصال یا داده مشترکی با production ندارند.
+- Frontend preview هنوز میزبانی نشده است. برای اجرای محلی React با backend preview از `engineering-app/.env.preview.example` استفاده کنید؛ CORS فعلاً فقط localhost را مجاز می‌کند.
+- Production: Worker فعلی و D1 ثبت‌شده؛ هر تغییر دامنه، secrets، migration یا انتشار frontend نیازمند تأیید جداگانه مالک است.
