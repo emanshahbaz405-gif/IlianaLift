@@ -114,7 +114,7 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         const seg=line?(line===first?s1:s2):null;
         if(circle&&seg){const dx=seg[1].x-seg[0].x,dy=seg[1].y-seg[0].y,len=Math.hypot(dx,dy),center=circle.points[0];values.push(len>1e-9?Math.abs(dx*(seg[0].y-center.y)-(seg[0].x-center.x)*dy)/len-(circle.radius||0):1e3);}
         else if(circle&&second?.kind==="circle")values.push(distance(circle.points[0],second.points[0])-(circle.radius||0)-(second.radius||0));
-        else if(ellipse&&line){const seg2=line===first?s1:s2;if(seg2){const dx=seg2[1].x-seg2[0].x,dy=seg2[1].y-seg2[0].y,len=Math.hypot(dx,dy),center=ellipse.points[0],rx=ellipse.radius||0,ry=ellipse.minorRadius||0;if(len>1e-9&&rx>1e-9&&ry>1e-9){const mx=(seg2[0].x+seg2[1].x)/2-center.x,my=(seg2[0].y+seg2[1].y)/2-center.y;values.push((mx/rx)**2+(my/ry)**2-1,((dx/rx)*(mx/rx)+(dy/ry)*(my/ry)));}else invalid();}else invalid();}
+        else if(ellipse&&line){const seg2=line===first?s1:s2;if(seg2){const dx=seg2[1].x-seg2[0].x,dy=seg2[1].y-seg2[0].y,len=Math.hypot(dx,dy),center=ellipse.points[0],rx=ellipse.radius||0,ry=ellipse.minorRadius||0;if(len>1e-9&&rx>1e-9&&ry>1e-9){const nx=dy/len,ny=-dx/len,signedDistance=nx*(center.x-seg2[0].x)+ny*(center.y-seg2[0].y),support=Math.sqrt((rx*nx)**2+(ry*ny)**2);values.push(Math.abs(signedDistance)-support);}else invalid();}else invalid();}
         else invalid();break;
       }
       case "horizontal-distance": values.push(s1?(s1[1].x-s1[0].x)-(constraint.value||0):1e3);break;

@@ -330,8 +330,9 @@ export function reconcilePersistentTopologyNames(
         const key = parentIds.join("|") || id;
         generation = generatedOrdinal.get(key) || 0;
         generatedOrdinal.set(key, generation + 1);
-        id = partId + ":" + kind + ":" + featureId + ":derived:" + key + ":" + generation;
-        status = "new";
+        const previousDerived = priorByParent(prior, kind, parentIds, generation);
+        id = previousDerived?.id || partId + ":" + kind + ":" + featureId + ":derived:" + key + ":" + generation;
+        status = previousDerived ? "matched" : "new";
       }
       usedPrior.add(id);
       const name: PersistentTopologyName = { id, kind, hash: Number((hashes || [])[index]), index, status, parentIds, featureId, generation };
