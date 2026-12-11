@@ -20,8 +20,12 @@ async function request<T>(path:string,init?:RequestInit):Promise<T>{
   if(!response.ok)throw new Error('Engineering project request failed');
   return response.json() as Promise<T>;
 }
-const typedArrays:Record<string,{new(length:number):ArrayBufferView & {length:number};from?(values:number[]):ArrayBufferView}> = {
-  Int8Array,Uint8Array,Uint8ClampedArray,Int16Array,Uint16Array,Int32Array,Uint32Array,Float32Array,Float64Array
+const typedArrays:Record<string,(values:number[])=>unknown> = {
+  Int8Array:values=>Int8Array.from(values),Uint8Array:values=>Uint8Array.from(values),
+  Uint8ClampedArray:values=>Uint8ClampedArray.from(values),Int16Array:values=>Int16Array.from(values),
+  Uint16Array:values=>Uint16Array.from(values),Int32Array:values=>Int32Array.from(values),
+  Uint32Array:values=>Uint32Array.from(values),Float32Array:values=>Float32Array.from(values),
+  Float64Array:values=>Float64Array.from(values)
 };
 export function serializeEngineeringModel(model:EngineeringProjectModel):string{
   return JSON.stringify(model,(_key,value)=>{
@@ -33,8 +37,8 @@ export function serializeEngineeringModel(model:EngineeringProjectModel):string{
 export function deserializeEngineeringModel(raw:unknown):EngineeringProjectModel{
   const value=JSON.parse(JSON.stringify(raw),(_key,item)=>{
     if(item&&typeof item==='object'&&typeof item.$ilianaTypedArray==='string'&&Array.isArray(item.data)){
-      const Ctor=typedArrays[item.$ilianaTypedArray];if(!Ctor)throw new Error('Unsupported typed array in engineering snapshot');
-      return Ctor.from?Ctor.from(item.data):new Ctor(item.data.length);
+      const factory=typedArrays[item.$ilianaTypedArray];if(!factory)throw new Error('Unsupported typed array in engineering snapshot');
+      return factory(item.data);
     }
     if(item&&typeof item==='object'&&Array.isArray(item.$ilianaArrayBuffer))return new Uint8Array(item.$ilianaArrayBuffer).buffer;
     return item;
