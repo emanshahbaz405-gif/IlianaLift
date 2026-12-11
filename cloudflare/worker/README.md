@@ -31,6 +31,17 @@
 - `PUT /api/projects/:id`
 - `DELETE /api/projects/:id`
 
+### پروژه کامل مهندسی CAD
+- `GET /api/engineering-projects`: فهرست پروژه‌های متعلق به نشست جاری
+- `POST /api/engineering-projects`: ایجاد پروژه و snapshot اولیه
+- `GET /api/engineering-projects/:id`: بازیابی snapshot کامل آخرین نسخه
+- `PUT /api/engineering-projects/:id`: ذخیره snapshot جدید با `expectedRevision` اجباری
+- `DELETE /api/engineering-projects/:id`: حذف پروژه و snapshotهای آن
+
+این API مستقل از API پارامترمحور قدیمی است. داده‌های مدل CAD، قطعات، هندسه/مش OCCT، اسمبلی، Sketch، قیود، Feature History، تحلیل و بازبینی در snapshot کامل ذخیره می‌شوند. هر snapshot به UTF-8 chunkهای 24 KiB تقسیم و در D1 نگهداری می‌شود؛ حداکثر سند 5 MiB و 256 chunk است. خواندن، ترتیب chunkها و SHA-256 هر chunk و کل سند را بررسی می‌کند. هر ذخیره یک revision تغییرناپذیر می‌سازد و با revision مورد انتظار جلوی overwrite هم‌زمان را می‌گیرد.
+
+جداول افزوده‌شده با migration `0003_engineering_project_snapshots.sql`: `engineering_projects`, `engineering_project_snapshots`, `engineering_project_chunks`. این migration فقط در مخزن تعریف شده و اجرای آن روی Preview/Production در این PR انجام نشده است.
+
 دسترسی این endpointها به کاربر احراز هویت‌شده محدود شده و queryها بر اساس `user_id` محدود می‌شوند.
 
 ### مدیریت
