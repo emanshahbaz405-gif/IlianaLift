@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { buildDefaultSpecs, isElevatorCategory } from "../helpers/elevatorCatalog";
 import LegacyLiftDesignerPanel, { legacySpecsToLiftParameters } from "../components/LegacyLiftDesignerPanel";
 import type { CadGeometryDefinition } from "../helpers/cadKernel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -45,6 +46,7 @@ export default function CadWorkspacePage() {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedProjectId = searchParams.get("projectId");
+  const requestedCategory = searchParams.get("category");
   const projectsQuery = useQuery({ queryKey: ["engineering", "projects"], queryFn: getEngineeringProjects });
   useEffect(() => {
     if (!requestedProjectId || !projectsQuery.data) return;
@@ -63,9 +65,28 @@ export default function CadWorkspacePage() {
     setSearchParams(current => {
       const next = new URLSearchParams(current);
       next.delete("projectId");
+      next.delete("category");
       return next;
     }, { replace: true });
   }, [requestedProjectId, projectsQuery.data]);
+  useEffect(() => {
+    if (requestedProjectId || !requestedCategory) return;
+    if (!isElevatorCategory(requestedCategory) || requestedCategory === "escalator") {
+      toast.error("دسته انتخاب‌شده برای محیط آسانسور معتبر نیست.");
+    } else {
+      const specs = buildDefaultSpecs(requestedCategory);
+      setEngineeringProject(old => updateLegacyDesignProfile(
+        updateEngineeringParameters(old, legacySpecsToLiftParameters(requestedCategory, specs)),
+        requestedCategory,
+        specs,
+      ));
+    }
+    setSearchParams(current => {
+      const next = new URLSearchParams(current);
+      next.delete("category");
+      return next;
+    }, { replace: true });
+  }, [requestedProjectId, requestedCategory]);
   const saveMutation = useMutation({ mutationFn: postSaveEngineeringProject, onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["engineering", "projects"] }); toast.success("پروژه مهندسی در حساب شما ذخیره شد."); }, onError: error => toast.error(error instanceof Error ? error.message : "ذخیره پروژه انجام نشد.") });
   const derived = useMemo(()=>deriveEngineeringProject(engineeringProject),[engineeringProject]);
   const recomputeFeatures = async () => {
