@@ -9,7 +9,12 @@ const fromHex = value => new Uint8Array((value.match(/.{2}/g)||[]).map(v=>parseI
 const digest = async value => hex(await crypto.subtle.digest("SHA-256", enc.encode(value)));
 const randomHex = size => { const bytes=crypto.getRandomValues(new Uint8Array(size)); return hex(bytes); };
 const normalizeEmail = value => String(value||"").trim().toLowerCase();
-const normalizePhone = value => String(value||"").replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[\s()-]/g,"");
+const normalizePhone = value => {
+  let phone=String(value||"").replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[\s()-]/g,"");
+  phone=phone.replace(/^(?:\\+98|0098|98)/,"0");
+  if (/^9\\d{9}$/.test(phone)) phone="0"+phone;
+  return phone;
+};
 async function passwordHash(password,salt) {
   const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);
   return hex(await crypto.subtle.deriveBits({name:"PBKDF2",salt:fromHex(salt),iterations:PASSWORD_ITERATIONS,hash:"SHA-256"},key,256));
