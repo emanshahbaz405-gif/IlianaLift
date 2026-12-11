@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { getEngineeringProjects, type EngineeringProjectListItem } from "../endpoints/engineering/projects_GET.schema";
 import { postDeleteEngineeringProject } from "../endpoints/engineering/projects_DELETE.schema";
 import { postSaveEngineeringProject } from "../endpoints/engineering/projects_POST.schema";
-import { parseEngineeringProjectModel, type EngineeringProjectModel } from "../helpers/engineeringProjectModel";
+import { duplicateEngineeringProject, parseEngineeringProjectModel, type EngineeringProjectModel } from "../helpers/engineeringProjectModel";
 import { toast } from "../helpers/toast";
 
 type ProjectEntry = {
@@ -46,13 +46,7 @@ export default function ProjectsPage() {
 
   const duplicateMutation = useMutation({
     mutationFn: (model: EngineeringProjectModel) => postSaveEngineeringProject({
-      project: {
-        ...model,
-        id: crypto.randomUUID(),
-        name: `${model.name} - کپی`,
-        revision: 1,
-        updatedAt: new Date().toISOString(),
-      },
+      project: duplicateEngineeringProject(model),
     }),
     onSuccess: async () => {
       await refreshProjects();
