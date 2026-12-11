@@ -11,8 +11,8 @@ const randomHex = size => { const bytes=crypto.getRandomValues(new Uint8Array(si
 const normalizeEmail = value => String(value||"").trim().toLowerCase();
 const normalizePhone = value => {
   let phone=String(value||"").replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[\s()-]/g,"");
-  phone=phone.replace(/^(?:\\+98|0098|98)/,"0");
-  if (/^9\\d{9}$/.test(phone)) phone="0"+phone;
+  phone=phone.replace(/^(?:\+98|0098|98)/,"0");
+  if (/^9\d{9}$/.test(phone)) phone="0"+phone;
   return phone;
 };
 async function passwordHash(password,salt) {
