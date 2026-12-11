@@ -116,3 +116,9 @@ Source integration only. No test suite, typecheck, production build, browser ses
 ### Exact B-rep interference check
 - The OCCT worker now accepts an interference-check request and evaluates pairwise B-rep common volumes for OCCT-backed parts. Results distinguish volumetric interference, zero-volume geometric contact and per-pair calculation errors. The UI keeps the mesh/BVH broadphase-style preview and adds an explicit exact-kernel check.
 - The exact check is pairwise and capped at 3,000 pairs per request. Parts without stored B-rep geometry are excluded; the result is geometric overlap evidence, not a tolerance/clearance or safety compliance assessment.
+
+
+### Sketch solver numerical core upgrade
+- The active Sketch solver now uses a central-difference Jacobian, scale-aware variable steps, adaptive Levenberg-style damping, pivoted linear solves, and a rank-based degree-of-freedom estimate. The status reports residual, iteration count and redundant scalar equations separately.
+- Constraint references can identify polyline segments and individual points instead of treating every polyline as one first-to-last chord. Added point-to-point, horizontal/vertical point distance, point locking, circle/ellipse point-on-curve and ellipse/circle radius relations to the supported 2D entity model.
+- This is a more capable in-house numerical solver, not a claim of full parity with a mature geometric constraint solver. It still lacks native arc/spline entities, robust branch/assembly selection, symbolic solving, and validation across degeneracies; no runtime tests or solver benchmarks were run in this change.

@@ -39,216 +39,247 @@ export type CadSolveStatus = {
   residual: number;
   iterations: number;
   message: string;
+  redundantEquations?: number;
 };
 export type CadKernelSketch = {
   id: string; name: string; plane: "XY" | "XZ" | "YZ"; offsetMm?: number;
-  entities: Array<{ id: string; kind: "polyline" | "circle" | "ellipse"; points: CadPoint[]; radius?: number; minorRadius?: number; dimensionMm?: number }>;
-  constraints: Array<{ id: string; kind: string; entityIds: string[]; value?: number; reference?: { points: CadPoint[]; radius?: number; minorRadius?: number } }>;
+  entities: Array<{ id: string; kind: "polyline" | "circle" | "ellipse"; points: CadPoint[]; radius?: number; minorRadius?: number; dimensionMm?: number; closed?: boolean }>;
+  constraints: Array<{ id: string; kind: string; entityIds: string[]; value?: number; segmentIndex?: number; secondSegmentIndex?: number; pointIndex?: number; secondPointIndex?: number; reference?: { points: CadPoint[]; radius?: number; minorRadius?: number } }>;
   dimensions?: CadDimension[];
   solverStatus?: CadSolveStatus;
 };
 type Variable = { entityId: string; pointIndex: number; axis: "x" | "y" | "radius" | "minorRadius" };
+type SketchEntity = CadKernelSketch["entities"][number];
+type SketchConstraint = CadKernelSketch["constraints"][number];
+
 const cloneSketch = <T extends CadKernelSketch>(sketch: T): T => ({
   ...sketch,
   entities: sketch.entities.map(e => ({ ...e, points: e.points.map(p => ({ ...p })) })),
-  constraints: sketch.constraints.map(c => ({ ...c })),
+  constraints: sketch.constraints.map(c => ({ ...c, entityIds: [...c.entityIds], reference: c.reference ? { ...c.reference, points: c.reference.points.map(p => ({ ...p })) } : undefined })),
   dimensions: (sketch.dimensions || []).map(d => ({ ...d })),
 });
 const distance = (a: CadPoint, b: CadPoint) => Math.hypot(b.x-a.x,b.y-a.y);
-const last = (e: CadKernelSketch["entities"][number]) => e.points.length-1;
+const clampIndex = (index: number, length: number) => Math.max(0, Math.min(Math.max(0,length-1), Math.floor(index)));
+function pointAt(entity: SketchEntity, index?: number): CadPoint | undefined {
+  if (!entity.points.length) return undefined;
+  return entity.points[clampIndex(index ?? 0,entity.points.length)];
+}
+function segmentAt(entity: SketchEntity, index?: number): [CadPoint,CadPoint] | null {
+  if (entity.kind !== "polyline" || entity.points.length < 2) return null;
+  if (index !== undefined) {
+    const i=clampIndex(index,entity.points.length);
+    return [entity.points[i],entity.points[(i+1)%entity.points.length]];
+  }
+  return entity.closed
+    ? [entity.points[entity.points.length-1],entity.points[0]]
+    : [entity.points[0],entity.points[entity.points.length-1]];
+}
+const wrapAngle=(value:number)=>{while(value>Math.PI)value-=Math.PI*2;while(value< -Math.PI)value+=Math.PI*2;return value;};
 function constraintResiduals(sketch: CadKernelSketch): number[] {
   const byId = new Map(sketch.entities.map(entity => [entity.id, entity]));
   const values: number[] = [];
-  const endpoints = (entity: CadKernelSketch["entities"][number]) =>
-    entity.kind === "polyline" && entity.points.length >= 2
-      ? [entity.points[0], entity.points[entity.points.length - 1]] as const
-      : null;
+  const invalid=()=>values.push(1e3);
   for (const constraint of sketch.constraints) {
-    const first = byId.get(constraint.entityIds[0]);
-    const second = byId.get(constraint.entityIds[1]);
-    if (!first) { values.push(1e3); continue; }
-    const firstEnds = endpoints(first);
-    const secondEnds = second ? endpoints(second) : null;
-    const start = first.points[0];
-    const finish = first.points[first.points.length - 1];
-    const length = firstEnds ? distance(firstEnds[0], firstEnds[1]) : 0;
-    switch (constraint.kind) {
-      case "horizontal":
-        values.push(firstEnds ? firstEnds[1].y - firstEnds[0].y : 1e3);
-        break;
-      case "vertical":
-        values.push(firstEnds ? firstEnds[1].x - firstEnds[0].x : 1e3);
-        break;
+    const first=byId.get(constraint.entityIds[0]);
+    const second=byId.get(constraint.entityIds[1]);
+    if(!first){invalid();continue;}
+    const p1=pointAt(first,constraint.pointIndex ?? (constraint.kind==="coincident" ? first.points.length-1 : 0));
+    const p2=second?pointAt(second,constraint.secondPointIndex ?? 0):undefined;
+    const s1=segmentAt(first,constraint.segmentIndex);
+    const s2=second?segmentAt(second,constraint.secondSegmentIndex):null;
+    const lineLength=s1?distance(s1[0],s1[1]):0;
+    const lineAngle=s1?Math.atan2(s1[1].y-s1[0].y,s1[1].x-s1[0].x):0;
+    switch(constraint.kind){
+      case "horizontal": values.push(s1?s1[1].y-s1[0].y:1e3);break;
+      case "vertical": values.push(s1?s1[1].x-s1[0].x:1e3);break;
       case "coincident":
-        if (second) values.push(finish.x - second.points[0].x, finish.y - second.points[0].y);
-        else values.push(1e3);
-        break;
+      case "point-coincident":
+        if(p1&&p2)values.push(p1.x-p2.x,p1.y-p2.y);else invalid();break;
       case "concentric":
-        if ((first.kind === "circle" || first.kind === "ellipse") && (second?.kind === "circle" || second?.kind === "ellipse"))
-          values.push(start.x - second.points[0].x, start.y - second.points[0].y);
-        else values.push(1e3);
-        break;
+        if(second&&["circle","ellipse"].includes(first.kind)&&["circle","ellipse"].includes(second.kind)&&p1&&p2)values.push(p1.x-p2.x,p1.y-p2.y);else invalid();break;
       case "parallel":
-        if (firstEnds && secondEnds) {
-          const [p, q] = firstEnds, [r, t] = secondEnds;
-          values.push(((q.x-p.x)*(t.y-r.y)-(q.y-p.y)*(t.x-r.x)) / Math.max(1e-9, length*distance(r,t)));
-        } else values.push(1e3);
-        break;
+        if(s1&&s2){const a=s1[1].x-s1[0].x,b=s1[1].y-s1[0].y,c=s2[1].x-s2[0].x,d=s2[1].y-s2[0].y;values.push((a*d-b*c)/Math.max(1e-9,lineLength*distance(s2[0],s2[1])));}else invalid();break;
       case "perpendicular":
-        if (firstEnds && secondEnds) {
-          const [p, q] = firstEnds, [r, t] = secondEnds;
-          values.push(((q.x-p.x)*(t.x-r.x)+(q.y-p.y)*(t.y-r.y)) / Math.max(1e-9, length*distance(r,t)));
-        } else values.push(1e3);
-        break;
+        if(s1&&s2){const a=s1[1].x-s1[0].x,b=s1[1].y-s1[0].y,c=s2[1].x-s2[0].x,d=s2[1].y-s2[0].y;values.push((a*c+b*d)/Math.max(1e-9,lineLength*distance(s2[0],s2[1])));}else invalid();break;
       case "equal":
+        if(s1&&s2)values.push(distance(s1[0],s1[1])-distance(s2[0],s2[1]));
+        else if(second&&["circle","ellipse"].includes(first.kind)&&["circle","ellipse"].includes(second.kind))values.push((first.radius||0)-(second.radius||0));
+        else invalid();break;
       case "equal-radius":
-        if (second && (first.kind === "circle" || first.kind === "ellipse") && (second.kind === "circle" || second.kind === "ellipse"))
-          values.push((first.radius || 0) - (second.radius || 0));
-        else if (firstEnds && secondEnds)
-          values.push(length - distance(secondEnds[0], secondEnds[1]));
-        else values.push(1e3);
-        break;
-      case "tangent": {
-        const circle = first.kind === "circle" ? first : second?.kind === "circle" ? second : undefined;
-        const line = first.kind === "polyline" ? first : second?.kind === "polyline" ? second : undefined;
-        const lineEnds = line ? endpoints(line) : null;
-        if (circle && lineEnds) {
-          const [p, q] = lineEnds, center = circle.points[0];
-          const dx = q.x-p.x, dy = q.y-p.y, lineLength = Math.hypot(dx,dy);
-          values.push(lineLength > 1e-9 ? Math.abs(dx*(p.y-center.y)-(p.x-center.x)*dy)/lineLength-(circle.radius||0) : 1e3);
-        } else values.push(1e3);
-        break;
+        if(second&&["circle","ellipse"].includes(first.kind)&&["circle","ellipse"].includes(second.kind))values.push((first.radius||0)-(second.radius||0));else invalid();break;
+      case "tangent":{
+        const circle=first.kind==="circle"?first:second?.kind==="circle"?second:undefined;
+        const ellipse=first.kind==="ellipse"?first:second?.kind==="ellipse"?second:undefined;
+        const line=first.kind==="polyline"?first:second?.kind==="polyline"?second:undefined;
+        const seg=line?(line===first?s1:s2):null;
+        if(circle&&seg){const dx=seg[1].x-seg[0].x,dy=seg[1].y-seg[0].y,len=Math.hypot(dx,dy),center=circle.points[0];values.push(len>1e-9?Math.abs(dx*(seg[0].y-center.y)-(seg[0].x-center.x)*dy)/len-(circle.radius||0):1e3);}
+        else if(circle&&second?.kind==="circle")values.push(distance(circle.points[0],second.points[0])-(circle.radius||0)-(second.radius||0));
+        else if(ellipse&&line){const seg2=line===first?s1:s2;if(seg2){const dx=seg2[1].x-seg2[0].x,dy=seg2[1].y-seg2[0].y,len=Math.hypot(dx,dy),center=ellipse.points[0],rx=ellipse.radius||0,ry=ellipse.minorRadius||0;if(len>1e-9&&rx>1e-9&&ry>1e-9){const mx=(seg2[0].x+seg2[1].x)/2-center.x,my=(seg2[0].y+seg2[1].y)/2-center.y;values.push((mx/rx)**2+(my/ry)**2-1,((dx/rx)*(mx/rx)+(dy/ry)*(my/ry)));}else invalid();}else invalid();}
+        else invalid();break;
       }
-      case "horizontal-distance":
-        values.push(firstEnds ? (firstEnds[1].x-firstEnds[0].x) - (constraint.value || 0) : 1e3);
-        break;
-      case "vertical-distance":
-        values.push(firstEnds ? (firstEnds[1].y-firstEnds[0].y) - (constraint.value || 0) : 1e3);
-        break;
+      case "horizontal-distance": values.push(s1?(s1[1].x-s1[0].x)-(constraint.value||0):1e3);break;
+      case "vertical-distance": values.push(s1?(s1[1].y-s1[0].y)-(constraint.value||0):1e3);break;
       case "angle":
-        if(firstEnds&&secondEnds){const a=Math.atan2(firstEnds[1].y-firstEnds[0].y,firstEnds[1].x-firstEnds[0].x),b=Math.atan2(secondEnds[1].y-secondEnds[0].y,secondEnds[1].x-secondEnds[0].x),target=(constraint.value||90)*Math.PI/180;let d=(b-a)-target;while(d>Math.PI)d-=2*Math.PI;while(d< -Math.PI)d+=2*Math.PI;values.push(d);}
-        else values.push(1e3);
-        break;
+        if(s1&&s2)values.push(wrapAngle(Math.atan2(s2[1].y-s2[0].y,s2[1].x-s2[0].x)-lineAngle-(constraint.value||90)*Math.PI/180));else invalid();break;
       case "midpoint":
-        if(firstEnds&&second)values.push((firstEnds[0].x+firstEnds[1].x)/2-second.points[0].x,(firstEnds[0].y+firstEnds[1].y)/2-second.points[0].y);
-        else values.push(1e3);
-        break;
+        if(s1&&p2)values.push((s1[0].x+s1[1].x)/2-p2.x,(s1[0].y+s1[1].y)/2-p2.y);else invalid();break;
       case "point-on-line":
-        if(firstEnds&&second){const [p,q]=firstEnds,point=second.points[0],dx=q.x-p.x,dy=q.y-p.y;values.push((dx*(point.y-p.y)-dy*(point.x-p.x))/Math.max(1e-9,Math.hypot(dx,dy)));}
-        else values.push(1e3);
-        break;
-      case "distance":
-        values.push(firstEnds ? length - (constraint.value || 0) : 1e3);
-        break;
+        if(s1&&p2){const dx=s1[1].x-s1[0].x,dy=s1[1].y-s1[0].y;values.push((dx*(p2.y-s1[0].y)-dy*(p2.x-s1[0].x))/Math.max(1e-9,Math.hypot(dx,dy)));}else invalid();break;
+      case "point-distance":
+        if(p1&&p2)values.push(distance(p1,p2)-(constraint.value||0));else invalid();break;
+      case "x-distance":
+        if(p1&&p2)values.push((p2.x-p1.x)-(constraint.value||0));else invalid();break;
+      case "y-distance":
+        if(p1&&p2)values.push((p2.y-p1.y)-(constraint.value||0));else invalid();break;
+      case "distance": values.push(s1?distance(s1[0],s1[1])-(constraint.value||0):1e3);break;
       case "radius":
-        values.push(first.kind === "circle" || first.kind === "ellipse" ? (first.radius || 0) - (constraint.value || 0) : 1e3);
-        break;
-      case "minor-radius":
-        values.push(first.kind === "ellipse" ? (first.minorRadius || 0) - (constraint.value || 0) : 1e3);
-        break;
+        values.push(["circle","ellipse"].includes(first.kind)?(first.radius||0)-(constraint.value||0):1e3);break;
+      case "diameter":
+        values.push(["circle","ellipse"].includes(first.kind)?2*(first.radius||0)-(constraint.value||0):1e3);break;
+      case "minor-radius": values.push(first.kind==="ellipse"?(first.minorRadius||0)-(constraint.value||0):1e3);break;
       case "ellipse-ratio":
-        values.push(first.kind === "ellipse" && (first.radius || 0) > 1e-9 ? (first.minorRadius || 0) / (first.radius || 1) - (constraint.value || 0) : 1e3);
-        break;
-      case "point-on-ellipse": {
-        const ellipse = first.kind === "ellipse" ? first : second?.kind === "ellipse" ? second : undefined;
-        const pointEntity = ellipse === first ? second : first;
-        if (ellipse && pointEntity?.points[0]) {
-          const center = ellipse.points[0], rx = Math.max(1e-9, ellipse.radius || 0), ry = Math.max(1e-9, ellipse.minorRadius || 0);
-          values.push(((pointEntity.points[0].x-center.x)/rx)**2 + ((pointEntity.points[0].y-center.y)/ry)**2 - 1);
-        } else values.push(1e3);
+        values.push(first.kind==="ellipse"&&(first.radius||0)>1e-9?(first.minorRadius||0)/(first.radius||1)-(constraint.value||0):1e3);break;
+      case "point-on-ellipse":{
+        const ellipse=first.kind==="ellipse"?first:second?.kind==="ellipse"?second:undefined;
+        const pt=ellipse===first?p2:p1;
+        if(ellipse&&pt){const center=ellipse.points[0],rx=Math.max(1e-9,ellipse.radius||0),ry=Math.max(1e-9,ellipse.minorRadius||0);values.push(((pt.x-center.x)/rx)**2+((pt.y-center.y)/ry)**2-1);}else invalid();break;
+      }
+      case "point-on-circle":{
+        const circle=first.kind==="circle"?first:second?.kind==="circle"?second:undefined;
+        const pt=circle===first?p2:p1;
+        if(circle&&pt)values.push(distance(circle.points[0],pt)-(circle.radius||0));else invalid();break;
+      }
+      case "fixed":{
+        const reference=constraint.reference;
+        if(!reference||reference.points.length!==first.points.length){invalid();break;}
+        first.points.forEach((point,index)=>values.push(point.x-reference.points[index].x,point.y-reference.points[index].y));
+        if(reference.radius!==undefined)values.push((first.radius||0)-reference.radius);
+        if(reference.minorRadius!==undefined)values.push((first.minorRadius||0)-reference.minorRadius);
         break;
       }
-      case "fixed": {
-        const reference = constraint.reference;
-        if (!reference || reference.points.length !== first.points.length) { values.push(1e3); break; }
-        first.points.forEach((point,index) => { values.push(point.x-reference.points[index].x, point.y-reference.points[index].y); });
-        if (reference.radius !== undefined) values.push((first.radius || 0)-reference.radius);
-        if (reference.minorRadius !== undefined) values.push((first.minorRadius || 0)-reference.minorRadius);
-        break;
+      case "lock-point":{
+        const reference=constraint.reference?.points?.[0];
+        if(p1&&reference)values.push(p1.x-reference.x,p1.y-reference.y);else invalid();break;
       }
-      case "point-on-circle": {
-        const circle = first.kind === "circle" ? first : second?.kind === "circle" ? second : undefined;
-        const pointEntity = circle === first ? second : first;
-        if (circle && pointEntity?.points[0]) values.push(distance(circle.points[0], pointEntity.points[0]) - (circle.radius || 0));
-        else values.push(1e3);
-        break;
-      }
-      default:
-        values.push(1e3);
+      default: invalid();
     }
   }
-  for (const dimension of sketch.dimensions || []) {
-    if (!dimension.driving) continue;
-    const entity = byId.get(dimension.entityId);
-    if (!entity) { values.push(1e3); continue; }
-    if (dimension.kind === "radius" || dimension.kind === "diameter") {
-      if (entity.kind !== "circle") { values.push(1e3); continue; }
-      const radius = entity.radius || 0;
-      values.push((dimension.kind === "diameter" ? radius * 2 : radius) - dimension.value);
-    } else {
-      const line = endpoints(entity);
-      values.push(line ? distance(line[0], line[1]) - dimension.value : 1e3);
+  for(const dimension of sketch.dimensions||[]){
+    if(!dimension.driving)continue;
+    const entity=byId.get(dimension.entityId);
+    if(!entity){invalid();continue;}
+    if(dimension.kind==="radius"||dimension.kind==="diameter"){
+      if(entity.kind!=="circle"&&entity.kind!=="ellipse"){invalid();continue;}
+      const radius=entity.radius||0;
+      values.push((dimension.kind==="diameter"?radius*2:radius)-dimension.value);
+    }else{
+      const segment=segmentAt(entity);
+      values.push(segment?distance(segment[0],segment[1])-dimension.value:1e3);
     }
   }
   return values;
 }
-function solveLinear(a:number[][],b:number[]):number[] {
-  const n=b.length, m=a.map((r,i)=>[...r,b[i]]);
+function solveLinear(a:number[][],b:number[]):number[]|null{
+  const n=b.length,m=a.map((row,index)=>[...row,b[index]]);
   for(let col=0;col<n;col++){
-    let pivot=col; for(let r=col+1;r<n;r++) if(Math.abs(m[r][col])>Math.abs(m[pivot][col])) pivot=r;
-    if(Math.abs(m[pivot][col])<1e-12) continue;
+    let pivot=col;
+    for(let row=col+1;row<n;row++)if(Math.abs(m[row][col])>Math.abs(m[pivot][col]))pivot=row;
+    if(!Number.isFinite(m[pivot][col])||Math.abs(m[pivot][col])<1e-14)return null;
     [m[col],m[pivot]]=[m[pivot],m[col]];
-    const d=m[col][col]; for(let j=col;j<=n;j++)m[col][j]/=d;
-    for(let r=0;r<n;r++) if(r!==col){const f=m[r][col];for(let j=col;j<=n;j++)m[r][j]-=f*m[col][j];}
+    const divisor=m[col][col];
+    for(let j=col;j<=n;j++)m[col][j]/=divisor;
+    for(let row=0;row<n;row++)if(row!==col){const factor=m[row][col];for(let j=col;j<=n;j++)m[row][j]-=factor*m[col][j];}
   }
-  return m.map((r,i)=>Math.abs(r[i])<1e-10?0:r[n]);
+  const solution=m.map(row=>row[n]);
+  return solution.every(Number.isFinite)?solution:null;
 }
-function matrixRank(input:number[][],epsilon=1e-7):number {
+function matrixRank(input:number[][],epsilon=1e-8):number{
   if(!input.length||!input[0]?.length)return 0;
-  const a=input.map(r=>[...r]);let rank=0,row=0;
+  const a=input.map(row=>[...row]);let rank=0,row=0;
+  const scale=Math.max(1,...a.flat().map(value=>Math.abs(value)));
   for(let col=0;col<a[0].length&&row<a.length;col++){
-    let pivot=row;for(let r=row+1;r<a.length;r++)if(Math.abs(a[r][col])>Math.abs(a[pivot][col]))pivot=r;
-    if(Math.abs(a[pivot][col])<epsilon)continue;
+    let pivot=row;
+    for(let candidate=row+1;candidate<a.length;candidate++)if(Math.abs(a[candidate][col])>Math.abs(a[pivot][col]))pivot=candidate;
+    if(Math.abs(a[pivot][col])<=epsilon*scale)continue;
     [a[row],a[pivot]]=[a[pivot],a[row]];
-    const v=a[row][col];for(let j=col;j<a[row].length;j++)a[row][j]/=v;
-    for(let r=0;r<a.length;r++)if(r!==row){const f=a[r][col];for(let j=col;j<a[r].length;j++)a[r][j]-=f*a[row][j];}
+    const divisor=a[row][col];
+    for(let j=col;j<a[row].length;j++)a[row][j]/=divisor;
+    for(let candidate=0;candidate<a.length;candidate++)if(candidate!==row){const factor=a[candidate][col];for(let j=col;j<a[candidate].length;j++)a[candidate][j]-=factor*a[row][j];}
     rank++;row++;
   }
   return rank;
 }
-export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIterations=80,tolerance=1e-5):T {
+export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIterations=100,tolerance=1e-5):T{
   const sketch=cloneSketch(source);
   const vars:Variable[]=[];
-  for(const e of sketch.entities){e.points.forEach((_,i)=>{vars.push({entityId:e.id,pointIndex:i,axis:"x"},{entityId:e.id,pointIndex:i,axis:"y"});});if(e.kind==="circle")vars.push({entityId:e.id,pointIndex:0,axis:"radius"});if(e.kind==="ellipse")vars.push({entityId:e.id,pointIndex:0,axis:"radius"},{entityId:e.id,pointIndex:0,axis:"minorRadius"});}
-  const byId=new Map(sketch.entities.map(e=>[e.id,e]));
-  const get=(v:Variable)=>{const e=byId.get(v.entityId)!;return v.axis==="radius"?(e.radius||0):v.axis==="minorRadius"?(e.minorRadius||0):e.points[v.pointIndex][v.axis];};
-  const set=(v:Variable,n:number)=>{const e=byId.get(v.entityId)!;if(v.axis==="radius")e.radius=Math.max(1e-8,n);else if(v.axis==="minorRadius")e.minorRadius=Math.max(1e-8,Math.min(e.radius||n,n));else e.points[v.pointIndex][v.axis]=n;};
-  let residuals=constraintResiduals(sketch), residual=Math.sqrt(residuals.reduce((s,v)=>s+v*v,0)),iteration=0,jacobian:number[][]=[];
-  const baseValues=vars.map(get);
-  for(iteration=0;iteration<maxIterations&&residual>tolerance&&vars.length&&residuals.length;iteration++){
-    const eps=1e-4;jacobian=vars.map(v=>{
-      const old=get(v);set(v,old+eps);const shifted=constraintResiduals(sketch);set(v,old);
-      return residuals.map((r,i)=>((shifted[i]??r)-r)/eps);
-    });
-    const jt=vars.map((_,i)=>residuals.reduce((s,r,j)=>s+jacobian[i][j]*r,0));
-    const normal=vars.map((_,i)=>vars.map((_,k)=>residuals.reduce((s,_r,j)=>s+jacobian[i][j]*jacobian[k][j],0)+(i===k?1e-6:0)));
-    const delta=solveLinear(normal,jt.map(v=>-v));
-    const before=vars.map(get);let accepted=false,step=1;
-    for(let attempt=0;attempt<8;attempt++,step*=0.5){
-      vars.forEach((v,i)=>set(v,before[i]+Math.max(-1000,Math.min(1000,delta[i]*step))));
-      const next=constraintResiduals(sketch),nextNorm=Math.sqrt(next.reduce((s,v)=>s+v*v,0));
-      if(nextNorm<residual){residuals=next;residual=nextNorm;accepted=true;break;}
-    }
-    if(!accepted){vars.forEach((v,i)=>set(v,before[i]));break;}
+  for(const entity of sketch.entities){
+    entity.points.forEach((_,pointIndex)=>{vars.push({entityId:entity.id,pointIndex,axis:"x"},{entityId:entity.id,pointIndex,axis:"y"});});
+    if(entity.kind==="circle")vars.push({entityId:entity.id,pointIndex:0,axis:"radius"});
+    if(entity.kind==="ellipse")vars.push({entityId:entity.id,pointIndex:0,axis:"radius"},{entityId:entity.id,pointIndex:0,axis:"minorRadius"});
   }
-  residuals=constraintResiduals(sketch);residual=Math.sqrt(residuals.reduce((s,v)=>s+v*v,0));
-  const eps=1e-4;
-  jacobian=vars.map(v=>{const old=get(v);set(v,old+eps);const shifted=constraintResiduals(sketch);set(v,old);return residuals.map((r,i)=>((shifted[i]??r)-r)/eps);});
-  const rows=residuals.map((_,i)=>vars.map((_,j)=>jacobian[j][i]));
-  const rank=matrixRank(rows),dof=Math.max(0,vars.length-rank),converged=residual<=tolerance;
-  const state:CadSolveStatus["state"]=!converged?"inconsistent":rows.length>rank?"over-constrained":dof===0?"fully-constrained":"under-constrained";
-  const messages={ "under-constrained":"قیود حل شده‌اند؛ مدل هنوز درجات آزادی دارد.", "fully-constrained":"مدل با تلرانس عددی کاملاً مقید شده است.", "over-constrained":"مدل حل شده اما قیود افزونه/بیش‌ازحد تعریف شده‌اند؛ بازبینی توصیه می‌شود.", "inconsistent":"قیود متناقض یا ناسازگارند؛ حل‌گر به باقیمانده قابل قبول نرسید." };
-  return {...sketch,solverStatus:{state,converged,degreesOfFreedom:dof,equationCount:rows.length,jacobianRank:rank,residual,iterations:iteration,message:messages[state]}} as T;
+  const byId=new Map(sketch.entities.map(entity=>[entity.id,entity]));
+  const get=(variable:Variable)=>{const entity=byId.get(variable.entityId)!;return variable.axis==="radius"?(entity.radius||0):variable.axis==="minorRadius"?(entity.minorRadius||0):entity.points[variable.pointIndex][variable.axis];};
+  const set=(variable:Variable,value:number)=>{
+    const entity=byId.get(variable.entityId)!;
+    if(variable.axis==="radius"){entity.radius=Math.max(1e-8,value);if(entity.kind==="ellipse"&&(entity.minorRadius||0)>entity.radius)entity.minorRadius=entity.radius;}
+    else if(variable.axis==="minorRadius")entity.minorRadius=Math.max(1e-8,Math.min(entity.radius||value,value));
+    else entity.points[variable.pointIndex][variable.axis]=value;
+  };
+  const allCoordinates=sketch.entities.flatMap(entity=>entity.points.flatMap(point=>[Math.abs(point.x),Math.abs(point.y)]).concat(Math.abs(entity.radius||0),Math.abs(entity.minorRadius||0)));
+  const scale=Math.max(1,...allCoordinates);
+  const evaluate=()=>constraintResiduals(sketch);
+  let residuals=evaluate(),iteration=0,damping=1e-3,acceptedSteps=0;
+  const norm=(values:number[])=>Math.sqrt(values.reduce((sum,value)=>sum+value*value,0));
+  let score=norm(residuals);
+  for(iteration=0;iteration<maxIterations&&score>tolerance&&vars.length&&residuals.length;iteration++){
+    const jacobian=Array.from({length:residuals.length},()=>new Array(vars.length).fill(0));
+    for(let column=0;column<vars.length;column++){
+      const variable=vars[column],original=get(variable),h=Math.max(1e-6,Math.abs(original)*1e-6,scale*1e-7);
+      set(variable,original+h);const plus=evaluate();
+      set(variable,original-h);const minus=evaluate();
+      set(variable,original);
+      for(let row=0;row<residuals.length;row++)jacobian[row][column]=((plus[row]??residuals[row])-(minus[row]??residuals[row]))/(2*h)*scale;
+    }
+    const normal=Array.from({length:vars.length},()=>new Array(vars.length).fill(0));
+    const gradient=new Array(vars.length).fill(0);
+    for(let i=0;i<vars.length;i++){
+      for(let row=0;row<residuals.length;row++)gradient[i]+=jacobian[row][i]*residuals[row];
+      for(let j=0;j<vars.length;j++)for(let row=0;row<residuals.length;row++)normal[i][j]+=jacobian[row][i]*jacobian[row][j];
+      normal[i][i]+=damping*Math.max(1,normal[i][i]);
+    }
+    const delta=solveLinear(normal,gradient.map(value=>-value));
+    if(!delta){damping=Math.min(1e12,damping*10);if(damping>=1e12)break;continue;}
+    const before=vars.map(get);
+    let accepted=false,step=1;
+    for(let attempt=0;attempt<12;attempt++,step*=.5){
+      vars.forEach((variable,index)=>set(variable,before[index]+Math.max(-scale*.5,Math.min(scale*.5,delta[index]*scale*step))));
+      const next=evaluate(),nextScore=norm(next);
+      if(Number.isFinite(nextScore)&&nextScore<score-1e-12){
+        residuals=next;score=nextScore;accepted=true;acceptedSteps++;damping=Math.max(1e-12,damping*.35);break;
+      }
+    }
+    if(!accepted){vars.forEach((variable,index)=>set(variable,before[index]));damping=Math.min(1e12,damping*10);if(damping>=1e12)break;}
+  }
+  residuals=evaluate();
+  const maxResidual=residuals.reduce((maximum,value)=>Math.max(maximum,Math.abs(value)),0);
+  const finalJacobian=Array.from({length:residuals.length},()=>new Array(vars.length).fill(0));
+  for(let column=0;column<vars.length;column++){
+    const variable=vars[column],original=get(variable),h=Math.max(1e-6,Math.abs(original)*1e-6,scale*1e-7);
+    set(variable,original+h);const plus=evaluate();
+    set(variable,original-h);const minus=evaluate();
+    set(variable,original);
+    for(let row=0;row<residuals.length;row++)finalJacobian[row][column]=((plus[row]??residuals[row])-(minus[row]??residuals[row]))/(2*h)*scale;
+  }
+  const rank=matrixRank(finalJacobian),degreesOfFreedom=Math.max(0,vars.length-rank),redundantEquations=Math.max(0,residuals.length-rank);
+  const converged=maxResidual<=tolerance;
+  const state:CadSolveStatus["state"]=!converged?"inconsistent":redundantEquations>0?"over-constrained":degreesOfFreedom===0?"fully-constrained":"under-constrained";
+  const messages={
+    "under-constrained":"قیود همگرا شده‌اند؛ مدل هنوز درجات آزادی دارد.",
+    "fully-constrained":"مدل با تلرانس عددی کاملاً مقید شده است.",
+    "over-constrained":"مدل همگرا شده اما قیود افزونه یا بیش‌ازحد تعریف شده‌اند.",
+    "inconsistent":"حل‌گر به تلرانس نرسید؛ قیود متناقض، تکین یا نیازمند مقداردهی اولیه بهتر هستند."
+  };
+  return {...sketch,solverStatus:{state,converged,degreesOfFreedom,equationCount:residuals.length,jacobianRank:rank,residual:maxResidual,iterations:iteration,redundantEquations,message:messages[state]}} as T;
 }
 export type CadJointIssue = { jointId: string; code: "missing-part" | "self-link" | "duplicate-parent" | "cycle"; message: string };
 
