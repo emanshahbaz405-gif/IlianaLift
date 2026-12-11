@@ -26,8 +26,9 @@ self.addEventListener("message",async({data})=>{
    const edge=keep(Math.abs(Math.abs(sweep)-Math.PI*2)<1e-6?kernel.makeCircleEdge(center,normal,radius):kernel.makeCircleArc(center,normal,radius,start,end));
    const edges=[edge];
    if(Math.abs(Math.abs(sweep)-Math.PI*2)>=1e-6){
-    const startPoint=point({x:center.x+(Math.cos(start)*radius),y:center.y+(Math.sin(start)*radius)},plane,0);
-    const endPoint=point({x:center.x+(Math.cos(end)*radius),y:center.y+(Math.sin(end)*radius)},plane,0);
+    const origin2d=entity.points?.[0]||{x:0,y:0};
+    const startPoint=point({x:origin2d.x+Math.cos(start)*radius,y:origin2d.y+Math.sin(start)*radius},plane,offset);
+    const endPoint=point({x:origin2d.x+Math.cos(end)*radius,y:origin2d.y+Math.sin(end)*radius},plane,offset);
     if(Math.hypot(startPoint.x-endPoint.x,startPoint.y-endPoint.y,startPoint.z-endPoint.z)>1e-7)edges.push(keep(kernel.makeLineEdge(endPoint,startPoint)));
    }
    return keep(kernel.makeWire(edges));
@@ -37,18 +38,17 @@ self.addEventListener("message",async({data})=>{
    if(poles.length<2)throw Error("Spline حداقل به دو نقطه کنترل نیاز دارد.");
    const degree=Math.max(1,Math.min(poles.length-1,Math.floor(Number(entity.degree||3))));
    const knots=Array.isArray(entity.knots)?entity.knots.map(Number):[];
-   let edge;
+   let edges;
    if(knots.length===poles.length+degree+1&&knots.every(Number.isFinite)&&knots.every((v,i)=>i===0||v>=knots[i-1])&&knots[degree]<knots[poles.length]){
     const unique=[],multiplicities=[];
     for(const knot of knots){if(unique.length&&Math.abs(knot-unique[unique.length-1])<1e-12)multiplicities[multiplicities.length-1]++;else{unique.push(knot);multiplicities.push(1);}}
     const weights=Array.isArray(entity.weights)?entity.weights.map(Number):poles.map(()=>1);
     if(weights.length!==poles.length||weights.some(w=>!Number.isFinite(w)||w<=0))throw Error("وزن‌های NURBS نامعتبر هستند.");
-    edge=keep(kernel.makeBSplineEdge(poles.flatMap(p=>[p.x,p.y,p.z]),weights,unique,multiplicities,degree,false));
+    edges=[keep(kernel.makeBSplineEdge(poles.flatMap(p=>[p.x,p.y,p.z]),weights,unique,multiplicities,degree,false))];
    }else{
-    const edges=[];for(let i=0;i<poles.length-1;i++)edges.push(keep(kernel.makeLineEdge(poles[i],poles[i+1])));
-    edge=keep(kernel.makeWire(edges));
+    edges=[];for(let i=0;i<poles.length-1;i++)edges.push(keep(kernel.makeLineEdge(poles[i],poles[i+1])));
    }
-   const edges=[edge],first=poles[0],last=poles[poles.length-1];
+   const first=poles[0],last=poles[poles.length-1];
    if(Math.hypot(first.x-last.x,first.y-last.y,first.z-last.z)>1e-7)edges.push(keep(kernel.makeLineEdge(last,first)));
    return keep(kernel.makeWire(edges));
   }
