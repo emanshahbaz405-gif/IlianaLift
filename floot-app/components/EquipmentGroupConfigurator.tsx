@@ -3,7 +3,8 @@ import type { EngineeringEquipmentType, EngineeringPart, EngineeringProjectModel
 import { useLanguage } from "../helpers/i18n";
 
 type Props={equipmentType:EngineeringEquipmentType;project:EngineeringProjectModel;parts:EngineeringPart[];onGenerate:(parts:EngineeringPart[])=>void};
-export default function EquipmentGroupConfigurator({equipmentType,project,parts,onGenerate}:Props){\n const { tr } = useLanguage();
+export default function EquipmentGroupConfigurator({equipmentType,project,parts,onGenerate}:Props){
+ const { tr } = useLanguage();
  const [count,setCount]=useState(2),[gap,setGap]=useState(300);
  const generated=useMemo(()=>{
   const additionalIds=new Set(project.additionalParts.map(p=>p.id));
