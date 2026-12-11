@@ -22,6 +22,8 @@ export function useEngineeringCloudPersistence(
   const revision=useRef(0);
   const queue=useRef<Promise<void>>(Promise.resolve());
   const saving=useRef(false);
+  const pending=useRef(false);
+  const skipNextAutosave=useRef(false);
   latest.current=project;
   revision.current=serverRevision;
   const draftKey=(id:string)=>`iliana:engineering-draft:v1:${id}`;
@@ -38,7 +40,7 @@ export function useEngineeringCloudPersistence(
   },[]);
   useEffect(()=>{void refreshList();},[refreshList]);
   const persist=useCallback(async()=>{
-    if(saving.current)return;
+    if(saving.current){pending.current=true;return;}
     saving.current=true;
     const snapshot=latest.current;
     const id=projectId;
@@ -49,7 +51,7 @@ export function useEngineeringCloudPersistence(
         : await createEngineeringProject(snapshot.name,snapshot);
       setProjectId(result.id);setServerRevision(result.revision);revision.current=result.revision;
       setStatus('saved');setMessage(`نسخه ${result.revision} در سرور ذخیره شد.`);
-      try{localStorage.removeItem(draftKey(result.id));}catch{}
+      try{localStorage.removeItem(draftKey(result.id));localStorage.removeItem(draftKey(snapshot.id));}catch{}
       setRecoveryAvailable(false);
       await refreshList();
     }catch(error){
@@ -58,17 +60,21 @@ export function useEngineeringCloudPersistence(
         const saved=writeLocalDraft(id||snapshot.id,snapshot,revision.current);
         setStatus('offline');setMessage(saved?'اتصال برقرار نیست؛ پیش‌نویس محلی نگهداری شد.':'ذخیره سرور ناموفق بود و فضای پیش‌نویس محلی نیز در دسترس نیست.');
       }
-    }finally{saving.current=false;}
+    }finally{
+      saving.current=false;
+      if(pending.current){pending.current=false;queue.current=queue.current.then(()=>persist()).catch(()=>undefined);}
+    }
   },[projectId,refreshList,writeLocalDraft]);
   useEffect(()=>{
     if(!projectId)return;
+    if(skipNextAutosave.current){skipNextAutosave.current=false;return;}
     const timer=window.setTimeout(()=>{
       queue.current=queue.current.then(()=>persist()).catch(()=>undefined);
     },1200);
     return()=>window.clearTimeout(timer);
   },[project.revision,project.name,projectId,persist]);
   useEffect(()=>{
-    const retry=()=>{if(projectId&&status==='offline'){queue.current=queue.current.then(()=>persist()).catch(()=>undefined);}};
+    const retry=()=>{if(status==='offline'){queue.current=queue.current.then(()=>persist()).catch(()=>undefined);}};
     window.addEventListener('online',retry);
     return()=>window.removeEventListener('online',retry);
   },[projectId,status,persist]);
@@ -79,6 +85,7 @@ export function useEngineeringCloudPersistence(
   const load=useCallback(async(id:string)=>{
     const result=await loadEngineeringProject(id);
     setProjectId(result.id);setServerRevision(result.revision);revision.current=result.revision;
+    skipNextAutosave.current=true;
     const key=draftKey(result.id);
     try{
       const raw=localStorage.getItem(key);
