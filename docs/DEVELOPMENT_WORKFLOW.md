@@ -1,43 +1,48 @@
 # Development Workflow
 
 ## Source of truth
+- Canonical repository: `emanshahbaz405-gif/IlianaLift`
+- Canonical branch: `main`
+- Frontend source: `engineering-app/`
+- Backend source: `cloudflare/worker/`
+- Architecture: React + TypeScript/Vite, Cloudflare Worker, Cloudflare D1
+- `floot-app/` is a historical/source-comparison snapshot, not the current active application/backend.
 
-- The canonical repository is `emanshahbaz405-gif/IlianaLift` (current GitHub owner: `emanshahbaz405-gif`).
-- The canonical development branch is `main`.
-- GitHub is the authoritative source for application code, architecture, documentation, and reviewed changes.
-- Do not create parallel repositories or long-lived development branches for this project unless the owner explicitly changes this policy.
+GitHub is authoritative for source code and documentation. Do not create parallel repositories or long-lived branches unless the owner explicitly authorizes them.
 
-## Floot's role
+## Provider roles
+- GitHub: source, documentation, review history and CI evidence.
+- Cloudflare: current Worker/D1 provider reflected in repository configuration.
+- Floot: legacy/source reference or a narrowly scoped environment for checking historical behavior; not the current default backend or routine development surface.
+- Supabase: not selected for IlianaLift. Old imported migration files are archival only and must not be executed or connected to another project.
 
-Floot is a supporting environment, not the primary place for routine development.
+## Routine workflow
+1. Inspect current `main` and relevant files before editing.
+2. Make focused changes directly in the canonical repository.
+3. Update documentation whenever architecture, API contracts, runtime asset delivery or operational state changes.
+4. Commit related documentation/source changes with clear messages.
+5. Verify the resulting commit and paths through GitHub.
+6. Keep secrets, live database rows and session material outside Git.
 
-Use Floot only when a task specifically needs one or more of the following:
-- Previewing or interacting with the hosted application.
-- Verifying Floot-specific runtime behavior.
-- Managing Floot-hosted authentication, database resources, or server endpoints.
-- Performing a deployment or platform operation that cannot be completed from the repository alone.
+## Cloudflare and database changes
+- Treat Worker source, deployed Worker version, D1 schema and live D1 data as distinct states.
+- A source change does not automatically deploy a Worker.
+- A Wrangler binding does not prove a live database is reachable.
+- Schema changes require explicit, versioned migrations; do not infer schema changes from application code or run old Supabase migrations against D1.
+- Destructive data changes, production deployment and DNS/domain updates require explicit owner approval.
 
-Do not spend Floot build actions on routine source reading, code editing, or documentation updates that can be performed directly in GitHub.
+## Floot synchronization
+Floot is not the active app source of truth. If a legacy Floot feature is being evaluated, compare it against the React/Cloudflare implementation and port only a proven missing capability. Do not assume that GitHub changes sync to Floot, or that Floot changes sync to GitHub.
 
-## Change and synchronization policy
-
-1. Inspect the current GitHub `main` state before editing.
-2. Make code and documentation changes in GitHub first.
-3. Keep changes focused and commit them to `main`, preserving the existing history.
-4. Floot does not automatically become synchronized just because GitHub changes. When Floot runtime or preview must reflect a GitHub change, deliberately transfer/deploy the relevant commit to Floot and verify the resulting revision.
-5. Never independently edit the same files in Floot and GitHub. If a necessary Floot-only hotfix is made, immediately reconcile it back into GitHub before further development.
-6. Treat database schema changes separately from source-code synchronization. Record migrations in the repository, and do not replay already-applied migrations blindly.
-
-## Validation and release safeguards
-
-- Do not run tests, builds, browser automation, or security scans unless the project owner explicitly authorizes them.
-- Static inspection and type checking may be used when appropriate, but report exactly what was and was not checked.
-- A successful GitHub commit does not prove that the Floot runtime or production deployment has been updated.
-- Do not publish to production, change DNS/domains, or perform destructive data operations without explicit approval.
-- Never describe an unverified runtime behavior as tested or working.
+## Validation policy
+- Respect the owner's current authorization regarding tests and builds.
+- A GitHub Actions run may execute automatically after a commit. Report its actual jobs and result; do not describe it as a manually requested test.
+- Distinguish lint/typecheck/build/unit tests from browser, security, CAD geometry, engineering and production validation.
+- Never claim runtime success from source inspection alone.
 
 ## Project structure
-
-- `floot-app/` contains the Floot application source snapshot and related platform integration files.
-- `engineering-app/` contains the imported legacy engineering application being progressively consolidated into the active application.
-- New development should target the canonical active application architecture and avoid reintroducing obsolete parallel implementations.
+- `engineering-app/`: active React/TypeScript app source.
+- `cloudflare/worker/`: API Worker and Wrangler configuration.
+- `docs/`: architecture, migration, CAD and operational design records.
+- `floot-app/`: historical Floot source snapshot retained for comparison.
+- `engineering-app/supabase/`: old imported migration artifacts, not active infrastructure.
