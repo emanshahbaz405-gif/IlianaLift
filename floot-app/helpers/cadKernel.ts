@@ -103,8 +103,6 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
     const s2=second?segmentAt(second,constraint.secondSegmentIndex):null;
     const d1=directionSegmentAt(first,constraint.segmentIndex);
     const d2=second?directionSegmentAt(second,constraint.secondSegmentIndex):null;
-    const lineLength=s1?distance(s1[0],s1[1]):0;
-    const lineAngle=s1?Math.atan2(s1[1].y-s1[0].y,s1[1].x-s1[0].x):0;
     switch(constraint.kind){
       case "horizontal": values.push(d1?d1[1].y-d1[0].y:1e3);break;
       case "vertical": values.push(d1?d1[1].x-d1[0].x:1e3);break;
