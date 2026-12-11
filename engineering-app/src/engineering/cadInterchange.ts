@@ -47,7 +47,7 @@ export function exportCadSketchDxf(sketches:CadSketch[]):string {
   return out.join("\n")+"\n";
 }
 
-type ImportedDxfEntity = { kind: "polyline" | "circle"; points: Array<{x:number;y:number}>; radius?: number; closed?: boolean };
+type ImportedDxfEntity = { id?: string; kind: "polyline" | "circle"; points: Array<{x:number;y:number}>; radius?: number; closed?: boolean };
 
 export function importDxfSketches(source: string): CadSketch[] {
   const lines=source.replace(/\r/g,"").split("\n"),pairs:Array<[number,string]>=[];
@@ -227,7 +227,7 @@ export function exportEngineeringBomCsv(parts:EngineeringPart[]):string {
     const key=JSON.stringify([part.kind,part.material,part.manufacturer||"",part.manufacturerPartNumber||"",part.width,part.depth,part.height,part.densityKgM3??null,part.unitCost??null,part.currency||""]);
     const list=groups.get(key)||[];list.push(part);groups.set(key,list);
   }
-  const rows=[["Part IDs","Name","Category","Quantity","Material","Manufacturer","Manufacturer Part Number","Source Reference","Certification Reference","Density kg/m3","Volume per unit mm3","Estimated Mass per unit kg","Estimated Total Mass kg","Unit Cost","Extended Cost","Currency","Width mm","Depth mm","Height mm"]];
+  const rows:Array<Array<string|number>>=[["Part IDs","Name","Category","Quantity","Material","Manufacturer","Manufacturer Part Number","Source Reference","Certification Reference","Density kg/m3","Volume per unit mm3","Estimated Mass per unit kg","Estimated Total Mass kg","Unit Cost","Extended Cost","Currency","Width mm","Depth mm","Height mm"]];
   for(const group of groups.values()){
     const part=group[0],quantity=group.length,volume=part.occtMesh?.volumeMm3??part.width*part.depth*part.height,mass=part.densityKgM3?volume/1e9*part.densityKgM3:null;
     rows.push([group.map(item=>item.id).join(";"),part.name,part.kind,quantity,part.material,part.manufacturer||"",part.manufacturerPartNumber||"",part.sourceReference||"",part.certificationReference||"",part.densityKgM3??"",volume,mass??"",mass===null?"":mass*quantity,part.unitCost??"",part.unitCost===undefined?"":part.unitCost*quantity,part.currency||"",part.width,part.depth,part.height]);
