@@ -15,11 +15,11 @@ The current Three.js geometry and custom CAD helpers remain in place as the fall
 
 **Fallback candidate:** `opencascade.js`. Its established examples and broad generated bindings are useful references, but its stable 1.1.1 release is based on an older OCCT generation; its newer beta documentation explicitly warns that the API is changing. It should not be selected solely because it is the best-known browser port.
 
-A server-side native OCCT service remains a future alternative if Floot cannot reliably host and load the WASM runtime or if workload size and memory requirements make browser execution unsuitable. No new backend service is proposed at this stage.
+A server-side native OCCT service remains a future alternative if the browser Worker/WASM runtime proves unsuitable or if workload size and memory requirements make browser execution unsuitable. No new backend service is proposed at this stage.
 
 ## 2. Current IlianaLift baseline
 
-The current active source snapshot is `floot-app/` in the canonical repository. The active application is Floot-native and relies on Floot runtime services; it is not currently a standalone Vite/Node deployment.
+Historical baseline at the time of the original proposal: the Floot source snapshot was used for the initial PoC. Current repository baseline (2026-12-11): the React + TypeScript/Vite application in `engineering-app/` is the active frontend source and its CAD worker is `engineering-app/public/workers/occt-cad-worker.js`; the backend source is `cloudflare/worker/` with Cloudflare D1. `floot-app/` is retained as a historical capability/reference snapshot, not the current active application.
 
 The CAD area currently uses:
 - React and TypeScript for workspace and interaction UI.
@@ -30,7 +30,7 @@ The CAD area currently uses:
 
 The existing custom kinematic evaluator is tree-based and does not solve general closed-loop mechanisms. The existing mesh containment logic is approximate and depends on suitable closed meshes. These functions are useful transitional tools, not substitutes for exact B-rep modeling or a general mechanism solver.
 
-The app dependency manifest is `floot-app/static/__dev/dependencies.json`. Its presence does not establish that arbitrary WebAssembly assets, worker bundles, or custom bundler configuration are supported by the Floot runtime. That is a key PoC risk to resolve before adding a package.
+The active frontend dependency manifest is `engineering-app/package.json`. The CAD worker currently imports `occt-wasm@5.27.0` and its WASM from jsDelivr. The worker source is tracked in GitHub, but the paired glue/WASM assets are not self-hosted in the repository. Hosting and delivery constraints must be evaluated against the actual deployment target for `engineering-app`, not inferred from the historical Floot PoC.
 
 ## 3. Candidate comparison
 
@@ -40,7 +40,7 @@ The app dependency manifest is `floot-app/static/__dev/dependencies.json`. Its p
 | `opencascade.js` 1.1.1 | Established browser port and examples; broad generated OCCT bindings | Stable release is old and based on OCCT 7.4.0p1; reported package size is large; a significant portion of generated API may be untested | Compatibility/reference fallback |
 | `opencascade.js` beta | Updated documentation and examples; Emscripten-based browser/server support | Beta API is explicitly subject to change; bundler/WASM asset configuration required | Evaluate only if primary candidate fails |
 | `occt-import-js` | Focused OCCT-based import of formats such as STEP/IGES/BREP | Import-oriented; not a complete modeling kernel API for creating and editing solids | Possible later import adapter, not primary kernel |
-| Native OCCT service | Full native OCCT ecosystem and greater control over memory/compute; browser sends commands and receives tessellated output/files | Requires separately operated service, API, queueing, deployment, security, and Floot integration; more infrastructure than current app | Contingency if WASM is unsuitable |
+| Native OCCT service | Full native OCCT ecosystem and greater control over memory/compute; browser sends commands and receives tessellated output/files | Requires separately operated service, API, queueing, deployment, security, and Cloudflare/React application integration; more infrastructure than current app | Contingency if WASM is unsuitable |
 
 The comparison is based on upstream project documentation and package information available on the design date. Package claims are not acceptance evidence; they must be reproduced against a pinned release.
 
@@ -113,7 +113,7 @@ Three.js viewport (display mesh only)
 
 ## 5. Proposed TypeScript adapter contract
 
-The following is a kernel-neutral design contract, not code ready to import. Concrete signatures may be refined after the selected binding's API and Floot worker constraints are confirmed.
+The following is a kernel-neutral design contract, not code ready to import. Concrete signatures may be refined after the selected binding's API and browser Worker and deployment constraints are confirmed.
 
 ```ts
 export type CadKernelCapabilities = {
@@ -254,7 +254,7 @@ The PoC is limited to one sketch-driven solid and one Boolean operation. It is n
 
 ### A. Runtime and integration
 - [ ] Selected package and exact version are pinned; upstream OCCT commit/build is identifiable.
-- [ ] WASM asset loads successfully in the actual Floot preview/runtime without undocumented manual bundler changes.
+- [ ] WASM asset loads successfully in the actual React application deployment/runtime without undocumented manual bundler changes.
 - [ ] Kernel initialization does not block the React UI; worker execution is demonstrated if supported.
 - [ ] No server secrets or user data are embedded in the WASM bundle.
 - [ ] WASM download size, cold-start time, peak memory, and repeated-operation memory behavior are measured on desktop and a representative Android device.
@@ -300,7 +300,7 @@ Before distribution:
 
 | Risk | Mitigation |
 |---|---|
-| Floot does not support required WASM/worker/bundler behavior | Test a minimal isolated PoC before adding the dependency to the main CAD path; retain server-side native service as contingency |
+| Floot does not support required WASM/worker/bundler behavior | Test a minimal isolated PoC in the React application's browser Worker before expanding the CAD path; retain a native service as contingency |
 | Large binary or memory pressure on mobile | Measure compressed transfer, initialization, peak memory, and repeated shape lifecycle on Android; lazy-load the kernel only inside CAD workspace |
 | API/package churn | Pin exact package and upstream OCCT build; hide implementation behind adapter; upgrade only through a dedicated compatibility review |
 | Incorrect unit or coordinate conversion | Use mm internally, explicit conversions, golden geometric fixtures, and independent volume/bounds checks |
@@ -311,7 +311,7 @@ Before distribution:
 
 ## 12. Delivery stages
 
-1. **Evaluation only:** pin candidate versions, review API coverage and licensing, confirm Floot runtime constraints. No dependency changes.
+1. **Evaluation only:** pin candidate versions, review API coverage and licensing, confirm current browser/deployment constraints. No dependency changes.
 2. **Isolated PoC:** load selected WASM package in a small CAD-only integration path; create, validate, tessellate, and export one solid. No production data migration.
 3. **Adapter integration:** implement the stable adapter contract and add one sketch-to-solid feature behind a capability flag.
 4. **Feature migration:** progressively move extrusion/revolution, Boolean operations, validation, and STEP workflows to OCCT while retaining fallback paths.
@@ -333,7 +333,7 @@ Before distribution:
 - **Accepted direction:** OCCT-backed geometry with Three.js visualization.
 - **Primary PoC candidate:** `occt-wasm`, pending version/source/license/runtime verification.
 - **Fallback:** `opencascade.js`; not selected by default due its older stable baseline and beta uncertainty.
-- **Current state:** design document only. No package installed, no CAD source changed, no database changes, no tests/build/browser checks, and no Floot synchronization performed.
+- **Current state:** design document only. This was the pre-integration design state. It was superseded by later source integration described below; the current worker imports `occt-wasm@5.27.0`.
 
 
 ## 15. Practical PoC findings — 2026-12-10
@@ -389,11 +389,11 @@ Observed output:
 
 ## 16. First in-workspace OCCT integration — 2026-12-10
 
-The first production-source integration slice has now been committed directly to GitHub `main`; no Floot runtime or project API was used for these edits.
+The first source integration slice was committed to GitHub. The current repository baseline places the active CAD worker under `engineering-app/public/workers/`; historical Floot PoC paths below document experiments and are not the current runtime path.
 
 ### Implemented in the existing CAD source
 
-- Added `floot-app/workers/occt-cad-worker.js`, pinned to `occt-wasm@5.27.0`. It builds a face from a closed polyline or circle, extrudes along the selected XY/XZ/YZ sketch plane, validates the resulting OCCT shape, computes volume, tessellates it, and serializes the B-rep.
+- The historical Floot PoC worker was followed by the current React application worker at `engineering-app/public/workers/occt-cad-worker.js`, pinned to `occt-wasm@5.27.0`. It builds a face from a closed polyline or circle, extrudes along the selected XY/XZ/YZ sketch plane, validates the resulting OCCT shape, computes volume, tessellates it, and serializes the B-rep.
 - Added an explicit **Build solid with OCCT** action to the existing `CadAdvancedTools` Sketch panel. The previous custom Three.js solid-generation action remains available as a separate fallback.
 - Extended `EngineeringPart` with optional OCCT B-rep/mesh data. The B-rep, mesh, volume and source sketch feature metadata travel with the existing engineering project model and therefore remain part of the current save/load JSON flow.
 - Extended the existing `EngineeringViewport` to render OCCT tessellation through its current Three.js scene, preserving selection, edge display, transforms, camera and the existing renderer. OCCT geometry is preferred when present; otherwise the previous CAD geometry path is retained.
@@ -506,4 +506,21 @@ See `docs/OCCT_ASSET_SELF_HOSTING.md` for the asset ownership/cutover procedure 
 
 ### Centralized worker entry points
 
-The active OCCT CAD worker URL is now defined once in `floot-app/helpers/occtRuntime.ts` and reused by the CAD advanced tools, CAD workspace, CAD interchange panel and OCCT feature executor. The active IFC import worker URL is centralized in the same helper and reused by the interchange panel. Both URLs remain pinned to the exact worker source commits that match the current tracked worker blobs. This removes duplicate entry-point pins, but it does not self-host the worker or the underlying OCCT/web-ifc JS/WASM runtime assets.
+Historical note: the earlier Floot snapshot centralized its worker URLs in `floot-app/helpers/occtRuntime.ts`. In the current React application, the OCCT worker URL is centralized in `engineering-app/src/engineering/occtRuntime.ts` and consumed by `engineering-app/src/engineering/occtFeatureExecutor.ts`. The current worker source lives in `engineering-app/public/workers/occt-cad-worker.js`. The JS/WASM runtime still loads from public CDN URLs; neither worker URL centralization nor committing worker source constitutes self-hosting of the OCCT runtime assets.
+
+
+## Current architecture reconciliation (2026-12-11)
+
+This document contains historical design and PoC notes from the earlier Floot-based experiment. Those sections remain as historical evidence only and must not be interpreted as the current hosting architecture.
+
+Current source of truth:
+- Frontend: `engineering-app/` (React + TypeScript + Vite).
+- CAD worker: `engineering-app/public/workers/occt-cad-worker.js`.
+- Worker URL helper: `engineering-app/src/engineering/occtRuntime.ts`.
+- OCCT feature adapter: `engineering-app/src/engineering/occtFeatureExecutor.ts`.
+- Backend: `cloudflare/worker/` and Cloudflare D1; OCCT geometry execution is currently browser Worker/WASM, not a Floot backend service.
+- Floot PoC paths under `floot-app/` are retained for historical comparison only.
+
+The current CAD worker source imports `occt-wasm@5.27.0` from jsDelivr and requests the matching WASM from jsDelivr. Self-hosting has not been completed. Do not rely on the historic Floot preview PoC as proof that the current React deployment, current browser matrix, Android devices, or production hosting have been validated.
+
+No new runtime test, deployment, database change or asset migration was performed by this reconciliation. See `docs/OCCT_ASSET_SELF_HOSTING.md` and `docs/ROADMAP.md` for current open gates.
