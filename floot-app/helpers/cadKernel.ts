@@ -60,6 +60,7 @@ const cloneSketch = <T extends CadKernelSketch>(sketch: T): T => ({
   dimensions: (sketch.dimensions || []).map(d => ({ ...d })),
 });
 const distance = (a: CadPoint, b: CadPoint) => Math.hypot(b.x-a.x,b.y-a.y);
+const sampledLength = (entity:SketchEntity,segments=128) => {const points=sampleSketchEntity(entity,segments);return points.slice(1).reduce((sum,point,index)=>sum+distance(points[index],point),0);};
 const clampIndex = (index: number, length: number) => Math.max(0, Math.min(Math.max(0,length-1), Math.floor(index)));
 function pointAt(entity: SketchEntity, index?: number): CadPoint | undefined {
   if (!entity.points.length) return undefined;
@@ -126,7 +127,7 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         const otherCircle=circle?(circle===first?second:first):undefined;
         const ellipse=first.kind==="ellipse"?first:second?.kind==="ellipse"?second:undefined;
         const line=first.kind==="polyline"||first.kind==="spline"?first:second?.kind==="polyline"||second?.kind==="spline"?second:undefined;
-        const seg=line?(line===first?s1:s2):null;
+        const seg=line?(line===first?d1:d2):null;
         if(circle&&seg){
           const dx=seg[1].x-seg[0].x,dy=seg[1].y-seg[0].y,len2=dx*dx+dy*dy,center=circle.points[0];
           if(len2>1e-18){const projection=((center.x-seg[0].x)*dx+(center.y-seg[0].y)*dy)/len2,touch={x:seg[0].x+projection*dx,y:seg[0].y+projection*dy};values.push(distance(center,touch)-(circle.radius||0));if(circle.kind==="arc")values.push(angleOnArc(circle,Math.atan2(touch.y-center.y,touch.x-center.x))?0:1e3);}
@@ -155,7 +156,7 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         if(p1&&p2)values.push((p2.x-p1.x)-(constraint.value||0));else invalid();break;
       case "y-distance":
         if(p1&&p2)values.push((p2.y-p1.y)-(constraint.value||0));else invalid();break;
-      case "distance": values.push(s1?distance(s1[0],s1[1])-(constraint.value||0):1e3);break;
+      case "distance": values.push(s1?((first.kind==="arc"||first.kind==="spline")&&constraint.segmentIndex===undefined?sampledLength(first):distance(s1[0],s1[1]))-(constraint.value||0):1e3);break;
       case "radius":
         values.push(["circle","ellipse","arc"].includes(first.kind)?(first.radius||0)-(constraint.value||0):1e3);break;
       case "diameter":
@@ -199,8 +200,8 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
       const radius=entity.radius||0;
       values.push((dimension.kind==="diameter"?radius*2:radius)-dimension.value);
     }else{
-      const segment=segmentAt(entity,dimension.segmentIndex);
-      const points=sampleSketchEntity(entity,96);
+      const segment=dimension.segmentIndex===undefined&&(entity.kind==="arc"||entity.kind==="spline")?null:segmentAt(entity,dimension.segmentIndex);
+      const points=sampleSketchEntity(entity,128);
       const measured=segment?distance(segment[0],segment[1]):points.slice(1).reduce((sum,point,index)=>sum+distance(points[index],point),0);
       values.push(Number.isFinite(measured)&&measured>0?measured-dimension.value:1e3);
     }
