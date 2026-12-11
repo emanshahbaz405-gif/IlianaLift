@@ -1,22 +1,16 @@
 /* =========================
    LOADER
 ========================= */
+function hideLoader(){
+  const loader=document.getElementById("loader");
+  if(!loader || loader.dataset.done) return;
+  loader.dataset.done="1";
+  loader.style.opacity="0";
+  setTimeout(function(){ loader.style.display="none"; },500);
+}
+setTimeout(hideLoader,3000);
+window.addEventListener("load",function(){ setTimeout(hideLoader,700); });
 
-window.addEventListener("load",function(){
-
-setTimeout(function(){
-
-const loader=document.getElementById("loader");
-
-loader.style.opacity="0";
-
-setTimeout(function(){
-loader.style.display="none";
-},500);
-
-},700);
-
-});
 
 
 /* =========================
@@ -29,6 +23,7 @@ const navMenu=document.getElementById("navMenu");
 menuBtn.addEventListener("click",function(){
 
 navMenu.classList.toggle("open");
+menuBtn.setAttribute("aria-expanded",navMenu.classList.contains("open")?"true":"false");
 
 const icon=menuBtn.querySelector("i");
 
@@ -52,6 +47,7 @@ document.querySelectorAll("#navMenu a").forEach(function(link){
 link.addEventListener("click",function(){
 
 navMenu.classList.remove("open");
+menuBtn.setAttribute("aria-expanded","false");
 
 const icon=menuBtn.querySelector("i");
 
@@ -96,6 +92,7 @@ revealObserver.observe(el);
 ========================= */
 
 document.querySelectorAll(".faq-question").forEach(function(button){
+button.setAttribute("aria-expanded","false");
 
 button.addEventListener("click",function(){
 
@@ -111,62 +108,74 @@ other.classList.remove("open");
 
 item.classList.toggle("open");
 
+document.querySelectorAll(".faq-question").forEach(function(q){
+q.setAttribute("aria-expanded",q.parentElement.classList.contains("open")?"true":"false");
+});
+
 });
 
 });
 
 
 /* =========================
-   CONTACT FORM
+   CONTACT FORM — WHATSAPP
 ========================= */
 const form=document.getElementById("contactForm");
 const statusBox=document.getElementById("formStatus");
+const phoneInput=document.getElementById("phone");
+const WHATSAPP_NUMBER="989126030734";
 
-form.addEventListener("submit",function(e){
-  e.preventDefault();
-  const name=document.getElementById("name").value.trim();
-  const phone=document.getElementById("phone").value.trim();
-  const email=document.getElementById("email").value.trim();
-  const service=document.getElementById("service").value;
-  const message=document.getElementById("message").value.trim();
-  const normalizedPhone=phone.replaceAll(" ","").replaceAll("-","");
+if(phoneInput){
+  phoneInput.addEventListener("input",function(){
+    const fa="۰۱۲۳۴۵۶۷۸۹", ar="٠١٢٣٤٥٦٧٨٩";
+    this.value=this.value
+      .replace(/[۰-۹]/g,d=>String(fa.indexOf(d)))
+      .replace(/[٠-٩]/g,d=>String(ar.indexOf(d)))
+      .replace(/[^0-9+]/g,"");
+  });
+}
 
-  if(!name || !phone || !service || !message){
+if(form && statusBox){
+  form.addEventListener("submit",function(e){
+    e.preventDefault();
+    const name=document.getElementById("name").value.trim();
+    const phone=document.getElementById("phone").value.trim().replace(/[\s-]/g,"");
+    const email=document.getElementById("email").value.trim();
+    const service=document.getElementById("service").value;
+    const message=document.getElementById("message").value.trim();
+    const validPhone=/^(?:\+98|0098|0)?9\d{9}$|^0\d{10}$/.test(phone);
+
+    if(!name || !phone || !service || !message || !validPhone){
+      statusBox.style.display="block";
+      statusBox.style.background="#fff0f0";
+      statusBox.style.color="#b42318";
+      statusBox.textContent="لطفاً فیلدهای ضروری را تکمیل و شماره تماس معتبر وارد کنید.";
+      return;
+    }
+
+    const text=[
+      "درخواست جدید از سایت ایلیانا لیفت",
+      "",
+      "نام: "+name,
+      "شماره تماس: "+phone,
+      email ? "ایمیل: "+email : "",
+      "خدمت: "+service,
+      "توضیحات: "+message
+    ].filter(Boolean).join("\n");
+    const url="https://wa.me/"+WHATSAPP_NUMBER+"?text="+encodeURIComponent(text);
+
     statusBox.style.display="block";
-    statusBox.style.background="#fff0f0";
-    statusBox.style.color="#b42318";
-    statusBox.textContent="لطفاً فیلدهای ضروری را تکمیل کنید.";
-    return;
-  }
+    statusBox.style.background="#e9f9ef";
+    statusBox.style.color="#16794c";
+    statusBox.textContent="پیام درخواست آماده شد؛ در واتساپ دکمه ارسال را بزنید.";
 
-  if(normalizedPhone.length!==11 || !normalizedPhone.startsWith("09") || !/^[0-9]+$/.test(normalizedPhone)){
-    statusBox.style.display="block";
-    statusBox.style.background="#fff0f0";
-    statusBox.style.color="#b42318";
-    statusBox.textContent="شماره موبایل را با قالب ۱۱ رقمی و با 09 وارد کنید.";
-    return;
-  }
+    const win=window.open(url,"_blank");
+    if(win){ win.opener=null; }
+    else { window.location.href=url; }
+  });
+}
 
-  const body=[
-    "درخواست جدید از وب‌سایت ایلیانا لیفت",
-    "",
-    "نام: "+name,
-    "تلفن: "+phone,
-    "ایمیل: "+(email || "ثبت نشده"),
-    "خدمت موردنیاز: "+service,
-    "",
-    "توضیحات پروژه:",
-    message
-  ].join(String.fromCharCode(10));
 
-  const subject=encodeURIComponent("درخواست مشاوره / استعلام - "+name);
-  const mailto="mailto:info@IlianaLift.ir?subject="+subject+"&body="+encodeURIComponent(body);
-  statusBox.style.display="block";
-  statusBox.style.background="#fff8e8";
-  statusBox.style.color="#76551c";
-  statusBox.textContent="برنامه ایمیل دستگاه برای ارسال درخواست باز می‌شود. تا زمان اتصال سامانه دریافت آنلاین، ارسال نهایی از طریق ایمیل انجام می‌شود.";
-  window.location.href=mailto;
-});
 
 /* =========================
    ACTIVE NAV

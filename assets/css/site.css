@@ -1143,7 +1143,7 @@ footer{
 }
 
 .call{
-    background:#18a558;
+    background:#0077b6;
 }
 
 .top{
@@ -1364,3 +1364,10 @@ nav ul a { min-height:40px; }
     transition-duration:.01ms !important;
   }
 }
+
+
+/* WhatsApp contact actions */
+.whatsapp { background:#25d366; font-size:24px; }
+.btn-whatsapp { background:#25d366; color:#fff; }
+.btn-whatsapp:hover { background:#1fb95a; transform:translateY(-2px); }
+.float-btn:focus-visible { outline:3px solid var(--blue); outline-offset:3px; }
