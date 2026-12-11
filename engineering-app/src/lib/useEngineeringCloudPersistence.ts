@@ -24,8 +24,10 @@ export function useEngineeringCloudPersistence(
   const saving=useRef(false);
   const pending=useRef(false);
   const skipNextAutosave=useRef(false);
+  const statusRef=useRef(status);
   latest.current=project;
   revision.current=serverRevision;
+  statusRef.current=status;
   const draftKey=(id:string)=>`iliana:engineering-draft:v1:${id}`;
   const writeLocalDraft=useCallback((id:string,model:EngineeringProjectModel,baseRevision:number)=>{
     try{
@@ -67,13 +69,13 @@ export function useEngineeringCloudPersistence(
     }
   },[projectId,refreshList,writeLocalDraft]);
   useEffect(()=>{
-    if(!projectId||status==='conflict')return;
+    if(!projectId||statusRef.current==='conflict')return;
     if(skipNextAutosave.current){skipNextAutosave.current=false;return;}
     const timer=window.setTimeout(()=>{
       queue.current=queue.current.then(()=>persist()).catch(()=>undefined);
     },1200);
     return()=>window.clearTimeout(timer);
-  },[project.revision,project.name,projectId,persist,status]);
+  },[project.revision,project.name,projectId,persist]);
   useEffect(()=>{
     const retry=()=>{if(status==='offline'){queue.current=queue.current.then(()=>persist()).catch(()=>undefined);}};
     window.addEventListener('online',retry);
