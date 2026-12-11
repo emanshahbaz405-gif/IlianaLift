@@ -35,7 +35,7 @@ async function bodyJson(request) {
 }
 async function rateLimit(env,key) {
   const now=Math.floor(Date.now()/1000);
-  await env.DB.prepare("INSERT INTO auth_attempts (key,window_started_at,attempt_count) VALUES (?, ?, 1) ON CONFLICT(key) DO UPDATE SET attempt_count=CASE WHEN window_started_at < ? THEN 1 ELSE attempt_count+1 END, window_started_at=CASE WHEN window_started_at < ? THEN excluded.window_started_at ELSE window_started_at END").bind(key,now-900,now-900,now-900).run();
+  await env.DB.prepare("INSERT INTO auth_attempts (key,window_started_at,attempt_count) VALUES (?, ?, 1) ON CONFLICT(key) DO UPDATE SET attempt_count=CASE WHEN window_started_at < ? THEN 1 ELSE attempt_count+1 END, window_started_at=CASE WHEN window_started_at < ? THEN excluded.window_started_at ELSE window_started_at END").bind(key,now,now-900,now-900).run();
   const row=await env.DB.prepare("SELECT attempt_count FROM auth_attempts WHERE key=?").bind(key).first();
   return Number(row?.attempt_count||0)<=8;
 }
@@ -62,10 +62,13 @@ async function handle(request,env) {
   const url=new URL(request.url), path=url.pathname;
   if (request.method==="OPTIONS") return new Response(null,{status:204,headers:{...corsHeaders(request,env),"access-control-allow-methods":"GET,POST,PUT,DELETE,OPTIONS","access-control-allow-headers":"Content-Type","access-control-max-age":"86400"}});
   if (!path.startsWith("/api/")) return json({error:"Not found"},404);
+  const requestOrigin=request.headers.get("Origin");
+  const allowedOrigins=new Set([env.APP_ORIGIN,"http://localhost:5173","http://127.0.0.1:5173"].filter(Boolean));
+  if (requestOrigin && !allowedOrigins.has(requestOrigin)) return json({error:"origin_not_allowed"},403);
   if (request.method==="POST" && path==="/api/auth/signup") {
     const data=await bodyJson(request);
     const email=normalizeEmail(data?.email), fullName=String(data?.fullName||"").trim(), phone=normalizePhone(data?.phone), password=String(data?.password||"");
-    if (!EMAIL_RE.test(email)||fullName.length<2||fullName.length>120||!/^09\d{9}$/.test(phone)||password.length<10||password.length>128) return json({error:"invalid_input"},400);
+    if (!EMAIL_RE.test(email)||fullName.length<2||fullName.length>120||!/^09\d{9}$/.test(phone)||password.length<8||password.length>128) return json({error:"invalid_input"},400);
     const ip=request.headers.get("CF-Connecting-IP")||"unknown";
     if (!await rateLimit(env,"signup:"+ip)) return json({error:"rate_limited"},429);
     if (await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE").bind(email).first()) return json({error:"email_in_use"},409);
@@ -84,7 +87,10 @@ async function handle(request,env) {
     if (!emailAllowed||!ipAllowed) return json({error:"rate_limited"},429);
     const user=await env.DB.prepare("SELECT id,email,password_hash,password_salt,full_name,phone,is_admin FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
     const candidate=user ? await passwordHash(password,user.password_salt) : await passwordHash(password,"00112233445566778899aabbccddeeff");
-    if (!user || candidate!==user.password_hash) return json({error:"invalid_credentials"},401);
+    const expected=user ? user.password_hash : "0".repeat(64);
+    const candidateBytes=fromHex(candidate), expectedBytes=fromHex(expected);
+    const matches=crypto.subtle.timingSafeEqual(candidateBytes,expectedBytes);
+    if (!user || !matches) return json({error:"invalid_credentials"},401);
     const token=await createSession(env,user.id);
     return json({user:{id:user.id,email:user.email,full_name:user.full_name,phone:user.phone,is_admin:Boolean(user.is_admin)},profile:profile({...user,is_admin:Boolean(user.is_admin)})},200,{"set-cookie":cookie(token)});
   }
