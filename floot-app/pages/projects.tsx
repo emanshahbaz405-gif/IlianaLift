@@ -15,7 +15,7 @@ type ProjectEntry = {
 
 function describeProject(model: EngineeringProjectModel | null, record: EngineeringProjectListItem) {
   if (!model) return record.category === "escalator" ? "پله‌برقی · مدل قدیمی/نیازمند تبدیل" : "آسانسور · مدل قدیمی/نیازمند تبدیل";
-  if (model.equipmentType === "escalator") return tr("پله‌برقی");
+  if (model.equipmentType === "escalator") return "پله‌برقی";
   const labels: Record<string, string> = {
     passenger: "آسانسور مسافربر",
     freight: "آسانسور باربر",
@@ -76,10 +76,7 @@ export default function ProjectsPage() {
     navigate(`${route}?projectId=${encodeURIComponent(entry.model.id)}`);
   };
 
-  const formatDate = (value: string | Date) => {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("fa-IR");
-  };
+  const formatProjectDate = (value: string | Date) => { const date = new Date(value); return Number.isNaN(date.getTime()) ? "—" : formatDate(date); };
 
   return (
     <main dir={direction} className="min-h-screen bg-slate-100 px-4 py-8 text-slate-800 sm:px-6">
