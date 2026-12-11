@@ -293,6 +293,7 @@ export function reconcilePersistentTopologyNames(
   }
   const lineage: TopologyLineageLink[] = [...deletedLinks];
   const retired = [...(oldRegistry?.retired || [])];
+  const hasUsableHistory = evolution.some(record => Boolean(record.unchangedIndexed || record.modifiedIndexed?.length || record.generatedIndexed?.length || record.edgeModifiedIndexed?.length || record.edgeGeneratedIndexed?.length));
   const buildNames = (kind: TopologyKind, hashes: number[] | undefined, prior: PersistentTopologyName[] = []) => {
     const parents = parentMap[kind], names: PersistentTopologyName[] = [];
     const generatedOrdinal = new Map<string, number>();
@@ -321,10 +322,16 @@ export function reconcilePersistentTopologyNames(
         status = previousGenerated ? "matched" : "new";
       } else {
         const stableRootId = partId + ":" + kind + ":" + featureId + ":root:" + index;
-        const previousRoot = prior.find(item => item.id === stableRootId);
-        id = previousRoot?.id || stableRootId;
-        status = previousRoot ? "matched" : oldRegistry ? "unresolved" : "new";
-        generation = index;
+        if (oldRegistry && !hasUsableHistory) {
+          generation = Math.max(-1, ...prior.map(item => item.generation ?? -1)) + 1;
+          id = partId + ":" + kind + ":" + featureId + ":unresolved:" + index + ":" + generation;
+          status = "unresolved";
+        } else {
+          const previousRoot = prior.find(item => item.id === stableRootId);
+          id = previousRoot?.id || stableRootId;
+          status = previousRoot ? "matched" : "new";
+          generation = index;
+        }
       }
       if (usedPrior.has(id)) {
         const key = parentIds.join("|") || id;
