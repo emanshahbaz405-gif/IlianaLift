@@ -49,6 +49,8 @@ jobs:
           cache-dependency-path: engineering-app/package-lock.json
       - name: Install locked dependencies
         run: npm ci
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
       - name: ESLint
         run: npm run lint
       - name: TypeScript
