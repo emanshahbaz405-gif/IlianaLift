@@ -78,3 +78,18 @@ Sources checked: [npm package 5.27.0](https://www.npmjs.com/package/occt-wasm?ac
 - [ ] Deployed the matched JS/WASM pair and verified worker initialization from first-party URLs.
 
 Do not change the production worker loader or remove the existing CDN fallback until the three remaining gates above are completed. The upstream documentation is sufficient to plan the loader, but it is not a substitute for inspecting the exact package artifact or verifying the target host.
+
+## Execution attempt and hosting gate (2026-12-11)
+
+The Floot project workspace was identified as `IlianaLift` (project id `85e51b08-a1ef-4faa-afe2-ff794abf8a84b`). A read-only attempt to inspect its file inventory and static-storage guide was refused by Floot before returning project data: the account had exhausted its daily 100 build-action allowance. Floot reported the allowance resets at `2026-12-11T14:00:00Z` (17:30 Asia/Tehran). No Floot project files or hosted assets were changed by this attempt.
+
+The npm package's current public README confirms the explicit initialization API and LGPL replacement model, but does not provide the exact uncompressed package artifact byte sizes or SHA-256 values. Network retrieval of the npm registry tarball from the execution container was unavailable in this session. Therefore the tarball has not yet been inspected and no manifest with fabricated hashes or sizes was created.
+
+### Next authorized actions after Floot access is available
+
+1. Read Floot's `static-storage` guide and inspect the IlianaLift file inventory; confirm the public static URL mapping and supported binary upload path.
+2. Retrieve the exact `occt-wasm@5.27.0` npm tarball from its registry `dist.tarball` URL; inspect `package.json`, `dist/`, all license/source files; record exact bytes and SHA-256.
+3. Upload the complete, versioned JS glue/WASM pair and notices to Floot's supported static asset store (or choose an alternate owner-controlled host if Floot cannot serve the files correctly).
+4. Only after confirming public URL, MIME type, digest, cache headers and same-origin access, update the CAD worker and its centralized worker URL. Keep current CDN behavior intact until then.
+
+This is an execution blocker, not a completed migration. The CDN dependency remains active.
