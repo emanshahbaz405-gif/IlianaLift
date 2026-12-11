@@ -35,6 +35,8 @@
 - `GET /api/engineering-projects`: فهرست پروژه‌های متعلق به نشست جاری
 - `POST /api/engineering-projects`: ایجاد پروژه و snapshot اولیه
 - `GET /api/engineering-projects/:id`: بازیابی snapshot کامل آخرین نسخه
+- `GET /api/engineering-projects/:id/versions`: فهرست نسخه‌های immutable
+- `GET /api/engineering-projects/:id/versions/:revision`: بازیابی یک نسخه تاریخی
 - `PUT /api/engineering-projects/:id`: ذخیره snapshot جدید با `expectedRevision` اجباری
 - `DELETE /api/engineering-projects/:id`: حذف پروژه و snapshotهای آن
 
