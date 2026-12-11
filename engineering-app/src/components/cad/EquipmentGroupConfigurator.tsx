@@ -7,9 +7,10 @@ export default function EquipmentGroupConfigurator({equipmentType,project,parts,
  const { tr } = useLanguage();
  const [count,setCount]=useState(2),[gap,setGap]=useState(300);
  const generated=useMemo(()=>{
+  const parameters = project.parameters as Record<string, unknown>;
   const additionalIds=new Set(project.additionalParts.map(p=>p.id));
   const bases=parts.filter(p=>!additionalIds.has(p.id));
-  const pitch=(equipmentType==="elevator"?Number((project.parameters as any).shaftWidthMm)||1800:Number((project.parameters as any).stepWidthMm)||1000)+gap;
+  const pitch=(equipmentType==="elevator"?Number(parameters.shaftWidthMm)||1800:Number(parameters.stepWidthMm)||1000)+gap;
   const axis=equipmentType==="elevator"?"x":"y";
   const result:EngineeringPart[]=[];
   for(let index=1;index<count;index++)for(const part of bases){
