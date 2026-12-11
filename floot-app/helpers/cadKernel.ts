@@ -108,7 +108,7 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
       case "equal-radius":
         if(second&&["circle","ellipse"].includes(first.kind)&&["circle","ellipse"].includes(second.kind))values.push((first.radius||0)-(second.radius||0));else invalid();break;
       case "tangent":{
-        const circle=first.kind==="circle"?first:second?.kind==="circle"?second:undefined;
+        const circle=first.kind==="circle"||first.kind==="arc"?first:second?.kind==="circle"||second?.kind==="arc"?second:undefined;
         const ellipse=first.kind==="ellipse"?first:second?.kind==="ellipse"?second:undefined;
         const line=first.kind==="polyline"?first:second?.kind==="polyline"?second:undefined;
         const seg=line?(line===first?s1:s2):null;
@@ -632,15 +632,7 @@ export function sampleSketchEntity(entity:{kind:"polyline"|"circle"|"ellipse"|"a
   if(entity.kind==="arc"){const c=entity.points[0]||{x:0,y:0},r=Math.max(1e-8,entity.radius||1),start=entity.startAngleRad||0,end=entity.endAngleRad??Math.PI,sweep=end-start,count=Math.max(2,Math.ceil(Math.abs(sweep)/(Math.PI*2)*Math.max(16,segments)));return Array.from({length:count+1},(_,i)=>{const a=start+sweep*i/count;return{x:c.x+Math.cos(a)*r,y:c.y+Math.sin(a)*r};});}
   const pts=entity.points;if(pts.length<2)return pts.map(p=>({...p}));const count=Math.max(16,segments),out:CadPoint[]=[];const at=(i:number)=>pts[Math.max(0,Math.min(pts.length-1,i))];for(let j=0;j<=count;j++){const t=j/count*(pts.length-1),i=Math.floor(t),u=t-i,p0=at(i-1),p1=at(i),p2=at(i+1),p3=at(i+2),u2=u*u,u3=u2*u;out.push({x:.5*((2*p1.x)+(-p0.x+p2.x)*u+(2*p0.x-5*p1.x+4*p2.x-p3.x)*u2+(-p0.x+3*p1.x-3*p2.x+p3.x)*u3),y:.5*((2*p1.y)+(-p0.y+p2.y)*u+(2*p0.y-5*p1.y+4*p2.y-p3.y)*u2+(-p0.y+3*p1.y-3*p2.y+p3.y)*u3)});}return out;
 }
-export function sketchEntityToProfile(entity:{kind:"polyline"|"circle"|"ellipse"|"arc"|"spline";points:CadPoint[];radius?:number;minorRadius?:number;startAngleRad?:number;endAngleRad?:number;degree?:number;weights?:number[];closed?:boolean},operation:"extrude"|"revolve"):CadPoint[] {
-  let profile:CadPoint[];
-  if(entity.kind==="circle"||entity.kind==="ellipse"){
-    const center=entity.points[0],rx=entity.radius||1,ry=entity.kind==="ellipse"?(entity.minorRadius||rx):rx;
-    profile=Array.from({length:64},(_,i)=>({x:center.x+Math.cos(i*Math.PI/32)*rx,y:center.y+Math.sin(i*Math.PI/32)*ry}));
-  } else profile=entity.points.map(p=>({...p}));
-  return operation==="revolve"?profile.map(p=>({x:Math.abs(p.x-300),y:180-p.y})):profile;
-}
-export function refreshSketchDrivenParts<T extends EngineeringPart & {cadGeometry?:CadGeometryDefinition}>(parts:T[],sketches:Array<{id:string;entities:Array<{id:string;kind:"polyline"|"circle"|"ellipse"|"arc"|"spline";points:CadPoint[];radius?:number;minorRadius?:number;startAngleRad?:number;endAngleRad?:number;degree?:number;weights?:number[];knots?:number[];closed?:boolean}>}>):T[] {
+export function sketchEntityToProfile(entity:{kind:"polyline"|"circle"|"ellipse"|"arc"|"spline";points:CadPoint[];radius?:number;minorRadius?:number;startAngleRad?:number;endAngleRad?:number;degree?:number;weights?:number[];closed?:boolean},operation:"extrude"|"revolve"):CadPoint[] {\n  const profile=sampleSketchEntity(entity,96);\n  return operation==="revolve"?profile.map(p=>({x:Math.abs(p.x-300),y:180-p.y})):profile;\n}\nexport function refreshSketchDrivenParts<T extends EngineeringPart & {cadGeometry?:CadGeometryDefinition}>(parts:T[],sketches:Array<{id:string;entities:Array<{id:string;kind:"polyline"|"circle"|"ellipse"|"arc"|"spline";points:CadPoint[];radius?:number;minorRadius?:number;startAngleRad?:number;endAngleRad?:number;degree?:number;weights?:number[];knots?:number[];closed?:boolean}>}>):T[] {
   const byId=new Map(sketches.map(s=>[s.id,s]));
   return parts.map(part=>{
     const definition=part.cadGeometry;if(!definition?.sourceSketchId)return part;
