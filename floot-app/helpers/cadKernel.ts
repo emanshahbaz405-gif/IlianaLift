@@ -105,6 +105,62 @@ function segmentAt(entity: SketchEntity, index?: number): [CadPoint,CadPoint] | 
 }
 const wrapAngle=(value:number)=>{while(value>Math.PI)value-=Math.PI*2;while(value< -Math.PI)value+=Math.PI*2;return value;};
 const angleOnArc=(entity:SketchEntity,angle:number)=>{if(entity.kind!=="arc")return true;const start=entity.startAngleRad||0,sweep=(entity.endAngleRad??Math.PI)-start;if(Math.abs(sweep)>=Math.PI*2-1e-8)return true;const positive=(value:number)=>((value%(Math.PI*2))+Math.PI*2)%(Math.PI*2);const delta=sweep>=0?positive(angle-start):positive(start-angle);return delta<=Math.abs(sweep)+1e-6;};
+type SketchSegment = { start: CadPoint; end: CadPoint };
+function sketchSegments(entity: SketchEntity, sampleCount = 64): SketchSegment[] {
+  const points = sampleSketchEntity(entity, sampleCount);
+  if (points.length < 2) return [];
+  const segments: SketchSegment[] = [];
+  for (let index = 0; index + 1 < points.length; index++) segments.push({ start: points[index], end: points[index + 1] });
+  if (entity.kind === "circle" || entity.kind === "ellipse" || (entity.kind === "polyline" && entity.closed)) {
+    segments.push({ start: points[points.length - 1], end: points[0] });
+  }
+  return segments.filter(segment => distance(segment.start, segment.end) > 1e-10);
+}
+function closestPointOnSegment(point: CadPoint, segment: SketchSegment): CadPoint {
+  const dx = segment.end.x - segment.start.x, dy = segment.end.y - segment.start.y;
+  const lengthSquared = dx * dx + dy * dy;
+  const t = lengthSquared > 1e-20
+    ? Math.max(0, Math.min(1, ((point.x - segment.start.x) * dx + (point.y - segment.start.y) * dy) / lengthSquared))
+    : 0;
+  return { x: segment.start.x + t * dx, y: segment.start.y + t * dy };
+}
+function segmentIntersection(a: CadPoint, b: CadPoint, c: CadPoint, d: CadPoint): CadPoint | null {
+  const rx = b.x - a.x, ry = b.y - a.y, sx = d.x - c.x, sy = d.y - c.y;
+  const denominator = rx * sy - ry * sx;
+  if (Math.abs(denominator) < 1e-12) return null;
+  const qx = c.x - a.x, qy = c.y - a.y;
+  const t = (qx * sy - qy * sx) / denominator;
+  const u = (qx * ry - qy * rx) / denominator;
+  if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return null;
+  return { x: a.x + Math.max(0, Math.min(1, t)) * rx, y: a.y + Math.max(0, Math.min(1, t)) * ry };
+}
+function closestCurveContact(first: SketchEntity, second: SketchEntity): { gap: number; tangentCross: number } | null {
+  const firstSegments = sketchSegments(first), secondSegments = sketchSegments(second);
+  let best: { gap: number; tangentCross: number } | null = null;
+  for (const a of firstSegments) for (const b of secondSegments) {
+    const dxA = a.end.x - a.start.x, dyA = a.end.y - a.start.y;
+    const dxB = b.end.x - b.start.x, dyB = b.end.y - b.start.y;
+    const lenA = Math.hypot(dxA, dyA), lenB = Math.hypot(dxB, dyB);
+    if (lenA < 1e-10 || lenB < 1e-10) continue;
+    const intersection = segmentIntersection(a.start, a.end, b.start, b.end);
+    let gap: number;
+    if (intersection) {
+      gap = 0;
+    } else {
+      const candidates = [
+        [a.start, closestPointOnSegment(a.start, b)],
+        [a.end, closestPointOnSegment(a.end, b)],
+        [closestPointOnSegment(b.start, a), b.start],
+        [closestPointOnSegment(b.end, a), b.end],
+      ] as Array<[CadPoint, CadPoint]>;
+      gap = Math.min(...candidates.map(([left, right]) => distance(left, right)));
+    }
+    const tangentCross = (dxA * dyB - dyA * dxB) / (lenA * lenB);
+    if (!best || gap < best.gap) best = { gap, tangentCross };
+  }
+  return best;
+}
+
 function constraintResiduals(sketch: CadKernelSketch): number[] {
   const byId = new Map(sketch.entities.map(entity => [entity.id, entity]));
   const values: number[] = [];
@@ -140,24 +196,11 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
       case "equal-radius":
         if(second&&["circle","ellipse","arc"].includes(first.kind)&&["circle","ellipse","arc"].includes(second.kind))values.push((first.radius||0)-(second.radius||0));else invalid();break;
       case "tangent":{
-        const circle=first.kind==="circle"||first.kind==="arc"?first:second?.kind==="circle"||second?.kind==="arc"?second:undefined;
-        const otherCircle=circle?(circle===first?second:first):undefined;
-        const ellipse=first.kind==="ellipse"?first:second?.kind==="ellipse"?second:undefined;
-        const line=first.kind==="polyline"||first.kind==="spline"?first:second?.kind==="polyline"||second?.kind==="spline"?second:undefined;
-        const seg=line?(line===first?d1:d2):null;
-        if(circle&&seg){
-          const dx=seg[1].x-seg[0].x,dy=seg[1].y-seg[0].y,len2=dx*dx+dy*dy,center=circle.points[0];
-          if(len2>1e-18){const projection=((center.x-seg[0].x)*dx+(center.y-seg[0].y)*dy)/len2,touch={x:seg[0].x+projection*dx,y:seg[0].y+projection*dy};values.push(distance(center,touch)-(circle.radius||0));if(circle.kind==="arc")values.push(angleOnArc(circle,Math.atan2(touch.y-center.y,touch.x-center.x))?0:1e3);}
-          else invalid();
-        }else if(circle&&otherCircle&&["circle","arc"].includes(otherCircle.kind)){
-          const centerA=circle.points[0],centerB=otherCircle.points[0],angle=Math.atan2(centerB.y-centerA.y,centerB.x-centerA.x);
-          values.push(distance(centerA,centerB)-(circle.radius||0)-(otherCircle.radius||0));
-          if(circle.kind==="arc")values.push(angleOnArc(circle,angle)?0:1e3);
-          if(otherCircle.kind==="arc")values.push(angleOnArc(otherCircle,angle+Math.PI)?0:1e3);
-        }else if(ellipse&&line&&seg){
-          const dx=seg[1].x-seg[0].x,dy=seg[1].y-seg[0].y,len=Math.hypot(dx,dy),center=ellipse.points[0],rx=ellipse.radius||0,ry=ellipse.minorRadius||0;
-          if(len>1e-9&&rx>1e-9&&ry>1e-9){const nx=dy/len,ny=-dx/len,signedDistance=nx*(center.x-seg[0].x)+ny*(center.y-seg[0].y),support=Math.sqrt((rx*nx)**2+(ry*ny)**2);values.push(Math.abs(signedDistance)-support);}else invalid();
-        }else invalid();break;
+        if(!second){invalid();break;}
+        const contact=closestCurveContact(first,second);
+        if(contact)values.push(contact.gap,contact.tangentCross);
+        else invalid();
+        break;
       }
       case "horizontal-distance": values.push(s1?(s1[1].x-s1[0].x)-(constraint.value||0):1e3);break;
       case "vertical-distance": values.push(s1?(s1[1].y-s1[0].y)-(constraint.value||0):1e3);break;
