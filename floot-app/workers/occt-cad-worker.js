@@ -39,13 +39,16 @@ self.addEventListener("message",async({data})=>{
    const degree=Math.max(1,Math.min(poles.length-1,Math.floor(Number(entity.degree||3))));
    const knots=Array.isArray(entity.knots)?entity.knots.map(Number):[];
    let edges;
-   if(knots.length===poles.length+degree+1&&knots.every(Number.isFinite)&&knots.every((v,i)=>i===0||v>=knots[i-1])&&knots[degree]<knots[poles.length]){
+   if(knots.length){
+    if(knots.length!==poles.length+degree+1||!knots.every(Number.isFinite)||!knots.every((v,i)=>i===0||v>=knots[i-1])||!(knots[degree]<knots[poles.length]))throw Error("بردار گره‌های NURBS با درجه و نقاط کنترل سازگار نیست.");
     const unique=[],multiplicities=[];
     for(const knot of knots){if(unique.length&&Math.abs(knot-unique[unique.length-1])<1e-12)multiplicities[multiplicities.length-1]++;else{unique.push(knot);multiplicities.push(1);}}
+    for(const multiplicity of multiplicities)if(multiplicity>degree+1)throw Error("تکرار گره NURBS از درجه منحنی بیشتر است.");
     const weights=Array.isArray(entity.weights)?entity.weights.map(Number):poles.map(()=>1);
     if(weights.length!==poles.length||weights.some(w=>!Number.isFinite(w)||w<=0))throw Error("وزن‌های NURBS نامعتبر هستند.");
     edges=[keep(kernel.makeBSplineEdge(poles.flatMap(p=>[p.x,p.y,p.z]),weights,unique,multiplicities,degree,false))];
    }else{
+    if(Array.isArray(entity.weights)&&entity.weights.length)throw Error("وزن‌های NURBS بدون بردار گره قابل استفاده نیستند.");
     edges=[keep(kernel.interpolatePoints(poles,false))];
    }
    const parameters=kernel.curveParameters(edges[0]),first=kernel.curvePointAtParam(edges[0],parameters.first),last=kernel.curvePointAtParam(edges[0],parameters.last);
