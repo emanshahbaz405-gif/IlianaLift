@@ -95,8 +95,7 @@ export const PasswordResetForm: React.FC<PasswordResetFormProps> = ({
           className={`${styles.form} ${className || ""}`}
         >
           <p className={styles.intro}>
-            Enter your account email and we will send you a code to choose a new
-            password.
+            {tr("Enter your account email and we will send you a code to choose a new password.")}
           </p>
           {error && <div className={styles.errorMessage}>{error}</div>}
           <FormItem name="email">
@@ -133,8 +132,7 @@ export const PasswordResetForm: React.FC<PasswordResetFormProps> = ({
         className={`${styles.form} ${className || ""}`}
       >
         <p className={styles.intro}>
-          If an account exists for {sentTo}, a code is on its way. It expires in
-          15 minutes.
+          {tr("If an account exists for")} {sentTo}{tr(", a code is on its way. It expires in 15 minutes.")}
         </p>
         {error && <div className={styles.errorMessage}>{error}</div>}
         <FormItem name="code">
