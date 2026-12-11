@@ -61,6 +61,19 @@ const cloneSketch = <T extends CadKernelSketch>(sketch: T): T => ({
 });
 const distance = (a: CadPoint, b: CadPoint) => Math.hypot(b.x-a.x,b.y-a.y);
 const sampledLength = (entity:SketchEntity,segments=128) => {const points=sampleSketchEntity(entity,segments);return points.slice(1).reduce((sum,point,index)=>sum+distance(points[index],point),0);};
+function sketchEntityMidpoint(entity: SketchEntity, segmentIndex?: number): CadPoint | null {
+  if ((entity.kind === "arc" || entity.kind === "spline") && segmentIndex === undefined) {
+    const points = sampleSketchEntity(entity, 128);
+    return points.length ? points[Math.floor((points.length - 1) / 2)] : null;
+  }
+  const segment = segmentAt(entity, segmentIndex);
+  return segment ? { x: (segment[0].x + segment[1].x) / 2, y: (segment[0].y + segment[1].y) / 2 } : null;
+}
+function sketchEntityLength(entity: SketchEntity, segmentIndex?: number): number | null {
+  if ((entity.kind === "arc" || entity.kind === "spline") && segmentIndex === undefined) return sampledLength(entity);
+  const segment = segmentAt(entity, segmentIndex);
+  return segment ? distance(segment[0], segment[1]) : null;
+}
 const clampIndex = (index: number, length: number) => Math.max(0, Math.min(Math.max(0,length-1), Math.floor(index)));
 function pointAt(entity: SketchEntity, index?: number): CadPoint | undefined {
   if (!entity.points.length) return undefined;
@@ -192,10 +205,13 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         if(d1&&d2){const a=d1[1].x-d1[0].x,b=d1[1].y-d1[0].y,c=d2[1].x-d2[0].x,d=d2[1].y-d2[0].y;values.push((a*d-b*c)/Math.max(1e-9,distance(d1[0],d1[1])*distance(d2[0],d2[1])));}else invalid();break;
       case "perpendicular":
         if(d1&&d2){const a=d1[1].x-d1[0].x,b=d1[1].y-d1[0].y,c=d2[1].x-d2[0].x,d=d2[1].y-d2[0].y;values.push((a*c+b*d)/Math.max(1e-9,distance(d1[0],d1[1])*distance(d2[0],d2[1])));}else invalid();break;
-      case "equal":
-        if(s1&&s2)values.push(distance(s1[0],s1[1])-distance(s2[0],s2[1]));
+      case "equal":{
+        const firstLength=sketchEntityLength(first,constraint.segmentIndex);
+        const secondLength=second?sketchEntityLength(second,constraint.secondSegmentIndex):null;
+        if(firstLength!==null&&secondLength!==null)values.push(firstLength-secondLength);
         else if(second&&["circle","ellipse","arc"].includes(first.kind)&&["circle","ellipse","arc"].includes(second.kind))values.push((first.radius||0)-(second.radius||0));
         else invalid();break;
+      }
       case "equal-radius":
         if(second&&["circle","ellipse","arc"].includes(first.kind)&&["circle","ellipse","arc"].includes(second.kind))values.push((first.radius||0)-(second.radius||0));else invalid();break;
       case "tangent":{
@@ -210,8 +226,9 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
       case "angle":
         if(d1&&d2)values.push(wrapAngle(Math.atan2(d2[1].y-d2[0].y,d2[1].x-d2[0].x)-Math.atan2(d1[1].y-d1[0].y,d1[1].x-d1[0].x)-(constraint.value??90)*Math.PI/180));else invalid();break;
       case "midpoint":{
+        const midpoint=sketchEntityMidpoint(first,constraint.segmentIndex);
         const target=second?constraintPointAt(second,constraint.secondPointIndex):undefined;
-        if(s1&&target)values.push((s1[0].x+s1[1].x)/2-target.x,(s1[0].y+s1[1].y)/2-target.y);else invalid();break;
+        if(midpoint&&target)values.push(midpoint.x-target.x,midpoint.y-target.y);else invalid();break;
       }
       case "point-on-line":{
         const target=second?constraintPointAt(second,constraint.secondPointIndex):undefined;
