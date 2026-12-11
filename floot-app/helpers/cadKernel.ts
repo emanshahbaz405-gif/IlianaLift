@@ -44,7 +44,7 @@ export type CadSolveStatus = {
 export type CadKernelSketch = {
   id: string; name: string; plane: "XY" | "XZ" | "YZ"; offsetMm?: number;
   entities: Array<{ id: string; kind: "polyline" | "circle" | "ellipse" | "arc" | "spline"; points: CadPoint[]; radius?: number; minorRadius?: number; startAngleRad?: number; endAngleRad?: number; degree?: number; weights?: number[]; knots?: number[]; dimensionMm?: number; closed?: boolean }>;
-  constraints: Array<{ id: string; kind: string; entityIds: string[]; value?: number; segmentIndex?: number; secondSegmentIndex?: number; pointIndex?: number; secondPointIndex?: number; reference?: { points: CadPoint[]; radius?: number; minorRadius?: number } }>;
+  constraints: Array<{ id: string; kind: string; entityIds: string[]; value?: number; segmentIndex?: number; secondSegmentIndex?: number; pointIndex?: number; secondPointIndex?: number; reference?: { points: CadPoint[]; radius?: number; minorRadius?: number; startAngleRad?: number; endAngleRad?: number } }>;
   dimensions?: CadDimension[];
   solverStatus?: CadSolveStatus;
 };
@@ -154,7 +154,7 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         if(!reference||reference.points.length!==first.points.length){invalid();break;}
         first.points.forEach((point,index)=>values.push(point.x-reference.points[index].x,point.y-reference.points[index].y));
         if(reference.radius!==undefined)values.push((first.radius||0)-reference.radius);
-        if(reference.minorRadius!==undefined)values.push((first.minorRadius||0)-reference.minorRadius);
+        if(reference.minorRadius!==undefined)values.push((first.minorRadius||0)-reference.minorRadius);\n        if(reference.startAngleRad!==undefined)values.push((first.startAngleRad||0)-reference.startAngleRad);\n        if(reference.endAngleRad!==undefined)values.push((first.endAngleRad??Math.PI)-reference.endAngleRad);
         break;
       }
       case "lock-point":{

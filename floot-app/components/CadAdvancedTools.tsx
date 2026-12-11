@@ -36,11 +36,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   if(!closed.length){setOcctMessage("حداقل یک پروفیل بسته برای ساخت حجم لازم است.");return;}
   const area=(e:SketchEntity)=>{const pts=sampleSketchEntity(e,96);return Math.abs(pts.reduce((sum,p,i)=>{const n=pts[(i+1)%pts.length];return sum+p.x*n.y-n.x*p.y;},0)/2);};
   const target=[...closed].sort((a,b)=>area(b)-area(a))[0];
-  const profileOf=(entity:SketchEntity)=>{
-   if(entity.kind==="circle"){const c=entity.points[0],r=entity.radius||1;return Array.from({length:64},(_,i)=>({x:c.x+Math.cos(i*Math.PI/32)*r,y:c.y+Math.sin(i*Math.PI/32)*r}));}
-   return entity.points.map(p=>({...p}));
-  };
-  const profileLoops=closed.map(profileOf);
+  const profileOf=(entity:SketchEntity)=>sampleSketchEntity(entity,96);\n  const profileLoops=closed.map(profileOf);
   setOcctBusy(true);setOcctMessage("در حال آماده‌سازی موتور دقیق OCCT…");
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
@@ -330,7 +326,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   if(needsTwo&&ids.length<2)return;
   const firstEntity=active.entities.find(e=>e.id===ids[0])||target;
   const suggested=target.kind==="ellipse"?(kind==="minor-radius"?target.minorRadius:kind==="ellipse-ratio"?(target.minorRadius||1)/(target.radius||1):target.radius):target.dimensionMm||(target.radius?target.radius:100);
-  const reference=kind==="fixed"?{points:target.points.map(point=>({...point})),radius:target.radius,minorRadius:target.minorRadius}:kind==="lock-point"?{points:[{...(target.points[constraintPointIndex]||target.points[0])}]}:undefined;
+  const reference=kind==="fixed"?{points:target.points.map(point=>({...point})),radius:target.radius,minorRadius:target.minorRadius,startAngleRad:target.startAngleRad,endAngleRad:target.endAngleRad}:kind==="lock-point"?{points:[{...(target.points[constraintPointIndex]||target.points[0])}]}:undefined;
   const c={id:createCadId(),kind,entityIds:ids,segmentIndex:constraintSegmentIndex,secondSegmentIndex:constraintSecondSegmentIndex,pointIndex:kind==="coincident"&&constraintPointIndex===0?Math.max(0,firstEntity.points.length-1):constraintPointIndex,secondPointIndex:constraintSecondPointIndex,...(reference?{reference}:{}),...(["distance","radius","minor-radius","ellipse-ratio","horizontal-distance","vertical-distance","point-distance","x-distance","y-distance"].includes(kind)?{value:Math.max(0.001,Number(suggested)||1)}:kind==="angle"?{value:90}:{})};
   onSketchesChange(sketches.map(s=>s.id===active.id?solveSketchConstraints({...s,constraints:[...s.constraints,c]}):s));
  };
