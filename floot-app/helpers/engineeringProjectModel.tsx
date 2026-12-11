@@ -242,6 +242,15 @@ export function updateEngineeringJoints(project: EngineeringProjectModel, joints
   return { ...project, joints, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
+export function updateEngineeringFeatureOutputs(project: EngineeringProjectModel, parts: EngineeringPart[]): EngineeringProjectModel {
+  const outputIds = new Set((project.featureHistory || []).map(feature => feature.outputPartId).filter((id): id is string => Boolean(id)));
+  const byId = new Map(parts.map(part => [part.id, part]));
+  const existingIds = new Set(project.additionalParts.map(part => part.id));
+  const additionalParts = project.additionalParts.map(part => byId.get(part.id) || part);
+  for (const part of parts) if (outputIds.has(part.id) && !existingIds.has(part.id)) additionalParts.push(part);
+  return { ...project, additionalParts, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+}
+
 export function updateEngineeringParts(project: EngineeringProjectModel, parts: EngineeringPart[]): EngineeringProjectModel {
   const baseIds = new Set(parts.filter(part => !project.additionalParts.some(extra => extra.id === part.id)).map(part => part.id));
   const additionalIds = new Set(project.additionalParts.map(part => part.id));

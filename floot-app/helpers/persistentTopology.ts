@@ -293,7 +293,18 @@ export function reconcilePersistentTopologyNames(
   }
   const lineage: TopologyLineageLink[] = [...deletedLinks];
   const retired = [...(oldRegistry?.retired || [])];
-  const hasUsableHistory = evolution.some(record => Boolean(record.unchangedIndexed || record.modifiedIndexed?.length || record.generatedIndexed?.length || record.edgeModifiedIndexed?.length || record.edgeGeneratedIndexed?.length));
+  const hasUsableHistory = evolution.some(record => Boolean(record.unchangedIndexed?.faces?.length || record.unchangedIndexed?.edges?.length || record.unchangedIndexed?.vertices?.length || record.modifiedIndexed?.length || record.generatedIndexed?.length || record.edgeModifiedIndexed?.length || record.edgeGeneratedIndexed?.length));
+  // Count distinct target sub-shapes per source name. A source that maps to multiple
+  // targets was split and must not pass its old persistent name to every child.
+  const sourceTargetMultiplicity = new Map<string, number>();
+  for (const kind of ["face", "edge", "vertex"] as TopologyKind[]) {
+    for (const entries of parentMap[kind].values()) {
+      for (const entry of entries) {
+        const key = kind + "|" + entry.partId + "|" + entry.sourceKind + "|" + entry.id;
+        sourceTargetMultiplicity.set(key, (sourceTargetMultiplicity.get(key) || 0) + 1);
+      }
+    }
+  }
   const buildNames = (kind: TopologyKind, hashes: number[] | undefined, prior: PersistentTopologyName[] = []) => {
     const parents = parentMap[kind], names: PersistentTopologyName[] = [];
     const generatedOrdinal = new Map<string, number>();
@@ -302,7 +313,7 @@ export function reconcilePersistentTopologyNames(
       const entries = parents.get(index) || [];
       const parentIds = [...new Set(entries.map(entry => entry.id))].sort();
       const inherited = entries.filter(entry => entry.sourceKind === kind && entry.relation !== "generated");
-      const inheritedWasSplit = inherited.some(entry => (sourceTargetMultiplicity.get(entry.partId + "|" + entry.sourceKind + "|" + entry.id) || 0) > 1);
+      const inheritedWasSplit = inherited.some(entry => (sourceTargetMultiplicity.get(kind + "|" + entry.partId + "|" + entry.sourceKind + "|" + entry.id) || 0) > 1);
       let generation = 0;
       let id: string;
       let status: PersistentTopologyName["status"] = "new";

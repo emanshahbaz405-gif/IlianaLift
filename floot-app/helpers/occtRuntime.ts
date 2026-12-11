@@ -6,7 +6,7 @@
  * Do not change the pin independently of the worker source revision.
  */
 export const OCCT_CAD_WORKER_URL =
-  "https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@af7f4feb879b01bd056edbab1a6b06ea3bd4221b/floot-app/workers/occt-cad-worker.js";
+  "https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@582967f814a770100bcf922104acda0b8757f3b2/floot-app/workers/occt-cad-worker.js";
 
 /**
  * IFC import worker is pinned separately until its web-ifc runtime assets

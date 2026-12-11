@@ -6,7 +6,7 @@ import styles from "./cad-workspace.module.css";
 import editorStyles from "./cad-editor.module.css";
 import type { LiftDesignInput } from "../helpers/liftDesignEngine";
 import { exportCadDxf, createLibraryPart, LIFT_PART_LIBRARY, validateCadAssembly, type CadPart, type CadPartKind, type LiftCadModel } from "../helpers/liftCadCore";
-import { createEngineeringProject, deriveEngineeringProject, updateEngineeringParameters, updateEngineeringProjectName, updateEngineeringPart, addEngineeringPart, removeEngineeringPart, DEFAULT_ELEVATOR_PARAMETERS, serializeEngineeringProject, ENGINEERING_COMPONENT_LIBRARY } from "../helpers/engineeringProjectModel";
+import { createEngineeringProject, deriveEngineeringProject, updateEngineeringParameters, updateEngineeringProjectName, updateEngineeringPart, addEngineeringPart, removeEngineeringPart, DEFAULT_ELEVATOR_PARAMETERS, serializeEngineeringProject, ENGINEERING_COMPONENT_LIBRARY, updateEngineeringFeatureOutputs } from "../helpers/engineeringProjectModel";
 import type { LiftDesignResult } from "../helpers/liftDesignEngine";
 import { getEngineeringProjects } from "../endpoints/engineering/projects_GET.schema";
 import { postSaveEngineeringProject } from "../endpoints/engineering/projects_POST.schema";
@@ -48,7 +48,18 @@ export default function CadWorkspacePage() {
   const recomputeFeatures = async () => {
     const result = await recomputeEngineeringFeatureGraph(engineeringProject, createOcctFeatureExecutor(engineeringProject));
     if (result.rolledBack || result.failed.length) throw new Error(result.failed[0]?.message || "بازسازی Featureها انجام نشد و تغییرات اعمال نشدند.");
-    setEngineeringProject(old => updateEngineeringParts(old, result.parts));
+    setEngineeringProject(old => updateEngineeringFeatureOutputs(old, result.parts));
+  };
+  const handleToggleFeature = async (featureId:string) => {
+    const candidate=toggleEngineeringFeature(engineeringProject,featureId);
+    try {
+      const result=await recomputeEngineeringFeatureGraph(candidate,createOcctFeatureExecutor(candidate));
+      if(result.rolledBack||result.failed.length)throw new Error(result.failed[0]?.message||"بازسازی زنجیره Featureها انجام نشد.");
+      setEngineeringProject(updateEngineeringFeatureOutputs(candidate,result.parts));
+      toast.success("وضعیت Feature و تمام خروجی‌های وابسته بازسازی شد.");
+    } catch(error) {
+      toast.error("تغییر وضعیت Feature اعمال نشد؛ وابستگی‌ها حفظ شدند: "+(error instanceof Error?error.message:String(error)));
+    }
   };
   const handleSketchesChange = async (items: NonNullable<typeof engineeringProject.sketches>) => {
     const previous = new Map((engineeringProject.sketches || []).map(sketch => [sketch.id, JSON.stringify(sketch)]));
@@ -68,11 +79,10 @@ export default function CadWorkspacePage() {
     try {
       const result = await recomputeEngineeringFeatureGraph(nextProject, createOcctFeatureExecutor(nextProject));
       if (result.rolledBack || result.failed.length) throw new Error(result.failed[0]?.message || "بازسازی وابستگی‌ها انجام نشد.");
-      setEngineeringProject(old => updateEngineeringParts(updateEngineeringSketches(old, items), result.parts));
+      setEngineeringProject(old => updateEngineeringFeatureOutputs(updateEngineeringSketches(old, items), result.parts));
       toast.success("هندسه و Featureهای وابسته پس از تغییر Sketch بازسازی شدند.");
     } catch (error) {
-      setEngineeringProject(old => updateEngineeringSketches(old, items));
-      toast.error("Sketch ذخیره شد، اما بازسازی هندسه وابسته انجام نشد: " + (error instanceof Error ? error.message : String(error)));
+      toast.error("تغییر Sketch اعمال نشد؛ برای جلوگیری از ناسازگاری، مدل قبلی حفظ شد: " + (error instanceof Error ? error.message : String(error)));
     }
   };
   const baseModel = derived.elevatorCadModel!;
@@ -178,7 +188,7 @@ export default function CadWorkspacePage() {
       <div className={editorStyles.constraintPanel}><b>کنترل قیود هندسی اسمبلی</b><span>{issues.length===0?"تعارض هندسی اولیه شناسایی نشد.":`${issues.length} مورد نیازمند بررسی`}</span>{issues.map((issue,i)=><p key={`${issue.partId}-${i}`} data-severity={issue.severity}><strong>{issue.severity==="error"?"خطا":"هشدار"} · {issue.partId||"مدل"}</strong>{issue.message}</p>)}</div>
       <CadConstraintPanel parts={derived.parts} constraints={engineeringProject.constraints || []} onChange={constraints=>setEngineeringProject(old=>updateEngineeringConstraints(old,constraints))}/>
       <CadAdvancedTools parts={derived.parts} assemblies={engineeringProject.assemblies || []} sketches={engineeringProject.sketches || []} joints={engineeringProject.joints || []} onPartsChange={parts=>setEngineeringProject(old=>updateEngineeringParts(old,parts))} onAssembliesChange={items=>setEngineeringProject(old=>updateEngineeringAssemblies(old,items))} onSketchesChange={handleSketchesChange} onJointsChange={items=>setEngineeringProject(old=>updateEngineeringJoints(old,items))} onCreateOcctPart={(solidName,result,sourcePartIds=[],feature)=>{const source=result.positions;let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity,minZ=Infinity,maxZ=-Infinity;for(let i=0;i<source.length;i+=3){minX=Math.min(minX,source[i]);maxX=Math.max(maxX,source[i]);minY=Math.min(minY,source[i+1]);maxY=Math.max(maxY,source[i+1]);minZ=Math.min(minZ,source[i+2]);maxZ=Math.max(maxZ,source[i+2]);}const id=crypto.randomUUID();const part={id,kind:"cad-solid",name:solidName,x:minX,y:minY,z:minZ,width:Math.max(1,maxX-minX),depth:Math.max(1,maxY-minY),height:Math.max(1,maxZ-minZ),material:"OCCT Boolean B-rep",editable:true,featureOperation:feature?.workerType||solidName,sourcePartIds,occtFeature:feature,occtMesh:result};setEngineeringProject(old=>addEngineeringPart(old,part));setSelected(id);setDrawing("iso");}} onCreateOcctSolid={(definition,solidName,result)=>{const source=result.positions;let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity,minZ=Infinity,maxZ=-Infinity;for(let i=0;i<source.length;i+=3){minX=Math.min(minX,source[i]);maxX=Math.max(maxX,source[i]);minY=Math.min(minY,source[i+1]);maxY=Math.max(maxY,source[i+1]);minZ=Math.min(minZ,source[i+2]);maxZ=Math.max(maxZ,source[i+2]);}const width=Math.max(1,maxX-minX),depth=Math.max(1,maxY-minY),height=Math.max(1,maxZ-minZ);const part={id:crypto.randomUUID(),kind:"cad-solid",name:solidName,x:minX,y:minY,z:minZ,width,depth,height,material:"OCCT B-rep solid",editable:true,featureOperation:"build-sketch-solid",occtFeature:{workerType:"build-sketch-solid",sourceSketchId:definition.sourceSketchId,parameters:{operation:definition.kind,depthMm:definition.depthMm,revolveAngleDeg:definition.revolveAngleDeg,sourceSketchId:definition.sourceSketchId}},cadGeometry:definition,occtMesh:result};setEngineeringProject(old=>addEngineeringPart(old,part));setDrawing("iso");}} onCreateSolid={(definition:CadGeometryDefinition,solidName:string)=>{const xs=definition.profile.map(p=>p.x),ys=definition.profile.map(p=>p.y),radial=Math.max(1,...xs.map(x=>Math.abs(x))),width=definition.kind==="revolve"?radial*2:Math.max(1,Math.max(...xs)-Math.min(...xs)),height=definition.kind==="revolve"?Math.max(1,Math.max(...ys)-Math.min(...ys)):definition.plane==="XY"?(definition.depthMm||100):Math.max(1,Math.max(...ys)-Math.min(...ys)),depth=definition.kind==="revolve"?radial*2:definition.plane==="XY"?Math.max(1,Math.max(...ys)-Math.min(...ys)):definition.depthMm||100;const part={id:crypto.randomUUID(),kind:"cad-solid",name:solidName,x:0,y:0,z:0,width,depth,height,material:"CAD-generated profile",editable:true,cadGeometry:definition};setEngineeringProject(old=>addEngineeringPart(old,part));}}/>
-      <CadFeatureTree project={engineeringProject} parts={derived.parts} canUndo={canUndo} canRedo={canRedo} onUndo={undoProject} onRedo={redoProject} onRemovePart={id=>setEngineeringProject(old=>removeEngineeringPart(old,id))} onToggleFeature={id=>setEngineeringProject(old=>toggleEngineeringFeature(old,id))} onRenameFeature={(id,label)=>setEngineeringProject(old=>updateEngineeringFeatureLabel(old,id,label))} onRecompute={recomputeFeatures}/>
+      <CadFeatureTree project={engineeringProject} parts={derived.parts} canUndo={canUndo} canRedo={canRedo} onUndo={undoProject} onRedo={redoProject} onRemovePart={id=>setEngineeringProject(old=>removeEngineeringPart(old,id))} onToggleFeature={id=>void handleToggleFeature(id)} onRenameFeature={(id,label)=>setEngineeringProject(old=>updateEngineeringFeatureLabel(old,id,label))} onRecompute={recomputeFeatures}/>
       <CadInterchangePanel project={engineeringProject} parts={derived.parts} sketches={engineeringProject.sketches||[]} drawings={derived.drawings} onImportPart={part=>setEngineeringProject(old=>addEngineeringPart(old,part))} onImportSketches={items=>setEngineeringProject(old=>updateEngineeringSketches(old,[...(old.sketches||[]),...items]))} onImportProject={setEngineeringProject}/>
       <EngineeringCatalogPanel equipmentType={engineeringProject.equipmentType} parts={derived.parts} onAdd={part=>setEngineeringProject(old=>addEngineeringPart(old,part))}/>
       <EquipmentGroupConfigurator equipmentType={engineeringProject.equipmentType} project={engineeringProject} parts={derived.parts} onGenerate={generated=>setEngineeringProject(old=>{let next=old;for(const part of old.additionalParts.filter(item=>item.groupId==="equipment-group"))next=removeEngineeringPart(next,part.id);for(const part of generated)next=addEngineeringPart(next,part);return next;})}/>
