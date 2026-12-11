@@ -23,14 +23,14 @@ async function request<T>(path:string,init?:RequestInit):Promise<T>{
 const typedArrays:Record<string,{new(length:number):ArrayBufferView & {length:number};from?(values:number[]):ArrayBufferView}> = {
   Int8Array,Uint8Array,Uint8ClampedArray,Int16Array,Uint16Array,Int32Array,Uint32Array,Float32Array,Float64Array
 };
-function encodeModel(model:EngineeringProjectModel):string{
+export function serializeEngineeringModel(model:EngineeringProjectModel):string{
   return JSON.stringify(model,(_key,value)=>{
     if(ArrayBuffer.isView(value)&&!(value instanceof DataView))return {$ilianaTypedArray:value.constructor.name,data:Array.from(value as unknown as ArrayLike<number>)};
     if(value instanceof ArrayBuffer)return {$ilianaArrayBuffer:Array.from(new Uint8Array(value))};
     return value;
   });
 }
-function decodeModel(raw:unknown):EngineeringProjectModel{
+export function deserializeEngineeringModel(raw:unknown):EngineeringProjectModel{
   const value=JSON.parse(JSON.stringify(raw),(_key,item)=>{
     if(item&&typeof item==='object'&&typeof item.$ilianaTypedArray==='string'&&Array.isArray(item.data)){
       const Ctor=typedArrays[item.$ilianaTypedArray];if(!Ctor)throw new Error('Unsupported typed array in engineering snapshot');
@@ -47,11 +47,11 @@ export async function listEngineeringProjects():Promise<EngineeringProjectSummar
 export async function loadEngineeringProject(id:string):Promise<EngineeringProjectSnapshot>{
   const data=await request<EngineeringProjectSnapshot>(`/api/engineering-projects/${encodeURIComponent(id)}`);
   if(!data.snapshot?.document||data.snapshot.revision!==data.revision)throw new Error('Engineering snapshot metadata mismatch');
-  return {...data,snapshot:{...data.snapshot,document:decodeModel(data.snapshot.document)}};
+  return {...data,snapshot:{...data.snapshot,document:deserializeEngineeringModel(data.snapshot.document.project)}};
 }
 export async function createEngineeringProject(name:string,model:EngineeringProjectModel):Promise<EngineeringProjectSummary>{
-  return request('/api/engineering-projects',{method:'POST',body:JSON.stringify({name,document:JSON.parse(encodeModel(model))})});
+  return request('/api/engineering-projects',{method:'POST',body:JSON.stringify({name,document:{schemaVersion:1,equipmentType:model.equipmentType,project:JSON.parse(serializeEngineeringModel(model))}})});
 }
 export async function saveEngineeringProject(id:string,name:string,model:EngineeringProjectModel,expectedRevision:number):Promise<EngineeringProjectSummary>{
-  return request(`/api/engineering-projects/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify({name,document:JSON.parse(encodeModel(model)),expectedRevision})});
+  return request(`/api/engineering-projects/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify({name,document:{schemaVersion:1,equipmentType:model.equipmentType,project:JSON.parse(serializeEngineeringModel(model))},expectedRevision})});
 }
