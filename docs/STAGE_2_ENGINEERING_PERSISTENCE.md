@@ -18,6 +18,7 @@ This change adds an authenticated D1 persistence path for the complete advanced 
 - Raw chunk size: 24 KiB; maximum 256 chunks.
 - Every read verifies chunk order, chunk hashes, declared byte length and whole-document hash before returning the document.
 - Every write creates a new immutable snapshot and advances the project head only if the expected revision matches.
+- Owner-scoped endpoints list snapshot history and retrieve a selected historical revision; restoring an older model must be saved as a new head revision, preserving the intervening history.
 - Project and snapshot reads/writes are scoped by the authenticated session user ID. Missing or foreign-owned IDs return the same 404 response.
 - A 409 revision conflict is never automatically overwritten; the client must reload or provide an explicit merge workflow.
 
