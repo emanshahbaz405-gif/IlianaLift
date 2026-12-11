@@ -502,3 +502,8 @@ The repository does not contain the generated Emscripten JavaScript glue or the 
 The current upstream 5.27.0 build requires WebAssembly SIMD, tail calls and WebAssembly exceptions. Browser compatibility and Android memory behavior must be included in the eventual acceptance gate. The exact package artifact, file list, checksums, MIME types and license notices must be captured before hosting.
 
 See `docs/OCCT_ASSET_SELF_HOSTING.md` for the asset ownership/cutover procedure and `docs/CAD_KERNEL_VALIDATION_PLAN.md` for the operation-specific acceptance matrix. No runtime, Floot configuration or production asset path was changed by this documentation update.
+
+
+### Centralized worker entry points
+
+The active OCCT CAD worker URL is now defined once in `floot-app/helpers/occtRuntime.ts` and reused by the CAD advanced tools, CAD workspace, CAD interchange panel and OCCT feature executor. The active IFC import worker URL is centralized in the same helper and reused by the interchange panel. Both URLs remain pinned to the exact worker source commits that match the current tracked worker blobs. This removes duplicate entry-point pins, but it does not self-host the worker or the underlying OCCT/web-ifc JS/WASM runtime assets.

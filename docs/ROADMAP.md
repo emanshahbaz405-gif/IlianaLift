@@ -56,7 +56,7 @@
 این ترتیب، مسیر فعال توسعه است؛ علامت «در انتظار» به معنی انجام‌نشدن یا اعتبارسنجی‌نشدن است.
 
 1. **مستقل‌سازی Runtime هندسی — در انتظار:** دریافت و ممیزی artifact دقیق `occt-wasm@5.27.0`، ثبت checksum و مجوزها، تأیید مسیر میزبانی فایل‌های static در Floot، سپس انتقال جفت JS glue/WASM و Worker به میزبانی تحت کنترل IlianaLift. تا تأیید میزبانی، مسیر CDN فعلی حفظ می‌شود تا CAD از کار نیفتد.
-2. **یکپارچه‌سازی مسیر Worker — در انتظار:** حذف URLهای تکراری و متمرکزکردن تنظیمات Worker/Kernel برای CAD workspace، Feature Executor، import/export و ابزارهای توسعه؛ اطمینان از اینکه همه مسیرها دقیقاً یک نسخه را بارگیری می‌کنند.
+2. **یکپارچه‌سازی مسیر Worker — نیمه‌انجام‌شده:** URLهای Worker فعال OCCT و IFC در `floot-app/helpers/occtRuntime.ts` متمرکز و مسیرهای CAD، Feature Executor و import/export به آن متصل شده‌اند. URLهای فایل JS/WASM داخل خود Workerها هنوز CDN هستند؛ مسیر آزمایشی توسعه نیز جداگانه باقی است.
 3. **تکمیل Feature Recompute — در انتظار:** اتصال هر Feature به executor مشخص، ترتیب‌دهی dependencyها، ورودی/خروجی‌های پایدار، پارامترهای قابل ویرایش، rollback اتمیک و save/load؛ تا قبل از این مرحله Feature Tree را تاریخچه قابل بازسازی کامل تلقی نکنیم.
 4. **اعتبارسنجی Boolean/Fillet/Chamfer/Shell/Loft — در انتظار:** اجرای ماتریس مستند `docs/CAD_KERNEL_VALIDATION_PLAN.md` پس از اجازه تست؛ سنجش هندسه، خطاها، حجم، تعداد Solidها و evolution mapها.
 5. **تکمیل Persistent Topology — در انتظار:** اعتبارسنجی split/merge/delete و زنجیره عملیات؛ جایگزینی هدف‌گیری صرفاً index-based با انتخاب وجه/لبه پایدار در Viewport و حفظ حالت unresolved برای ابهام.
