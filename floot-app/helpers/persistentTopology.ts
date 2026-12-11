@@ -153,7 +153,7 @@ function composeSourceMaps(
       const count = identity?.[hashField[kind]]?.length || 0;
       for (let index = 0; index < count; index++) maps[kind].set(index, { targets: [index], relation: "unchanged" });
     }
-    return { source, maps, crossMaps: emptyCrossKindMaps(), deleted: [] };
+    return { source, maps, crossMaps: emptyCrossKindMaps(), deleted: [] as Array<{ kind: TopologyKind; sourceIndex: number }> };
   });
   if (!evolution.length) return tracked.map(item => ({ ...item, maps: emptySourceMaps(), crossMaps: emptyCrossKindMaps(), deleted: [] }));
   evolution.forEach((record, evolutionIndex) => {
