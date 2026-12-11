@@ -66,6 +66,15 @@ function pointAt(entity: SketchEntity, index?: number): CadPoint | undefined {
   if (!entity.points.length) return undefined;
   return entity.points[clampIndex(index ?? 0,entity.points.length)];
 }
+function constraintPointAt(entity:SketchEntity,index?:number):CadPoint|undefined {
+  if(entity.kind==="arc"||entity.kind==="spline"){
+    const points=sampleSketchEntity(entity,128);
+    if(!points.length)return undefined;
+    if(index===undefined||index===0)return points[0];
+    if(index===1||index===entity.points.length-1)return points[points.length-1];
+  }
+  return pointAt(entity,index);
+}
 function directionSegmentAt(entity:SketchEntity,index?:number):[CadPoint,CadPoint]|null {
   if(entity.kind==="arc"||entity.kind==="spline"){
     const sampled=sampleSketchEntity(entity,128);
@@ -108,8 +117,10 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
       case "horizontal": values.push(d1?d1[1].y-d1[0].y:1e3);break;
       case "vertical": values.push(d1?d1[1].x-d1[0].x:1e3);break;
       case "coincident":
-      case "point-coincident":
-        if(p1&&p2)values.push(p1.x-p2.x,p1.y-p2.y);else invalid();break;
+      case "point-coincident":{
+        const a=constraintPointAt(first,constraint.pointIndex??(first.points.length-1)),b=second?constraintPointAt(second,constraint.secondPointIndex):undefined;
+        if(a&&b)values.push(a.x-b.x,a.y-b.y);else invalid();break;
+      }
       case "concentric":
         if(second&&["circle","ellipse","arc"].includes(first.kind)&&["circle","ellipse","arc"].includes(second.kind)&&p1&&p2)values.push(p1.x-p2.x,p1.y-p2.y);else invalid();break;
       case "parallel":
@@ -146,16 +157,26 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
       case "vertical-distance": values.push(s1?(s1[1].y-s1[0].y)-(constraint.value||0):1e3);break;
       case "angle":
         if(d1&&d2)values.push(wrapAngle(Math.atan2(d2[1].y-d2[0].y,d2[1].x-d2[0].x)-Math.atan2(d1[1].y-d1[0].y,d1[1].x-d1[0].x)-(constraint.value||90)*Math.PI/180));else invalid();break;
-      case "midpoint":
-        if(s1&&p2)values.push((s1[0].x+s1[1].x)/2-p2.x,(s1[0].y+s1[1].y)/2-p2.y);else invalid();break;
-      case "point-on-line":
-        if(s1&&p2){const dx=s1[1].x-s1[0].x,dy=s1[1].y-s1[0].y;values.push((dx*(p2.y-s1[0].y)-dy*(p2.x-s1[0].x))/Math.max(1e-9,Math.hypot(dx,dy)));}else invalid();break;
-      case "point-distance":
-        if(p1&&p2)values.push(distance(p1,p2)-(constraint.value||0));else invalid();break;
-      case "x-distance":
-        if(p1&&p2)values.push((p2.x-p1.x)-(constraint.value||0));else invalid();break;
-      case "y-distance":
-        if(p1&&p2)values.push((p2.y-p1.y)-(constraint.value||0));else invalid();break;
+      case "midpoint":{
+        const target=second?constraintPointAt(second,constraint.secondPointIndex):undefined;
+        if(s1&&target)values.push((s1[0].x+s1[1].x)/2-target.x,(s1[0].y+s1[1].y)/2-target.y);else invalid();break;
+      }
+      case "point-on-line":{
+        const target=second?constraintPointAt(second,constraint.secondPointIndex):undefined;
+        if(s1&&target){const dx=s1[1].x-s1[0].x,dy=s1[1].y-s1[0].y;values.push((dx*(target.y-s1[0].y)-dy*(target.x-s1[0].x))/Math.max(1e-9,Math.hypot(dx,dy)));}else invalid();break;
+      }
+      case "point-distance":{
+        const a=constraintPointAt(first,constraint.pointIndex),b=second?constraintPointAt(second,constraint.secondPointIndex):undefined;
+        if(a&&b)values.push(distance(a,b)-(constraint.value||0));else invalid();break;
+      }
+      case "x-distance":{
+        const a=constraintPointAt(first,constraint.pointIndex),b=second?constraintPointAt(second,constraint.secondPointIndex):undefined;
+        if(a&&b)values.push((b.x-a.x)-(constraint.value||0));else invalid();break;
+      }
+      case "y-distance":{
+        const a=constraintPointAt(first,constraint.pointIndex),b=second?constraintPointAt(second,constraint.secondPointIndex):undefined;
+        if(a&&b)values.push((b.y-a.y)-(constraint.value||0));else invalid();break;
+      }
       case "distance": values.push(s1?((first.kind==="arc"||first.kind==="spline")&&constraint.segmentIndex===undefined?sampledLength(first):distance(s1[0],s1[1]))-(constraint.value||0):1e3);break;
       case "radius":
         values.push(["circle","ellipse","arc"].includes(first.kind)?(first.radius||0)-(constraint.value||0):1e3);break;
@@ -166,12 +187,12 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         values.push(first.kind==="ellipse"&&(first.radius||0)>1e-9?(first.minorRadius||0)/(first.radius||1)-(constraint.value||0):1e3);break;
       case "point-on-ellipse":{
         const ellipse=first.kind==="ellipse"?first:second?.kind==="ellipse"?second:undefined;
-        const pt=ellipse===first?p2:p1;
+        const pt=ellipse===first&&second?constraintPointAt(second,constraint.secondPointIndex):constraintPointAt(first,constraint.pointIndex);
         if(ellipse&&pt){const center=ellipse.points[0],rx=Math.max(1e-9,ellipse.radius||0),ry=Math.max(1e-9,ellipse.minorRadius||0);values.push(((pt.x-center.x)/rx)**2+((pt.y-center.y)/ry)**2-1);}else invalid();break;
       }
       case "point-on-circle":{
         const circle=first.kind==="circle"||first.kind==="arc"?first:second?.kind==="circle"||second?.kind==="arc"?second:undefined;
-        const pt=circle===first?p2:p1;
+        const pt=circle===first&&second?constraintPointAt(second,constraint.secondPointIndex):constraintPointAt(first,constraint.pointIndex);
         if(circle&&pt){values.push(distance(circle.points[0],pt)-(circle.radius||0));if(circle.kind==="arc")values.push(angleOnArc(circle,Math.atan2(pt.y-circle.points[0].y,pt.x-circle.points[0].x))?0:1e3);}else invalid();break;
       }
       case "fixed":{
@@ -185,8 +206,8 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         break;
       }
       case "lock-point":{
-        const reference=constraint.reference?.points?.[0];
-        if(p1&&reference)values.push(p1.x-reference.x,p1.y-reference.y);else invalid();break;
+        const reference=constraint.reference?.points?.[0],locked=constraintPointAt(first,constraint.pointIndex);
+        if(locked&&reference)values.push(locked.x-reference.x,locked.y-reference.y);else invalid();break;
       }
       default: invalid();
     }
