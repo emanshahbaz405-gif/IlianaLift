@@ -18,11 +18,25 @@ const fromBase64 = value => {
 };
 async function readJson(request) {
   if (!(request.headers.get("content-type")||"").includes("application/json")) return {error:"invalid_content_type"};
+  const maxBytes=MAX_DOCUMENT_BYTES+2*1024*1024;
   const declared=Number(request.headers.get("content-length")||0);
-  if(declared>MAX_DOCUMENT_BYTES+2*1024*1024)return {error:"payload_too_large"};
-  const raw=await request.text();
-  if(encoder.encode(raw).byteLength>MAX_DOCUMENT_BYTES+64*1024)return {error:"payload_too_large"};
-  try{return {data:JSON.parse(raw)};}catch{return {error:"invalid_json"};}
+  if(declared>maxBytes)return {error:"payload_too_large"};
+  if(!request.body)return {error:"invalid_json"};
+  const reader=request.body.getReader(),parts=[];
+  let total=0;
+  try{
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      total+=value.byteLength;
+      if(total>maxBytes){await reader.cancel();return {error:"payload_too_large"};}
+      parts.push(value);
+    }
+  }catch{return {error:"invalid_json"};}
+  const bytes=new Uint8Array(total);
+  let offset=0;
+  for(const part of parts){bytes.set(part,offset);offset+=part.byteLength;}
+  try{return {data:JSON.parse(decoder.decode(bytes))};}catch{return {error:"invalid_json"};}
 }
 function validateDocument(data) {
   if(!data||typeof data!=="object"||Array.isArray(data))return null;
