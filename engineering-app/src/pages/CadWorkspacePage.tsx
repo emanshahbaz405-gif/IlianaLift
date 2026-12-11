@@ -3,11 +3,14 @@ import { useLanguage } from '@/i18n/useLanguage';
 import type { View } from '@/lib/view';
 import { buildLiftCadModel, createLibraryPart, exportCadDxf, LIFT_PART_LIBRARY, renderCadElevation, renderCadIsometric, renderCadPlan, validateCadAssembly, type CadPart, type CadPartKind } from '@/lib/flootLiftCadCore';
 import { liftDesignEngine, type LiftDesignInput } from '@/lib/flootLiftDesignEngine';
+import { AdvancedCadWorkbench } from './AdvancedCadWorkbench';
 
 const initial: LiftDesignInput = { system:'passenger', drive:'traction', floors:6, travelMm:18000, ratedPersons:8, carWidthMm:1100, carDepthMm:1400, shaftWidthMm:1800, shaftDepthMm:1900, doorWidthMm:800, pitMm:1400, overheadMm:4200, speedMs:1, carMassKg:900, balanceFactor:.45, efficiency:.8 };
 type Drawing = 'plan'|'elevation'|'iso';
 export function CadWorkspacePage({onNavigate}:{onNavigate:(view:View)=>void}) {
  const {lang}=useLanguage(); const fa=lang==='fa';
+ const [advancedMode,setAdvancedMode]=useState(false);
+ if(advancedMode)return <AdvancedCadWorkbench onBack={()=>setAdvancedMode(false)}/>;
  const [input,setInput]=useState(initial),[drawing,setDrawing]=useState<Drawing>('plan'),[project,setProject]=useState(fa?'پروژه جدید آسانسور':'New elevator project'),[revision,setRevision]=useState(1),[selected,setSelected]=useState('car-main'),[overrides,setOverrides]=useState<Record<string,Partial<CadPart>>>({}),[extras,setExtras]=useState<CadPart[]>([]);
  const base=useMemo(()=>buildLiftCadModel(input,revision),[input,revision]);
  const model=useMemo(()=>({...base,parts:[...base.parts.map(p=>({...p,...overrides[p.id]})),...extras]}),[base,overrides,extras]);
@@ -21,7 +24,7 @@ export function CadWorkspacePage({onNavigate}:{onNavigate:(view:View)=>void}) {
  const field=(label:string,key:keyof LiftDesignInput,unit:string,step=1)=><label key={key} className="grid gap-1 text-xs text-slate-600"><span className="flex justify-between">{label}<small>{unit}</small></span><input className="rounded border border-slate-300 bg-white px-2 py-2 font-mono text-sm text-slate-800" type="number" step={step} value={Number(input[key])} onChange={e=>update(key,Number(e.target.value))}/></label>;
  return <div dir={fa?'rtl':'ltr'} className="min-h-screen bg-slate-100 px-3 py-6 text-slate-800 sm:px-6">
   <div className="mx-auto max-w-[1500px]">
-   <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs tracking-widest text-amber-700">ILIANA LIFT / PARAMETRIC CAD</p><h1 className="mt-1 text-2xl font-bold">{fa?'محیط مدل‌سازی و نقشه‌کشی آسانسور':'Elevator CAD workspace'}</h1><p className="mt-1 text-sm text-slate-500">{fa?'مدل مرکزی واحد؛ نماها و قطعات از پارامترهای پروژه تولید می‌شوند.':'One parametric model drives drawings and components.'}</p></div><button className="rounded border border-slate-300 bg-white px-3 py-2 text-sm" onClick={()=>onNavigate({name:'dashboard'})}>{fa?'بازگشت به داشبورد':'Back to dashboard'}</button></div>
+   <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs tracking-widest text-amber-700">ILIANA LIFT / PARAMETRIC CAD</p><h1 className="mt-1 text-2xl font-bold">{fa?'محیط مدل‌سازی و نقشه‌کشی آسانسور':'Elevator CAD workspace'}</h1><p className="mt-1 text-sm text-slate-500">{fa?'مدل مرکزی واحد؛ نماها و قطعات از پارامترهای پروژه تولید می‌شوند.':'One parametric model drives drawings and components.'}</p></div><div className="flex gap-2"><button className="rounded bg-amber-700 px-3 py-2 text-sm text-white" onClick={()=>setAdvancedMode(true)}>{fa?'محیط CAD پیشرفته':'Advanced CAD workbench'}</button><button className="rounded border border-slate-300 bg-white px-3 py-2 text-sm" onClick={()=>onNavigate({name:'dashboard'})}>{fa?'بازگشت به داشبورد':'Back to dashboard'}</button></div></div>
    <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border bg-white p-4"><label className="grid min-w-56 flex-1 gap-1 text-xs">{fa?'نام پروژه':'Project name'}<input className="rounded border px-3 py-2 text-sm" value={project} onChange={e=>setProject(e.target.value)}/></label><span className="text-xs text-slate-500">REV {revision} · mm · {model.parts.length} {fa?'قطعه':'parts'}</span></div>
    <div className="grid gap-4 xl:grid-cols-[340px_minmax(0,1fr)]">
     <aside className="space-y-4 rounded-lg border bg-white p-4"><h2 className="font-bold">{fa?'پارامترهای مدل':'Model parameters'}</h2><p className="border-b pb-2 text-xs font-semibold text-amber-700">{fa?'سیستم و حرکت':'System & travel'}</p>
