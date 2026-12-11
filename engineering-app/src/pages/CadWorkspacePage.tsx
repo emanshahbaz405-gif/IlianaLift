@@ -9,7 +9,7 @@ const initial: LiftDesignInput = { system:'passenger', drive:'traction', floors:
 type Drawing = 'plan'|'elevation'|'iso';
 export function CadWorkspacePage({onNavigate}:{onNavigate:(view:View)=>void}) {
  const {lang}=useLanguage(); const fa=lang==='fa';
- const [advancedMode,setAdvancedMode]=useState<null|'elevator'|'escalator'>(null);
+ const [advancedMode,setAdvancedMode]=useState<null|'elevator'|'escalator'>('elevator');
  const [input,setInput]=useState(initial),[drawing,setDrawing]=useState<Drawing>('plan'),[project,setProject]=useState(fa?'پروژه جدید آسانسور':'New elevator project'),[revision,setRevision]=useState(1),[selected,setSelected]=useState('car-main'),[overrides,setOverrides]=useState<Record<string,Partial<CadPart>>>({}),[extras,setExtras]=useState<CadPart[]>([]);
  const base=useMemo(()=>buildLiftCadModel(input,revision),[input,revision]);
  const model=useMemo(()=>({...base,parts:[...base.parts.map(p=>({...p,...overrides[p.id]})),...extras]}),[base,overrides,extras]);
