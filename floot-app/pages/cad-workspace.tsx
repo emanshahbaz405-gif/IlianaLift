@@ -55,7 +55,7 @@ export default function CadWorkspacePage() {
     try {
       const result=await recomputeEngineeringFeatureGraph(candidate,createOcctFeatureExecutor(candidate));
       if(result.rolledBack||result.failed.length)throw new Error(result.failed[0]?.message||"بازسازی زنجیره Featureها انجام نشد.");
-      setEngineeringProject(old=>updateEngineeringFeatureOutputs(toggleEngineeringFeature(old,featureId),result.parts));
+      setEngineeringProject(updateEngineeringFeatureOutputs(candidate,result.parts));
       toast.success("وضعیت Feature و تمام خروجی‌های وابسته بازسازی شد.");
     } catch(error) {
       toast.error("تغییر وضعیت Feature اعمال نشد؛ وابستگی‌ها حفظ شدند: "+(error instanceof Error?error.message:String(error)));
