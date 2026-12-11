@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { MeshBVH } from "three-mesh-bvh";
 import type { EngineeringPart } from "./engineeringProjectModel";
+import { sampleArcCurve, sampleRationalBSpline } from "./sketchCurves";
 
 export type CadPoint = { x: number; y: number };
 export type CadGeometryDefinition = {
@@ -630,10 +631,11 @@ export function detectMeshInterferences(parts:EngineeringPart[],toleranceMm=0.01
   meshes.forEach(item=>item.mesh.geometry.dispose());
   return result;
 }
-export function sampleSketchEntity(entity:{kind:"polyline"|"circle"|"ellipse"|"arc"|"spline";points:CadPoint[];radius?:number;minorRadius?:number;startAngleRad?:number;endAngleRad?:number;degree?:number;weights?:number[];closed?:boolean},segments=64):CadPoint[] {
+export function sampleSketchEntity(entity:{kind:"polyline"|"circle"|"ellipse"|"arc"|"spline";points:CadPoint[];radius?:number;minorRadius?:number;startAngleRad?:number;endAngleRad?:number;degree?:number;weights?:number[];knots?:number[];closed?:boolean},segments=64):CadPoint[] {
   if(entity.kind==="polyline")return entity.points.map(p=>({...p}));
   if(entity.kind==="circle"||entity.kind==="ellipse"){const c=entity.points[0]||{x:0,y:0},rx=entity.radius||1,ry=entity.kind==="ellipse"?(entity.minorRadius||rx):rx;return Array.from({length:Math.max(16,segments)},(_,i)=>({x:c.x+Math.cos(i*Math.PI*2/Math.max(16,segments))*rx,y:c.y+Math.sin(i*Math.PI*2/Math.max(16,segments))*ry}));}
-  if(entity.kind==="arc"){const c=entity.points[0]||{x:0,y:0},r=Math.max(1e-8,entity.radius||1),start=entity.startAngleRad||0,end=entity.endAngleRad??Math.PI,sweep=end-start,count=Math.max(2,Math.ceil(Math.abs(sweep)/(Math.PI*2)*Math.max(16,segments)));return Array.from({length:count+1},(_,i)=>{const a=start+sweep*i/count;return{x:c.x+Math.cos(a)*r,y:c.y+Math.sin(a)*r};});}
+  if(entity.kind==="arc")return sampleArcCurve(entity,segments);
+  const rational=sampleRationalBSpline(entity,segments);if(rational)return rational;
   const pts=entity.points;if(pts.length<2)return pts.map(p=>({...p}));const count=Math.max(16,segments),out:CadPoint[]=[];const at=(i:number)=>pts[Math.max(0,Math.min(pts.length-1,i))];for(let j=0;j<=count;j++){const t=j/count*(pts.length-1),i=Math.floor(t),u=t-i,p0=at(i-1),p1=at(i),p2=at(i+1),p3=at(i+2),u2=u*u,u3=u2*u;out.push({x:.5*((2*p1.x)+(-p0.x+p2.x)*u+(2*p0.x-5*p1.x+4*p2.x-p3.x)*u2+(-p0.x+3*p1.x-3*p2.x+p3.x)*u3),y:.5*((2*p1.y)+(-p0.y+p2.y)*u+(2*p0.y-5*p1.y+4*p2.y-p3.y)*u2+(-p0.y+3*p1.y-3*p2.y+p3.y)*u3)});}return out;
 }
 export function sketchEntityToProfile(entity:{kind:"polyline"|"circle"|"ellipse"|"arc"|"spline";points:CadPoint[];radius?:number;minorRadius?:number;startAngleRad?:number;endAngleRad?:number;degree?:number;weights?:number[];closed?:boolean},operation:"extrude"|"revolve"):CadPoint[] {
