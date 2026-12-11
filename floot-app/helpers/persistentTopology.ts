@@ -293,7 +293,7 @@ export function reconcilePersistentTopologyNames(
   }
   const lineage: TopologyLineageLink[] = [...deletedLinks];
   const retired = [...(oldRegistry?.retired || [])];
-  const hasUsableHistory = evolution.some(record => Boolean(record.unchangedIndexed || record.modifiedIndexed?.length || record.generatedIndexed?.length || record.edgeModifiedIndexed?.length || record.edgeGeneratedIndexed?.length));
+  const hasUsableHistory = evolution.some(record => Boolean(record.unchangedIndexed?.faces?.length || record.unchangedIndexed?.edges?.length || record.unchangedIndexed?.vertices?.length || record.modifiedIndexed?.length || record.generatedIndexed?.length || record.edgeModifiedIndexed?.length || record.edgeGeneratedIndexed?.length));
   // Count distinct target sub-shapes per source name. A source that maps to multiple
   // targets was split and must not pass its old persistent name to every child.
   const sourceTargetMultiplicity = new Map<string, number>();
