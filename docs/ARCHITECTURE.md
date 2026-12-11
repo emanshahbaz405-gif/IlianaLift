@@ -120,7 +120,9 @@ Worker مسیرهایی برای ساخت حجم از Sketch، Primitive، Hole�
 
 - Local frontend باید با `VITE_API_BASE_URL=http://127.0.0.1:8787` به Worker محلی متصل شود؛ فایل `engineering-app/.env.example` فقط نمونه غیرمحرمانه است.
 - Local D1 و migrationهای آن باید از production جدا باشند. هرگونه seed باید داده ساختگی باشد.
-- Preview مستقل هنوز پیکربندی نشده است. تا زمانی که Worker و D1 جداگانه preview ایجاد و تأیید نشده‌اند، workflow فقط CI است و deployment preview انجام نمی‌دهد.
+- Backend preview مستقل با Worker `ilianalift-api-preview` و D1 `ilianalift-preview` در jurisdiction اتحادیه اروپا provision شده است. این D1 از schema baseline خالی ساخته شده و هیچ داده production کپی نشده است. Worker روی `ilianalift-api-preview.ilia-ghasemipor.workers.dev` فعال است.
+- Frontend preview هنوز میزبانی نشده است؛ `engineering-app/.env.preview.example` برای اتصال اجرای محلی به API preview فراهم شده است. CORS فعلاً localhost را می‌پذیرد.
+- CI فقط quality gate است و deployment preview خودکار انجام نمی‌دهد. پیکربندی مستقل `cloudflare/worker/wrangler.preview.jsonc` مسیر استقرار بعدی Worker preview را مشخص می‌کند.
 - Production فعلی: Worker `ilianalift-api` و D1 `ilianalift-app`. CI حق deploy یا تغییر منابع production ندارد.
 
 ### Supabase و Floot
