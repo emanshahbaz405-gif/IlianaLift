@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import LegacyLiftDesignerPanel, { legacySpecsToLiftParameters } from "../components/LegacyLiftDesignerPanel";
 import type { CadGeometryDefinition } from "../helpers/cadKernel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -42,7 +43,29 @@ export default function CadWorkspacePage() {
   const [cadExchangeBusy,setCadExchangeBusy] = useState(false);
   const [cadExchangeMessage,setCadExchangeMessage] = useState("");
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedProjectId = searchParams.get("projectId");
   const projectsQuery = useQuery({ queryKey: ["engineering", "projects"], queryFn: getEngineeringProjects });
+  useEffect(() => {
+    if (!requestedProjectId || !projectsQuery.data) return;
+    const saved = projectsQuery.data.projects.find(item => item.id === requestedProjectId);
+    if (!saved) {
+      toast.error("پروژه در فهرست حساب پیدا نشد.");
+    } else {
+      try {
+        setEngineeringProject(parseEngineeringProjectModel(saved.specs, "elevator"));
+        setSelected("car-main");
+        toast.success("پروژه از مدل مرکزی بارگذاری شد.");
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "بارگذاری پروژه ناموفق بود.");
+      }
+    }
+    setSearchParams(current => {
+      const next = new URLSearchParams(current);
+      next.delete("projectId");
+      return next;
+    }, { replace: true });
+  }, [requestedProjectId, projectsQuery.data]);
   const saveMutation = useMutation({ mutationFn: postSaveEngineeringProject, onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["engineering", "projects"] }); toast.success("پروژه مهندسی در حساب شما ذخیره شد."); }, onError: error => toast.error(error instanceof Error ? error.message : "ذخیره پروژه انجام نشد.") });
   const derived = useMemo(()=>deriveEngineeringProject(engineeringProject),[engineeringProject]);
   const recomputeFeatures = async () => {
@@ -164,7 +187,7 @@ export default function CadWorkspacePage() {
   const addPart = (kind:CadPartKind) => { const part=createLibraryPart(kind,model,revision+engineeringProject.additionalParts.length+1); setEngineeringProject(old=>addEngineeringPart(old,part)); setSelected(part.id); };
   const removeSelected = () => { if(!selectedPart?.editable || !engineeringProject.additionalParts.some(p=>p.id===selected)) return; setEngineeringProject(old=>removeEngineeringPart(old,selected)); setSelected("car-main"); };
   return <main className={styles.app} dir="rtl">
-    <header className={styles.header}><a href="/" className={styles.brand}>ILIANA<span>LIFT</span></a><div><b>مرکز طراحی و مهندسی آسانسور</b><small>ELEVATOR DESIGN & ENGINEERING CENTER · REV {revision}</small></div><nav className="flex flex-wrap gap-2"><a className="rounded border px-3 py-2 text-xs" href="/engineering-lab">مرکز طراحی</a><a className="rounded border border-amber-600 bg-amber-50 px-3 py-2 text-xs" href="/escalator-workspace">طراحی پله‌برقی</a></nav></header>
+    <header className={styles.header}><a href="/" className={styles.brand}>ILIANA<span>LIFT</span></a><div><b>مرکز طراحی و مهندسی آسانسور</b><small>ELEVATOR DESIGN & ENGINEERING CENTER · REV {revision}</small></div><nav className="flex flex-wrap gap-2"><a className="rounded border px-3 py-2 text-xs" href="/engineering-lab">مرکز طراحی</a><a className="rounded border px-3 py-2 text-xs" href="/projects">پروژه‌های من</a><a className="rounded border border-amber-600 bg-amber-50 px-3 py-2 text-xs" href="/escalator-workspace">طراحی پله‌برقی</a></nav></header>
     <section className={styles.title}><div><span>ENGINEERING / CAD WORKSPACE</span><h1>محیط مدل‌سازی و نقشه‌کشی آسانسور</h1><p>مدل داده مرکزی نسخه ۲؛ محاسبات و نماها از یک منبع پارامتریک مشتق می‌شوند.</p></div><div className="grid gap-2"><label>نام پروژه<input value={project} onChange={e=>setEngineeringProject(old=>updateEngineeringProjectName(old,e.target.value))}/></label><div className="flex flex-wrap gap-2"><button className="rounded bg-slate-800 px-3 py-2 text-xs text-white" disabled={saveMutation.isPending} onClick={()=>saveMutation.mutate({project:engineeringProject})}>{saveMutation.isPending?"در حال ذخیره…":"ذخیره در حساب"}</button><select className="rounded border px-2 py-2 text-xs" defaultValue="" onChange={event=>{const saved=projectsQuery.data?.projects.find(item=>item.id===event.target.value);if(saved){try{setEngineeringProject(parseEngineeringProjectModel(saved.specs,"elevator"));setSelected("car-main");toast.success("پروژه بارگذاری شد.");}catch(error){toast.error(error instanceof Error?error.message:"بارگذاری پروژه ناموفق بود.");}}event.target.value="";}}><option value="">بارگذاری پروژه ذخیره‌شده</option>{(projectsQuery.data?.projects||[]).filter(item=>item.category!=="escalator").map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></div></div></section>
     <div className={styles.layout}>
       <aside className={styles.panel}><h2>پارامترهای مدل</h2><div className={styles.sectionLabel}>سیستم و حرکت</div>
