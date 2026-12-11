@@ -19,7 +19,7 @@ export default function LegacyLiftDesignerPanel({profile,onChange}:Props){
  const { tr, direction, lang } = useLanguage();
  const category=profile?.category&&categories.includes(profile.category as typeof categories[number])?profile.category as Exclude<ElevatorCategory,"escalator">:"passenger";
  const specs=profile?.specs||buildDefaultSpecs(category),report=computeEngineeringReport(category,specs,lang),issues=validateSpecs(category,specs),warnings=getWarnings(category,specs);
- const update=(patch:Partial<Specs>)=>onChange(category,{...specs,...patch});
+ const update=(patch:Partial<Specs>)=>onChange(category,{...specs,...patch} as Specs);
  return <section className="mt-4 rounded-lg border bg-white p-4 text-slate-800" dir={direction}><header><span className="text-xs tracking-widest text-amber-700">LEGACY LIFT DESIGNER · MIGRATED</span><h2 className="font-bold">{tr("فرم تخصصی طراحی آسانسور")}</h2><p className="text-xs text-slate-500">{tr("پارامترها در مدل مرکزی ذخیره می‌شوند و ابعاد اصلی به CAD فعال منتقل می‌شوند. گزارش‌ها برآورد مفهومی هستند.")}</p></header>
  <div className="mt-3 flex flex-wrap gap-2">{categories.map(item=><button key={item} type="button" onClick={()=>onChange(item,buildDefaultSpecs(item))} className={item===category?"rounded bg-slate-800 px-3 py-2 text-xs text-white":"rounded border px-3 py-2 text-xs"}>{tr(labels[item]||item)}</button>)}</div>
  <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{CATEGORY_FIELDS[category].map(field=><SpecControl key={field.key} field={field} value={specs[field.key]??field.default} onValue={value=>update({[field.key]:value})}/>)}</div>
