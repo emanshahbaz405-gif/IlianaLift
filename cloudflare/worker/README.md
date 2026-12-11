@@ -66,5 +66,7 @@
 - برنامه منتخب frontend در `engineering-app/` است و آدرس API را از `VITE_API_BASE_URL` می‌گیرد.
 - درخواست‌های نشست و پروژه از مرورگر باید cookie را با `credentials: include` ارسال کنند. سیاست CORS، origin و SameSite باید با دامنه واقعی frontend تطبیق داده شود؛ مقدار `APP_ORIGIN` به‌تنهایی اثبات اتصال دامنه نیست.
 - Local باید با `wrangler dev --local` و D1 محلی جدا از D1 production اجرا شود. قبل از استفاده از داده محلی، migrationهای D1 و مسیر آن‌ها را بازبینی کنید؛ migrationهای Supabase قابل اجرا روی D1 نیستند.
-- Preview مستقل هنوز ایجاد نشده است. هیچ تنظیم preview نباید از database ID یا secrets مربوط به production استفاده کند. CI فعلی فقط بررسی کد است و Worker یا frontend را deploy نمی‌کند.
+- Backend preview مستقل ایجاد شده است: Worker `ilianalift-api-preview` و D1 `ilianalift-preview` با jurisdiction برابر `eu`. هیچ داده production کپی نشده است.
+- پیکربندی مستقل آن در `wrangler.preview.jsonc` و schema baseline در `migrations/0001_init.sql` قرار دارد. هیچ‌گاه این config را با config production جایگزین نکنید.
+- CI فقط quality gate است و Worker یا frontend را deploy نمی‌کند. Frontend preview هنوز میزبانی نشده است.
 - Production فعلی همان Worker و D1 ثبت‌شده در ابتدای این سند است. این مرحله هیچ تغییری در Worker مستقر، D1، secrets، DNS یا دامنه ایجاد نمی‌کند.
