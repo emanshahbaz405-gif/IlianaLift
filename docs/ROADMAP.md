@@ -81,7 +81,9 @@
 
 - Frontend منتخب در سورس: `engineering-app/`.
 - CI فقط quality gate است؛ هیچ deployment انجام نمی‌دهد.
-- Preview مستقل هنوز ایجاد نشده و production fallback در کد API باقی است؛ برای اجرای محلی باید `VITE_API_BASE_URL` صریحاً روی Worker محلی تنظیم شود.
+- Backend preview مستقل ایجاد شده و frontend محلی می‌تواند از طریق `engineering-app/.env.preview.example` به آن متصل شود.
+- در حالت development، fallback API به Worker محلی `127.0.0.1:8787` تغییر کرده تا اجرای محلی بدون تنظیم env به production متصل نشود.
+- Frontend preview میزبانی نشده و deployment خودکار preview در CI فعال نیست.
 - تست CI فعلی فقط تست اولیه ساخت URL را به برنامه منتخب منتقل می‌کند؛ تست‌های integration، مالکیت، auth و CAD هنوز در مراحل بعدی لازم‌اند.
 
 ## قواعد اجرا
