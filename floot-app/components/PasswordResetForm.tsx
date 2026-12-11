@@ -11,6 +11,7 @@ import {
 import { Input } from "./Input";
 import { Button } from "./Button";
 import styles from "./PasswordResetForm.module.css";
+import { useLanguage } from "../helpers/i18n";
 import {
   schema as requestSchema,
   postRequestPasswordReset,
@@ -37,6 +38,7 @@ export const PasswordResetForm: React.FC<PasswordResetFormProps> = ({
   onDone,
   onCancel,
 }) => {
+  const { tr } = useLanguage();
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +59,7 @@ export const PasswordResetForm: React.FC<PasswordResetFormProps> = ({
       await postRequestPasswordReset({ email });
       setSentTo(email);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not send a reset code");
+      setError(err instanceof Error ? err.message : tr("Could not send a reset code"));
     } finally {
       setIsLoading(false);
     }
@@ -66,7 +68,7 @@ export const PasswordResetForm: React.FC<PasswordResetFormProps> = ({
   const resetPassword = async (data: z.infer<typeof codeSchema>) => {
     if (!sentTo) return;
     if (data.newPassword !== data.confirmPassword) {
-      setError("The two passwords do not match.");
+      setError(tr("The two passwords do not match."));
       return;
     }
     setError(null);
@@ -79,7 +81,7 @@ export const PasswordResetForm: React.FC<PasswordResetFormProps> = ({
       });
       onDone();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not reset the password");
+      setError(err instanceof Error ? err.message : tr("Could not reset the password"));
     } finally {
       setIsLoading(false);
     }
@@ -98,7 +100,7 @@ export const PasswordResetForm: React.FC<PasswordResetFormProps> = ({
           </p>
           {error && <div className={styles.errorMessage}>{error}</div>}
           <FormItem name="email">
-            <FormLabel>Email</FormLabel>
+            <FormLabel>{tr("Email")}</FormLabel>
             <FormControl>
               <Input
                 type="email"
@@ -114,7 +116,7 @@ export const PasswordResetForm: React.FC<PasswordResetFormProps> = ({
             <FormMessage />
           </FormItem>
           <Button type="submit" disabled={isLoading} className={styles.submitButton}>
-            {isLoading ? "Sending..." : "Send code"}
+            {isLoading ? tr("Sending...") : tr("Send code")}
           </Button>
           <button type="button" className={styles.linkButton} onClick={onCancel}>
             Back to log in
@@ -136,7 +138,7 @@ export const PasswordResetForm: React.FC<PasswordResetFormProps> = ({
         </p>
         {error && <div className={styles.errorMessage}>{error}</div>}
         <FormItem name="code">
-          <FormLabel>Code</FormLabel>
+          <FormLabel>{tr("Code")}</FormLabel>
           <FormControl>
             <Input
               inputMode="numeric"
@@ -152,7 +154,7 @@ export const PasswordResetForm: React.FC<PasswordResetFormProps> = ({
           <FormMessage />
         </FormItem>
         <FormItem name="newPassword">
-          <FormLabel>New password</FormLabel>
+          <FormLabel>{tr("New password")}</FormLabel>
           <FormControl>
             <Input
               type="password"
@@ -167,7 +169,7 @@ export const PasswordResetForm: React.FC<PasswordResetFormProps> = ({
           <FormMessage />
         </FormItem>
         <FormItem name="confirmPassword">
-          <FormLabel>Repeat new password</FormLabel>
+          <FormLabel>{tr("Repeat new password")}</FormLabel>
           <FormControl>
             <Input
               type="password"
@@ -185,7 +187,7 @@ export const PasswordResetForm: React.FC<PasswordResetFormProps> = ({
           <FormMessage />
         </FormItem>
         <Button type="submit" disabled={isLoading} className={styles.submitButton}>
-          {isLoading ? "Saving..." : "Set new password"}
+          {isLoading ? tr("Saving...") : tr("Set new password")}
         </Button>
         <button
           type="button"
