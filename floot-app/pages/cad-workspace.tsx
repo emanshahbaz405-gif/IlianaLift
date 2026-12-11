@@ -150,10 +150,10 @@ export default function CadWorkspacePage() {
       const cleanup=()=>{worker.terminate();URL.revokeObjectURL(blobUrl);};
       worker.onmessage=(event:MessageEvent)=>{
         const data=event.data;
-        if(data?.type==="occt-solid-error"){cleanup();reject(new Error(data.message||"خطای OCCT"));return;}
+        if(data?.type==="occt-solid-error"){cleanup();reject(new Error(data.message||tr("خطای OCCT")));return;}
         if(data?.type==="occt-step-result"||data?.type==="occt-brep-result"||data?.type==="occt-inspect-result"||data?.type==="occt-import-result"){cleanup();resolve(data);}
       };
-      worker.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker OCCT"));};
+      worker.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||tr("خطای Worker OCCT")));};
       worker.postMessage(message);
     });
   };
@@ -189,7 +189,7 @@ export default function CadWorkspacePage() {
   };
   const importCadFile = async (event:React.ChangeEvent<HTMLInputElement>) => {
     const file=event.target.files?.[0];if(!file)return;
-    setCadExchangeBusy(true);setCadExchangeMessage(`در حال ورود ${file.name} با OCCT…`);
+    setCadExchangeBusy(true);setCadExchangeMessage(`${tr("در حال ورود فایل با OCCT…")} ${file.name}`);
     try{
       const text=await file.text();
       const extension=file.name.toLowerCase().split(".").pop();
