@@ -87,7 +87,7 @@ export default function ProjectsPage() {
             <h1 className="mt-2 text-2xl font-bold">{tr("پروژه‌های مهندسی من")}</h1>
             <p className="mt-2 text-sm text-slate-300">{tr("مدیریت پروژه‌های آسانسور و پله‌برقی ذخیره‌شده در مدل مرکزی Floot")}</p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2"><LanguageToggle className="min-h-11 rounded border border-slate-500 px-4 text-sm" />
             <button className="min-h-11 rounded border border-slate-500 px-4 text-sm" onClick={() => projectsQuery.refetch()} disabled={projectsQuery.isFetching}>{tr("به‌روزرسانی")}</button>
             <button className="min-h-11 rounded bg-amber-400 px-4 text-sm font-semibold text-slate-950" onClick={() => navigate("/cad-workspace")}>{tr("پروژه آسانسور جدید")}</button>
             <button className="min-h-11 rounded border border-amber-300 px-4 text-sm text-amber-100" onClick={() => navigate("/escalator-workspace")}>{tr("پروژه پله‌برقی جدید")}</button>
@@ -95,7 +95,7 @@ export default function ProjectsPage() {
         </header>
 
         {projectsQuery.isLoading && <div className="rounded-xl border bg-white p-12 text-center text-slate-500">{tr("در حال دریافت پروژه‌ها…")}</div>}
-        {projectsQuery.isError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-5 text-red-800">دریافت پروژه‌ها انجام نشد. {projectsQuery.error instanceof Error ? projectsQuery.error.message : ""}</div>}
+        {projectsQuery.isError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-5 text-red-800">{tr("دریافت پروژه‌ها انجام نشد.")} {projectsQuery.error instanceof Error ? projectsQuery.error.message : ""}</div>}
 
         {!projectsQuery.isLoading && !projectsQuery.isError && entries.length === 0 && (
           <section className="rounded-xl border bg-white p-12 text-center">
@@ -120,8 +120,8 @@ export default function ProjectsPage() {
                   <span className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-600">{entry.model ? `REV ${entry.model.revision}` : tr("قدیمی")}</span>
                 </div>
                 <div className="mt-4 space-y-1 text-xs text-slate-500">
-                  <p>آخرین ذخیره: {formatProjectDate(entry.record.updatedAt)}</p>
-                  {entry.model && <p>تعداد قطعات افزوده‌شده: {entry.model.additionalParts.length} · Sketch: {entry.model.sketches?.length || 0} · Feature: {entry.model.featureHistory?.length || 0}</p>}
+                  <p>{tr("آخرین ذخیره: ")}{formatProjectDate(entry.record.updatedAt)}</p>
+                  {entry.model && <p>{tr("تعداد قطعات افزوده‌شده: ")}{entry.model.additionalParts.length} · Sketch: {entry.model.sketches?.length || 0} · Feature: {entry.model.featureHistory?.length || 0}</p>}
                   {!entry.model && <p className="text-amber-700">{tr("این رکورد مدل نسخه ۲ نیست و فعلاً برای جلوگیری از تبدیل نادرست فقط قابل نگهداری است.")}</p>}
                 </div>
                 <div className="mt-auto flex flex-wrap gap-2 pt-5">
@@ -138,7 +138,7 @@ export default function ProjectsPage() {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" role="presentation">
             <section role="dialog" aria-modal="true" aria-labelledby="delete-project-title" className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
               <h2 id="delete-project-title" className="text-lg font-bold">{tr("حذف پروژه")}</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-600">پروژه «{pendingDelete.name}» حذف شود؟ این عملیات پس از تأیید قابل بازگشت نیست.</p>
+              <p className="mt-2 text-sm leading-6 text-slate-600">{tr("پروژه «")} {pendingDelete.name} {tr("» حذف شود؟ این عملیات پس از تأیید قابل بازگشت نیست.")}</p>
               <div className="mt-6 flex justify-end gap-2">
                 <button className="min-h-11 rounded border px-4 text-sm" onClick={() => setPendingDelete(null)} disabled={deleteMutation.isPending}>{tr("انصراف")}</button>
                 <button className="min-h-11 rounded bg-red-700 px-4 text-sm text-white" onClick={() => deleteMutation.mutate(pendingDelete.id)} disabled={deleteMutation.isPending}>{deleteMutation.isPending ? "در حال حذف…" : tr("تأیید حذف")}</button>
