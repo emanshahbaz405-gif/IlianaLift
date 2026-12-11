@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useEngineeringProjectHistory } from "../engineering/engineeringHistory";
-import { createEngineeringProject, deriveEngineeringProject, addEngineeringPart, updateEngineeringParts, updateEngineeringPart, updateEngineeringAssemblies, updateEngineeringSketches, updateEngineeringJoints, updateEngineeringConstraints, updateEngineeringFeatureOutputs, updateEngineeringReview, toggleEngineeringFeature, updateEngineeringFeatureLabel, removeEngineeringPart, type EngineeringPart } from "../engineering/engineeringProjectModel";
+import { createEngineeringProject, deriveEngineeringProject, addEngineeringPart, updateEngineeringParts, updateEngineeringPart, updateEngineeringAssemblies, updateEngineeringSketches, updateEngineeringJoints, updateEngineeringConstraints, updateEngineeringFeatureOutputs, updateEngineeringReview, toggleEngineeringFeature, updateEngineeringFeatureLabel, removeEngineeringPart, updateEngineeringParameters, updateLegacyDesignProfile, type EngineeringPart } from "../engineering/engineeringProjectModel";
 import { recomputeEngineeringFeatureGraph } from "../engineering/cadFeatureGraph";
 import { createOcctFeatureExecutor } from "../engineering/occtFeatureExecutor";
 import type { CadGeometryDefinition, CadJoint } from "../engineering/cadKernel";
@@ -15,6 +15,13 @@ import EngineeringCatalogPanel from "../components/cad/EngineeringCatalogPanel";
 import EngineeringDesignReviewPanel from "../components/cad/EngineeringDesignReviewPanel";
 import EngineeringParameterExpressionPanel from "../components/cad/EngineeringParameterExpressionPanel";
 import SheetMetalPanelTool from "../components/cad/SheetMetalPanelTool";
+import EquipmentGroupConfigurator from "../components/cad/EquipmentGroupConfigurator";
+import ShaftWizard from "../components/cad/ShaftWizard";
+import LegacyLiftDesignerPanel from "../components/cad/LegacyLiftDesignerPanel";
+import type { LiftDesignInput } from "../engineering/liftDesignEngine";
+import type { ElevatorCategory, Specs } from "../engineering/elevatorCatalog";
+import { legacySpecsToLiftParameters } from "../components/cad/LegacyLiftDesignerPanel";
+function legacySpecsToParams(category:Exclude<ElevatorCategory,"escalator">,specs:Specs){return legacySpecsToLiftParameters(category,specs);}
 
 function partFromMesh(name:string,result:NonNullable<EngineeringPart["occtMesh"]>,sourcePartIds:string[]=[],feature?:{workerType:string;parameters:Record<string,unknown>;sourceSketchId?:string}):EngineeringPart{
  const p=result.positions;let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
@@ -38,10 +45,12 @@ export function AdvancedCadWorkbench({onBack}:{onBack:()=>void}){
  return <div className="min-h-screen bg-slate-100 px-3 py-5 text-slate-800 sm:px-6" dir="auto">
   <div className="mx-auto max-w-[1600px] space-y-4">
    <header className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-white p-4"><div><p className="text-xs tracking-widest text-amber-700">ILIANA LIFT / ADVANCED CAD</p><h1 className="text-2xl font-bold">محیط مهندسی پیشرفته آسانسور و پله‌برقی</h1><p className="text-xs text-slate-500">Feature history · Sketch constraints · OCCT B-rep · Assembly · Interference · CAD interchange</p></div><div className="flex gap-2"><span className="rounded border px-3 py-2 text-xs">REV {project.revision} · {parts.length} قطعه</span><button className="rounded bg-slate-800 px-3 py-2 text-sm text-white" onClick={onBack}>بازگشت به CAD پارامتریک</button></div></header>
+   {project.equipmentType==="elevator"&&<><LegacyLiftDesignerPanel profile={project.legacyDesign} onChange={(category,specs)=>history.setProject(current=>updateEngineeringParameters(updateLegacyDesignProfile(current,category,specs),legacySpecsToParams(category,specs)))}/><ShaftWizard value={project.parameters as LiftDesignInput} onApply={patch=>history.setProject(current=>updateEngineeringParameters(current,patch))}/></>}
    <EngineeringViewport parts={parts} equipmentType={project.equipmentType} bounds={derived.bounds} onTransformPart={(id,patch)=>history.setProject(current=>updateEngineeringPart(current,id,patch))}/>
    <CadFeatureTree project={project} parts={parts} canUndo={history.canUndo} canRedo={history.canRedo} onUndo={history.undo} onRedo={history.redo} onRemovePart={id=>history.setProject(current=>removeEngineeringPart(current,id))} onToggleFeature={id=>history.setProject(current=>toggleEngineeringFeature(current,id))} onRenameFeature={(id,label)=>history.setProject(current=>updateEngineeringFeatureLabel(current,id,label))} onRecompute={recompute}/>
    <CadAdvancedTools parts={parts} assemblies={(project.assemblies||[]) as CadAssembly[]} sketches={(project.sketches||[]) as CadSketch[]} joints={(project.joints||[]) as CadJoint[]} onPartsChange={next=>history.setProject(current=>updateEngineeringParts(current,next))} onAssembliesChange={next=>history.setProject(current=>updateEngineeringAssemblies(current,next))} onSketchesChange={next=>history.setProject(current=>updateEngineeringSketches(current,next))} onJointsChange={next=>history.setProject(current=>updateEngineeringJoints(current,next))} onCreateSolid={(definition,name)=>addPart(partFromGeometry(name,definition))} onCreateOcctSolid={(definition,name,result)=>addPart({...partFromMesh(name,result),cadGeometry:definition})} onCreateOcctPart={createMeshPart}/>
    <CadConstraintPanel parts={parts} constraints={project.constraints||[]} onChange={next=>history.setProject(current=>updateEngineeringConstraints(current,next))}/>
+   <EquipmentGroupConfigurator equipmentType={project.equipmentType} project={project} parts={parts} onGenerate={generated=>history.setProject(current=>updateEngineeringParts(current,[...deriveEngineeringProject(current).parts,...generated]))}/>
    <EngineeringCatalogPanel equipmentType={project.equipmentType} parts={parts} onAdd={addPart}/>
    <EngineeringParameterExpressionPanel project={project} onChange={next=>history.setProject(next)}/>
    <EngineeringAnalysisPanel project={project} onChange={patch=>history.setProject(current=>({...current,analysisInputs:{...(current.analysisInputs||{}),...patch},revision:current.revision+1,updatedAt:new Date().toISOString()}))}/>
