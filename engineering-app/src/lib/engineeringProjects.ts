@@ -6,6 +6,9 @@ export interface EngineeringProjectSummary {
   revision:number; createdAt:string; updatedAt:string; snapshotId?:string;
 }
 export interface EngineeringProjectSnapshot extends EngineeringProjectSummary {
+  snapshot:{id:string;revision:number;parentRevision:number|null;createdAt:string;document:EngineeringProjectModel};
+}
+interface EngineeringProjectSnapshotWire extends EngineeringProjectSummary {
   snapshot:{id:string;revision:number;parentRevision:number|null;createdAt:string;document:{schemaVersion:number;equipmentType:'elevator'|'escalator';project:unknown}};
 }
 export class EngineeringProjectConflictError extends Error {
@@ -49,7 +52,7 @@ export async function listEngineeringProjects():Promise<EngineeringProjectSummar
   const data=await request<{projects:EngineeringProjectSummary[]}>('/api/engineering-projects');return data.projects;
 }
 export async function loadEngineeringProject(id:string):Promise<EngineeringProjectSnapshot>{
-  const data=await request<EngineeringProjectSnapshot>(`/api/engineering-projects/${encodeURIComponent(id)}`);
+  const data=await request<EngineeringProjectSnapshotWire>(`/api/engineering-projects/${encodeURIComponent(id)}`);
   if(!data.snapshot?.document||data.snapshot.revision!==data.revision)throw new Error('Engineering snapshot metadata mismatch');
   return {...data,snapshot:{...data.snapshot,document:deserializeEngineeringModel(data.snapshot.document.project)}};
 }
