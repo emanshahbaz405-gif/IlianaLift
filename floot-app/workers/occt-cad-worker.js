@@ -14,7 +14,46 @@ self.addEventListener("message",async({data})=>{
  const withHistoryFallback=(history,fallback,inputShapes=[])=>{try{return withHistory(history(),inputShapes)}catch{topologyEvolution=null;return keep(fallback())}};
  const info=shape=>{const b=kernel.getBoundingBox(shape),c=kernel.getCenterOfMass(shape),topology=counts(shape);let faceHashes=[],edgeHashes=[],vertexHashes=[],edgeFaceAdjacency=null,vertexEdgeAdjacency=null;try{if(typeof kernel.subShapeHashes==="function"){faceHashes=kernel.subShapeHashes(shape,"face",2147483647);edgeHashes=kernel.subShapeHashes(shape,"edge",2147483647);vertexHashes=kernel.subShapeHashes(shape,"vertex",2147483647);}}catch{}try{if(typeof kernel.ancestorsIndexed==="function"){edgeFaceAdjacency=kernel.ancestorsIndexed(shape,"edge","face");vertexEdgeAdjacency=kernel.ancestorsIndexed(shape,"vertex","edge");}}catch{}return{valid:kernel.isValid(shape),shapeType:kernel.getShapeType(shape),volumeMm3:kernel.getVolume(shape),surfaceAreaMm2:kernel.getSurfaceArea(shape),centerOfMass:v(c),inertiaTensor:kernel.getInertia(shape),boundingBoxMm:b,topology,topologyIdentity:{faceHashes,edgeHashes,vertexHashes,edgeFaceAdjacency,vertexEdgeAdjacency}}};
  const wire=(points,closed,plane="XY",offset=0)=>{const pts=[...points];if(closed&&pts.length>2&&Math.hypot(pts[0].x-pts.at(-1).x,pts[0].y-pts.at(-1).y)<1e-6)pts.pop();if(pts.length<(closed?3:2))throw Error("نقاط هندسه کافی نیست.");const edges=[];for(let i=0;i<(closed?pts.length:pts.length-1);i++){const a=point(pts[i],plane,offset),b=point(pts[(i+1)%pts.length],plane,offset);if(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<1e-7)throw Error("ضلع با طول صفر وجود دارد.");edges.push(keep(kernel.makeLineEdge(a,b)));}return keep(kernel.makeWire(edges));};
- const profile=(entity,plane="XY",offset=0)=>{if(entity.kind==="circle"||entity.kind==="ellipse"){const c=point(entity.points?.[0]||{x:0,y:0},plane,offset),n=plane==="XY"?{x:0,y:0,z:1}:plane==="XZ"?{x:0,y:-1,z:0}:{x:1,y:0,z:0};const edge=entity.kind==="circle"?kernel.makeCircleEdge(c,n,Number(entity.radius)):kernel.makeEllipseEdge(c,n,Math.max(Number(entity.radius||1),Number(entity.minorRadius||entity.radius||1)),Math.min(Number(entity.radius||1),Number(entity.minorRadius||entity.radius||1)));return keep(kernel.makeWire([keep(edge)]));}return wire(entity.points||[],true,plane,offset);};
+ const profile=(entity,plane="XY",offset=0)=>{
+  const center=point(entity.points?.[0]||{x:0,y:0},plane,offset),normal=plane==="XY"?{x:0,y:0,z:1}:plane==="XZ"?{x:0,y:-1,z:0}:{x:1,y:0,z:0};
+  if(entity.kind==="circle"||entity.kind==="ellipse"){
+   const edge=entity.kind==="circle"?kernel.makeCircleEdge(center,normal,Number(entity.radius)):kernel.makeEllipseEdge(center,normal,Math.max(Number(entity.radius||1),Number(entity.minorRadius||entity.radius||1)),Math.min(Number(entity.radius||1),Number(entity.minorRadius||entity.radius||1)));
+   return keep(kernel.makeWire([keep(edge)]));
+  }
+  if(entity.kind==="arc"){
+   const radius=Number(entity.radius),start=Number(entity.startAngleRad||0),end=Number(entity.endAngleRad??Math.PI),sweep=end-start;
+   if(!Number.isFinite(radius)||radius<=0||!Number.isFinite(start)||!Number.isFinite(end)||Math.abs(sweep)<1e-9)throw Error("تعریف Arc برای ساخت پروفیل معتبر نیست.");
+   const edge=keep(Math.abs(Math.abs(sweep)-Math.PI*2)<1e-6?kernel.makeCircleEdge(center,normal,radius):kernel.makeCircleArc(center,normal,radius,start,end));
+   const edges=[edge];
+   if(Math.abs(Math.abs(sweep)-Math.PI*2)>=1e-6){
+    const startPoint=point({x:center.x+(Math.cos(start)*radius),y:center.y+(Math.sin(start)*radius)},plane,0);
+    const endPoint=point({x:center.x+(Math.cos(end)*radius),y:center.y+(Math.sin(end)*radius)},plane,0);
+    if(Math.hypot(startPoint.x-endPoint.x,startPoint.y-endPoint.y,startPoint.z-endPoint.z)>1e-7)edges.push(keep(kernel.makeLineEdge(endPoint,startPoint)));
+   }
+   return keep(kernel.makeWire(edges));
+  }
+  if(entity.kind==="spline"){
+   const poles=(entity.points||[]).map(p=>point(p,plane,offset));
+   if(poles.length<2)throw Error("Spline حداقل به دو نقطه کنترل نیاز دارد.");
+   const degree=Math.max(1,Math.min(poles.length-1,Math.floor(Number(entity.degree||3))));
+   const knots=Array.isArray(entity.knots)?entity.knots.map(Number):[];
+   let edge;
+   if(knots.length===poles.length+degree+1&&knots.every(Number.isFinite)&&knots.every((v,i)=>i===0||v>=knots[i-1])&&knots[degree]<knots[poles.length]){
+    const unique=[],multiplicities=[];
+    for(const knot of knots){if(unique.length&&Math.abs(knot-unique[unique.length-1])<1e-12)multiplicities[multiplicities.length-1]++;else{unique.push(knot);multiplicities.push(1);}}
+    const weights=Array.isArray(entity.weights)?entity.weights.map(Number):poles.map(()=>1);
+    if(weights.length!==poles.length||weights.some(w=>!Number.isFinite(w)||w<=0))throw Error("وزن‌های NURBS نامعتبر هستند.");
+    edge=keep(kernel.makeBSplineEdge(poles.flatMap(p=>[p.x,p.y,p.z]),weights,unique,multiplicities,degree,false));
+   }else{
+    const edges=[];for(let i=0;i<poles.length-1;i++)edges.push(keep(kernel.makeLineEdge(poles[i],poles[i+1])));
+    edge=keep(kernel.makeWire(edges));
+   }
+   const edges=[edge],first=poles[0],last=poles[poles.length-1];
+   if(Math.hypot(first.x-last.x,first.y-last.y,first.z-last.z)>1e-7)edges.push(keep(kernel.makeLineEdge(last,first)));
+   return keep(kernel.makeWire(edges));
+  }
+  return wire(entity.points||[],true,plane,offset);
+ };
  const build=(sketch,operation,depth,angle)=>{if(!sketch?.entities?.length)throw Error("اسکچ خالی است.");const plane=sketch.plane||"XY",offset=Number(sketch.offsetMm||0),loops=sketch.entities.filter(e=>e.closed);if(!loops.length)throw Error("پروفیل بسته وجود ندارد.");const area=e=>e.kind==="circle"?Math.PI*Number(e.radius||0)**2:e.kind==="ellipse"?Math.PI*Number(e.radius||0)*Number(e.minorRadius||0):Math.abs((e.points||[]).reduce((s,p,i)=>{const n=e.points[(i+1)%e.points.length];return s+p.x*n.y-n.x*p.y},0)/2);loops.sort((a,b)=>area(b)-area(a));const wires=loops.map(e=>profile(e,plane,offset));const outerFace=keep(kernel.makeFace(wires[0]));const face=wires.length>1?keep(kernel.addHolesInFace(outerFace,wires.slice(1))):outerFace;if(operation==="revolve"){const axis=plane==="XY"?{point:{x:0,y:0,z:offset},direction:{x:0,y:1,z:0}}:plane==="XZ"?{point:{x:0,y:-offset,z:0},direction:{x:0,y:0,z:1}}:{point:{x:offset,y:0,z:0},direction:{x:0,y:0,z:1}};const radians=Math.max(1,Math.min(360,Number(angle||360)))*Math.PI/180;return withHistoryFallback(()=>kernel.revolveWithHistory(face,axis,radians,faceHashes(face),2147483647),()=>kernel.revolve(face,axis,radians),[face]);}const d=Math.max(.001,Number(depth||100)),vec=plane==="XY"?[0,0,d]:plane==="XZ"?[0,-d,0]:[d,0,0];return withHistoryFallback(()=>kernel.extrudeWithHistory(face,vec[0],vec[1],vec[2],faceHashes(face),2147483647),()=>kernel.extrude(face,...vec),[face]);};
  const finish=(shape,type,extra={})=>{const details=info(shape);if(!details.valid)throw Error("OCCT هندسه خروجی را نامعتبر تشخیص داد.");const options={linearDeflection:Number(data.linearDeflection||.1),angularDeflection:Number(data.angularDeflection||.35)};const mesh=typeof kernel.meshShape==="function"?kernel.meshShape(shape,options):kernel.tessellate(shape,options),brep=kernel.toBREP(shape);const payload={type,brep,positions:mesh.positions,normals:mesh.normals,indices:mesh.indices,faceGroups:mesh.faceGroups||null,faceGroupsIndexed:mesh.faceGroupsIndexed||null,topologyEvolution,...details,elapsedMs:Math.round(performance.now()-started),...extra};const transfers=[mesh.positions.buffer,mesh.normals.buffer,mesh.indices.buffer];if(mesh.faceGroups?.buffer)transfers.push(mesh.faceGroups.buffer);if(mesh.faceGroupsIndexed?.buffer)transfers.push(mesh.faceGroupsIndexed.buffer);self.postMessage(payload,transfers);};
  try{
