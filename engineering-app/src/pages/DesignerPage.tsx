@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Check, Loader2, Save } from 'lucide-react';
 import { useLanguage } from '@/i18n/useLanguage';
+import { useAuth } from '@/auth/useAuth';
 import type { TranslationKey } from '@/i18n/translations';
 import {
   CATEGORIES,
@@ -30,6 +31,7 @@ type LoadState = 'loading' | 'ready' | 'error' | 'notFound';
 
 export function DesignerPage({ target, onNavigate }: DesignerPageProps) {
   const { t, lang } = useLanguage();
+  const { user } = useAuth();
   const isEdit = target.mode === 'edit';
 
   const [category, setCategory] = useState<ElevatorCategory>(
@@ -84,9 +86,9 @@ export function DesignerPage({ target, onNavigate }: DesignerPageProps) {
         setName(project.name);
         setProjectId(project.id);
         setRevision(project.revision);
-        const draft = readProjectDraft(project.id);
+        const draft = user ? readProjectDraft(project.id, user.id) : null;
         if (draft && draft.savedAt > (Date.parse(project.updated_at) || 0)) setDraftCandidate(draft);
-        else clearProjectDraft(project.id);
+        else if (user) clearProjectDraft(project.id, user.id);
         setLoadState('ready');
       })
       .catch(() => {
@@ -97,21 +99,21 @@ export function DesignerPage({ target, onNavigate }: DesignerPageProps) {
     return () => {
       active = false;
     };
-  }, [target]);
+  }, [target, user?.id]);
 
   useEffect(() => {
-    if (target.mode !== 'create') return;
-    setDraftCandidate(readProjectDraft(null));
+    if (target.mode !== 'create' || !user) return;
+    setDraftCandidate(readProjectDraft(null, user.id));
     setHasLocalEdits(false);
-  }, [target]);
+  }, [target, user?.id]);
 
   useEffect(() => {
-    if (loadState !== 'ready' || !hasLocalEdits || draftCandidate || saveState === 'saved') return;
+    if (!user || loadState !== 'ready' || !hasLocalEdits || draftCandidate || saveState === 'saved') return;
     const timer = window.setTimeout(() => {
-      saveProjectDraft({ schemaVersion: 1, projectId, name: name.trim(), category, specs, savedAt: Date.now() });
+      saveProjectDraft({ schemaVersion: 1, userId: user.id, projectId, name: name.trim(), category, specs, savedAt: Date.now() });
     }, 650);
     return () => window.clearTimeout(timer);
-  }, [loadState, hasLocalEdits, draftCandidate, saveState, projectId, name, category, specs]);
+  }, [user?.id, loadState, hasLocalEdits, draftCandidate, saveState, projectId, name, category, specs]);
 
   const handleCategoryChange = (next: ElevatorCategory) => {
     setCategory(next);
@@ -194,12 +196,12 @@ export function DesignerPage({ target, onNavigate }: DesignerPageProps) {
       if (projectId) {
         const updated = await updateProject(projectId, projectData, revision ?? 1);
         setRevision(updated.revision);
-        clearProjectDraft(projectId);
+        if (user) clearProjectDraft(projectId, user.id);
       } else {
         const created = await createProject(projectData);
         setProjectId(created.id);
         setRevision(created.revision);
-        clearProjectDraft(null);
+        if (user) clearProjectDraft(null, user.id);
       }
 
       setHasLocalEdits(false);
@@ -213,7 +215,7 @@ export function DesignerPage({ target, onNavigate }: DesignerPageProps) {
         setSaveState('error');
       }
     }
-  }, [projectId, revision, name, hasIssues, specs, category]);
+  }, [projectId, revision, name, hasIssues, specs, category, user?.id]);
 
   const restoreDraft = () => {
     if (!draftCandidate) return;
@@ -228,7 +230,7 @@ export function DesignerPage({ target, onNavigate }: DesignerPageProps) {
 
   const discardDraft = () => {
     if (!draftCandidate) return;
-    clearProjectDraft(draftCandidate.projectId);
+    clearProjectDraft(draftCandidate.projectId, draftCandidate.userId);
     setDraftCandidate(null);
   };
 
