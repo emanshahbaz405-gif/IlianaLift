@@ -36,6 +36,10 @@ The CAD workbench currently has a separate in-memory `EngineeringProjectModel` t
 
 The designer keeps an unsaved draft in browser localStorage under a versioned key. Drafts contain only project name, category, scalar specs, project ID (when editing) and save timestamp. A draft is offered for explicit restoration only when it is newer than the server's `updated_at`. Successful server save clears the local draft; network errors leave it available. Local drafts are device/browser-local and are not a backup or cross-device sync mechanism.
 
+## Rollback
+
+The Preview D1 pre-migration export completed before the schema change and supplied a pre-change Time Travel bookmark. If rollback is required, first restore the Preview Worker to its previous deployed version, then restore the Preview D1 to that bookmark using Cloudflare D1 Time Travel. The restore response supplies a new bookmark that can undo the restore itself. Do not run this restore against Production. For a future Production migration, record the pre-migration export and bookmark in the operator's secure runbook before applying any SQL.
+
 ## Migration and release safety
 
 - `0001_baseline.sql` is an idempotent baseline matching the currently deployed D1 schema.
