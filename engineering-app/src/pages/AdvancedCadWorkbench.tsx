@@ -36,7 +36,7 @@ function partFromGeometry(name:string,definition:CadGeometryDefinition):Engineer
  return {id:crypto.randomUUID(),kind:"cad-solid",name,x:minX,y:minY,z:0,width:maxX-minX,depth:Math.max(1,maxY-minY),height:depth,material:"user-defined",editable:true,featureOperation:definition.kind,cadGeometry:definition};
 }
 export function AdvancedCadWorkbench({onBack,equipmentType="elevator"}:{onBack:()=>void;equipmentType?:"elevator"|"escalator"}){
- const history=useEngineeringProjectHistory(()=>createEngineeringProject(equipmentType));
+ const history=useEngineeringProjectHistory(()=>equipmentType==="elevator"?createEngineeringProject("elevator"):createEngineeringProject("escalator"));
  const project=history.project;
  const derived=useMemo(()=>deriveEngineeringProject(project),[project]);
  const parts=derived.parts;
