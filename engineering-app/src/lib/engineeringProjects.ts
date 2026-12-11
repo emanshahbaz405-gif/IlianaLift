@@ -53,6 +53,19 @@ export async function loadEngineeringProject(id:string):Promise<EngineeringProje
   if(!data.snapshot?.document||data.snapshot.revision!==data.revision)throw new Error('Engineering snapshot metadata mismatch');
   return {...data,snapshot:{...data.snapshot,document:deserializeEngineeringModel(data.snapshot.document.project)}};
 }
+export interface EngineeringProjectVersion {
+  id:string; revision:number; parentRevision:number|null; sha256:string;
+  byteLength:number; chunkCount:number; createdAt:string;
+}
+export async function listEngineeringProjectVersions(id:string):Promise<EngineeringProjectVersion[]>{
+  const data=await request<{versions:EngineeringProjectVersion[]}>(`/api/engineering-projects/${encodeURIComponent(id)}/versions`);
+  return data.versions;
+}
+export async function loadEngineeringProjectVersion(id:string,revision:number):Promise<EngineeringProjectModel>{
+  const data=await request<{projectId:string;snapshot:{revision:number;document:{project:unknown}}}>(`/api/engineering-projects/${encodeURIComponent(id)}/versions/${revision}`);
+  if(data.snapshot.revision!==revision)throw new Error('Engineering version metadata mismatch');
+  return deserializeEngineeringModel(data.snapshot.document.project);
+}
 export async function createEngineeringProject(name:string,model:EngineeringProjectModel):Promise<EngineeringProjectSummary>{
   return request('/api/engineering-projects',{method:'POST',body:JSON.stringify({name,document:{schemaVersion:1,equipmentType:model.equipmentType,project:JSON.parse(serializeEngineeringModel(model))}})});
 }
