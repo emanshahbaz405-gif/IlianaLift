@@ -8,7 +8,7 @@ export interface Profile {
 }
 
 export async function loadCurrentProfile(): Promise<Profile | null> {
-  const response = await fetch(apiUrl('/api/auth/me', { credentials: 'include' });
+  const response = await fetch(apiUrl('/api/auth/me'), { credentials: 'include' });
   if (response.status === 401) return null;
   if (!response.ok) throw new Error('Profile could not be loaded');
   const data = await response.json() as { profile: Profile };
@@ -16,7 +16,7 @@ export async function loadCurrentProfile(): Promise<Profile | null> {
 }
 
 export async function listProfiles(): Promise<Profile[]> {
-  const response = await fetch(apiUrl('/api/admin/users', { credentials: 'include' });
+  const response = await fetch(apiUrl('/api/admin/users'), { credentials: 'include' });
   if (!response.ok) throw new Error(response.status === 403 ? 'Admin access required' : 'Users could not be loaded');
   const data = await response.json() as { users: Profile[] };
   return data.users;
