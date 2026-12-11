@@ -1,9 +1,10 @@
 import type { TranslationKey } from '@/i18n/translations';
+import { apiUrl } from '@/lib/api';
 
 interface AuthResponse { error?: string; }
 async function request(path: string, payload?: Record<string, string>): Promise<TranslationKey | null> {
   try {
-    const response = await fetch(path, {
+    const response = await fetch(apiUrl(path), {
       method: 'POST',
       credentials: 'include',
       headers: { 'content-type': 'application/json', Accept: 'application/json' },
