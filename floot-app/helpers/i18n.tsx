@@ -17,6 +17,60 @@ const STORAGE_KEY = "iliana-lift-language";
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 const activeScreenEnglish: Record<string, string> = {
+  "ورود به حساب کاربری": "Sign in to your account",
+  "ایجاد حساب مشتری": "Create a customer account",
+  "برای پیگیری درخواست‌ها و مدیریت پروژه‌های خود وارد شوید.": "Sign in to track requests and manage your projects.",
+  "ثبت‌نام مشتری": "Customer registration",
+  "بازگشت به وب‌سایت": "Back to website",
+  "مدیریت کاربران": "User Management",
+  "مدیریت حساب‌ها و سطح دسترسی مشتریان، همکاران و مدیران": "Manage customer, partner and administrator accounts and access levels",
+  "نقش کاربر به‌روزرسانی شد": "User role updated",
+  "خطا در تغییر نقش": "Could not change role",
+  "آمار حساب‌ها": "Account statistics",
+  "کل حساب‌ها": "Total accounts",
+  "مشتریان": "Customers",
+  "همکاران": "Partners",
+  "مدیران": "Administrators",
+  "فهرست حساب‌ها": "Account List",
+  "تغییر نقش‌ها در پایگاه داده ثبت و در درخواست بعدی اعمال می‌شود.": "Role changes are saved in the database and applied on the next request.",
+  "جست‌وجو بر اساس نام یا ایمیل…": "Search by name or email…",
+  "جست‌وجوی کاربران": "Search users",
+  "در حال دریافت اطلاعات کاربران…": "Loading user information…",
+  "دریافت فهرست کاربران انجام نشد.": "Could not load the user list.",
+  "کاربری با این مشخصات پیدا نشد.": "No user matched these details.",
+  "نام و ایمیل": "Name and email",
+  "نقش فعلی": "Current Role",
+  "تاریخ عضویت": "Joined",
+  "تغییر نقش": "Change Role",
+  "نکته امنیتی": "Security Note",
+  "ثبت‌نام عمومی فقط حساب مشتری ایجاد می‌کند. فقط مدیران می‌توانند نقش همکار یا مدیر را اختصاص دهند. حذف آخرین مدیر و کاهش نقش حساب مدیرِ واردشده مسدود است.": "Public registration creates customer accounts only. Only administrators can assign partner or admin roles. Removing the last administrator or demoting the signed-in administrator is blocked.",
+  "فراموشی رمز عبور؟": "Forgot password?",
+  "در حال ورود…": "Logging in…",
+  "نام نمایشی": "Display Name",
+  "نام شما": "Your Name",
+  "فاصله، ایموجی و نویسه‌های ویژه مجاز هستند": "Spaces, emojis and special characters are allowed",
+  "حداقل ۸ نویسه شامل حروف بزرگ، کوچک و عدد": "At least 8 characters with uppercase, lowercase and a number",
+  "در حال ایجاد حساب…": "Creating Account…",
+  "ارسال کد…": "Sending…",
+  "ارسال کد": "Send code",
+  "بازگشت به ورود": "Back to log in",
+  "کد": "Code",
+  "رمز عبور جدید": "New password",
+  "تکرار رمز عبور جدید": "Repeat new password",
+  "ثبت رمز عبور جدید": "Set new password",
+  "← بازگشت به سایت": "← Back to website",
+  "دریافت پروژه‌ها انجام نشد.": "Could not load projects.",
+  "تعداد قطعات افزوده‌شده: ": "Additional parts: ",
+  "پروژه «": "Project “",
+  "» حذف شود؟ این عملیات پس از تأیید قابل بازگشت نیست.": "” be deleted? This action cannot be undone.",
+  "تعریف پروژه": "Define Project",
+  "انتخاب سیستم و مشخصات اصلی": "Choose system and core specifications",
+  "مدل‌سازی پارامتریک": "Parametric Modeling",
+  "هندسه، Sketch، Feature و اسمبلی": "Geometry, sketches, features and assemblies",
+  "تحلیل و مستندسازی": "Analysis and Documentation",
+  "محاسبات، بازبینی و تبادل فایل": "Calculations, review and file exchange",
+  "در حال حذف…": "Deleting…",
+  "در حال ورود فایل با OCCT…": "Importing file with OCCT…",
   "آسانسور مسافربر": "Passenger Elevator",
   "آسانسور باربر": "Freight Elevator",
   "آسانسور بیمارستانی": "Hospital Elevator",
@@ -218,7 +272,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const value = useMemo<LanguageContextValue>(() => {
     const dictionary = translations[lang];
     const reverse = new Map<string, string>();
-    for (const key of Object.keys(translations.en) as TranslationKey[]) reverse.set(translations.fa[key], translations.en[key]);
+    const englishToPersian = new Map<string, string>();
+    for (const key of Object.keys(translations.en) as TranslationKey[]) {
+      reverse.set(translations.fa[key], translations.en[key]);
+      englishToPersian.set(translations.en[key], translations.fa[key]);
+    }
+    const activeEnglishToPersian = new Map(Object.entries(activeScreenEnglish).map(([persian, english]) => [english, persian]));
     const t = (key: TranslationKey, vars?: Vars) => {
       let result: string = dictionary[key];
       if (vars) for (const [name, replacement] of Object.entries(vars)) result = result.split(`{${name}}`).join(String(replacement));
@@ -226,7 +285,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     };
     return {
       lang, direction, setLang, toggleLanguage, t,
-      tr: (text: string) => lang === "fa" ? text : (activeScreenEnglish[text] || reverse.get(text) || text),
+      tr: (text: string) => lang === "fa" ? (activeEnglishToPersian.get(text) || englishToPersian.get(text) || text) : (activeScreenEnglish[text] || reverse.get(text) || text),
       formatNumber: (number, options) => new Intl.NumberFormat(lang === "fa" ? "fa-IR" : "en-US", options).format(number),
       formatDate: input => new Intl.DateTimeFormat(lang === "fa" ? "fa-IR" : "en-US", { year: "numeric", month: "short", day: "numeric" }).format(new Date(input))
     };
