@@ -1,30 +1,56 @@
 import { deriveEngineeringProject, type EngineeringFeatureRecord, type EngineeringProjectModel, type EngineeringPart } from "./engineeringProjectModel";
 
-export type FeatureGraphResult = { ordered: EngineeringFeatureRecord[]; cycles: string[][]; missingInputs: Array<{featureId:string;partId:string}>; downstream: Record<string,string[]> };
+export type FeatureGraphResult = {
+  ordered: EngineeringFeatureRecord[];
+  cycles: string[][];
+  missingInputs: Array<{featureId:string;partId:string}>;
+  missingDependencies: Array<{featureId:string;dependencyId:string}>;
+  duplicateOutputs: Array<{partId:string;featureIds:string[]}>;
+  downstream: Record<string,string[]>;
+};
 
 export function buildEngineeringFeatureGraph(project:EngineeringProjectModel,knownParts?:EngineeringPart[]):FeatureGraphResult {
-  const features=(project.featureHistory||[]).filter(f=>f.status!=="removed");
-  const byOutput=new Map<string,string>(),byId=new Map(features.map(feature=>[feature.id,feature]));
-  for(const feature of features)if(feature.outputPartId)byOutput.set(feature.outputPartId,feature.id);
+  const features=(project.featureHistory||[]).filter(feature=>feature.status!=="removed");
+  const byId=new Map(features.map(feature=>[feature.id,feature]));
+  const producers=new Map<string,string[]>();
+  for(const feature of features)if(feature.outputPartId){
+    const ids=producers.get(feature.outputPartId)||[];
+    ids.push(feature.id);producers.set(feature.outputPartId,ids);
+  }
+  const byOutput=new Map<string,string>();
+  const duplicateOutputs=Array.from(producers.entries()).filter(([,ids])=>ids.length>1).map(([partId,featureIds])=>({partId,featureIds}));
+  for(const [partId,ids] of producers)if(ids.length===1)byOutput.set(partId,ids[0]);
   const existingParts=new Set((knownParts||deriveEngineeringProject(project).parts).map(part=>part.id));
   const dependencies=new Map<string,Set<string>>(),downstream:Record<string,string[]>={};
   const missingInputs:Array<{featureId:string;partId:string}>=[];
+  const missingDependencies:Array<{featureId:string;dependencyId:string}>=[];
   for(const feature of features){
-    const deps=new Set((feature.dependencies||[]).filter(id=>byId.has(id)&&id!==feature.id));
+    const deps=new Set<string>();
+    for(const dependencyId of feature.dependencies||[]){
+      if(byId.has(dependencyId))deps.add(dependencyId);
+      else missingDependencies.push({featureId:feature.id,dependencyId});
+    }
     for(const partId of feature.inputPartIds||[]){
       const upstream=byOutput.get(partId);
-      if(upstream&&upstream!==feature.id)deps.add(upstream);
-      else if(!existingParts.has(partId)&&!upstream)missingInputs.push({featureId:feature.id,partId});
+      if(upstream)deps.add(upstream);
+      else if(producers.has(partId)) {
+        // A duplicated producer cannot be selected deterministically.
+      } else if(!existingParts.has(partId)) missingInputs.push({featureId:feature.id,partId});
     }
     dependencies.set(feature.id,deps);downstream[feature.id]=[];
   }
   for(const [id,deps] of dependencies)for(const dep of deps)downstream[dep]?.push(id);
   const indegree=new Map<string,number>();
   for(const feature of features)indegree.set(feature.id,dependencies.get(feature.id)?.size||0);
-  const queue=features.filter(feature=>indegree.get(feature.id)===0).map(feature=>feature.id),ordered:EngineeringFeatureRecord[]=[];
+  const orderKey=(id:string)=>{const feature=byId.get(id)!;return (feature.createdAt||"")+"|"+id;};
+  const queue=features.filter(feature=>indegree.get(feature.id)===0).map(feature=>feature.id).sort((a,b)=>orderKey(a).localeCompare(orderKey(b)));
+  const ordered:EngineeringFeatureRecord[]=[];
   for(let cursor=0;cursor<queue.length;cursor++){
     const id=queue[cursor],feature=byId.get(id);if(feature)ordered.push(feature);
-    for(const next of downstream[id]||[]){const degree=(indegree.get(next)||0)-1;indegree.set(next,degree);if(degree===0)queue.push(next);}
+    for(const next of downstream[id]||[]){
+      const degree=(indegree.get(next)||0)-1;indegree.set(next,degree);
+      if(degree===0){queue.push(next);queue.sort((a,b)=>orderKey(a).localeCompare(orderKey(b)));}
+    }
   }
   const remaining=new Set(features.filter(feature=>!ordered.some(item=>item.id===feature.id)).map(feature=>feature.id));
   const cycles:string[][]=[],state=new Map<string,0|1|2>(),stack:string[]=[],emitted=new Set<string>();
@@ -39,7 +65,7 @@ export function buildEngineeringFeatureGraph(project:EngineeringProjectModel,kno
   };
   for(const id of remaining)if(!state.has(id))visit(id);
   if(remaining.size&&!cycles.length)cycles.push([...remaining]);
-  return {ordered,cycles,missingInputs,downstream};
+  return {ordered,cycles,missingInputs,missingDependencies,duplicateOutputs,downstream};
 }
 
 export async function recomputeEngineeringFeatureGraph(
@@ -49,6 +75,8 @@ export async function recomputeEngineeringFeatureGraph(
   const graph=buildEngineeringFeatureGraph(project);
   if(graph.cycles.length)throw new Error("Feature graph contains dependency cycles; recompute stopped before changing project data.");
   if(graph.missingInputs.length)throw new Error("Feature graph contains missing input parts; recompute stopped before changing project data.");
+  if(graph.missingDependencies.length)throw new Error("Feature graph contains missing dependency references; recompute stopped before changing project data.");
+  if(graph.duplicateOutputs.length)throw new Error("Feature graph contains duplicate output producers; recompute stopped before changing project data.");
   const originalParts=deriveEngineeringProject(project).parts.map(part=>({...part}));
   const featureOutputIds=new Set(graph.ordered.map(feature=>feature.outputPartId).filter((id):id is string=>Boolean(id)));
   let workingParts=originalParts.filter(part=>!featureOutputIds.has(part.id)).map(part=>({...part}));
