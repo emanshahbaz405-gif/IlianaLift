@@ -1,48 +1,42 @@
-import type { AuthError } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
 import type { TranslationKey } from '@/i18n/translations';
+import { apiUrl } from '@/lib/api';
 
-export function mapAuthError(error: AuthError): TranslationKey {
-  const code = error.code ?? '';
-  const message = error.message.toLowerCase();
-
-  if (code === 'invalid_credentials' || message.includes('invalid login')) {
-    return 'auth.errorInvalidCredentials';
+interface AuthResponse { error?: string; }
+async function request(path: string, payload?: Record<string, string>): Promise<TranslationKey | null> {
+  try {
+    const response = await fetch(apiUrl(path), {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(payload ?? {}),
+    });
+    const data = await response.json() as AuthResponse;
+    if (!response.ok) {
+      if (data.error === 'email_in_use') return 'auth.emailInUse';
+      if (data.error === 'rate_limited') return 'auth.rateLimited';
+      if (data.error === 'invalid_credentials') return 'auth.invalidCredentials';
+      return 'common.genericError';
+    }
+    window.dispatchEvent(new Event('iliana:auth-changed'));
+    return null;
+  } catch {
+    return 'auth.networkError';
   }
-  if (code === 'user_already_exists' || message.includes('already registered')) {
-    return 'auth.errorExists';
-  }
-  if (code === 'email_not_confirmed' || message.includes('email not confirmed')) {
-    return 'auth.errorUnverified';
-  }
-  if (code.includes('rate_limit') || error.status === 429) {
-    return 'auth.errorRate';
-  }
-  if (error.name === 'AuthRetryableFetchError') {
-    return 'auth.errorNetwork';
-  }
-  return 'common.genericError';
 }
 
-export async function signUpWithEmail(params: {
-  fullName: string;
-  email: string;
-  phone: string;
-  password: string;
-}): Promise<TranslationKey | null> {
-  const { error } = await supabase.auth.signUp({
-    email: params.email,
-    password: params.password,
-    options: { data: { full_name: params.fullName, phone: params.phone } },
-  });
-  return error ? mapAuthError(error) : null;
+export function signUpWithEmail(params: { fullName: string; email: string; phone: string; password: string }): Promise<TranslationKey | null> {
+  return request('/api/auth/signup', { fullName: params.fullName, email: params.email, phone: params.phone, password: params.password });
 }
 
-export async function signInWithEmail(email: string, password: string): Promise<TranslationKey | null> {
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-  return error ? mapAuthError(error) : null;
+export function signInWithEmail(email: string, password: string): Promise<TranslationKey | null> {
+  return request('/api/auth/login', { email, password });
 }
 
 export async function signOutUser(): Promise<void> {
-  await supabase.auth.signOut();
+  await fetch(apiUrl('/api/auth/logout'), { method: 'POST', credentials: 'include' });
+  window.dispatchEvent(new Event('iliana:auth-changed'));
+}
+
+export function mapAuthError(error: unknown): TranslationKey {
+  return error instanceof Error ? 'auth.networkError' : 'common.genericError';
 }

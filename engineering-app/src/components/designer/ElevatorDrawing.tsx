@@ -1,5 +1,4 @@
 import { useLanguage } from '@/i18n/useLanguage';
-import type { TranslationKey } from '@/i18n/translations';
 import type { ElevatorCategory, Specs } from '@/lib/elevatorCatalog';
 import { computeEstimates, getEstimate } from '@/lib/elevatorCalculations';
 
@@ -30,7 +29,6 @@ export function ElevatorDrawing({ category, specs }: ElevatorDrawingProps) {
 
   const estimates = computeEstimates(category, specs);
   const stops = Number(specs.stops ?? 0);
-  const floorHeight = Number(specs.floorHeightMm ?? 3200);
   const cabinWidth = category === 'car_lift' ? Number(specs.platformWidthMm ?? 0) : Number(specs.cabinWidthMm ?? 0);
   const cabinDepth = category === 'car_lift' ? Number(specs.platformLengthMm ?? 0) : Number(specs.cabinDepthMm ?? 0);
 

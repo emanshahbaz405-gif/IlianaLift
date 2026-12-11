@@ -21,10 +21,10 @@ describe("liftCadCore", () => {
     const model = buildLiftCadModel(input);
     const added = createLibraryPart("guide-rail", model, 99);
     const withPart = { ...model, parts: [...model.parts, added] };
-    expect(withPart.parts.some(p => p.id === "guide-rail-99")).toBeTrue();
+    expect(withPart.parts.some(p => p.id === "guide-rail-99")).toBe(true);
     const moved = editCadPart(withPart, added.id, { x: 5000, width: 90 });
     expect(moved.parts.find(p => p.id === added.id)!.width).toBe(90);
-    expect(validateCadAssembly(moved).some(issue => issue.partId === added.id && issue.severity === "warning")).toBeTrue();
+    expect(validateCadAssembly(moved).some(issue => issue.partId === added.id && issue.severity === "warning")).toBe(true);
     expect(renderCadPlan(moved)).not.toBe(renderCadPlan(withPart));
   });
 });

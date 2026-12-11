@@ -40,11 +40,11 @@ export function AuthPage({ next, onDone }: AuthPageProps) {
   const handleSignUp = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (fullName.trim().length < 2) return fail('auth.errorName');
-    if (!EMAIL_PATTERN.test(email.trim())) return fail('auth.errorEmail');
+    if (fullName.trim().length < 2) return fail('auth.nameRequired');
+    if (!EMAIL_PATTERN.test(email.trim())) return fail('auth.invalidEmail');
     const phone = normalizeIranianMobile(phoneInput);
-    if (!phone) return fail('auth.errorPhone');
-    if (password.length < MIN_PASSWORD_LENGTH) return fail('auth.errorPassword');
+    if (!phone) return fail('auth.invalidPhone');
+    if (password.length < MIN_PASSWORD_LENGTH) return fail('auth.weakPassword');
 
     setBusy(true);
     const errorKey = await signUpWithEmail({
@@ -62,8 +62,8 @@ export function AuthPage({ next, onDone }: AuthPageProps) {
   const handleLogin = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (!EMAIL_PATTERN.test(email.trim())) return fail('auth.errorEmail');
-    if (!password) return fail('auth.errorPassword');
+    if (!EMAIL_PATTERN.test(email.trim())) return fail('auth.invalidEmail');
+    if (!password) return fail('auth.weakPassword');
 
     setBusy(true);
     const errorKey = await signInWithEmail(email.trim(), password);

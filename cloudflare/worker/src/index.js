@@ -1,0 +1,170 @@
+const SESSION_SECONDS = 60 * 60 * 24 * 14;
+const PASSWORD_ITERATIONS = 310000;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const CATEGORIES = new Set(["passenger","freight","hospital","home","car_lift","industrial","escalator"]);
+const json = (data, status=200, headers={}) => new Response(JSON.stringify(data), {status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...headers}});
+const enc = new TextEncoder();
+const hex = bytes => [...new Uint8Array(bytes)].map(v=>v.toString(16).padStart(2,"0")).join("");
+const fromHex = value => new Uint8Array((value.match(/.{2}/g)||[]).map(v=>parseInt(v,16)));
+const digest = async value => hex(await crypto.subtle.digest("SHA-256", enc.encode(value)));
+const randomHex = size => { const bytes=crypto.getRandomValues(new Uint8Array(size)); return hex(bytes); };
+const normalizeEmail = value => String(value||"").trim().toLowerCase();
+const normalizePhone = value => {
+  let phone=String(value||"").replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[\s()-]/g,"");
+  phone=phone.replace(/^(?:\+98|0098|98)/,"0");
+  if (/^9\d{9}$/.test(phone)) phone="0"+phone;
+  return phone;
+};
+async function passwordHash(password,salt) {
+  const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({name:"PBKDF2",salt:fromHex(salt),iterations:PASSWORD_ITERATIONS,hash:"SHA-256"},key,256));
+}
+function cookie(token, maxAge=SESSION_SECONDS) {
+  return `iliana_session=${token}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${maxAge}`;
+}
+function getCookie(request) {
+  const raw=request.headers.get("Cookie")||"";
+  const item=raw.split(";").map(v=>v.trim()).find(v=>v.startsWith("iliana_session="));
+  return item ? item.slice("iliana_session=".length) : "";
+}
+function corsHeaders(request, env) {
+  const origin=request.headers.get("Origin");
+  const allowed=new Set([env.APP_ORIGIN,"http://localhost:5173","http://127.0.0.1:5173"].filter(Boolean));
+  if (origin && allowed.has(origin)) return {"access-control-allow-origin":origin,"access-control-allow-credentials":"true","vary":"Origin"};
+  return {};
+}
+async function bodyJson(request) {
+  const type=request.headers.get("content-type")||"";
+  if (!type.includes("application/json")) return null;
+  try { return await request.json(); } catch { return null; }
+}
+async function rateLimit(env,key) {
+  const now=Math.floor(Date.now()/1000);
+  await env.DB.prepare("INSERT INTO auth_attempts (key,window_started_at,attempt_count) VALUES (?, ?, 1) ON CONFLICT(key) DO UPDATE SET attempt_count=CASE WHEN window_started_at < ? THEN 1 ELSE attempt_count+1 END, window_started_at=CASE WHEN window_started_at < ? THEN excluded.window_started_at ELSE window_started_at END").bind(key,now,now-900,now-900).run();
+  const row=await env.DB.prepare("SELECT attempt_count FROM auth_attempts WHERE key=?").bind(key).first();
+  return Number(row?.attempt_count||0)<=8;
+}
+async function currentUser(request,env) {
+  const token=getCookie(request);
+  if (!token) return null;
+  const tokenHash=await digest(token);
+  const row=await env.DB.prepare("SELECT u.id,u.email,u.full_name,u.phone,u.is_admin,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?").bind(tokenHash).first();
+  if (!row || Number(row.expires_at)<=Math.floor(Date.now()/1000)) {
+    if (row) await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(tokenHash).run();
+    return null;
+  }
+  return {id:row.id,email:row.email,full_name:row.full_name,phone:row.phone,is_admin:Boolean(row.is_admin)};
+}
+async function createSession(env,userId) {
+  const token=randomHex(32), tokenHash=await digest(token), expires=Math.floor(Date.now()/1000)+SESSION_SECONDS;
+  await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(tokenHash,userId,expires).run();
+  return token;
+}
+function profile(user) {
+  return {user_id:user.id,full_name:user.full_name,phone:user.phone,is_admin:user.is_admin};
+}
+async function handle(request,env) {
+  const url=new URL(request.url), path=url.pathname;
+  if (request.method==="OPTIONS") return new Response(null,{status:204,headers:{...corsHeaders(request,env),"access-control-allow-methods":"GET,POST,PUT,DELETE,OPTIONS","access-control-allow-headers":"Content-Type","access-control-max-age":"86400"}});
+  if (!path.startsWith("/api/")) return json({error:"Not found"},404);
+  const requestOrigin=request.headers.get("Origin");
+  const allowedOrigins=new Set([env.APP_ORIGIN,"http://localhost:5173","http://127.0.0.1:5173"].filter(Boolean));
+  if (requestOrigin && !allowedOrigins.has(requestOrigin)) return json({error:"origin_not_allowed"},403);
+  if (request.method==="POST" && path==="/api/auth/signup") {
+    const data=await bodyJson(request);
+    const email=normalizeEmail(data?.email), fullName=String(data?.fullName||"").trim(), phone=normalizePhone(data?.phone), password=String(data?.password||"");
+    if (!EMAIL_RE.test(email)||fullName.length<2||fullName.length>120||!/^09\d{9}$/.test(phone)||password.length<8||password.length>128) return json({error:"invalid_input"},400);
+    const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+    const ipKey=await digest(ip);
+    if (!await rateLimit(env,"signup:"+ipKey)) return json({error:"rate_limited"},429);
+    if (await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE").bind(email).first()) return json({error:"email_in_use"},409);
+    const id=crypto.randomUUID(), salt=randomHex(16), hash=await passwordHash(password,salt);
+    try {
+      await env.DB.prepare("INSERT INTO users(id,email,password_hash,password_salt,full_name,phone,is_admin) VALUES(?,?,?,?,?,?,0)").bind(id,email,hash,salt,fullName,phone).run();
+    } catch { return json({error:"email_in_use"},409); }
+    const token=await createSession(env,id);
+    return json({user:{id,email,full_name:fullName,phone,is_admin:false},profile:{user_id:id,full_name:fullName,phone,is_admin:false}},201,{"set-cookie":cookie(token)});
+  }
+  if (request.method==="POST" && path==="/api/auth/login") {
+    const data=await bodyJson(request), email=normalizeEmail(data?.email), password=String(data?.password||"");
+    if (!EMAIL_RE.test(email)||!password) return json({error:"invalid_credentials"},401);
+    const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+    const [emailKey,ipKey]=await Promise.all([digest(email),digest(ip)]);
+    const [emailAllowed,ipAllowed]=await Promise.all([rateLimit(env,"login-email:"+emailKey),rateLimit(env,"login-ip:"+ipKey)]);
+    if (!emailAllowed||!ipAllowed) return json({error:"rate_limited"},429);
+    const user=await env.DB.prepare("SELECT id,email,password_hash,password_salt,full_name,phone,is_admin FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
+    const candidate=user ? await passwordHash(password,user.password_salt) : await passwordHash(password,"00112233445566778899aabbccddeeff");
+    const expected=user ? user.password_hash : "0".repeat(64);
+    const candidateBytes=fromHex(candidate), expectedBytes=fromHex(expected);
+    const matches=crypto.subtle.timingSafeEqual(candidateBytes,expectedBytes);
+    if (!user || !matches) return json({error:"invalid_credentials"},401);
+    const token=await createSession(env,user.id);
+    return json({user:{id:user.id,email:user.email,full_name:user.full_name,phone:user.phone,is_admin:Boolean(user.is_admin)},profile:profile({...user,is_admin:Boolean(user.is_admin)})},200,{"set-cookie":cookie(token)});
+  }
+  if (request.method==="POST" && path==="/api/auth/logout") {
+    const token=getCookie(request);
+    if (token) await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await digest(token)).run();
+    return json({ok:true},200,{"set-cookie":cookie("",0)});
+  }
+  if (request.method==="GET" && path==="/api/auth/me") {
+    const user=await currentUser(request,env);
+    return user ? json({user,profile:profile(user)}) : json({user:null,profile:null},401);
+  }
+  const user=await currentUser(request,env);
+  if (!user) return json({error:"unauthorized"},401);
+  if (request.method==="GET" && path==="/api/projects") {
+    const rows=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at FROM elevator_projects WHERE user_id=? ORDER BY updated_at DESC").bind(user.id).all();
+    return json({projects:(rows.results||[]).map(row=>({...row,specs:JSON.parse(row.specs)}))});
+  }
+  if (request.method==="POST" && path==="/api/projects") {
+    const data=await bodyJson(request);
+    if (!data || !String(data.name||"").trim() || String(data.name).length>120 || !CATEGORIES.has(data.category) || typeof data.specs!=="object" || data.specs===null) return json({error:"invalid_input"},400);
+    const id=crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO elevator_projects(id,user_id,name,category,specs) VALUES(?,?,?,?,?)").bind(id,user.id,String(data.name).trim(),data.category,JSON.stringify(data.specs)).run();
+    const row=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at FROM elevator_projects WHERE id=?").bind(id).first();
+    return json({...row,specs:JSON.parse(row.specs)},201);
+  }
+  const projectMatch=path.match(/^\/api\/projects\/([\w-]+)$/);
+  if (projectMatch) {
+    const id=projectMatch[1];
+    if (request.method==="GET") {
+      const row=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at FROM elevator_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
+      return row ? json({...row,specs:JSON.parse(row.specs)}) : json({error:"not_found"},404);
+    }
+    if (request.method==="PUT") {
+      const data=await bodyJson(request);
+      if (!data || !String(data.name||"").trim() || String(data.name).length>120 || !CATEGORIES.has(data.category) || typeof data.specs!=="object" || data.specs===null) return json({error:"invalid_input"},400);
+      const result=await env.DB.prepare("UPDATE elevator_projects SET name=?,category=?,specs=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND user_id=?").bind(String(data.name).trim(),data.category,JSON.stringify(data.specs),id,user.id).run();
+      if (!result.meta.changes) return json({error:"not_found"},404);
+      const row=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at FROM elevator_projects WHERE id=?").bind(id).first();
+      return json({...row,specs:JSON.parse(row.specs)});
+    }
+    if (request.method==="DELETE") {
+      const result=await env.DB.prepare("DELETE FROM elevator_projects WHERE id=? AND user_id=?").bind(id,user.id).run();
+      return result.meta.changes ? json({ok:true}) : json({error:"not_found"},404);
+    }
+  }
+  if (request.method==="GET" && path==="/api/admin/users") {
+    if (!user.is_admin) return json({error:"forbidden"},403);
+    const rows=await env.DB.prepare("SELECT id AS user_id,full_name,phone,is_admin,created_at FROM users ORDER BY created_at DESC").all();
+    return json({users:rows.results||[]});
+  }
+  return json({error:"not_found"},404);
+}
+export default {
+  async fetch(request,env) {
+    try {
+      const response=await handle(request,env);
+      const headers=new Headers(response.headers);
+      for (const [key,value] of Object.entries(corsHeaders(request,env))) headers.set(key,value);
+      headers.set("x-content-type-options","nosniff");
+      headers.set("referrer-policy","same-origin");
+      headers.set("x-frame-options","DENY");
+      headers.set("strict-transport-security","max-age=31536000; includeSubDomains");
+      return new Response(response.body,{status:response.status,headers});
+    } catch (error) {
+      console.error("API request failed",error);
+      return json({error:"internal_error"},500);
+    }
+  }
+};
