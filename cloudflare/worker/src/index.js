@@ -15,7 +15,7 @@ async function passwordHash(password,salt) {
   return hex(await crypto.subtle.deriveBits({name:"PBKDF2",salt:fromHex(salt),iterations:PASSWORD_ITERATIONS,hash:"SHA-256"},key,256));
 }
 function cookie(token, maxAge=SESSION_SECONDS) {
-  return `iliana_session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+  return `iliana_session=${token}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${maxAge}`;
 }
 function getCookie(request) {
   const raw=request.headers.get("Cookie")||"";
@@ -153,6 +153,7 @@ export default {
       headers.set("x-content-type-options","nosniff");
       headers.set("referrer-policy","same-origin");
       headers.set("x-frame-options","DENY");
+      headers.set("strict-transport-security","max-age=31536000; includeSubDomains");
       return new Response(response.body,{status:response.status,headers});
     } catch (error) {
       console.error("API request failed",error);
