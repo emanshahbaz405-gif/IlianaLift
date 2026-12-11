@@ -70,6 +70,7 @@ Worker ورودی `cloudflare/worker/src/index.js` دارد و با `wrangler.js
 - D1 برای هر پروژه `schema_version` و `revision` دارد. به‌روزرسانی با `expectedRevision` از overwrite خاموش تغییرات هم‌زمان جلوگیری می‌کند.
 - API پروژه‌ها باید در تمام queryهای خواندن/ویرایش/حذف `user_id` را به کاربر احراز هویت‌شده محدود کند؛ تست Worker این مرز را پوشش می‌دهد.
 - Designer پیش‌نویس محلی نسخه‌دار را برای بازیابی پس از خطای شبکه نگه می‌دارد. این پیش‌نویس device-local است و جایگزین ذخیره‌سازی سرور یا backup نیست.
+- مدل CAD داخلی `EngineeringProjectModel` فعلاً schemaVersion 2 جداگانه دارد و در سند D1 نسخه 1 ذخیره نمی‌شود؛ persistence کامل Feature Graph، B-rep، mesh و assembly هنوز باز است.
 - migrationهای مرحلهٔ دوم فقط در D1 آزمایشی اعمال می‌شوند؛ هیچ migration روی Production اجرا نشده است.
 
 ## 6. CAD و مدل مهندسی
