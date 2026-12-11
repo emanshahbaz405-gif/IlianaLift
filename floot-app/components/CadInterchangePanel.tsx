@@ -14,7 +14,7 @@ function download(name:string,content:string|Uint8Array,mime:string){
  a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);
 }
 async function runWorker(url:string,payload:Record<string,unknown>,expected:string):Promise<any>{
- const response=await fetch(url);if(!response.ok)throw new Error(tr("دریافت ماژول تبادل فایل ناموفق بود."));
+ const response=await fetch(url);if(!response.ok)throw new Error("دریافت ماژول تبادل فایل ناموفق بود.");
  const blobUrl=URL.createObjectURL(new Blob([await response.text()],{type:"text/javascript"})),worker=new Worker(blobUrl,{type:"module"});
  return new Promise((resolve,reject)=>{
   const finish=()=>{worker.terminate();URL.revokeObjectURL(blobUrl);};
