@@ -119,7 +119,7 @@ export const PasswordResetForm: React.FC<PasswordResetFormProps> = ({
             {isLoading ? tr("Sending...") : tr("Send code")}
           </Button>
           <button type="button" className={styles.linkButton} onClick={onCancel}>
-            Back to log in
+            {tr("Back to log in")}
           </button>
         </form>
       </Form>
@@ -195,7 +195,7 @@ export const PasswordResetForm: React.FC<PasswordResetFormProps> = ({
           disabled={isLoading}
           onClick={() => sendCode(sentTo)}
         >
-          Send a new code
+          {tr("Send a new code")}
         </button>
         <button type="button" className={styles.linkButton} onClick={onCancel}>
           Back to log in
