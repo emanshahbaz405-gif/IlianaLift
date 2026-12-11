@@ -75,7 +75,8 @@ async function handle(request,env) {
     const email=normalizeEmail(data?.email), fullName=String(data?.fullName||"").trim(), phone=normalizePhone(data?.phone), password=String(data?.password||"");
     if (!EMAIL_RE.test(email)||fullName.length<2||fullName.length>120||!/^09\d{9}$/.test(phone)||password.length<8||password.length>128) return json({error:"invalid_input"},400);
     const ip=request.headers.get("CF-Connecting-IP")||"unknown";
-    if (!await rateLimit(env,"signup:"+ip)) return json({error:"rate_limited"},429);
+    const ipKey=await digest(ip);
+    if (!await rateLimit(env,"signup:"+ipKey)) return json({error:"rate_limited"},429);
     if (await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE").bind(email).first()) return json({error:"email_in_use"},409);
     const id=crypto.randomUUID(), salt=randomHex(16), hash=await passwordHash(password,salt);
     try {
@@ -88,7 +89,8 @@ async function handle(request,env) {
     const data=await bodyJson(request), email=normalizeEmail(data?.email), password=String(data?.password||"");
     if (!EMAIL_RE.test(email)||!password) return json({error:"invalid_credentials"},401);
     const ip=request.headers.get("CF-Connecting-IP")||"unknown";
-    const [emailAllowed,ipAllowed]=await Promise.all([rateLimit(env,"login-email:"+email),rateLimit(env,"login-ip:"+ip)]);
+    const [emailKey,ipKey]=await Promise.all([digest(email),digest(ip)]);
+    const [emailAllowed,ipAllowed]=await Promise.all([rateLimit(env,"login-email:"+emailKey),rateLimit(env,"login-ip:"+ipKey)]);
     if (!emailAllowed||!ipAllowed) return json({error:"rate_limited"},429);
     const user=await env.DB.prepare("SELECT id,email,password_hash,password_salt,full_name,phone,is_admin FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
     const candidate=user ? await passwordHash(password,user.password_salt) : await passwordHash(password,"00112233445566778899aabbccddeeff");
