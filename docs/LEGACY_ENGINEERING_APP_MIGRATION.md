@@ -94,15 +94,15 @@
 
 | قابلیت قدیمی | مقصد در Floot | وضعیت انتقال | اقدام |
 |---|---|---|---|
-| HomePage و شروع طراحی | سایت عمومی/صفحه شروع Floot و مسیرهای CAD | ناقص/نیازمند تعیین مرز سایت و اپ | حفظ محتوای برند؛ ساخت انتخابگر نوع پروژه در صورت نبود مسیر معادل |
-| NewProjectPage و CategoryCard | `cad-workspace` و `escalator-workspace` | جزئی | مسیر شروع آسانسور و پله‌برقی موجود است؛ انتخابگر واحد هنوز لازم است |
-| SiteHeader / Footer / Logo | پوسته عمومی و هدر صفحات Floot | جزئی | لینک‌های داشبورد، پروژه‌ها و تغییر زبان را یکپارچه کنیم |
+| HomePage و شروع طراحی | `floot-app/pages/_index.tsx` | منتقل شده در شاخه انتقال | صفحه شروع و مسیر انتخاب دسته به CAD/پله‌برقی اضافه شد؛ محتوای برند قدیمی باید در بازبینی نهایی تطبیق داده شود |
+| NewProjectPage و CategoryCard | `pages/_index.tsx` + پارامتر `category` در CAD | منتقل شده در شاخه انتقال | انتخاب شش دسته آسانسور و پله‌برقی و مقداردهی فرم متناسب به مدل مرکزی وصل شد |
+| SiteHeader / Footer / Logo | هدر صفحه اصلی و هدر دو محیط CAD | جزئی | لینک پروژه‌ها و مسیرهای اصلی اضافه شد؛ سربرگ/پابرگ کامل و زبان سراسری هنوز باقی است |
 | AuthPage / AuthProvider | `endpoints/auth/*`, `User.tsx`, `useAuth.tsx`, `ProtectedRoute.tsx` | جایگزین شده با پیاده‌سازی بومی | Supabase قدیمی را منتقل نکنیم |
 | Profile / role | `users`, نقش‌های admin/customer/partner و `pages/admin.tsx` | جایگزین شده؛ فیلد تلفن نیازمند تصمیم | نقش و دسترسی Floot مرجع؛ تلفن فقط در صورت نیاز محصول |
 | LanguageProvider / translations | مقصد جدید پیشنهادی: `floot-app/helpers/i18n.tsx` و Provider مشترک | منتقل نشده | انتقال فرهنگ fa/en و حذف متن‌های پراکنده از صفحات |
-| Dashboard list/open | `pages/projects.tsx` پیشنهادی + `projects_GET` | ناقص | ساخت داشبورد پروژه مرکزی |
-| Duplicate | `pages/projects.tsx` + ذخیره مدل مرکزی با شناسه جدید | منتقل نشده | کپی عمیق مدل مرکزی با شناسه مستقل |
-| Delete | `endpoints/engineering/projects_DELETE.ts` پیشنهادی | منتقل نشده | حذف امن فقط با مالکیت کاربر |
+| Dashboard list/open | `pages/projects.tsx`, `projects_GET` | منتقل شده در شاخه انتقال | فهرست مالک‌محور و بازکردن مستقیم مدل نسخه ۲ به صفحه درست متصل شد |
+| Duplicate | `duplicateEngineeringProject` + `projects.tsx` | منتقل شده در شاخه انتقال | کپی عمیق با شناسه مستقل و revision تازه به مدل مرکزی اضافه شد |
+| Delete | `projects_DELETE.ts` و `projects_DELETE.schema.ts` | منتقل شده در شاخه انتقال | حذف با احراز هویت و شرط مالکیت رکورد پیاده شد |
 | Project persistence | `engineeringProjectModel.tsx`, `projects_GET/POST`, جدول `engineering_projects` | موجود | حفظ schemaVersion 2 و مدل مرکزی |
 | Category catalog / SpecsForm | `elevatorCatalog.tsx`, `LegacyLiftDesignerPanel.tsx` | منتقل شده | نسخه قدیمی حذف/تکثیر نشود |
 | Elevator calculation report | `elevatorCalculations.tsx`, `EngineeringAnalysisPanel.tsx`, `LegacyLiftDesignerPanel.tsx` | منتقل شده/تکمیل‌شده | محاسبات مشترک فقط در Floot نگهداری شود |
