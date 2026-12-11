@@ -137,6 +137,7 @@ export function useEngineeringCloudPersistence(
     setStatus('saving');
     try{
       const result=await createEngineeringProject(`${model.name} - بازیابی‌شده`,model);
+      skipNextAutosave.current=true;
       setProjectId(result.id);setServerRevision(result.revision);revision.current=result.revision;
       setStatus('saved');setMessage('نسخه بازیابی‌شده به‌عنوان پروژه مستقل ذخیره شد.');
       try{localStorage.removeItem(draftKey(result.id));localStorage.removeItem(draftKey(model.id));}catch{}
