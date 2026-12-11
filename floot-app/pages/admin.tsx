@@ -12,9 +12,9 @@ import styles from "./admin.module.css";
 import { useLanguage, LanguageToggle } from "../helpers/i18n";
 
 const roleLabels = {
-  admin: tr("مدیر"),
-  partner: tr("همکار"),
-  customer: tr("مشتری"),
+  admin: "مدیر",
+  partner: "همکار",
+  customer: "مشتری",
 } as const;
 
 export default function AdminPage() {
@@ -27,9 +27,9 @@ export default function AdminPage() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
       await queryClient.invalidateQueries({ queryKey: ["auth", "session"] });
-      toast.success("نقش کاربر به‌روزرسانی شد");
+      toast.success(tr("نقش کاربر به‌روزرسانی شد"));
     },
-    onError: (error) => toast.error(error instanceof Error ? error.message : "خطا در تغییر نقش"),
+    onError: (error) => toast.error(error instanceof Error ? error.message : tr("خطا در تغییر نقش")),
   });
 
   const users = usersQuery.data?.users ?? [];
@@ -77,7 +77,7 @@ export default function AdminPage() {
         </div>
 
         {usersQuery.isLoading ? <div className={styles.state}>{tr(tr("در حال دریافت اطلاعات کاربران…"))}</div> : null}
-        {usersQuery.isError ? <div className={styles.error}>دریافت فهرست کاربران انجام نشد. {usersQuery.error instanceof Error ? usersQuery.error.message : ""}</div> : null}
+        {usersQuery.isError ? <div className={styles.error}>{tr("دریافت فهرست کاربران انجام نشد.")} {usersQuery.error instanceof Error ? usersQuery.error.message : ""}</div> : null}
         {!usersQuery.isLoading && !usersQuery.isError && filteredUsers.length === 0 ? <div className={styles.state}>{tr(tr("کاربری با این مشخصات پیدا نشد."))}</div> : null}
 
         {filteredUsers.length > 0 && <div className={styles.tableWrap}>
