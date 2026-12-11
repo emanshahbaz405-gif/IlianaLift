@@ -1,72 +1,101 @@
 # IlianaLift — Architecture Baseline
 
-## Canonical project
-- Repository: `emanshahbaz405-gif/IlianaLift`
-- Branch: `main`
-- Active app source snapshot: `floot-app/`
-- Preserved legacy static website: repository root, `en/`, and `assets/`
-- Imported earlier React engineering app: `engineering-app/` (legacy integration state; not the active auth/backend source)
+**آخرین بازبینی مستندات:** 2026-12-11  
+**وضعیت:** baseline بر اساس سورس GitHub و پیکربندی Worker؛ بعضی جزئیات Production هنوز نیازمند تأیید زنده‌اند.
 
-No parallel repository or development branch is to be created. Preserve prior source until its replacement has been integrated and reviewed.
+## 1. منبع حقیقت
+- مخزن: `emanshahbaz405-gif/IlianaLift`
+- شاخه اصلی: `main`
+- برنامه React: `engineering-app/`
+- Worker: `cloudflare/worker/`
+- پایگاه داده: Cloudflare D1 با binding برابر `DB`
+- `floot-app/`: snapshot تاریخی/مرجع مقایسه قابلیت‌ها، نه برنامه فعال متصل به Worker در معماری فعلی.
 
-## Active platform and backend
-Floot is the selected application platform and backend provider. The IlianaLift Floot project uses its managed PostgreSQL database and Floot runtime/endpoints. GitHub stores source snapshots and history only; database rows, runtime credentials, passwords, session cookies and secrets must never be copied into Git.
+GitHub منبع حقیقت کد و مستندات است. تغییرات عادی باید در همین مخزن ثبت شوند. استفاده از Floot فقط برای بررسی یا عملیات مشخصی که واقعاً به runtime آن نیاز دارد مجاز است؛ Floot منبع توسعه روزمره یا Backend منتخب فعلی نیست.
 
-The public application owns its customer/staff account experience. Floot's internal viewer identity is not a substitute for public customer authentication.
+## 2. نمای کلی معماری
 
-### Authentication
-- Email and password sign-up/sign-in.
-- Server-side password hashing and session records.
-- Password reset flow.
-- User identity is loaded from the server session and the database on protected requests.
-- Public self-registration can create only `customer` accounts.
+```text
+Browser
+  |
+  v
+engineering-app (React + TypeScript + Vite)
+  |-- Auth / Projects API (credentials: include)
+  |-- CAD UI / Three.js viewport
+  |-- OCCT Web Worker
+  |
+  v
+Cloudflare Worker: ilianalift-api
+  |
+  v
+Cloudflare D1: ilianalift-app
+```
 
-### Roles and authorization
-PostgreSQL enum: `app_role = customer | partner | admin`.
+این دیاگرام اتصال‌های ثبت‌شده در سورس را نشان می‌دهد. استقرار نهایی سایت، custom domain، DNS و وضعیت کامل runtime باید جداگانه از داشبورد و درخواست واقعی تأیید شوند.
 
-- **Customer**: may access their own account and, as those workflows are implemented, only their own inquiries, quotations, orders, project files and service cases.
-- **Partner**: may access the engineering workspace and only assigned projects/records once those workflows and assignment checks are implemented.
-- **Administrator**: may manage user roles through admin-only server endpoints and, as built, business records and assignments.
-- Every privileged endpoint must verify the server-loaded user role. Client-side route guards improve navigation but are not an authorization boundary.
-- Public registration cannot choose a partner/admin role.
-- Role changes are serialized; the current admin cannot demote their own account, and the last admin cannot be demoted.
+## 3. برنامه Frontend
 
-Current admin UI provides account listing, search, counts by role, and role assignment. Customer/partner business data workflows, audit-event history, invitation flow and full organization-level permissions remain future work.
+`engineering-app/` شامل رابط React/TypeScript، احراز هویت، داشبورد پروژه، طراح آسانسور، کاتالوگ، محاسبات و ابزارهای CAD است. `src/lib/api.ts` مقدار `VITE_API_BASE_URL` را می‌خواند و مقدار پیش‌فرض آن Worker موقت workers.dev است.
 
-## Floot/GitHub source synchronization
-The Floot project is the live editing/runtime environment; `floot-app/` is its source snapshot inside the canonical GitHub repository. After a coherent Floot change:
-1. Read the latest Floot source and version.
-2. Synchronize changed files into `floot-app/` on GitHub `main`.
-3. Verify the resulting commit and required file paths.
-4. Never copy database contents or secrets.
-5. Do not publish production or change DNS without owner approval.
+فایل‌های سایت استاتیک قبلی در ریشه، `en/` و `assets/` حفظ شده‌اند. وجود این فایل‌ها به معنی اتصال آن‌ها به برنامه React یا انتشار دامنه نیست.
 
-The source snapshot is Floot-native and relies on Floot runtime services; it is not a standalone Vite/Node deployment package.
+## 4. Backend و داده
 
-## Legacy engineering app migration
-`engineering-app/` was imported from the earlier ElevatorDesign repository. It still contains Supabase client code and SQL migrations. Those migrations were copied as source files, not applied to the selected Floot database. Do not reconnect or provision Supabase for IlianaLift. Before retiring this legacy code:
-1. Map its CAD/domain functionality against the active Floot lab/CAD pages.
-2. Port any missing functionality into the active Floot source.
-3. Replace its old auth/profile/project persistence with Floot-backed endpoints and data model.
-4. Confirm no remaining runtime dependency on Supabase.
-5. Only then remove obsolete files and dependencies.
+Worker ورودی `cloudflare/worker/src/index.js` دارد و با `wrangler.jsonc` به D1 متصل می‌شود:
+- Worker: `ilianalift-api`
+- D1: `ilianalift-app`
+- Binding: `DB`
+- Database ID: `c0da12db-bd1b-4450-bd76-744b188b891c`
 
-## Product delivery order
-1. Public bilingual website and responsive layouts.
-2. Email account system, role enforcement and admin account management.
-3. Customer/partner workflows: inquiries, quotations, orders, assignments and tracking.
-4. Unified engineering project model and parts library.
-5. 2D drafting, 3D model and versioned CAD workspace.
-6. Deterministic engineering calculation modules tied to validated model revisions.
-7. Auditability, security review, accessibility and authorized tests.
-8. Production publishing and custom domain only after explicit owner approval.
+جداول مشاهده‌شده: `users`، `sessions`، `elevator_projects` و `auth_attempts`. شمارش زنده ۲۰۲۶-۱۲-۱۱ نشان داد هر چهار جدول خالی بودند؛ بنابراین هنوز هیچ حساب یا پروژه عملیاتی در این پایگاه داده ثبت نشده بود.
 
-## Engineering safety
-- Project units and coordinate systems are explicit.
-- Engineering outputs record input revision, units, assumptions, formulas/rule version, warnings, validity range and timestamp.
-- Calculations must be deterministic and documented.
-- No output is represented as construction approval without qualified human review.
-- Do not invent company claims, prices, certifications or engineering standards.
+### API موجود در سورس
+- ثبت‌نام، ورود، خروج و دریافت نشست جاری با ایمیل/رمز
+- CRUD پروژه‌های کاربر واردشده
+- فهرست کاربران برای مدیر
 
-## Testing and release controls
-No build, browser test, automated test or security test is to be run until the owner authorizes it. No production publish, DNS or domain changes without explicit approval. Source commits alone do not prove runtime correctness.
+### شکاف‌های فعلی Backend
+- مدل نقش فعلی فقط `is_admin` است؛ نقش‌های مستقل customer/partner/admin هنوز پیاده نشده‌اند.
+- تغییر نقش، bootstrap امن مدیر، دعوت همکار و audit trail وجود ندارد.
+- تأیید ایمیل/موبایل، OTP، بازیابی رمز و گردش‌کارهای تجاری در endpointهای بررسی‌شده وجود ندارند.
+- مدیر هنوز endpoint عمومی/سازمانی برای مدیریت همه پروژه‌ها ندارد.
+- فرم‌های مشاوره، استعلام، سفارش، quotation و خدمات پس از فروش به API متصل نشده‌اند.
+
+هر endpoint محافظت‌شده باید هویت و مجوز را سمت Worker بررسی کند. کنترل مسیر در React صرفاً UX است و مرز امنیتی محسوب نمی‌شود.
+
+## 5. CAD و مدل مهندسی
+
+مسیرهای اصلی:
+- `engineering-app/src/engineering/engineeringProjectModel.tsx`: مدل مرکزی پروژه
+- `engineering-app/src/engineering/cadKernel.ts`: ابزارهای هندسی/حل‌گر سفارشی
+- `engineering-app/src/engineering/cadFeatureGraph.ts`: گراف عملیات و وابستگی‌ها
+- `engineering-app/src/engineering/occtFeatureExecutor.ts`: اتصال Featureها به Worker
+- `engineering-app/src/engineering/persistentTopology.ts`: نگاشت lineage و نام‌های توپولوژیک
+- `engineering-app/public/workers/occt-cad-worker.js`: Worker مبتنی بر `occt-wasm@5.27.0`
+
+Worker مسیرهایی برای ساخت حجم از Sketch، Primitive، Hole، Loft، Sweep، Boolean، Fillet/Chamfer، Shell، Pattern، Offset، Transform، بررسی B-rep، بررسی تداخل، ورود/خروج STEP/BREP/STL، واردکردن XCAF/STEP، خروجی اسمبلی GLB و نقشه SVG دارد.
+
+این‌ها قابلیت‌های قابل مشاهده در سورس هستند؛ کیفیت صنعتی، پایداری تمام حالات هندسی، پوشش کامل solver و اعتبار نتایج هنوز با آزمون مرجع اثبات نشده‌اند. Worker در حال حاضر JS glue و WASM را از CDN عمومی jsDelivr بارگیری می‌کند؛ self-hosting کامل انجام نشده است.
+
+## 6. Floot و Supabase قدیمی
+- `floot-app/` snapshot سورس Floot است و برای ممیزی/استخراج قابلیت‌های فاقد معادل نگهداری می‌شود. نباید به‌عنوان برنامه فعال یا Backend فعلی معرفی شود.
+- `engineering-app/supabase/` شامل آثار migration قدیمی است. این فایل‌ها اجرا نشده‌اند و به D1 قابل اعمال نیستند. هیچ پروژه Supabase دیگری برای IlianaLift متصل یا استفاده نشود.
+- حذف پوشه‌های تاریخی فقط پس از inventory، نگاشت قابلیت‌ها و تأیید مالک انجام شود.
+
+## 7. نقش‌ها و گردش‌کار هدف
+هدف محصول سه نقش customer، partner و admin است؛ این هدف هنوز با وضعیت فعلی Worker یکسان نیست. قبل از فعال‌سازی باید schema نقش‌ها، قواعد تخصیص پروژه، مجوز سطح رکورد، دعوت/تأیید همکار، bootstrap مدیر و audit log طراحی و در سمت سرور اعمال شوند.
+
+گردش‌کارهای تجاری هدف شامل مشاوره، استعلام قیمت، quotation، سفارش، پروژه و خدمات پس از فروش است؛ در حال حاضر این‌ها در API Worker بررسی‌شده وجود ندارند.
+
+## 8. امنیت و ایمنی مهندسی
+- secrets، tokenها، sessionها و داده شخصی در Git ثبت نشوند.
+- cookie/CORS/origin و سیاست same-site با دامنه واقعی و مسیر استقرار تطبیق داده شوند.
+- هر تغییر schema از migration نسخه‌دار و قابل بازگشت استفاده کند.
+- محاسبات، استاندارد و نسخه آن، واحدها، فرض‌ها، ورودی‌ها، عدم‌قطعیت و نسخه موتور را ثبت کنند.
+- خروجی CAD/محاسبات تا زمان بازبینی مهندس واجد صلاحیت، نقشه ساخت یا تأییدیه انطباق نیست.
+
+## 9. قواعد اعتبارسنجی و انتشار
+- Commit موفق به معنی اجرای موفق برنامه نیست.
+- CI موفق، فقط مراحل مشخص‌شده در همان workflow را اثبات می‌کند؛ نه آزمون میدانی، مرورگر موبایل یا اعتبارسنجی هندسی کامل.
+- اجرای تست/Build محلی، تغییر DNS و انتشار Production باید مطابق مجوز فعلی مالک انجام شود.
+- هر ادعای عملیاتی باید به شواهد runtime زمان‌مند متکی باشد.
