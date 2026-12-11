@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { loadCurrentProfile } from '@/lib/profiles';
+import { apiUrl } from '@/lib/api';
 import { AuthContext, type AuthContextValue, type AuthUser } from '@/auth/AuthContext';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -12,7 +13,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
     const refresh = async () => {
       try {
-        const response = await fetch('/api/auth/me', { credentials: 'include', headers: { Accept: 'application/json' } });
+        const response = await fetch(apiUrl('/api/auth/me', { credentials: 'include', headers: { Accept: 'application/json' } });
         if (response.status === 401) {
           if (active) { setUser(null); setProfile(null); setProfileError(false); }
           return;
