@@ -1,31 +1,365 @@
 export type TopologyKind = "face" | "edge" | "vertex";
-export type PersistentTopologyName = { id: string; kind: TopologyKind; hash: number; index: number; status: "new" | "matched" | "unresolved" };
-export type PersistentTopologyRegistry = { version: 1; faces: PersistentTopologyName[]; edges: PersistentTopologyName[]; vertices: PersistentTopologyName[]; retired: PersistentTopologyName[] };
-
-type TopologyIdentity = { faceHashes?: number[]; edgeHashes?: number[]; vertexHashes?: number[]; edgeFaceAdjacency?: { offsets: number[]; values: number[] } | null; persistentNames?: PersistentTopologyRegistry };
-
-export function reconcilePersistentTopologyNames(partId: string, previous: TopologyIdentity | undefined, current: TopologyIdentity | undefined): TopologyIdentity | undefined {
-  if (!current) return current;
-  const old = previous?.persistentNames;
-  const retired = [...(old?.retired || [])];
-  const reconcile = (kind: TopologyKind, hashes: number[] | undefined, prior: PersistentTopologyName[] = []) => {
-    const used = new Set<string>();
-    const next = (hashes || []).map((hash, index) => {
-      const match = prior.find(item => item.hash === hash && !used.has(item.id));
-      if (match) { used.add(match.id); return { ...match, index, status: "matched" as const }; }
-      return { id: partId + ":" + kind + ":" + String(hash) + ":" + index, kind, hash, index, status: old ? "unresolved" as const : "new" as const };
-    });
-    for (const item of prior) if (!used.has(item.id)) retired.push({ ...item, status: "unresolved" });
-    return next;
+export type TopologyRelation = "unchanged" | "modified" | "generated" | "deleted" | "merged" | "unresolved";
+export type IndexedTopologyAdjacency = { offsets: number[]; values: number[] };
+export type PersistentTopologyName = {
+  id: string;
+  kind: TopologyKind;
+  hash: number;
+  index: number;
+  status: "new" | "matched" | "unresolved";
+  parentIds?: string[];
+  featureId?: string;
+  generation?: number;
+};
+export type TopologyLineageLink = {
+  operationId: string;
+  kind: TopologyKind;
+  relation: TopologyRelation;
+  inputPartId: string;
+  sourceIndex: number;
+  sourceId: string;
+  targetIndices: number[];
+  targetIds: string[];
+  mapping: "occt-history" | "unchanged-subshape" | "edge-adjacency" | "none";
+};
+export type PersistentTopologyRegistry = {
+  version: 2;
+  faces: PersistentTopologyName[];
+  edges: PersistentTopologyName[];
+  vertices: PersistentTopologyName[];
+  retired: PersistentTopologyName[];
+  lineage: TopologyLineageLink[];
+};
+export type TopologyIdentity = {
+  faceHashes?: number[];
+  edgeHashes?: number[];
+  vertexHashes?: number[];
+  edgeFaceAdjacency?: IndexedTopologyAdjacency | null;
+  vertexEdgeAdjacency?: IndexedTopologyAdjacency | null;
+  persistentNames?: PersistentTopologyRegistry | {
+    version: 1;
+    faces: PersistentTopologyName[];
+    edges: PersistentTopologyName[];
+    vertices: PersistentTopologyName[];
+    retired: PersistentTopologyName[];
   };
+};
+export type TopologyEvolutionRecord = {
+  modifiedIndexed?: number[];
+  generatedIndexed?: number[];
+  deletedIndexed?: number[];
+  edgeModifiedIndexed?: number[];
+  edgeGeneratedIndexed?: number[];
+  edgeDeletedIndexed?: number[];
+  firstShapeIndexed?: number[];
+  lastShapeIndexed?: number[];
+  spineGeneratedIndexed?: number[];
+  inputShapes?: number[];
+  resultCounts?: number[];
+  unchangedIndexed?: { faces: number[][]; edges: number[][]; vertices: number[][] };
+};
+export type TopologySource = { partId: string; identity?: TopologyIdentity };
+
+type IndexedMapEntry = { targets: number[]; relation: "unchanged" | "modified" | "generated" };
+type KindMap = Map<number, IndexedMapEntry>;
+type SourceMaps = Record<TopologyKind, KindMap>;
+
+const kindPlural: Record<TopologyKind, "faces" | "edges" | "vertices"> = { face: "faces", edge: "edges", vertex: "vertices" };
+const kindCode: Record<TopologyKind, number> = { face: 4, edge: 6, vertex: 7 };
+const emptyMap = (): KindMap => new Map();
+const emptySourceMaps = (): SourceMaps => ({ face: emptyMap(), edge: emptyMap(), vertex: emptyMap() });
+
+function addMapping(map: KindMap, sourceIndex: number, targetIndex: number, relation: IndexedMapEntry["relation"]): void {
+  if (sourceIndex < 0 || targetIndex < 0) return;
+  const entry = map.get(sourceIndex) || { targets: [], relation };
+  if (!entry.targets.includes(targetIndex)) entry.targets.push(targetIndex);
+  if (relation === "generated" || (relation === "modified" && entry.relation === "unchanged")) entry.relation = relation;
+  map.set(sourceIndex, entry);
+}
+function decodeEvolutionRecords(flat: number[] | undefined, targetKind: number): Array<{ input: number; source: number; target: number }> {
+  const decoded: Array<{ input: number; source: number; target: number }> = [];
+  if (!flat) return decoded;
+  for (let cursor = 0; cursor + 2 < flat.length;) {
+    const input = Number(flat[cursor++]);
+    const source = Number(flat[cursor++]);
+    const count = Math.max(0, Math.floor(Number(flat[cursor++])));
+    for (let index = 0; index < count && cursor + 1 < flat.length; index++) {
+      const kind = Number(flat[cursor++]);
+      const target = Number(flat[cursor++]);
+      if (kind === targetKind && target >= 0) decoded.push({ input, source, target });
+    }
+  }
+  return decoded;
+}
+function decodeDeletedRecords(flat: number[] | undefined): Array<{ input: number; source: number }> {
+  const decoded: Array<{ input: number; source: number }> = [];
+  if (!flat) return decoded;
+  for (let cursor = 0; cursor + 1 < flat.length; cursor += 2) decoded.push({ input: Number(flat[cursor]), source: Number(flat[cursor + 1]) });
+  return decoded;
+}
+function stepMaps(record: TopologyEvolutionRecord): SourceMaps[] {
+  const inputCount = Math.max(
+    record.unchangedIndexed?.faces.length || 0,
+    record.unchangedIndexed?.edges.length || 0,
+    record.unchangedIndexed?.vertices.length || 0,
+    record.inputShapes ? Math.floor(record.inputShapes.length / 3) : 0,
+    1
+  );
+  const maps = Array.from({ length: inputCount }, emptySourceMaps);
+  const unchangedKinds: Array<[TopologyKind, number[][] | undefined]> = [
+    ["face", record.unchangedIndexed?.faces],
+    ["edge", record.unchangedIndexed?.edges],
+    ["vertex", record.unchangedIndexed?.vertices],
+  ];
+  for (const [kind, byInput] of unchangedKinds) {
+    (byInput || []).forEach((indices, input) => indices.forEach((target, source) => {
+      if (target >= 0) addMapping(maps[input][kind], source, target, "unchanged");
+    }));
+  }
+  const faceSourceRecords = [
+    ...decodeEvolutionRecords(record.modifiedIndexed, kindCode.face).map(item => ({ ...item, relation: "modified" as const, sourceKind: "face" as const })),
+    ...decodeEvolutionRecords(record.generatedIndexed, kindCode.face).map(item => ({ ...item, relation: "generated" as const, sourceKind: "face" as const })),
+  ];
+  const edgeSourceRecords = [
+    ...decodeEvolutionRecords(record.edgeModifiedIndexed, kindCode.edge).map(item => ({ ...item, relation: "modified" as const, sourceKind: "edge" as const })),
+    ...decodeEvolutionRecords(record.edgeGeneratedIndexed, kindCode.edge).map(item => ({ ...item, relation: "generated" as const, sourceKind: "edge" as const })),
+  ];
+  for (const item of faceSourceRecords) if (maps[item.input]) addMapping(maps[item.input].face, item.source, item.target, item.relation);
+  for (const item of edgeSourceRecords) if (maps[item.input]) addMapping(maps[item.input].edge, item.source, item.target, item.relation);
+  // Face/edge algorithms can generate lower-dimensional sub-shapes as well.
+  for (const item of decodeEvolutionRecords(record.modifiedIndexed, kindCode.edge)) if (maps[item.input]) addMapping(maps[item.input].edge, item.source, item.target, "modified");
+  for (const item of decodeEvolutionRecords(record.generatedIndexed, kindCode.edge)) if (maps[item.input]) addMapping(maps[item.input].edge, item.source, item.target, "generated");
+  for (const item of decodeEvolutionRecords(record.modifiedIndexed, kindCode.vertex)) if (maps[item.input]) addMapping(maps[item.input].vertex, item.source, item.target, "modified");
+  for (const item of decodeEvolutionRecords(record.generatedIndexed, kindCode.vertex)) if (maps[item.input]) addMapping(maps[item.input].vertex, item.source, item.target, "generated");
+  for (const item of decodeEvolutionRecords(record.edgeModifiedIndexed, kindCode.vertex)) if (maps[item.input]) addMapping(maps[item.input].vertex, item.source, item.target, "modified");
+  for (const item of decodeEvolutionRecords(record.edgeGeneratedIndexed, kindCode.vertex)) if (maps[item.input]) addMapping(maps[item.input].vertex, item.source, item.target, "generated");
+  return maps;
+}
+function composeSourceMaps(
+  sources: TopologySource[],
+  evolution: TopologyEvolutionRecord[],
+): Array<{ source: TopologySource; maps: SourceMaps }> {
+  const tracked = sources.map(source => {
+    const identity = source.identity;
+    const maps = emptySourceMaps();
+    for (const kind of ["face", "edge", "vertex"] as TopologyKind[]) {
+      const hashField: Record<TopologyKind, "faceHashes" | "edgeHashes" | "vertexHashes"> = { face: "faceHashes", edge: "edgeHashes", vertex: "vertexHashes" };
+      const count = identity?.[hashField[kind]]?.length || 0;
+      for (let index = 0; index < count; index++) maps[kind].set(index, { targets: [index], relation: "unchanged" });
+    }
+    return { source, maps };
+  });
+  if (!evolution.length) return tracked.map(item => ({ source: item.source, maps: emptySourceMaps() }));
+  evolution.forEach((record, evolutionIndex) => {
+    const mapsByInput = stepMaps(record);
+    for (let sourceIndex = 0; sourceIndex < tracked.length; sourceIndex++) {
+      const inputIndex = evolutionIndex === 0 ? sourceIndex : 0;
+      const step = mapsByInput[inputIndex];
+      if (!step) {
+        tracked[sourceIndex].maps = emptySourceMaps();
+        continue;
+      }
+      const next = emptySourceMaps();
+      for (const kind of ["face", "edge", "vertex"] as TopologyKind[]) {
+        for (const [originalIndex, current] of tracked[sourceIndex].maps[kind]) {
+          const targets: number[] = [];
+          let relation: IndexedMapEntry["relation"] = current.relation;
+          for (const currentIndex of current.targets) {
+            const mapped = step[kind].get(currentIndex);
+            if (!mapped) continue;
+            targets.push(...mapped.targets);
+            if (mapped.relation === "generated" || (mapped.relation === "modified" && relation === "unchanged")) relation = mapped.relation;
+          }
+          if (targets.length) next[kind].set(originalIndex, { targets: [...new Set(targets)].sort((a,b)=>a-b), relation });
+        }
+      }
+      tracked[sourceIndex].maps = next;
+    }
+  });
+  return tracked;
+}
+function adjacencyFor(adjacency: IndexedTopologyAdjacency | null | undefined, index: number): number[] {
+  if (!adjacency || index < 0 || index + 1 >= adjacency.offsets.length) return [];
+  return adjacency.values.slice(adjacency.offsets[index], adjacency.offsets[index + 1]);
+}
+function inferVertexTargets(
+  source: TopologyIdentity | undefined,
+  target: TopologyIdentity,
+  sourceVertexIndex: number,
+  edgeMap: KindMap,
+): number[] {
+  const incident = adjacencyFor(source?.vertexEdgeAdjacency, sourceVertexIndex);
+  if (incident.length < 2 || !target.vertexEdgeAdjacency) return [];
+  let candidates: Set<number> | undefined;
+  for (const sourceEdgeIndex of incident) {
+    const mappedEdges = edgeMap.get(sourceEdgeIndex)?.targets || [];
+    if (!mappedEdges.length) return [];
+    const matchingVertices = new Set<number>();
+    for (let vertexIndex = 0; vertexIndex + 1 < target.vertexEdgeAdjacency.offsets.length; vertexIndex++) {
+      const targetEdges = adjacencyFor(target.vertexEdgeAdjacency, vertexIndex);
+      if (mappedEdges.some(edgeIndex => targetEdges.includes(edgeIndex))) matchingVertices.add(vertexIndex);
+    }
+    if (!candidates) candidates = matchingVertices;
+    else candidates = new Set([...candidates].filter(vertexIndex => matchingVertices.has(vertexIndex)));
+    if (!candidates.size) return [];
+  }
+  return candidates ? [...candidates] : [];
+}
+function priorByParent(
+  prior: PersistentTopologyName[],
+  kind: TopologyKind,
+  parents: string[],
+  generation: number,
+): PersistentTopologyName | undefined {
+  const sorted = [...parents].sort();
+  return prior.find(item => item.kind === kind && (item.generation || 0) === generation &&
+    [...(item.parentIds || [])].sort().join("|") === sorted.join("|"));
+}
+
+export function reconcilePersistentTopologyNames(
+  partId: string,
+  previous: TopologyIdentity | undefined,
+  current: TopologyIdentity | undefined,
+  evolution: TopologyEvolutionRecord[] = [],
+  featureId = "initial",
+  inputSources: TopologySource[] = [],
+): TopologyIdentity | undefined {
+  if (!current) return current;
+  const oldRegistry = previous?.persistentNames;
+  const sourceMaps = composeSourceMaps(inputSources, evolution);
+  type ParentEntry = { id: string; relation: IndexedMapEntry["relation"]; sourceKind: TopologyKind; sourceIndex: number; partId: string };
+  const parentMap: Record<TopologyKind, Map<number, ParentEntry[]>> = { face: new Map(), edge: new Map(), vertex: new Map() };
+  const addParent = (targetKind: TopologyKind, targetIndex: number, entry: ParentEntry) => {
+    const list = parentMap[targetKind].get(targetIndex) || [];
+    if (!list.some(item => item.id === entry.id && item.sourceKind === entry.sourceKind && item.sourceIndex === entry.sourceIndex)) list.push(entry);
+    parentMap[targetKind].set(targetIndex, list);
+  };
+  const deletedLinks: TopologyLineageLink[] = [];
+  for (const { source, maps } of sourceMaps) {
+    for (const kind of ["face", "edge", "vertex"] as TopologyKind[]) {
+      const oldNames = source.identity?.persistentNames?.[kindPlural[kind]] || [];
+      for (const [sourceIndex, mapped] of maps[kind]) {
+        const sourceName = oldNames[sourceIndex];
+        const sourceId = sourceName?.id || source.partId + ":" + kind + ":legacy:" + sourceIndex;
+        for (const targetIndex of mapped.targets) {
+          addParent(kind, targetIndex, { id: sourceId, relation: mapped.relation, sourceKind: kind, sourceIndex, partId: source.partId });
+        }
+      }
+      const deletedField = kind === "face" ? evolution[0]?.deletedIndexed : kind === "edge" ? evolution[0]?.edgeDeletedIndexed : undefined;
+      for (const item of decodeDeletedRecords(deletedField)) {
+        if (inputSources[item.input]?.partId !== source.partId) continue;
+        const sourceName = oldNames[item.source];
+        if (sourceName) deletedLinks.push({
+          operationId: featureId, kind, relation: "deleted", inputPartId: source.partId,
+          sourceIndex: item.source, sourceId: sourceName.id, targetIndices: [], targetIds: [], mapping: "occt-history",
+        });
+      }
+    }
+  }
+  // OCCT also reports cross-dimensional generation, e.g. an input edge creating a face
+  // or an input face creating new edges. Preserve those parent references explicitly.
+  const firstEvolution = evolution[0];
+  for (let inputIndex = 0; inputIndex < inputSources.length; inputIndex++) {
+    const source = inputSources[inputIndex];
+    const faceNames = source.identity?.persistentNames?.faces || [];
+    const edgeNames = source.identity?.persistentNames?.edges || [];
+    const addCross = (flat: number[] | undefined, targetKind: TopologyKind, sourceKind: TopologyKind, relation: IndexedMapEntry["relation"]) => {
+      for (const item of decodeEvolutionRecords(flat, kindCode[targetKind])) {
+        if (item.input !== inputIndex) continue;
+        const sourceName = (sourceKind === "face" ? faceNames : edgeNames)[item.source];
+        if (sourceName) addParent(targetKind, item.target, { id: sourceName.id, relation, sourceKind, sourceIndex: item.source, partId: source.partId });
+      }
+    };
+    addCross(firstEvolution?.edgeGeneratedIndexed, "face", "edge", "generated");
+    addCross(firstEvolution?.generatedIndexed, "edge", "face", "generated");
+    addCross(firstEvolution?.modifiedIndexed, "edge", "face", "modified");
+    addCross(firstEvolution?.generatedIndexed, "vertex", "face", "generated");
+    addCross(firstEvolution?.modifiedIndexed, "vertex", "face", "modified");
+    addCross(firstEvolution?.edgeGeneratedIndexed, "vertex", "edge", "generated");
+    addCross(firstEvolution?.edgeModifiedIndexed, "vertex", "edge", "modified");
+  }
+  // Vertices do not have a dedicated OCCT evolution list in this wrapper. Recover only
+  // unambiguous vertex lineage from the exact edge-to-vertex incidence graph.
+  for (const { source, maps } of sourceMaps) {
+    const oldVertices = source.identity?.persistentNames?.vertices || [];
+    for (let sourceIndex = 0; sourceIndex < oldVertices.length; sourceIndex++) {
+      if (maps.vertex.has(sourceIndex)) continue;
+      const candidates = inferVertexTargets(source.identity, current, sourceIndex, maps.edge);
+      if (candidates.length === 1) {
+        addParent("vertex", candidates[0], { id: oldVertices[sourceIndex].id, relation: "modified", sourceKind: "vertex", sourceIndex, partId: source.partId });
+        maps.vertex.set(sourceIndex, { targets: candidates, relation: "modified" });
+      }
+    }
+  }
+  const lineage: TopologyLineageLink[] = [...deletedLinks];
+  const retired = [...(oldRegistry?.retired || [])];
+  const buildNames = (kind: TopologyKind, hashes: number[] | undefined, prior: PersistentTopologyName[] = []) => {
+    const parents = parentMap[kind], names: PersistentTopologyName[] = [];
+    const generatedOrdinal = new Map<string, number>();
+    const usedPrior = new Set<string>();
+    for (let index = 0; index < (hashes || []).length; index++) {
+      const entries = parents.get(index) || [];
+      const parentIds = [...new Set(entries.map(entry => entry.id))].sort();
+      const inherited = entries.filter(entry => entry.sourceKind === kind && entry.relation !== "generated");
+      let generation = 0;
+      let id: string;
+      let status: PersistentTopologyName["status"] = "new";
+      if (inherited.length === 1 && parentIds.length === 1) {
+        id = inherited[0].id;
+        status = "matched";
+      } else if (inherited.length > 1 || (inherited.length === 1 && parentIds.length > 1)) {
+        const previousMerge = priorByParent(prior, kind, parentIds, 0);
+        id = previousMerge?.id || partId + ":" + kind + ":" + featureId + ":merge:" + parentIds.join("+");
+        status = previousMerge ? "matched" : "new";
+        generation = 0;
+      } else if (parentIds.length) {
+        const key = parentIds.join("|");
+        generation = generatedOrdinal.get(key) || 0;
+        generatedOrdinal.set(key, generation + 1);
+        const previousGenerated = priorByParent(prior, kind, parentIds, generation);
+        id = previousGenerated?.id || partId + ":" + kind + ":" + featureId + ":generated:" + key + ":" + generation;
+        status = previousGenerated ? "matched" : "new";
+      } else {
+        const stableRootId = partId + ":" + kind + ":" + featureId + ":root:" + index;
+        const previousRoot = prior.find(item => item.id === stableRootId);
+        id = previousRoot?.id || stableRootId;
+        status = previousRoot ? "matched" : oldRegistry ? "unresolved" : "new";
+        generation = index;
+      }
+      if (usedPrior.has(id)) {
+        const key = parentIds.join("|") || id;
+        generation = generatedOrdinal.get(key) || 0;
+        generatedOrdinal.set(key, generation + 1);
+        id = partId + ":" + kind + ":" + featureId + ":derived:" + key + ":" + generation;
+        status = "new";
+      }
+      usedPrior.add(id);
+      const name: PersistentTopologyName = { id, kind, hash: Number((hashes || [])[index]), index, status, parentIds, featureId, generation };
+      names.push(name);
+    }
+    for (const entry of parents.entries()) {
+      const [targetIndex, sources] = entry;
+      const target = names[targetIndex];
+      if (!target) continue;
+      const sourceIds = [...new Set(sources.map(source => source.id))];
+      const relation: TopologyRelation = sourceIds.length > 1 ? "merged" : sources[0]?.relation || "unresolved";
+      for (const source of sources) {
+        lineage.push({
+          operationId: featureId, kind, relation, inputPartId: source.partId,
+          sourceIndex: source.sourceIndex, sourceId: source.id, targetIndices: [targetIndex], targetIds: [target.id],
+          mapping: source.relation === "unchanged" ? "unchanged-subshape" : "occt-history",
+        });
+      }
+      if (sourceIds.length > 0) target.parentIds = sourceIds;
+    }
+    for (const item of prior) if (!usedPrior.has(item.id) && !retired.some(old => old.id === item.id)) retired.push({ ...item, status: "unresolved" });
+    return names;
+  };
+  const faces = buildNames("face", current.faceHashes, oldRegistry?.faces || []);
+  const edges = buildNames("edge", current.edgeHashes, oldRegistry?.edges || []);
+  const vertices = buildNames("vertex", current.vertexHashes, oldRegistry?.vertices || []);
   return {
     ...current,
-    persistentNames: {
-      version: 1,
-      faces: reconcile("face", current.faceHashes, old?.faces),
-      edges: reconcile("edge", current.edgeHashes, old?.edges),
-      vertices: reconcile("vertex", current.vertexHashes, old?.vertices),
-      retired
-    }
+    persistentNames: { version: 2, faces, edges, vertices, retired, lineage },
   };
 }

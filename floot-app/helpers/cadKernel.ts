@@ -221,12 +221,16 @@ export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIt
   const get=(variable:Variable)=>{const entity=byId.get(variable.entityId)!;return variable.axis==="radius"?(entity.radius||0):variable.axis==="minorRadius"?(entity.minorRadius||0):entity.points[variable.pointIndex][variable.axis];};
   const set=(variable:Variable,value:number)=>{
     const entity=byId.get(variable.entityId)!;
-    if(variable.axis==="radius"){entity.radius=Math.max(1e-8,value);if(entity.kind==="ellipse"&&(entity.minorRadius||0)>entity.radius)entity.minorRadius=entity.radius;}
-    else if(variable.axis==="minorRadius")entity.minorRadius=Math.max(1e-8,Math.min(entity.radius||value,value));
+    if(variable.axis==="radius")entity.radius=Math.max(1e-8,value);
+    else if(variable.axis==="minorRadius")entity.minorRadius=Math.max(1e-8,value);
     else entity.points[variable.pointIndex][variable.axis]=value;
   };
-  const allCoordinates=sketch.entities.flatMap(entity=>entity.points.flatMap(point=>[Math.abs(point.x),Math.abs(point.y)]).concat(Math.abs(entity.radius||0),Math.abs(entity.minorRadius||0)));
-  const scale=Math.max(1,...allCoordinates);
+  const coordinates=sketch.entities.flatMap(entity=>entity.points.flatMap(point=>[point.x,point.y]));
+  const xValues=coordinates.filter((_,index)=>index%2===0),yValues=coordinates.filter((_,index)=>index%2===1);
+  const minX=xValues.length?Math.min(...xValues):0,maxX=xValues.length?Math.max(...xValues):0;
+  const minY=yValues.length?Math.min(...yValues):0,maxY=yValues.length?Math.max(...yValues):0;
+  const radii=sketch.entities.flatMap(entity=>[entity.radius||0,entity.minorRadius||0]);
+  const scale=Math.max(1,maxX-minX,maxY-minY,...radii);
   const evaluate=()=>constraintResiduals(sketch);
   let residuals=evaluate(),iteration=0,damping=1e-3,acceptedSteps=0;
   const norm=(values:number[])=>Math.sqrt(values.reduce((sum,value)=>sum+value*value,0));

@@ -1,7 +1,7 @@
 import type { EngineeringFeatureRecord, EngineeringPart, EngineeringProjectModel } from "./engineeringProjectModel";
 import { reconcilePersistentTopologyNames } from "./persistentTopology";
 
-const WORKER_URL = "https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@55d4fe8af6a057466b5019b6f20d18751caa242e/floot-app/workers/occt-cad-worker.js";
+const WORKER_URL = "https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@af7f4feb879b01bd056edbab1a6b06ea3bd4221b/floot-app/workers/occt-cad-worker.js";
 
 type FeatureParameters = {
   workerType?: string;
@@ -102,7 +102,17 @@ export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
       depth: Math.max(0.001, box.maxY - box.minY),
       height: Math.max(0.001, box.maxZ - box.minZ),
       sourcePartIds: [...(feature.inputPartIds || [])],
-      occtMesh: mesh
+      occtMesh: {
+        ...mesh,
+        topologyIdentity: reconcilePersistentTopologyNames(
+          feature.outputPartId || snapshot.id,
+          snapshot.occtMesh?.topologyIdentity,
+          mesh.topologyIdentity,
+          mesh.topologyEvolution,
+          feature.id,
+          inputs.map(input => ({ partId: input.id, identity: input.occtMesh?.topologyIdentity }))
+        )
+      }
     };
     return [rebuilt];
   };
