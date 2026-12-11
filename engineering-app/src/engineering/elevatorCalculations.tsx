@@ -52,7 +52,6 @@ const ESCALATOR_REFERENCE_SPEED = 0.5;
 const DOOR_DWELL_SECONDS_PER_STOP = 4;
 const PASSENGER_UTILIZATION = 0.8;
 const MIN_ROPE_SAFETY_FACTOR = 12; // EN 81-20 / ASME A17.1 typical minimum order of magnitude
-const TYPICAL_ROPE_BREAKING_STRENGTH_N_PER_MM2 = 1770; // approx for 8×19 / 6×19 steel rope (N/mm²)
 
 // ---------------------------------------------------------------------------
 // Helpers
