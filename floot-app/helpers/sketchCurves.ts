@@ -2,7 +2,12 @@ export type SketchCurvePoint = { x: number; y: number };
 export type SketchCurveDefinition = { kind: "arc" | "spline"; points: SketchCurvePoint[]; radius?: number; startAngleRad?: number; endAngleRad?: number; degree?: number; weights?: number[]; knots?: number[] };
 const boundedSegments = (n: number) => Math.max(2, Math.min(4096, Math.floor(Number.isFinite(n) ? n : 64)));
 function validKnots(points: SketchCurvePoint[], degree: number, knots: number[]) {
-  return degree >= 1 && degree < points.length && knots.length === points.length + degree + 1 && knots.every(Number.isFinite) && knots.every((v, i) => i === 0 || v >= knots[i - 1]) && knots[degree] < knots[points.length];
+  return points.every(point => Number.isFinite(point.x) && Number.isFinite(point.y)) &&
+    Number.isInteger(degree) && degree >= 1 && degree < points.length &&
+    knots.length === points.length + degree + 1 && knots.every(Number.isFinite) &&
+    knots.every((value, index) => index === 0 || value >= knots[index - 1]) &&
+    knots[degree] < knots[points.length] && Number.isFinite(knots[points.length]) &&
+    knots[points.length] > knots[degree];
 }
 function deBoor(points: SketchCurvePoint[], degree: number, knots: number[], weights: number[], u: number): SketchCurvePoint {
   const last = points.length - 1, high = knots[last + 1];
@@ -20,14 +25,15 @@ function deBoor(points: SketchCurvePoint[], degree: number, knots: number[], wei
 export function sampleArcCurve(entity: SketchCurveDefinition, segments = 64): SketchCurvePoint[] {
   const center = entity.points[0] || { x: 0, y: 0 }, radius = Number(entity.radius), start = Number(entity.startAngleRad ?? 0), end = Number(entity.endAngleRad ?? Math.PI);
   if (![center.x, center.y, radius, start, end].every(Number.isFinite) || radius <= 0) throw new Error("تعریف Arc معتبر نیست؛ شعاع باید مثبت باشد.");
-  const sweep = end - start, count = Math.max(2, Math.ceil(Math.abs(sweep) / (Math.PI * 2) * boundedSegments(segments)));
+  const sweep = end - start, count = Math.max(2, Math.min(4096, Math.ceil(Math.abs(sweep) / (Math.PI * 2) * boundedSegments(segments))));
   return Array.from({ length: count + 1 }, (_, i) => { const a = start + sweep * i / count; return { x: center.x + Math.cos(a) * radius, y: center.y + Math.sin(a) * radius }; });
 }
 export function sampleRationalBSpline(entity: SketchCurveDefinition, segments = 64): SketchCurvePoint[] | null {
   const points = entity.points; if (points.length < 2) return points.map(p => ({ ...p }));
   const degree = Math.max(1, Math.min(points.length - 1, Math.floor(entity.degree || 3))), knots = entity.knots || [];
   if (!validKnots(points, degree, knots)) return null;
-  const weights = entity.weights?.length === points.length ? entity.weights : points.map(() => 1);
+  if (entity.weights && entity.weights.length !== points.length) throw new Error("تعداد وزن‌های NURBS باید با تعداد نقاط کنترل برابر باشد.");
+  const weights = entity.weights || points.map(() => 1);
   if (weights.some(w => !Number.isFinite(w) || w <= 0)) throw new Error("وزن‌های NURBS باید مثبت و محدود باشند.");
   const count = boundedSegments(segments), low = knots[degree], high = knots[points.length];
   return Array.from({ length: count + 1 }, (_, i) => deBoor(points, degree, knots, weights, low + (high - low) * i / count));
