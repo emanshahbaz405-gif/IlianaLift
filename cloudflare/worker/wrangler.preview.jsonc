@@ -11,7 +11,8 @@
     {
       "binding": "DB",
       "database_name": "ilianalift-preview",
-      "database_id": "e4493004-2487-4a53-b5d7-03e7f6b03627"
+      "database_id": "e4493004-2487-4a53-b5d7-03e7f6b03627",
+      "migrations_dir": "migrations"
     }
   ]
 }
