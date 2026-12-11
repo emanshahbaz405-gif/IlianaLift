@@ -377,7 +377,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       lang, direction, setLang, toggleLanguage, t,
       tr: (text: string) => lang === "fa" ? (activeEnglishToPersian.get(text) || englishToPersian.get(text) || text) : (activeScreenEnglish[text] || reverse.get(text) || text),
       formatNumber: (number, options) => new Intl.NumberFormat(lang === "fa" ? "fa-IR" : "en-US", options).format(number),
-      formatDate: input => new Intl.DateTimeFormat(lang === "fa" ? "fa-IR" : "en-US", { year: "numeric", month: "short", day: "numeric" }).format(new Date(input))
+      formatDate: input => new Intl.DateTimeFormat(lang === "fa" ? "fa-IR" : "en-US", { year: "numeric", month: "short", day: "numeric" }).format(new Date(input instanceof Date ? input.getTime() : input))
     };
   }, [lang, direction, toggleLanguage]);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
