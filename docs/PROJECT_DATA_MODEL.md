@@ -28,6 +28,10 @@ The update endpoint accepts `expectedRevision`. If another save has changed the 
 
 All project list/read/update/delete SQL is scoped by authenticated `user_id`. An unowned or nonexistent project returns 404 so the API does not disclose another user's project existence. Copying is implemented as a new create request and therefore creates a new project owned by the current user.
 
+## Relationship to the CAD model
+
+The CAD workbench currently has a separate in-memory `EngineeringProjectModel` type with its own `schemaVersion: 2`. It is not yet serialized into this D1 project document. Version 1 in this document covers the saved designer inputs and project metadata only; it must not be interpreted as persistence of the full CAD feature graph, meshes, B-rep data or assemblies. Integrating that CAD payload requires a separate size/storage design and migration.
+
 ## Local draft recovery
 
 The designer keeps an unsaved draft in browser localStorage under a versioned key. Drafts contain only project name, category, scalar specs, project ID (when editing) and save timestamp. A draft is offered for explicit restoration only when it is newer than the server's `updated_at`. Successful server save clears the local draft; network errors leave it available. Local drafts are device/browser-local and are not a backup or cross-device sync mechanism.
