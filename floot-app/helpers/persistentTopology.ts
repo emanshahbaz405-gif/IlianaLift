@@ -294,7 +294,18 @@ export function reconcilePersistentTopologyNames(
   const lineage: TopologyLineageLink[] = [...deletedLinks];
   const retired = [...(oldRegistry?.retired || [])];
   const hasUsableHistory = evolution.some(record => Boolean(record.unchangedIndexed || record.modifiedIndexed?.length || record.generatedIndexed?.length || record.edgeModifiedIndexed?.length || record.edgeGeneratedIndexed?.length));
-  // Count distinct target sub-shapes per source name. A source that maps to multiple\n  // targets was split and must not pass its old persistent name to every child.\n  const sourceTargetMultiplicity = new Map<string, number>();\n  for (const kind of ["face", "edge", "vertex"] as TopologyKind[]) {\n    for (const entries of parentMap[kind].values()) {\n      for (const entry of entries) {\n        const key = kind + "|" + entry.partId + "|" + entry.sourceKind + "|" + entry.id;\n        sourceTargetMultiplicity.set(key, (sourceTargetMultiplicity.get(key) || 0) + 1);\n      }\n    }\n  }\n  const buildNames = (kind: TopologyKind, hashes: number[] | undefined, prior: PersistentTopologyName[] = []) => {
+  // Count distinct target sub-shapes per source name. A source that maps to multiple
+  // targets was split and must not pass its old persistent name to every child.
+  const sourceTargetMultiplicity = new Map<string, number>();
+  for (const kind of ["face", "edge", "vertex"] as TopologyKind[]) {
+    for (const entries of parentMap[kind].values()) {
+      for (const entry of entries) {
+        const key = kind + "|" + entry.partId + "|" + entry.sourceKind + "|" + entry.id;
+        sourceTargetMultiplicity.set(key, (sourceTargetMultiplicity.get(key) || 0) + 1);
+      }
+    }
+  }
+  const buildNames = (kind: TopologyKind, hashes: number[] | undefined, prior: PersistentTopologyName[] = []) => {
     const parents = parentMap[kind], names: PersistentTopologyName[] = [];
     const generatedOrdinal = new Map<string, number>();
     const usedPrior = new Set<string>();
