@@ -38,4 +38,6 @@ The persistence API supports repeated revision-checked writes and full cross-dev
 
 ## Verification status
 
-No tests, build, browser E2E, migration execution, Worker deployment, or production data migration were run for this change. Before release, add/execute Worker tests for owner isolation, revision races, corrupt/missing chunks, max-size boundaries, typed-array round-trip, offline recovery, and two-device conflicts.
+Automated Worker tests were added for owner isolation (list/read/update/delete), complete document round-trip, immutable revision creation, stale multi-device writes, and corrupted snapshot rejection. The test command now includes the new Worker suite. Per the project instruction, no tests, typecheck, lint, build, browser E2E, migration execution, Worker deployment, or production data migration were run for this change.
+
+Before release, run the suite against a real D1 Preview database and add/execute boundary tests for 5 MiB payloads, missing chunks, checksum mismatch, typed-array round-trip, offline browser recovery, and simultaneous requests from two independent sessions. Also verify the actual CAD workbench state after reload on a second device; the automated mock-D1 suite does not prove browser persistence or production D1 behavior.
