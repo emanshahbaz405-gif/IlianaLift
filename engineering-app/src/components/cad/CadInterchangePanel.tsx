@@ -5,6 +5,15 @@ import { exportProjectDxf, exportProjectIfc4, exportEngineeringBomCsv, exportMod
 import { OCCT_CAD_WORKER_URL, IFC_IMPORT_WORKER_URL } from "../helpers/occtRuntime";
 import { useLanguage } from "../helpers/i18n";
 
+type InterchangeWorkerResult = {
+ positions?: ArrayLike<number>; normals?: ArrayLike<number>; indices?: ArrayLike<number>;
+ brep?: unknown; volumeMm3?: unknown; color?: unknown;
+ faceGroups?: ArrayLike<number>; faceGroupsIndexed?: ArrayLike<number>;
+ topologyIdentity?: NonNullable<EngineeringPart["occtMesh"]>["topologyIdentity"];
+ topologyEvolution?: NonNullable<EngineeringPart["occtMesh"]>["topologyEvolution"];
+ parts?: Array<{ name?: string; kind?: string; positions?: ArrayLike<number>; normals?: ArrayLike<number>; indices?: ArrayLike<number>; color?: unknown; }>;
+ schema?: string;
+};
 type Props={
  project:EngineeringProjectModel;parts:EngineeringPart[];sketches:CadSketch[];drawings:{plan:string;elevation:string;isometric:string};
  onImportPart:(part:EngineeringPart)=>void;onImportSketches:(sketches:CadSketch[])=>void;onImportProject:(project:EngineeringProjectModel)=>void;
@@ -13,23 +22,23 @@ function download(name:string,content:string|Uint8Array,mime:string){
  const blob=new Blob([content as BlobPart],{type:mime}),url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);
 }
-async function runWorker(url:string,payload:Record<string,unknown>,expected:string):Promise<any>{
+async function runWorker(url:string,payload:Record<string,unknown>,expected:string):Promise<InterchangeWorkerResult>{
  const response=await fetch(url);if(!response.ok)throw new Error("دریافت ماژول تبادل فایل ناموفق بود.");
  const blobUrl=URL.createObjectURL(new Blob([await response.text()],{type:"text/javascript"})),worker=new Worker(blobUrl,{type:"module"});
  return new Promise((resolve,reject)=>{
   const finish=()=>{worker.terminate();URL.revokeObjectURL(blobUrl);};
-  worker.onmessage=(event:MessageEvent)=>{if(event.data?.type===expected){finish();resolve(event.data);}else if(event.data?.type?.endsWith("-error")){finish();reject(new Error(event.data.message||"خطای پردازش فایل"));}};
+  worker.onmessage=(event:MessageEvent)=>{if(event.data?.type===expected){finish();resolve(event.data as InterchangeWorkerResult);}else if(event.data?.type?.endsWith("-error")){finish();reject(new Error(event.data.message||"خطای پردازش فایل"));}};
   worker.onerror=(event:ErrorEvent)=>{finish();reject(new Error(event.message||"خطای Worker"));};
   worker.postMessage(payload);
  });
 }
-function makePart(name:string,kind:string,result:any,material:string,assemblyPath:string[]=[]):EngineeringPart{
+function makePart(name:string,kind:string,result:InterchangeWorkerResult,material:string,assemblyPath:string[]=[]):EngineeringPart{
  const positions=Array.from(result.positions as ArrayLike<number>),normals=Array.from(result.normals as ArrayLike<number>),indices=Array.from(result.indices as ArrayLike<number>);
  let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
  for(let i=0;i<positions.length;i+=3){minX=Math.min(minX,positions[i]);maxX=Math.max(maxX,positions[i]);minY=Math.min(minY,positions[i+1]);maxY=Math.max(maxY,positions[i+1]);minZ=Math.min(minZ,positions[i+2]);maxZ=Math.max(maxZ,positions[i+2]);}
- return {id:crypto.randomUUID(),kind,name,featureOperation:kind,x:minX,y:minY,z:minZ,width:Math.max(1,maxX-minX),depth:Math.max(1,maxY-minY),height:Math.max(1,maxZ-minZ),material,editable:true,assemblyPath,color:Array.isArray(result.color)&&result.color.length>=3?"#"+result.color.slice(0,3).map((v:number)=>Math.round(v*255).toString(16).padStart(2,"0")).join(""):undefined,occtMesh:{positions,normals,indices,brep:String(result.brep||""),volumeMm3:Number(result.volumeMm3||0),faceGroups:result.faceGroups?Array.from(result.faceGroups):undefined,faceGroupsIndexed:result.faceGroupsIndexed?Array.from(result.faceGroupsIndexed):undefined,topologyIdentity:result.topologyIdentity,topologyEvolution:result.topologyEvolution}};
+ return {id:crypto.randomUUID(),kind,name,featureOperation:kind,x:minX,y:minY,z:minZ,width:Math.max(1,maxX-minX),depth:Math.max(1,maxY-minY),height:Math.max(1,maxZ-minZ),material,editable:true,assemblyPath,color:Array.isArray(result.color)&&result.color.length>=3?"#"+result.color.slice(0,3).map((v:number)=>Math.round(v*255).toString(16).padStart(2,"0")).join(""):undefined,occtMesh:{positions,normals,indices,brep:String(result.brep||""),volumeMm3:Number(result.volumeMm3||0),faceGroups:result.faceGroups?Array.from(result.faceGroups as ArrayLike<number>):undefined,faceGroupsIndexed:result.faceGroupsIndexed?Array.from(result.faceGroupsIndexed as ArrayLike<number>):undefined,topologyIdentity:result.topologyIdentity,topologyEvolution:result.topologyEvolution}};
 }
-export default function CadInterchangePanel({project,parts,sketches,onImportPart,onImportSketches,onImportProject,drawings}:Props){
+export default function CadInterchangePanel({project,parts,onImportPart,onImportSketches,onImportProject,drawings}:Props){
  const { tr, direction } = useLanguage();
  const [selectedId,setSelectedId]=useState(parts.find(p=>p.occtMesh?.brep)?.id||"");
  const [busy,setBusy]=useState(false),[message,setMessage]=useState("");
@@ -37,7 +46,7 @@ export default function CadInterchangePanel({project,parts,sketches,onImportPart
  const workerUrl=OCCT_CAD_WORKER_URL;
  const handleProject=async(file:File)=>{try{setBusy(true);setMessage(tr("در حال بازیابی پروژه، تاریخچه و B-repها…"));const imported=importEngineeringProjectArchive(await file.text());onImportProject(imported);setSelectedId(imported.additionalParts.find(p=>p.occtMesh?.brep)?.id||"");setMessage(tr("پروژه کامل همراه با قطعات، اسکچ‌ها، مونتاژها، تاریخچه و هندسه دقیق بازیابی شد."));}catch(e){setMessage(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
  const handleDxf=async(file:File)=>{try{setBusy(true);const imported=importDxfSketches(await file.text());onImportSketches(imported);setMessage(imported.length+" اسکچ از DXF وارد شد.");}catch(e){setMessage(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
- const handleIfc=async(file:File)=>{try{setBusy(true);setMessage(tr("در حال خواندن هندسه IFC…"));const bytes=await file.arrayBuffer();const result=await runWorker(IFC_IMPORT_WORKER_URL,{type:"import-ifc",bytes}, "ifc-import-result");for(const item of result.parts||[])onImportPart(makePart(item.name,item.kind,{...item,brep:"",volumeMm3:0},"Imported IFC · "+result.schema));setMessage((result.parts||[]).length+" جزء از "+result.schema+" وارد شد.");}catch(e){setMessage(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
+ const handleIfc=async(file:File)=>{try{setBusy(true);setMessage(tr("در حال خواندن هندسه IFC…"));const bytes=await file.arrayBuffer();const result=await runWorker(IFC_IMPORT_WORKER_URL,{type:"import-ifc",bytes}, "ifc-import-result");for(const item of result.parts||[])onImportPart(makePart(item.name||"IFC part",item.kind||"part",{...item,brep:"",volumeMm3:0},"Imported IFC · "+result.schema));setMessage((result.parts||[]).length+" جزء از "+result.schema+" وارد شد.");}catch(e){setMessage(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
  const handleBrep=async(file:File)=>{try{setBusy(true);setMessage(tr("در حال ورود BREP با OCCT…"));const result=await runWorker(workerUrl,{type:"import-brep",text:await file.text()},"occt-import-result");onImportPart(makePart(file.name.replace(/\.brep$/i,""),"brep-import",result,"Imported BREP"));setMessage(tr("مدل BREP وارد شد."));}catch(e){setMessage(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
  const handleStep=async(file:File)=>{try{setBusy(true);setMessage(tr("در حال ورود STEP با OCCT…"));const result=await runWorker(workerUrl,{type:"import-xcaf-step",text:await file.text()},"occt-xcaf-import-result");for(const item of result.parts||[])onImportPart(makePart(item.name,"step-import",item,"Imported STEP · mm",item.assemblyPath||[]));setMessage((result.parts||[]).length+" قطعه از STEP/XCAF همراه با نام و ساختار مونتاژ وارد شد.");}catch(e){setMessage(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
  const exportAssembly=async(type:"export-assembly-step"|"export-glb")=>{const assemblyParts=parts.filter(part=>part.occtMesh?.brep).map(part=>({name:part.name,color:part.color||"",brep:part.occtMesh!.brep}));if(!assemblyParts.length){setMessage(tr("برای مونتاژ دقیق حداقل یک B-rep لازم است."));return;}try{setBusy(true);const result=await runWorker(workerUrl,{type,parts:assemblyParts,name:project.name+" Assembly"} ,type==="export-glb"?"occt-glb-result":"occt-assembly-step-result");if(type==="export-glb")download(project.name+"-assembly.glb",new Uint8Array(result.bytes),"model/gltf-binary");else download(project.name+"-assembly.step",result.step,"model/step");setMessage("خروجی مونتاژ "+(type==="export-glb"?"GLB":"STEP AP242")+" آماده شد.");}catch(e){setMessage(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
