@@ -76,7 +76,7 @@ function svgFrame(content: string, title: string) {
 export function renderCadPlan(model: LiftCadModel, dimensions = true, showCounterweight = true): string {
   const s = Math.min(470 / model.bounds.width, 390 / model.bounds.depth), ox = 210, oy = 105;
   const part = (id: string) => model.parts.find(p => p.id === id)!;
-  const shaft = part("shaft-main"), car = part("car-main"), door = part("door-main");
+  const shaft = part("shaft-main"), car = part("car-main");
   const rect = (p: CadPart, fill: string, stroke: string, sw = 2) => `<rect x="${ox + p.x*s}" y="${oy + (model.bounds.depth-p.y-p.depth)*s}" width="${p.width*s}" height="${p.depth*s}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
   let body = rect(shaft, "none", "#d7b76b", 4);
   model.parts.filter(p => p.kind === "car").forEach(p => { body += rect(p, "#31516b", "#e8d39b", 3); });
@@ -101,7 +101,7 @@ export function renderCadElevation(model: LiftCadModel): string {
 export function renderCadIsometric(model: LiftCadModel): string {
   const s = Math.min(0.13, 420 / Math.max(model.bounds.width, model.bounds.depth, model.bounds.height)), ox = 390, oy = 445;
   const project = (x:number,y:number,z:number) => [ox+(x-y)*s*.72, oy-(x+y)*s*.36-z*s];
-  const box = (p:CadPart, color:string) => { const a=project(p.x,p.y,p.z),b=project(p.x+p.width,p.y,p.z),c=project(p.x+p.width,p.y+p.depth,p.z),d=project(p.x,p.y+p.depth,p.z),e=project(p.x,p.y,p.z+p.height),f=project(p.x+p.width,p.y,p.z+p.height),g=project(p.x+p.width,p.y+p.depth,p.z+p.height),h=project(p.x,p.y+p.depth,p.z+p.height); return `<g fill="${color}" fill-opacity=".22" stroke="#d7b76b" stroke-width="2"><path d="M${a}L${b}L${f}L${e}Z"/><path d="M${b}L${c}L${g}L${f}Z"/><path d="M${e}L${f}L${g}L${h}Z"/></g>`; };
+  const box = (p:CadPart, color:string) => { const a=project(p.x,p.y,p.z),b=project(p.x+p.width,p.y,p.z),c=project(p.x+p.width,p.y+p.depth,p.z),e=project(p.x,p.y,p.z+p.height),f=project(p.x+p.width,p.y,p.z+p.height),g=project(p.x+p.width,p.y+p.depth,p.z+p.height),h=project(p.x,p.y+p.depth,p.z+p.height); return `<g fill="${color}" fill-opacity=".22" stroke="#d7b76b" stroke-width="2"><path d="M${a}L${b}L${f}L${e}Z"/><path d="M${b}L${c}L${g}L${f}Z"/><path d="M${e}L${f}L${g}L${h}Z"/></g>`; };
   let body = model.parts.filter(p=>p.kind==="shaft").map(p=>box(p,"#647b91")).join("");
   body += model.parts.filter(p=>p.kind==="car").map(p=>box(p,"#31516b")).join("");
   body += model.parts.filter(p=>p.kind==="counterweight"||p.kind==="guide-rail").map(p=>box(p,"#b78f3a")).join("");
@@ -112,7 +112,6 @@ export function renderCadIsometric(model: LiftCadModel): string {
 export function exportCadDxf(model: LiftCadModel): string {
   const lines = ["0","SECTION","2","HEADER","9","$INSUNITS","70","4","0","ENDSEC","0","SECTION","2","ENTITIES"];
   const addRect = (x:number,y:number,w:number,h:number,layer:string) => { const pts=[[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]]; for(let i=0;i<4;i++){lines.push("0","LINE","8",layer,"10",String(pts[i][0]),"20",String(pts[i][1]),"30","0","11",String(pts[i+1][0]),"21",String(pts[i+1][1]),"31","0");} };
-  const shaft=model.parts.find(p=>p.kind==="shaft")!;
   model.parts.forEach(p=>{ if(p.kind==="shaft") addRect(p.x,p.y,p.width,p.depth,"SHAFT"); else if(p.kind!=="buffer") addRect(p.x,p.y,p.width,p.depth,p.kind.toUpperCase()); });
   lines.push("0","ENDSEC","0","EOF"); return lines.join("\n");
 }
