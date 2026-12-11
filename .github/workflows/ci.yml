@@ -1,0 +1,58 @@
+name: IlianaLift CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ilianalift-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  active-cad-unit-tests:
+    name: Active CAD helper tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run existing active CAD and calculation tests
+        run: >-
+          npx --yes vitest@3.2.4 run
+          --globals
+          --setupFiles .github/test-setup.js
+          floot-app/helpers/liftCadCore.spec.tsx
+          floot-app/helpers/liftDesignEngine.spec.tsx
+
+  legacy-engineering-app-quality:
+    name: Legacy engineering app lint, typecheck and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engineering-app
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: engineering-app/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: TypeScript
+        run: npm run typecheck
+      - name: Production build validation
+        run: npm run build
