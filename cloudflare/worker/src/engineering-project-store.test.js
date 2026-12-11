@@ -98,6 +98,8 @@ describe('full engineering D1 snapshots',()=>{
     const prior=await call(db,'/api/engineering-projects/'+created.id+'/versions/1','user-a');
     expect(prior.status).toBe(200);
     expect((await prior.json()).snapshot.revision).toBe(1);
+    expect((await call(db,'/api/engineering-projects/'+created.id+'/versions','user-b')).status).toBe(404);
+    expect((await call(db,'/api/engineering-projects/'+created.id+'/versions/99','user-a')).status).toBe(404);
   });
   it('rejects a corrupted or incomplete snapshot instead of returning partial CAD',async()=>{
     const db=fakeD1(),document={schemaVersion:1,equipmentType:'elevator',project:makeModel()};
