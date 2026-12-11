@@ -68,6 +68,12 @@ const kindPlural: Record<TopologyKind, "faces" | "edges" | "vertices"> = { face:
 const kindCode: Record<TopologyKind, number> = { face: 4, edge: 6, vertex: 7 };
 const emptyMap = (): KindMap => new Map();
 const emptySourceMaps = (): SourceMaps => ({ face: emptyMap(), edge: emptyMap(), vertex: emptyMap() });
+type CrossKindMaps = Record<TopologyKind, Record<TopologyKind, KindMap>>;
+const emptyCrossKindMaps = (): CrossKindMaps => ({
+  face: { face: emptyMap(), edge: emptyMap(), vertex: emptyMap() },
+  edge: { face: emptyMap(), edge: emptyMap(), vertex: emptyMap() },
+  vertex: { face: emptyMap(), edge: emptyMap(), vertex: emptyMap() },
+});
 
 function addMapping(map: KindMap, sourceIndex: number, targetIndex: number, relation: IndexedMapEntry["relation"]): void {
   if (sourceIndex < 0 || targetIndex < 0) return;
@@ -138,7 +144,7 @@ function stepMaps(record: TopologyEvolutionRecord): SourceMaps[] {
 function composeSourceMaps(
   sources: TopologySource[],
   evolution: TopologyEvolutionRecord[],
-): Array<{ source: TopologySource; maps: SourceMaps }> {
+): Array<{ source: TopologySource; maps: SourceMaps; crossMaps: CrossKindMaps }> {
   const tracked = sources.map(source => {
     const identity = source.identity;
     const maps = emptySourceMaps();
@@ -147,17 +153,47 @@ function composeSourceMaps(
       const count = identity?.[hashField[kind]]?.length || 0;
       for (let index = 0; index < count; index++) maps[kind].set(index, { targets: [index], relation: "unchanged" });
     }
-    return { source, maps };
+    return { source, maps, crossMaps: emptyCrossKindMaps() };
   });
-  if (!evolution.length) return tracked.map(item => ({ source: item.source, maps: emptySourceMaps() }));
+  if (!evolution.length) return tracked.map(item => ({ ...item, maps: emptySourceMaps(), crossMaps: emptyCrossKindMaps() }));
   evolution.forEach((record, evolutionIndex) => {
     const mapsByInput = stepMaps(record);
+    const crossRecords: Array<{ flat: number[] | undefined; sourceKind: TopologyKind; relation: IndexedMapEntry["relation"] }> = [
+      { flat: record.modifiedIndexed, sourceKind: "face", relation: "modified" },
+      { flat: record.generatedIndexed, sourceKind: "face", relation: "generated" },
+      { flat: record.edgeModifiedIndexed, sourceKind: "edge", relation: "modified" },
+      { flat: record.edgeGeneratedIndexed, sourceKind: "edge", relation: "generated" },
+    ];
     for (let sourceIndex = 0; sourceIndex < tracked.length; sourceIndex++) {
       const inputIndex = evolutionIndex === 0 ? sourceIndex : 0;
       const step = mapsByInput[inputIndex];
       if (!step) {
         tracked[sourceIndex].maps = emptySourceMaps();
+        tracked[sourceIndex].crossMaps = emptyCrossKindMaps();
         continue;
+      }
+      const nextCross = emptyCrossKindMaps();
+      for (const sourceKind of ["face", "edge", "vertex"] as TopologyKind[]) {
+        for (const targetKind of ["face", "edge", "vertex"] as TopologyKind[]) {
+          if (sourceKind === targetKind) continue;
+          for (const [originalIndex, current] of tracked[sourceIndex].crossMaps[sourceKind][targetKind]) {
+            for (const currentIndex of current.targets) {
+              const mapped = step[targetKind].get(currentIndex);
+              if (mapped) for (const targetIndex of mapped.targets) addMapping(nextCross[sourceKind][targetKind], originalIndex, targetIndex, mapped.relation);
+            }
+          }
+        }
+      }
+      for (const recordMap of crossRecords) {
+        for (const targetKind of ["face", "edge", "vertex"] as TopologyKind[]) {
+          if (targetKind === recordMap.sourceKind) continue;
+          for (const item of decodeEvolutionRecords(recordMap.flat, kindCode[targetKind])) {
+            if (item.input !== inputIndex) continue;
+            for (const [originalIndex, current] of tracked[sourceIndex].maps[recordMap.sourceKind]) {
+              if (current.targets.includes(item.source)) addMapping(nextCross[recordMap.sourceKind][targetKind], originalIndex, item.target, recordMap.relation);
+            }
+          }
+        }
       }
       const next = emptySourceMaps();
       for (const kind of ["face", "edge", "vertex"] as TopologyKind[]) {
@@ -174,6 +210,7 @@ function composeSourceMaps(
         }
       }
       tracked[sourceIndex].maps = next;
+      tracked[sourceIndex].crossMaps = nextCross;
     }
   });
   return tracked;
@@ -235,7 +272,7 @@ export function reconcilePersistentTopologyNames(
     parentMap[targetKind].set(targetIndex, list);
   };
   const deletedLinks: TopologyLineageLink[] = [];
-  for (const { source, maps } of sourceMaps) {
+  for (const { source, maps, crossMaps } of sourceMaps) {
     for (const kind of ["face", "edge", "vertex"] as TopologyKind[]) {
       const oldNames = source.identity?.persistentNames?.[kindPlural[kind]] || [];
       for (const [sourceIndex, mapped] of maps[kind]) {
@@ -256,27 +293,25 @@ export function reconcilePersistentTopologyNames(
       }
     }
   }
-  // OCCT also reports cross-dimensional generation, e.g. an input edge creating a face
-  // or an input face creating new edges. Preserve those parent references explicitly.
-  const firstEvolution = evolution.length === 1 ? evolution[0] : undefined;
-  for (let inputIndex = 0; inputIndex < inputSources.length; inputIndex++) {
-    const source = inputSources[inputIndex];
-    const faceNames = source.identity?.persistentNames?.faces || [];
-    const edgeNames = source.identity?.persistentNames?.edges || [];
-    const addCross = (flat: number[] | undefined, targetKind: TopologyKind, sourceKind: TopologyKind, relation: IndexedMapEntry["relation"]) => {
-      for (const item of decodeEvolutionRecords(flat, kindCode[targetKind])) {
-        if (item.input !== inputIndex) continue;
-        const sourceName = (sourceKind === "face" ? faceNames : edgeNames)[item.source];
-        if (sourceName) addParent(targetKind, item.target, { id: sourceName.id, relation, sourceKind, sourceIndex: item.source, partId: source.partId });
+  // Compose cross-dimensional OCCT history through every operation in a feature chain.
+  // This preserves, for example, an original edge's lineage when a later operation
+  // turns its intermediate descendants into final faces or vertices.
+  for (const { source, crossMaps } of sourceMaps) {
+    for (const sourceKind of ["face", "edge", "vertex"] as TopologyKind[]) {
+      const sourceNames = source.identity?.persistentNames?.[kindPlural[sourceKind]] || [];
+      for (const targetKind of ["face", "edge", "vertex"] as TopologyKind[]) {
+        if (sourceKind === targetKind) continue;
+        for (const [sourceIndex, mapped] of crossMaps[sourceKind][targetKind]) {
+          const sourceName = sourceNames[sourceIndex];
+          if (!sourceName) continue;
+          for (const targetIndex of mapped.targets) {
+            addParent(targetKind, targetIndex, {
+              id: sourceName.id, relation: mapped.relation, sourceKind, sourceIndex, partId: source.partId,
+            });
+          }
+        }
       }
-    };
-    addCross(firstEvolution?.edgeGeneratedIndexed, "face", "edge", "generated");
-    addCross(firstEvolution?.generatedIndexed, "edge", "face", "generated");
-    addCross(firstEvolution?.modifiedIndexed, "edge", "face", "modified");
-    addCross(firstEvolution?.generatedIndexed, "vertex", "face", "generated");
-    addCross(firstEvolution?.modifiedIndexed, "vertex", "face", "modified");
-    addCross(firstEvolution?.edgeGeneratedIndexed, "vertex", "edge", "generated");
-    addCross(firstEvolution?.edgeModifiedIndexed, "vertex", "edge", "modified");
+    }
   }
   // Vertices do not have a dedicated OCCT evolution list in this wrapper. Recover only
   // unambiguous vertex lineage from the exact edge-to-vertex incidence graph.
