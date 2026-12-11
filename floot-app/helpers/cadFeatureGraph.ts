@@ -7,6 +7,7 @@ export type FeatureGraphResult = {
   missingDependencies: Array<{featureId:string;dependencyId:string}>;
   duplicateOutputs: Array<{partId:string;featureIds:string[]}>;
   downstream: Record<string,string[]>;
+  dependencies: Record<string,string[]>;
 };
 
 export function buildEngineeringFeatureGraph(project:EngineeringProjectModel,knownParts?:EngineeringPart[]):FeatureGraphResult {
@@ -65,7 +66,9 @@ export function buildEngineeringFeatureGraph(project:EngineeringProjectModel,kno
   };
   for(const id of remaining)if(!state.has(id))visit(id);
   if(remaining.size&&!cycles.length)cycles.push([...remaining]);
-  return {ordered,cycles,missingInputs,missingDependencies,duplicateOutputs,downstream};
+  const dependencyMap:Record<string,string[]>={};
+  for(const [id,deps] of dependencies)dependencyMap[id]=Array.from(deps);
+  return {ordered,cycles,missingInputs,missingDependencies,duplicateOutputs,downstream,dependencies:dependencyMap};
 }
 
 export async function recomputeEngineeringFeatureGraph(
@@ -83,9 +86,13 @@ export async function recomputeEngineeringFeatureGraph(
   const completed:string[]=[],blocked:string[]=[];
   const failed:Array<{featureId:string;message:string}>=[];
   const completedSet=new Set<string>();
+  const blockedSet=new Set<string>();
   for(const feature of graph.ordered){
-    if(feature.status==="suppressed"){blocked.push(feature.id);continue;}
-    const unavailableDependency=(feature.dependencies||[]).find(id=>!completedSet.has(id));
+    if(feature.status==="suppressed"){blocked.push(feature.id);blockedSet.add(feature.id);continue;}
+    const featureDependencies=graph.dependencies[feature.id]||[];
+    const blockedDependency=featureDependencies.find(id=>blockedSet.has(id));
+    if(blockedDependency){blocked.push(feature.id);blockedSet.add(feature.id);continue;}
+    const unavailableDependency=featureDependencies.find(id=>!completedSet.has(id));
     if(unavailableDependency){failed.push({featureId:feature.id,message:"یکی از Featureهای وابسته بازسازی نشده است: "+unavailableDependency});break;}
     const inputs=(feature.inputPartIds||[]).map(id=>workingParts.find(part=>part.id===id)).filter((part):part is EngineeringPart=>Boolean(part));
     if(inputs.length!==(feature.inputPartIds||[]).length){failed.push({featureId:feature.id,message:"ورودی لازم برای بازسازی Feature در مدل فعلی وجود ندارد."});break;}
