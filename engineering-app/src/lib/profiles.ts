@@ -1,6 +1,3 @@
-import type { User } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
-
 export interface Profile {
   user_id: string;
   full_name: string;
@@ -8,55 +5,23 @@ export interface Profile {
   is_admin: boolean;
 }
 
-const PROFILE_COLUMNS = 'user_id, full_name, phone, is_admin';
-
-export async function loadOrCreateProfile(user: User): Promise<Profile> {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select(PROFILE_COLUMNS)
-    .eq('user_id', user.id)
-    .maybeSingle();
-
-  if (error) throw error;
-  if (data) return { ...data, is_admin: Boolean(data.is_admin) } as Profile;
-
-  const fullName = (String(user.user_metadata?.full_name ?? '').trim() || user.email || 'User');
-  const phone = String(user.user_metadata?.phone ?? '').trim();
-
-  const { data: created, error: insertError } = await supabase
-    .from('profiles')
-    .insert({ full_name: fullName, phone })
-    .select(PROFILE_COLUMNS)
-    .single();
-
-  if (insertError) throw insertError;
-  return { ...created, is_admin: Boolean(created.is_admin) } as Profile;
+export async function loadCurrentProfile(): Promise<Profile | null> {
+  const response = await fetch('/api/auth/me', { credentials: 'include' });
+  if (response.status === 401) return null;
+  if (!response.ok) throw new Error('Profile could not be loaded');
+  const data = await response.json() as { profile: Profile };
+  return data.profile;
 }
 
 export async function listProfiles(): Promise<Profile[]> {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select(PROFILE_COLUMNS)
-    .order('created_at', { ascending: false });
-
-  if (error) throw error;
-  return (data as Profile[]).map((row) => ({
-    ...row,
-    is_admin: Boolean(row.is_admin),
-  }));
+  const response = await fetch('/api/admin/users', { credentials: 'include' });
+  if (!response.ok) throw new Error(response.status === 403 ? 'Admin access required' : 'Users could not be loaded');
+  const data = await response.json() as { users: Profile[] };
+  return data.users;
 }
 
 export async function listProfilesForUsers(userIds: string[]): Promise<Map<string, Profile>> {
-  if (userIds.length === 0) return new Map();
-  const { data, error } = await supabase
-    .from('profiles')
-    .select(PROFILE_COLUMNS)
-    .in('user_id', userIds);
-
-  if (error) throw error;
-  const map = new Map<string, Profile>();
-  for (const row of data as Profile[]) {
-    map.set(row.user_id, { ...row, is_admin: Boolean(row.is_admin) });
-  }
-  return map;
+  if (!userIds.length) return new Map();
+  const profiles = await listProfiles();
+  return new Map(profiles.filter((item) => userIds.includes(item.user_id)).map((item) => [item.user_id, item]));
 }
