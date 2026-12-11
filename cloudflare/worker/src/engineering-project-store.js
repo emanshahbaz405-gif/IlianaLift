@@ -45,8 +45,8 @@ async function encodeDocument(document) {
   if(chunks.length>MAX_CHUNKS)throw new Error("payload_too_large");
   return {bytes,chunks,hash:await sha256(bytes)};
 }
-async function readSnapshot(env,project) {
-  const snapshot=await env.DB.prepare("SELECT id,revision,parent_revision,document_sha256,byte_length,chunk_count,created_at FROM engineering_project_snapshots WHERE id=? AND project_id=? AND user_id=?").bind(project.head_snapshot_id,project.id,project.user_id).first();
+async function readSnapshot(env,project,snapshotId=project.head_snapshot_id) {
+  const snapshot=await env.DB.prepare("SELECT id,revision,parent_revision,document_sha256,byte_length,chunk_count,created_at FROM engineering_project_snapshots WHERE id=? AND project_id=? AND user_id=?").bind(snapshotId,project.id,project.user_id).first();
   if(!snapshot)return null;
   const rows=await env.DB.prepare("SELECT chunk_index,chunk_sha256,payload FROM engineering_project_chunks WHERE snapshot_id=? AND project_id=? AND user_id=? ORDER BY chunk_index").bind(snapshot.id,project.id,project.user_id).all();
   if((rows.results||[]).length!==Number(snapshot.chunk_count))throw new Error("snapshot_incomplete");
@@ -95,6 +95,20 @@ export async function handleEngineeringProjectRoute(request,env,user,path) {
     const id=crypto.randomUUID(),snapshotId=await saveSnapshot(env,{projectId:id,userId:user.id,revision:1,parentRevision:null,name:valid.name,equipmentType:valid.equipmentType,encoded,create:true});
     const row=await env.DB.prepare("SELECT id,name,equipment_type,schema_version,revision,created_at,updated_at FROM engineering_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
     return json({...projectSummary(row),snapshotId},201);
+  }
+  const versionMatch=path.match(/^\/api\/engineering-projects\/([\w-]+)\/versions(?:\/(\d+))?$/);
+  if(versionMatch&&request.method==="GET"){
+    const id=versionMatch[1],revision=versionMatch[2];
+    const project=await env.DB.prepare("SELECT id,user_id,head_snapshot_id FROM engineering_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
+    if(!project)return json({error:"not_found"},404);
+    if(!revision){
+      const rows=await env.DB.prepare("SELECT id,revision,parent_revision,document_sha256,byte_length,chunk_count,created_at FROM engineering_project_snapshots WHERE project_id=? AND user_id=? ORDER BY revision DESC").bind(id,user.id).all();
+      return json({versions:(rows.results||[]).map(row=>({id:row.id,revision:Number(row.revision),parentRevision:row.parent_revision===null?null:Number(row.parent_revision),sha256:row.document_sha256,byteLength:Number(row.byte_length),chunkCount:Number(row.chunk_count),createdAt:row.created_at}))});
+    }
+    const selected=await env.DB.prepare("SELECT id FROM engineering_project_snapshots WHERE project_id=? AND user_id=? AND revision=?").bind(id,user.id,Number(revision)).first();
+    if(!selected)return json({error:"version_not_found"},404);
+    try{const snapshot=await readSnapshot(env,project,selected.id);if(!snapshot)return json({error:"snapshot_missing"},500);return json({projectId:id,snapshot});}
+    catch{return json({error:"snapshot_corrupt"},500);}
   }
   const match=path.match(/^\/api\/engineering-projects\/([\w-]+)$/);
   if(!match)return null;
