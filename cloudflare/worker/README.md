@@ -52,8 +52,20 @@
 - ثبت‌نام عمومی فعلاً کاربر عادی ایجاد می‌کند؛ مسیر bootstrap مدیر باید جداگانه، امن و محدود طراحی شود.
 - عملیات پروژه‌ها فقط پروژه‌های متعلق به همان کاربر را هدف می‌گیرند؛ دسترسی مدیر به پروژه‌های همه کاربران هنوز پیاده نشده است.
 
+## محیط Preview
+
+- Worker: `ilianalift-api-preview`
+- URL: `https://ilianalift-api-preview.ilia-ghasemipor.workers.dev`
+- D1: `ilianalift-preview`
+- D1 ID: `e4493004-2487-4a53-b5d7-03e7f6b03627`
+- Binding: `DB`
+- Origin مجاز فعلی: `http://localhost:5173` (طبق تنظیم Worker آزمایشی)
+- پیکربندی قابل بازبینی: `wrangler.preview.jsonc`
+
+این Worker و D1 از Production جدا هستند. هیچ دادهٔ Production به Preview کپی نشده است. frontend Preview میزبانی نشده و CI استقرار انجام نمی‌دهد.
+
 ## اتصال Frontend
-`engineering-app/src/lib/api.ts` متغیر `VITE_API_BASE_URL` را می‌خواند و در نبود آن از workers.dev استفاده می‌کند. پس از فعال‌شدن قطعی دامنه و تأیید مسیر same-site، می‌توان hostname اختصاصی API را بررسی کرد؛ در آن زمان سیاست Cookie و CORS نیز باید با معماری نهایی بازبینی شوند.
+`engineering-app/src/lib/api.ts` متغیر `VITE_API_BASE_URL` را می‌خواند؛ در development بدون env به Worker محلی می‌رود و در build Production از workers.dev استفاده می‌کند. برای frontend محلی متصل به Preview از `engineering-app/.env.preview.example` استفاده کنید. پس از فعال‌شدن قطعی دامنه و تأیید مسیر same-site، می‌توان hostname اختصاصی API را بررسی کرد؛ در آن زمان سیاست Cookie و CORS نیز باید با معماری نهایی بازبینی شوند.
 
 ## نکات عملیاتی
 - Secrets باید در تنظیمات امن Cloudflare باشند و هرگز به Git commit نشوند.

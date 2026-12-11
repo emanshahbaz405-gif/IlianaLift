@@ -20,7 +20,7 @@ GitHub مرجع کد و مستندات است. توسعه عادی باید مس
 `engineering-app/` برنامه React + TypeScript مبتنی بر Vite است. این برنامه شامل رابط سایت/ورود، داشبورد پروژه، فضای طراحی، کاتالوگ و محاسبات، مدل مرکزی مهندسی و ابزارهای CAD است.
 
 ### Backend
-`cloudflare/worker/src/index.js` یک Worker مستقل است و به D1 از طریق binding با نام `DB` متصل می‌شود. `engineering-app/src/lib/api.ts` آدرس Worker را از `VITE_API_BASE_URL` می‌گیرد و در نبود آن از آدرس موقت workers.dev استفاده می‌کند.
+`cloudflare/worker/src/index.js` یک Worker مستقل است و به D1 از طریق binding با نام `DB` متصل می‌شود. `engineering-app/src/lib/api.ts` آدرس Worker را از `VITE_API_BASE_URL` می‌گیرد؛ در development بدون env به Worker محلی `127.0.0.1:8787` می‌رود و فقط در build غیرتوسعه‌ای از API Production استفاده می‌کند.
 
 Endpointهای فعلی که در سورس Worker پیاده‌سازی شده‌اند:
 - ثبت‌نام، ورود، خروج و بازیابی نشست جاری با ایمیل و رمز عبور
@@ -32,7 +32,14 @@ Endpointهای فعلی که در سورس Worker پیاده‌سازی شده�
 ### Cloudflare D1
 پیکربندی Worker به پایگاه داده `ilianalift-app` متصل است. جداول مشاهده‌شده عبارت‌اند از `users`، `sessions`، `elevator_projects` و `auth_attempts`. در آخرین بررسی زنده، شمار رکوردهای این جداول صفر بود. بنابراین ایجاد منبع داده را نباید با داشتن کاربران یا پروژه‌های عملیاتی اشتباه گرفت.
 
-### Floot و سورس‌های قدیمی
+### محیط‌های اجرا
+
+- Local: اجرای Worker با Wrangler در حالت local و frontend روی Vite؛ فایل نمونه `engineering-app/.env.example` آدرس Worker محلی را تعیین می‌کند.
+- Preview: Worker مستقل `ilianalift-api-preview` با D1 مستقل `ilianalift-preview` در Cloudflare وجود دارد. آدرس API آن `https://ilianalift-api-preview.ilia-ghasemipor.workers.dev` است. نمونه env در `engineering-app/.env.preview.example` فقط برای اتصال frontend محلی به این API است.
+- Production: Worker `ilianalift-api` و D1 `ilianalift-app`. تنظیمات Production فقط در `cloudflare/worker/wrangler.jsonc` است.
+- Frontend Preview و انتشار دامنهٔ عمومی هنوز اثبات نشده‌اند؛ CI فقط quality gate است و deployment انجام نمی‌دهد.
+
+## Floot و سورس‌های قدیمی
 - `floot-app/` یک snapshot/منبع تاریخی از برنامه Floot است؛ در وضعیت فعلی، برنامه فعال متصل به Worker محسوب نمی‌شود.
 - `engineering-app/supabase/` و migrationهای آن آثار واردشده از پروژه قدیمی هستند. آن‌ها در معماری فعلی اجرا نشده‌اند و نباید به پروژه Supabase دیگری متصل یا اجرا شوند.
 - فایل‌های سایت استاتیک قبلی در ریشه، `en/` و `assets/` برای حفظ محتوا نگهداری شده‌اند؛ وجود آن‌ها به‌تنهایی به معنی انتشار سایت روی دامنه نیست.

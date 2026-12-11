@@ -33,6 +33,12 @@ Cloudflare D1: ilianalift-app
 
 این دیاگرام اتصال‌های ثبت‌شده در سورس را نشان می‌دهد. استقرار نهایی سایت، custom domain، DNS و وضعیت کامل runtime باید جداگانه از داشبورد و درخواست واقعی تأیید شوند.
 
+### تفکیک محیط‌ها
+- Local frontend: `engineering-app/.env.example` → `http://127.0.0.1:8787`؛ Worker باید با Wrangler در حالت local اجرا شود تا D1 محلی به‌کار رود.
+- Preview API: `ilianalift-api-preview` → `ilianalift-preview`؛ پیکربندی مستقل در `cloudflare/worker/wrangler.preview.jsonc` و env نمونه frontend در `engineering-app/.env.preview.example`.
+- Production API: `ilianalift-api` → `ilianalift-app`؛ پیکربندی در `cloudflare/worker/wrangler.jsonc`.
+- Preview frontend میزبانی نشده و workflow CI هیچ Worker یا frontendی را deploy نمی‌کند. دامنه و DNS عمومی frontend در این ممیزی تأیید نشده‌اند.
+
 ## 3. برنامه Frontend
 
 `engineering-app/` شامل رابط React/TypeScript، احراز هویت، داشبورد پروژه، طراح آسانسور، کاتالوگ، محاسبات و ابزارهای CAD است. `src/lib/api.ts` مقدار `VITE_API_BASE_URL` را می‌خواند و مقدار پیش‌فرض آن Worker موقت workers.dev است.

@@ -10,14 +10,21 @@
 - `package.json` و `package-lock.json`: وابستگی‌ها و اسکریپت‌ها
 
 ## Backend مرجع فعلی
-برنامه از Cloudflare Worker استفاده می‌کند؛ آدرس پایه از متغیر `VITE_API_BASE_URL` خوانده می‌شود و در نبود آن مقدار پیش‌فرض زیر به کار می‌رود:
+برنامه از Cloudflare Worker استفاده می‌کند؛ آدرس پایه از متغیر `VITE_API_BASE_URL` خوانده می‌شود. در development بدون env، برنامه به Worker محلی `http://127.0.0.1:8787` وصل می‌شود؛ در build غیرتوسعه‌ای، fallback به `https://ilianalift-api.ilia-ghasemipor.workers.dev` است.
 
-`https://ilianalift-api.ilia-ghasemipor.workers.dev`
+برای اتصال frontend محلی به API Preview، مقادیر `engineering-app/.env.preview.example` را در `.env.local` قرار دهید. این کار frontend را deploy نمی‌کند.
 
 Worker در مسیر `cloudflare/worker/` و پایگاه داده آن Cloudflare D1 است. قرارداد endpointها و محدودیت‌های فعلی در `cloudflare/worker/README.md` ثبت شده‌اند.
 
 ## Supabase قدیمی
 پوشه `supabase/migrations/` و هر فایل مرتبط با Supabase فقط آثار واردشده از مخزن قبلی هستند. این migrationها در D1 اجراشدنی نیستند و به پایگاه داده فعلی اعمال نشده‌اند. برای IlianaLift پروژه Supabase جدیدی نسازید، پروژه دیگری را وصل نکنید و این migrationها را اجرا نکنید. حذف این فایل‌های تاریخی نیز تا زمان تکمیل inventory و اطمینان از نبود وابستگی/نیاز مهاجرت انجام نشود.
+
+## محیط‌های local و preview
+
+- `cp .env.example .env.local` برای API محلی.
+- `cp .env.preview.example .env.local` برای اتصال frontend محلی به API آزمایشی Cloudflare.
+- فایل `cloudflare/worker/wrangler.preview.jsonc` فقط به Worker و D1 آزمایشی اشاره می‌کند؛ برای Production از `wrangler.jsonc` استفاده می‌شود.
+- CI استقرار خودکار ندارد. frontend عمومی/Preview هنوز میزبانی تأییدشده‌ای ندارد.
 
 ## توسعه محلی
 از این مسیر:
