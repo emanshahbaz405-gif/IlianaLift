@@ -48,7 +48,7 @@ async function readProjectBody(request) {
   if (enc.encode(raw).byteLength>MAX_PROJECT_BODY_BYTES) return {error:"payload_too_large"};
   try { return {data:JSON.parse(raw)}; } catch { return {error:"invalid_json"}; }
 }
-function validateProjectPayload(data) {
+export function validateProjectPayload(data) {
   if (!data || typeof data!=="object" || Array.isArray(data)) return null;
   const name=typeof data.name==="string" ? data.name.trim() : "";
   const schemaVersion=data.schemaVersion===undefined ? 1 : data.schemaVersion;
