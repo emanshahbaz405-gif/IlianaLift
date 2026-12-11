@@ -287,7 +287,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       reverse.set(translations.fa[key], translations.en[key]);
       englishToPersian.set(translations.en[key], translations.fa[key]);
     }
-    const activeEnglishToPersian = new Map(Object.entries(activeScreenEnglish).map(([persian, english]) => [english, persian]));
+    const activeEnglishToPersian = new Map<string, string>(Object.entries(activeScreenEnglish).map(([persian, english]) => [english, persian] as [string, string]));
     const t = (key: TranslationKey, vars?: Vars) => {
       let result: string = dictionary[key];
       if (vars) for (const [name, replacement] of Object.entries(vars)) result = result.split(`{${name}}`).join(String(replacement));
