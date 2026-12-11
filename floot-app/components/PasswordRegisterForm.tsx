@@ -95,7 +95,7 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
         className={`${styles.form} ${className || ""}`}
       >
         <FormItem name="email">
-          <FormLabel>{tr("Email"))}</FormLabel>
+          <FormLabel>{tr("Email")}</FormLabel>
           <FormControl>
             <Input
               placeholder="your@email.com"
@@ -112,11 +112,11 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
         </FormItem>
 
         <FormItem name="displayName">
-          <FormLabel>{tr("Display Name"))}</FormLabel>
+          <FormLabel>{tr("Display Name")}</FormLabel>
           <FormControl>
             <Input
               id="register-display-name"
-              placeholder=tr("Your Name")
+              placeholder={tr("Your Name")}
               value={form.values.displayName || ""}
               onChange={(e) =>
                 form.setValues((prev: any) => ({
@@ -127,13 +127,13 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
             />
           </FormControl>
           <FormDescription>
-            Spaces, emojis, and special characters are all allowed
+            {tr("Spaces, emojis, and special characters are all allowed")}
           </FormDescription>
           <FormMessage />
         </FormItem>
 
         <FormItem name="password">
-          <FormLabel>{tr("Password"))}</FormLabel>
+          <FormLabel>{tr("Password")}</FormLabel>
           <FormControl>
             <Input
               type="password"
@@ -148,7 +148,7 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
             />
           </FormControl>
           <FormDescription>
-            At least 8 characters with uppercase, lowercase, and number
+            {tr("At least 8 characters with uppercase, lowercase, and number")}
           </FormDescription>
           <FormMessage />
         </FormItem>
@@ -160,7 +160,7 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
         >
           {isLoading ? (
             <>
-              <Spinner size="sm" /> Creating Account...
+              <Spinner size="sm" /> {tr("Creating Account...")}
             </>
           ) : (
             tr("Create Account")
