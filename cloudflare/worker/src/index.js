@@ -38,6 +38,46 @@ async function bodyJson(request) {
   if (!type.includes("application/json")) return null;
   try { return await request.json(); } catch { return null; }
 }
+const MAX_PROJECT_BODY_BYTES = 64 * 1024;
+async function readProjectBody(request) {
+  const type=request.headers.get("content-type")||"";
+  if (!type.includes("application/json")) return {error:"invalid_content_type"};
+  const declared=Number(request.headers.get("content-length")||0);
+  if (declared>MAX_PROJECT_BODY_BYTES) return {error:"payload_too_large"};
+  const raw=await request.text();
+  if (enc.encode(raw).byteLength>MAX_PROJECT_BODY_BYTES) return {error:"payload_too_large"};
+  try { return {data:JSON.parse(raw)}; } catch { return {error:"invalid_json"}; }
+}
+export function validateProjectPayload(data) {
+  if (!data || typeof data!=="object" || Array.isArray(data)) return null;
+  const name=typeof data.name==="string" ? data.name.trim() : "";
+  const schemaVersion=data.schemaVersion===undefined ? 1 : data.schemaVersion;
+  if (!name || name.length>120 || !CATEGORIES.has(data.category) || schemaVersion!==1) return null;
+  const specs=data.specs;
+  if (!specs || typeof specs!=="object" || Array.isArray(specs)) return null;
+  const entries=Object.entries(specs);
+  if (entries.length>80) return null;
+  for (const [key,value] of entries) {
+    if (!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(key)) return null;
+    if (!(typeof value==="string" && value.length<=128) && !(typeof value==="number" && Number.isFinite(value))) return null;
+  }
+  return {name,category:data.category,specs,schemaVersion:1};
+}
+function projectRecord(row) {
+  const specs=typeof row.specs==="string" ? JSON.parse(row.specs) : row.specs;
+  const schemaVersion=Number(row.schema_version ?? 1);
+  return {
+    id:row.id,name:row.name,category:row.category,specs,user_id:row.user_id,
+    created_at:row.created_at,updated_at:row.updated_at,
+    schemaVersion,revision:Number(row.revision ?? 1),
+    document:{
+      schemaVersion,equipmentType:row.category==="escalator" ? "escalator" : "elevator",
+      category:row.category,
+      units:{length:"mm",mass:"kg",speed:"m/s",angle:"deg"},
+      parameters:specs
+    }
+  };
+}
 async function rateLimit(env,key) {
   const now=Math.floor(Date.now()/1000);
   await env.DB.prepare("INSERT INTO auth_attempts (key,window_started_at,attempt_count) VALUES (?, ?, 1) ON CONFLICT(key) DO UPDATE SET attempt_count=CASE WHEN window_started_at < ? THEN 1 ELSE attempt_count+1 END, window_started_at=CASE WHEN window_started_at < ? THEN excluded.window_started_at ELSE window_started_at END").bind(key,now,now-900,now-900).run();
@@ -63,7 +103,7 @@ async function createSession(env,userId) {
 function profile(user) {
   return {user_id:user.id,full_name:user.full_name,phone:user.phone,is_admin:user.is_admin};
 }
-async function handle(request,env) {
+export async function handle(request,env) {
   const url=new URL(request.url), path=url.pathname;
   if (request.method==="OPTIONS") return new Response(null,{status:204,headers:{...corsHeaders(request,env),"access-control-allow-methods":"GET,POST,PUT,DELETE,OPTIONS","access-control-allow-headers":"Content-Type","access-control-max-age":"86400"}});
   if (!path.startsWith("/api/")) return json({error:"Not found"},404);
@@ -113,31 +153,42 @@ async function handle(request,env) {
   const user=await currentUser(request,env);
   if (!user) return json({error:"unauthorized"},401);
   if (request.method==="GET" && path==="/api/projects") {
-    const rows=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at FROM elevator_projects WHERE user_id=? ORDER BY updated_at DESC").bind(user.id).all();
-    return json({projects:(rows.results||[]).map(row=>({...row,specs:JSON.parse(row.specs)}))});
+    const rows=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects WHERE user_id=? ORDER BY updated_at DESC").bind(user.id).all();
+    return json({projects:(rows.results||[]).map(projectRecord)});
   }
   if (request.method==="POST" && path==="/api/projects") {
-    const data=await bodyJson(request);
-    if (!data || !String(data.name||"").trim() || String(data.name).length>120 || !CATEGORIES.has(data.category) || typeof data.specs!=="object" || data.specs===null) return json({error:"invalid_input"},400);
+    const parsed=await readProjectBody(request);
+    if (parsed.error) return json({error:parsed.error},parsed.error==="payload_too_large" ? 413 : 400);
+    const data=validateProjectPayload(parsed.data);
+    if (!data) return json({error:"invalid_input"},400);
     const id=crypto.randomUUID();
-    await env.DB.prepare("INSERT INTO elevator_projects(id,user_id,name,category,specs) VALUES(?,?,?,?,?)").bind(id,user.id,String(data.name).trim(),data.category,JSON.stringify(data.specs)).run();
-    const row=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at FROM elevator_projects WHERE id=?").bind(id).first();
-    return json({...row,specs:JSON.parse(row.specs)},201);
+    await env.DB.prepare("INSERT INTO elevator_projects(id,user_id,name,category,specs,schema_version,revision) VALUES(?,?,?,?,?,?,1)").bind(id,user.id,data.name,data.category,JSON.stringify(data.specs),data.schemaVersion).run();
+    const row=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
+    return json(projectRecord(row),201);
   }
   const projectMatch=path.match(/^\/api\/projects\/([\w-]+)$/);
   if (projectMatch) {
     const id=projectMatch[1];
     if (request.method==="GET") {
-      const row=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at FROM elevator_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
-      return row ? json({...row,specs:JSON.parse(row.specs)}) : json({error:"not_found"},404);
+      const row=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
+      return row ? json(projectRecord(row)) : json({error:"not_found"},404);
     }
     if (request.method==="PUT") {
-      const data=await bodyJson(request);
-      if (!data || !String(data.name||"").trim() || String(data.name).length>120 || !CATEGORIES.has(data.category) || typeof data.specs!=="object" || data.specs===null) return json({error:"invalid_input"},400);
-      const result=await env.DB.prepare("UPDATE elevator_projects SET name=?,category=?,specs=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND user_id=?").bind(String(data.name).trim(),data.category,JSON.stringify(data.specs),id,user.id).run();
-      if (!result.meta.changes) return json({error:"not_found"},404);
-      const row=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at FROM elevator_projects WHERE id=?").bind(id).first();
-      return json({...row,specs:JSON.parse(row.specs)});
+      const parsed=await readProjectBody(request);
+      if (parsed.error) return json({error:parsed.error},parsed.error==="payload_too_large" ? 413 : 400);
+      const data=validateProjectPayload(parsed.data);
+      if (!data) return json({error:"invalid_input"},400);
+      const expectedRevision=parsed.data.expectedRevision;
+      if (expectedRevision!==undefined && (!Number.isInteger(expectedRevision) || expectedRevision<1)) return json({error:"invalid_revision"},400);
+      const expected=expectedRevision===undefined ? null : expectedRevision;
+      const result=await env.DB.prepare("UPDATE elevator_projects SET name=?,category=?,specs=?,schema_version=?,revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND user_id=? AND (? IS NULL OR revision=?)").bind(data.name,data.category,JSON.stringify(data.specs),data.schemaVersion,id,user.id,expected,expected).run();
+      if (!result.meta.changes) {
+        const owned=await env.DB.prepare("SELECT id,revision FROM elevator_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
+        if (!owned) return json({error:"not_found"},404);
+        return json({error:"revision_conflict",currentRevision:Number(owned.revision||1)},409);
+      }
+      const row=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
+      return json(projectRecord(row));
     }
     if (request.method==="DELETE") {
       const result=await env.DB.prepare("DELETE FROM elevator_projects WHERE id=? AND user_id=?").bind(id,user.id).run();
