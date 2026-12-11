@@ -1,5 +1,6 @@
 import type { EngineeringPart, EngineeringProjectModel } from "./engineeringProjectModel";
 import type { CadSketch } from "./cadAdvanced";
+import { sampleSketchEntity } from "./cadKernel";
 
 const clean = (value: unknown) => String(value ?? "").replace(/'/g,"''").replace(/[\r\n]/g," ");
 const n = (value: number) => Number.isFinite(value) ? Number(value.toFixed(5)).toString() : "0";
@@ -36,8 +37,9 @@ export function exportCadSketchDxf(sketches:CadSketch[]):string {
         const center=entity.points[0]||{x:0,y:0},major=Math.max(1e-9,Number(entity.radius)||0),minor=Math.max(0,Math.min(major,Number(entity.minorRadius)||major));
         out.push("0","ELLIPSE","8",layer,"10",n(center.x),"20",n(center.y),"30",n(sketch.offsetMm||0),"11",n(major),"21","0","31","0","210","0","220","0","230","1","40",n(minor/major),"41","0","42",String(Math.PI*2));
       }else if(entity.points.length>=2){
-        out.push("0","LWPOLYLINE","8",layer,"90",String(entity.points.length),"70",entity.closed?"1":"0");
-        for(const point of entity.points)out.push("10",n(point.x),"20",n(point.y));
+        const points=entity.kind==="arc"||entity.kind==="spline"?sampleSketchEntity(entity,96):entity.points;
+        out.push("0","LWPOLYLINE","8",layer,"90",String(points.length),"70",entity.closed?"1":"0");
+        for(const point of points)out.push("10",n(point.x),"20",n(point.y));
       }
     }
   });

@@ -132,6 +132,6 @@ Source integration only. No test suite, typecheck, production build, browser ses
 
 ### Native Sketch curve entities and conservative split lineage
 
-- Sketch data now includes first-class circular Arc entities (center, radius, start/end angles) and Spline control-point entities. The numerical solver includes their editable control parameters; radius dimensions accept Arc entities. The viewport samples these curves for display, and OCCT profile/Loft input currently tessellates them into polyline edges. This is not yet exact OCCT analytic-curve preservation or a full NURBS constraint solver.
+- Sketch data now includes first-class circular Arc entities (center, radius, start/end angles) and Spline control-point entities. The numerical solver includes their editable parameters and approximate curve-length dimensions; radius dimensions accept Arc entities. The viewport and DXF export sample these curves as polylines, and OCCT profile/Loft input tessellates them into polyline edges. This is not yet exact OCCT analytic-curve preservation or a full NURBS constraint solver.
 - Persistent topology reconciliation now prevents a source face/edge identity from being reused on multiple descendants when OCCT history indicates a split. Split descendants receive distinct generated identities; ambiguous ancestry remains unresolved. This is a conservative source-level safeguard, not proof of correct lineage for all Boolean/Fillet/Shell/Loft combinations.
 - No tests, typecheck, build, browser run, or OCCT operation validation was performed.
