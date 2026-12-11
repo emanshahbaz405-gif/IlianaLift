@@ -1,0 +1,105 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { EngineeringProjectModel } from '@/engineering/engineeringProjectModel';
+import {
+  createEngineeringProject, deserializeEngineeringModel, EngineeringProjectConflictError,
+  listEngineeringProjects, loadEngineeringProject, saveEngineeringProject,
+  serializeEngineeringModel, type EngineeringProjectSummary,
+} from '@/lib/engineeringProjects';
+
+type SaveState='local'|'saving'|'saved'|'offline'|'conflict'|'error';
+type LocalDraft={baseRevision:number; savedAt:number; model:unknown};
+export function useEngineeringCloudPersistence(
+  project:EngineeringProjectModel,
+  onRestore:(model:EngineeringProjectModel)=>void,
+){
+  const [projectId,setProjectId]=useState<string|null>(null);
+  const [serverRevision,setServerRevision]=useState(0);
+  const [projects,setProjects]=useState<EngineeringProjectSummary[]>([]);
+  const [status,setStatus]=useState<SaveState>('local');
+  const [message,setMessage]=useState('');
+  const [recoveryAvailable,setRecoveryAvailable]=useState(false);
+  const latest=useRef(project);
+  const revision=useRef(0);
+  const queue=useRef<Promise<void>>(Promise.resolve());
+  const saving=useRef(false);
+  latest.current=project;
+  revision.current=serverRevision;
+  const draftKey=(id:string)=>`iliana:engineering-draft:v1:${id}`;
+  const writeLocalDraft=useCallback((id:string,model:EngineeringProjectModel,baseRevision:number)=>{
+    try{
+      const draft:LocalDraft={baseRevision,savedAt:Date.now(),model:JSON.parse(serializeEngineeringModel(model))};
+      localStorage.setItem(draftKey(id),JSON.stringify(draft));
+      setRecoveryAvailable(true);
+      return true;
+    }catch{return false;}
+  },[]);
+  const refreshList=useCallback(async()=>{
+    try{setProjects(await listEngineeringProjects());}catch(error){setMessage(error instanceof Error?error.message:'Unable to list cloud projects');}
+  },[]);
+  useEffect(()=>{void refreshList();},[refreshList]);
+  const persist=useCallback(async()=>{
+    if(saving.current)return;
+    saving.current=true;
+    const snapshot=latest.current;
+    const id=projectId;
+    setStatus('saving');setMessage('');
+    try{
+      const result=id
+        ? await saveEngineeringProject(id,snapshot.name,snapshot,revision.current)
+        : await createEngineeringProject(snapshot.name,snapshot);
+      setProjectId(result.id);setServerRevision(result.revision);revision.current=result.revision;
+      setStatus('saved');setMessage(`نسخه ${result.revision} در سرور ذخیره شد.`);
+      try{localStorage.removeItem(draftKey(result.id));}catch{}
+      setRecoveryAvailable(false);
+      await refreshList();
+    }catch(error){
+      if(error instanceof EngineeringProjectConflictError){setStatus('conflict');setMessage(`تعارض نسخه: نسخه سرور ${error.currentRevision} است. ابتدا پروژه را دوباره بارگذاری کنید.`);}
+      else{
+        const saved=writeLocalDraft(id||snapshot.id,snapshot,revision.current);
+        setStatus('offline');setMessage(saved?'اتصال برقرار نیست؛ پیش‌نویس محلی نگهداری شد.':'ذخیره سرور ناموفق بود و فضای پیش‌نویس محلی نیز در دسترس نیست.');
+      }
+    }finally{saving.current=false;}
+  },[projectId,refreshList,writeLocalDraft]);
+  useEffect(()=>{
+    if(!projectId)return;
+    const timer=window.setTimeout(()=>{
+      queue.current=queue.current.then(()=>persist()).catch(()=>undefined);
+    },1200);
+    return()=>window.clearTimeout(timer);
+  },[project.revision,project.name,projectId,persist]);
+  useEffect(()=>{
+    const retry=()=>{if(projectId&&status==='offline'){queue.current=queue.current.then(()=>persist()).catch(()=>undefined);}};
+    window.addEventListener('online',retry);
+    return()=>window.removeEventListener('online',retry);
+  },[projectId,status,persist]);
+  const saveNow=useCallback(async()=>{
+    await queue.current;
+    await persist();
+  },[persist]);
+  const load=useCallback(async(id:string)=>{
+    const result=await loadEngineeringProject(id);
+    setProjectId(result.id);setServerRevision(result.revision);revision.current=result.revision;
+    const key=draftKey(result.id);
+    try{
+      const raw=localStorage.getItem(key);
+      if(raw){
+        const draft=JSON.parse(raw) as LocalDraft;
+        if(draft.baseRevision===result.revision){setRecoveryAvailable(true);}
+        else if(draft.baseRevision<result.revision){setStatus('conflict');setMessage('یک پیش‌نویس محلی قدیمی‌تر وجود دارد؛ برای جلوگیری از حذف تغییرات، به‌صورت خودکار اعمال نشد.');}
+      }
+    }catch{}
+    onRestore(result.snapshot.document);
+    setStatus('saved');setMessage(`پروژه از نسخه ${result.revision} بازیابی شد.`);
+  },[onRestore]);
+  const restoreLocalDraft=useCallback(()=>{
+    if(!projectId)return;
+    try{
+      const raw=localStorage.getItem(draftKey(projectId));if(!raw)return;
+      const draft=JSON.parse(raw) as LocalDraft;
+      if(draft.baseRevision!==revision.current){setStatus('conflict');setMessage('پیش‌نویس با نسخه فعلی سرور تعارض دارد و خودکار اعمال نشد.');return;}
+      onRestore(deserializeEngineeringModel(draft.model));
+      setStatus('offline');setMessage('پیش‌نویس محلی بازیابی شد؛ پس از اتصال، ذخیره نسخه‌دار انجام می‌شود.');
+    }catch{setStatus('error');setMessage('پیش‌نویس محلی قابل بازیابی نیست.');}
+  },[projectId,onRestore]);
+  return {projectId,serverRevision,projects,status,message,recoveryAvailable,saveNow,load,restoreLocalDraft,refreshList};
+}
