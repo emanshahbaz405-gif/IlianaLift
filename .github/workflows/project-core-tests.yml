@@ -30,5 +30,5 @@ jobs:
           npx --yes vitest@3.2.4 run
           --globals
           --config engineering-app/vite.config.ts
-          engineering-app/src/lib/projectDocument.test.ts
+          engineering-app/tests/projectDocument.test.ts
           cloudflare/worker/src/index.test.js
