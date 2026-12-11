@@ -47,9 +47,9 @@ export default function HomePage() {
           <div className="rounded-2xl border border-slate-700 bg-slate-900 p-6">
             <p className="text-xs tracking-widest text-amber-300">{tr("ENGINEERING WORKFLOW")}</p>
             <ol className="mt-5 space-y-4 text-sm">
-              <li className="flex gap-3"><span className="text-amber-300">01</span><span><b>تعریف پروژه</b><small className="mt-1 block text-slate-400">انتخاب سیستم و مشخصات اصلی</small></span></li>
-              <li className="flex gap-3"><span className="text-amber-300">02</span><span><b>مدل‌سازی پارامتریک</b><small className="mt-1 block text-slate-400">هندسه، Sketch، Feature و اسمبلی</small></span></li>
-              <li className="flex gap-3"><span className="text-amber-300">03</span><span><b>تحلیل و مستندسازی</b><small className="mt-1 block text-slate-400">محاسبات، بازبینی و تبادل فایل</small></span></li>
+              <li className="flex gap-3"><span className="text-amber-300">01</span><span><b>{tr("تعریف پروژه")}</b><small className="mt-1 block text-slate-400">{tr("انتخاب سیستم و مشخصات اصلی")}</small></span></li>
+              <li className="flex gap-3"><span className="text-amber-300">02</span><span><b>{tr("مدل‌سازی پارامتریک")}</b><small className="mt-1 block text-slate-400">{tr("هندسه، Sketch، Feature و اسمبلی")}</small></span></li>
+              <li className="flex gap-3"><span className="text-amber-300">03</span><span><b>{tr("تحلیل و مستندسازی")}</b><small className="mt-1 block text-slate-400">{tr("محاسبات، بازبینی و تبادل فایل")}</small></span></li>
             </ol>
           </div>
         </div>
@@ -70,8 +70,8 @@ export default function HomePage() {
           ))}
           <button className="min-h-36 rounded-xl border border-amber-300 bg-amber-50 p-5 text-right transition hover:-translate-y-0.5 hover:shadow-md" onClick={() => navigate("/escalator-workspace")}>
             <span className="text-xs font-mono text-amber-800">ESCALATOR</span>
-            <b className="mt-3 block text-lg">پله‌برقی</b>
-            <span className="mt-2 block text-sm leading-6 text-slate-600">طراحی پارامتریک، هندسه مسیر، پله و خرپا</span>
+            <b className="mt-3 block text-lg">{tr("پله‌برقی")}</b>
+            <span className="mt-2 block text-sm leading-6 text-slate-600">{tr("طراحی پارامتریک، هندسه مسیر، پله و خرپا")}</span>
             <span className="mt-4 block text-xs font-semibold text-slate-900">{tr("شروع طراحی ←")}</span>
           </button>
         </div>
