@@ -15,6 +15,7 @@ import { Button } from "./Button";
 import { Spinner } from "./Spinner";
 import styles from "./PasswordRegisterForm.module.css";
 import { useAuth } from "../helpers/useAuth";
+import { useLanguage } from "../helpers/i18n";
 import {
   schema,
   postRegister,
@@ -34,6 +35,7 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { onLogin } = useAuth();
+  const { tr } = useLanguage();
   const navigate = useNavigate();
 
   const form = useForm({
@@ -65,18 +67,18 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
             "This email is already registered. Please try logging in instead."
           );
         } else if (errorMessage.toLowerCase().includes("display name")) {
-          setError("Please provide a valid display name that isn't empty.");
+          setError(tr("Please provide a valid display name that isn't empty."));
         } else if (
           errorMessage.includes("display") ||
           errorMessage.includes("name")
         ) {
-          setError("Please check your display name: " + errorMessage);
+          setError(tr("Please check your display name: ") + errorMessage);
         } else {
-          setError(errorMessage || "Registration failed. Please try again.");
+          setError(tr(errorMessage || "Registration failed. Please try again."));
         }
       } else {
         console.log("Unknown error type:", err);
-        setError("Registration failed. Please try again.");
+        setError(tr("Registration failed. Please try again."));
       }
     } finally {
       setIsLoading(false);
@@ -93,7 +95,7 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
         className={`${styles.form} ${className || ""}`}
       >
         <FormItem name="email">
-          <FormLabel>Email</FormLabel>
+          <FormLabel>{tr(tr("Email"))}</FormLabel>
           <FormControl>
             <Input
               placeholder="your@email.com"
@@ -110,11 +112,11 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
         </FormItem>
 
         <FormItem name="displayName">
-          <FormLabel>Display Name</FormLabel>
+          <FormLabel>{tr(tr("Display Name"))}</FormLabel>
           <FormControl>
             <Input
               id="register-display-name"
-              placeholder="Your Name"
+              placeholder=tr("Your Name")
               value={form.values.displayName || ""}
               onChange={(e) =>
                 form.setValues((prev: any) => ({
@@ -131,7 +133,7 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
         </FormItem>
 
         <FormItem name="password">
-          <FormLabel>Password</FormLabel>
+          <FormLabel>{tr(tr("Password"))}</FormLabel>
           <FormControl>
             <Input
               type="password"
@@ -161,7 +163,7 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
               <Spinner size="sm" /> Creating Account...
             </>
           ) : (
-            "Create Account"
+            tr("Create Account")
           )}
         </Button>
       </form>
