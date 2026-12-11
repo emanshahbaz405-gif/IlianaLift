@@ -1,5 +1,3 @@
-/**
- * OCCT worker is served by this React application from its own public assets.
- * This avoids loading the worker from the legacy Floot route.
- */
+/** First-party worker asset paths served by the React application. */
 export const OCCT_CAD_WORKER_URL = "/workers/occt-cad-worker.js";
+export const IFC_IMPORT_WORKER_URL = "/workers/ifc-import-worker.js";
