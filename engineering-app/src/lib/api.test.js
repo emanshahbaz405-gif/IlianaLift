@@ -9,7 +9,7 @@ describe('API URL configuration', () => {
   });
 
   it('joins API paths without duplicate or missing slashes', () => {
-    expect(apiUrl('/api/projects')).toBe(`${'${API_BASE}'}/api/projects`);
-    expect(apiUrl('api/projects')).toBe(`${'${API_BASE}'}/api/projects`);
+    expect(apiUrl('/api/projects')).toBe(API_BASE + '/api/projects');
+    expect(apiUrl('api/projects')).toBe(API_BASE + '/api/projects');
   });
 });
