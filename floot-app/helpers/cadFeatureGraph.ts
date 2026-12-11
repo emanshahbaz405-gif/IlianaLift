@@ -94,11 +94,8 @@ export async function recomputeEngineeringFeatureGraph(
       if(!Array.isArray(output)||output.some(part=>!part?.id)){throw new Error("Feature executor خروجی قطعات معتبر برنگرداند.");}
       const outputIds=new Set(output.map(part=>part.id));
       if(feature.outputPartId&&!outputIds.has(feature.outputPartId)){throw new Error("شناسه خروجی Feature با outputPartId ثبت‌شده مطابقت ندارد.");}
-      const inputIds=new Set(feature.inputPartIds||[]);
       workingParts=[...workingParts.filter(part=>!outputIds.has(part.id)&&!(feature.outputPartId&&part.id===feature.outputPartId)),...output];
       completed.push(feature.id);completedSet.add(feature.id);
-      if(feature.status==="removed")continue;
-      void inputIds;
     }catch(error){
       failed.push({featureId:feature.id,message:error instanceof Error?error.message:String(error)});
       break;
