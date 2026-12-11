@@ -46,7 +46,7 @@ self.addEventListener("message",async({data})=>{
     if(weights.length!==poles.length||weights.some(w=>!Number.isFinite(w)||w<=0))throw Error("وزن‌های NURBS نامعتبر هستند.");
     edges=[keep(kernel.makeBSplineEdge(poles.flatMap(p=>[p.x,p.y,p.z]),weights,unique,multiplicities,degree,false))];
    }else{
-    edges=[];for(let i=0;i<poles.length-1;i++)edges.push(keep(kernel.makeLineEdge(poles[i],poles[i+1])));
+    edges=[keep(kernel.interpolatePoints(poles,false))];
    }
    const first=poles[0],last=poles[poles.length-1];
    if(Math.hypot(first.x-last.x,first.y-last.y,first.z-last.z)>1e-7)edges.push(keep(kernel.makeLineEdge(last,first)));
