@@ -14,9 +14,6 @@ jobs:
   project-core-tests:
     name: Project schema and Worker ownership tests
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: engineering-app
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -27,11 +24,11 @@ jobs:
           cache: npm
           cache-dependency-path: engineering-app/package-lock.json
       - name: Install locked app dependencies
-        run: npm ci
+        run: npm ci --prefix engineering-app
       - name: Run project and Worker tests
         run: >-
           npx --yes vitest@3.2.4 run
           --globals
-          --config vite.config.ts
-          src/lib/projectDocument.test.ts
-          ../cloudflare/worker/src/index.test.js
+          --config engineering-app/vite.config.ts
+          engineering-app/src/lib/projectDocument.test.ts
+          cloudflare/worker/src/index.test.js
