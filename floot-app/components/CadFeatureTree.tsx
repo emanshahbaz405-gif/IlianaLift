@@ -23,7 +23,8 @@ const labels: Record<string,string> = {
   "primitive-solid":"حجم پایه", "edge-modifier":"Fillet / Chamfer", "shell-solid":"Shell", "pattern-solid":"Pattern", "offset-solid":"Offset", "transform-solid":"تبدیل هندسی"
 };
 
-export default function CadFeatureTree({project,parts,canUndo,canRedo,onUndo,onRedo,onRemovePart,onToggleFeature,onRenameFeature,onRecompute}:Props) {\n  const { tr } = useLanguage();
+export default function CadFeatureTree({project,parts,canUndo,canRedo,onUndo,onRedo,onRemovePart,onToggleFeature,onRenameFeature,onRecompute}:Props) {
+  const { tr } = useLanguage();
   const [recomputeBusy,setRecomputeBusy] = useState(false);
   const [recomputeMessage,setRecomputeMessage] = useState("");
   const recompute = async () => { setRecomputeBusy(true); setRecomputeMessage(""); try { await onRecompute(); setRecomputeMessage("بازسازی OCCT با موفقیت به مدل پروژه اعمال شد."); } catch (error) { setRecomputeMessage(error instanceof Error ? error.message : String(error)); } finally { setRecomputeBusy(false); } };
