@@ -85,7 +85,7 @@ export async function recomputeEngineeringFeatureGraph(
   const completedSet=new Set<string>();
   for(const feature of graph.ordered){
     if(feature.status==="suppressed"){blocked.push(feature.id);continue;}
-    const unavailableDependency=(feature.dependencies||[]).find(id=>!completedSet.has(id)&&graph.ordered.some(candidate=>candidate.id===id&&candidate.status!=="suppressed"));
+    const unavailableDependency=(feature.dependencies||[]).find(id=>!completedSet.has(id));
     if(unavailableDependency){failed.push({featureId:feature.id,message:"یکی از Featureهای وابسته بازسازی نشده است: "+unavailableDependency});break;}
     const inputs=(feature.inputPartIds||[]).map(id=>workingParts.find(part=>part.id===id)).filter((part):part is EngineeringPart=>Boolean(part));
     if(inputs.length!==(feature.inputPartIds||[]).length){failed.push({featureId:feature.id,message:"ورودی لازم برای بازسازی Feature در مدل فعلی وجود ندارد."});break;}
