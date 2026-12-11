@@ -14,7 +14,7 @@ export type CadGeometryDefinition = {
   revolveAngleDeg?: number;
   revolveAxis?: { point: { x: number; y: number; z: number }; direction: { x: number; y: number; z: number } };
 };
-export type CadDimension = { id: string; entityId: string; kind: "length" | "radius" | "diameter"; value: number; driving: boolean };
+export type CadDimension = { id: string; entityId: string; kind: "length" | "radius" | "diameter"; value: number; driving: boolean; segmentIndex?: number };
 export type CadJoint = {
   id: string;
   kind: "fixed" | "revolute" | "slider" | "distance" | "cylindrical" | "screw" | "gear" | "belt" | "planar" | "ball";
@@ -173,7 +173,7 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
       const radius=entity.radius||0;
       values.push((dimension.kind==="diameter"?radius*2:radius)-dimension.value);
     }else{
-      const segment=segmentAt(entity);
+      const segment=segmentAt(entity,dimension.segmentIndex);
       values.push(segment?distance(segment[0],segment[1])-dimension.value:1e3);
     }
   }
