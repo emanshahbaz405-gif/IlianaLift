@@ -188,7 +188,6 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
     const p1=pointAt(first,constraint.pointIndex ?? (constraint.kind==="coincident" ? first.points.length-1 : 0));
     const p2=second?pointAt(second,constraint.secondPointIndex ?? 0):undefined;
     const s1=segmentAt(first,constraint.segmentIndex);
-    const s2=second?segmentAt(second,constraint.secondSegmentIndex):null;
     const d1=directionSegmentAt(first,constraint.segmentIndex);
     const d2=second?directionSegmentAt(second,constraint.secondSegmentIndex):null;
     switch(constraint.kind){
