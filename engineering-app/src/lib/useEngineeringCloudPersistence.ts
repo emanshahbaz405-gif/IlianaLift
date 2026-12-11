@@ -49,6 +49,7 @@ export function useEngineeringCloudPersistence(
       const result=id
         ? await saveEngineeringProject(id,snapshot.name,snapshot,revision.current)
         : await createEngineeringProject(snapshot.name,snapshot);
+      if(!id)skipNextAutosave.current=true;
       setProjectId(result.id);setServerRevision(result.revision);revision.current=result.revision;
       setStatus('saved');setMessage(`نسخه ${result.revision} در سرور ذخیره شد.`);
       try{localStorage.removeItem(draftKey(result.id));localStorage.removeItem(draftKey(snapshot.id));}catch{}
