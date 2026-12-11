@@ -15,6 +15,14 @@ type Props={
  onCreateOcctSolid:(definition:CadGeometryDefinition,name:string,result:NonNullable<EngineeringPart["occtMesh"]>)=>void;
  onCreateOcctPart:(name:string,result:NonNullable<EngineeringPart["occtMesh"]>,sourcePartIds?:string[],feature?:{workerType:string;parameters:Record<string,unknown>;sourceSketchId?:string})=>void;
 };
+type OcctWorkerResult = {
+ positions?: ArrayLike<number>; normals?: ArrayLike<number>; indices?: ArrayLike<number>;
+ brep?: string; volumeMm3?: number; faceGroups?: ArrayLike<number>; faceGroupsIndexed?: ArrayLike<number>;
+ topologyIdentity?: unknown; topologyEvolution?: unknown;
+ topology?: { faces?: number; edges?: number }; valid?: boolean;
+ results?: Array<{ firstId: string; secondId: string; overlapVolumeMm3?: number; kind: string; message?: string; topology?: Record<string, number> }>;
+ checkedPairs?: number;
+};
 const relations:Array<{value:SketchConstraintKind;label:string}>=[
  {value:"horizontal",label:"افقی"},{value:"vertical",label:"عمودی"},{value:"parallel",label:"موازی"},{value:"perpendicular",label:"عمود"},
  {value:"coincident",label:"هم‌مکان"},{value:"equal",label:"هم‌اندازه"},{value:"equal-radius",label:"شعاع برابر"},{value:"concentric",label:"هم‌مرکز"},{value:"tangent",label:"مماس"},
@@ -23,7 +31,7 @@ const relations:Array<{value:SketchConstraintKind;label:string}>=[
 export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPartsChange,onAssembliesChange,onSketchesChange,onJointsChange,onCreateSolid,onCreateOcctSolid,onCreateOcctPart}:Props){
  const { tr, direction } = useLanguage();
  const [selected,setSelected]=useState<string[]>([]),[name,setName]=useState(tr("مونتاژ جدید")),[delta,setDelta]=useState({x:0,y:0,z:0}),[parentAssemblyId,setParentAssemblyId]=useState("");
- const [jointKind,setJointKind]=useState<CadJoint["kind"]>("fixed"),[jointValue,setJointValue]=useState(0),[jointSecondaryValue,setJointSecondaryValue]=useState(0),[jointTertiaryValue,setJointTertiaryValue]=useState(0),[jointRatio,setJointRatio]=useState(1),[jointPitchMm,setJointPitchMm]=useState(10),[edgeModifierValue,setEdgeModifierValue]=useState(2),[shellFaceIndex,setShellFaceIndex]=useState(0),[edgeIndex,setEdgeIndex]=useState(-1),[topologyReport,setTopologyReport]=useState<any>(null),[materialDensity,setMaterialDensity]=useState(7850),[patternCount,setPatternCount]=useState(3),[patternSpacing,setPatternSpacing]=useState(100),[patternAxis,setPatternAxis]=useState<"x"|"y"|"z">("x"),[patternAngleDeg,setPatternAngleDeg]=useState(360),[loftSketchIds,setLoftSketchIds]=useState<string[]>([]),[loftRuled,setLoftRuled]=useState(false),[sweepPathText,setSweepPathText]=useState("[{\"x\":0,\"y\":0,\"z\":0},{\"x\":0,\"y\":0,\"z\":500},{\"x\":250,\"y\":0,\"z\":750}]"),[primitiveSize,setPrimitiveSize]=useState({width:100,depth:100,height:100,radius:50}),[primitiveType,setPrimitiveType]=useState<"box"|"cylinder">("box"),[offsetDistance,setOffsetDistance]=useState(2),[transformOperation,setTransformOperation]=useState<"translate"|"rotate"|"mirror"|"scale">("translate"),[transformValue,setTransformValue]=useState(100),[transformAxis,setTransformAxis]=useState<"x"|"y"|"z">("x");
+ const [jointKind,setJointKind]=useState<CadJoint["kind"]>("fixed"),[jointValue,setJointValue]=useState(0),[jointSecondaryValue,setJointSecondaryValue]=useState(0),[jointTertiaryValue,setJointTertiaryValue]=useState(0),[jointRatio,setJointRatio]=useState(1),[jointPitchMm,setJointPitchMm]=useState(10),[edgeModifierValue,setEdgeModifierValue]=useState(2),[shellFaceIndex,setShellFaceIndex]=useState(0),[edgeIndex,setEdgeIndex]=useState(-1),[topologyReport,setTopologyReport]=useState<OcctWorkerResult | null>(null),[materialDensity,setMaterialDensity]=useState(7850),[patternCount,setPatternCount]=useState(3),[patternSpacing,setPatternSpacing]=useState(100),[patternAxis,setPatternAxis]=useState<"x"|"y"|"z">("x"),[patternAngleDeg,setPatternAngleDeg]=useState(360),[loftSketchIds,setLoftSketchIds]=useState<string[]>([]),[loftRuled,setLoftRuled]=useState(false),[sweepPathText,setSweepPathText]=useState("[{\"x\":0,\"y\":0,\"z\":0},{\"x\":0,\"y\":0,\"z\":500},{\"x\":250,\"y\":0,\"z\":750}]"),[primitiveSize,setPrimitiveSize]=useState({width:100,depth:100,height:100,radius:50}),[primitiveType,setPrimitiveType]=useState<"box"|"cylinder">("box"),[offsetDistance,setOffsetDistance]=useState(2),[transformOperation,setTransformOperation]=useState<"translate"|"rotate"|"mirror"|"scale">("translate"),[transformValue,setTransformValue]=useState(100),[transformAxis,setTransformAxis]=useState<"x"|"y"|"z">("x");
  const [motionJointId,setMotionJointId]=useState("");const [motionFrom,setMotionFrom]=useState(0),[motionTo,setMotionTo]=useState(90),[motionSteps,setMotionSteps]=useState(24),[motionFrames,setMotionFrames]=useState<CadMotionFrame[]>([]),[motionFrameIndex,setMotionFrameIndex]=useState(0);
  const [activeId,setActiveId]=useState(sketches[0]?.id||""),[sketchName,setSketchName]=useState(tr("اسکچ جدید")),[sketchPlane,setSketchPlane]=useState<"XY"|"XZ"|"YZ">("XY"),[mode,setMode]=useState<"polyline"|"circle"|"ellipse"|"arc"|"spline">("polyline"),[radius,setRadius]=useState(100),[ellipseMinorRadius,setEllipseMinorRadius]=useState(60),[dimensionMm,setDimensionMm]=useState(250),[dimensionKind,setDimensionKind]=useState<CadDimension["kind"]>("length");
  const [arcStartDeg,setArcStartDeg]=useState(0),[arcEndDeg,setArcEndDeg]=useState(180),[splineControlText,setSplineControlText]=useState("[]");
@@ -199,7 +207,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
    const response=await fetch(url);if(!response.ok)throw new Error(tr("دریافت موتور OCCT ناموفق بود."));
    blobUrl=URL.createObjectURL(new Blob([await response.text()],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
-   const data=await new Promise<any>((resolve,reject)=>{
+   const data=await new Promise<OcctWorkerResult>((resolve,reject)=>{
     const cleanup=()=>{current.terminate();URL.revokeObjectURL(currentUrl);};
     current.onmessage=(event:MessageEvent)=>{if(event.data?.type==="occt-solid-error"){cleanup();reject(new Error(event.data.message||"خطای OCCT"));}else if(event.data?.type===resultType){cleanup();resolve(event.data);}};
     current.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker OCCT"));};
