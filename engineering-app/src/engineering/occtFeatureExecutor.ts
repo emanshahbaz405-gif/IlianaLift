@@ -11,7 +11,14 @@ type FeatureParameters = {
   partSnapshot?: EngineeringPart;
 };
 
-function meshPayload(data: any): NonNullable<EngineeringPart["occtMesh"]> {
+type OcctWorkerMeshData = {
+  brep?: unknown; positions?: ArrayLike<number>; normals?: ArrayLike<number>; indices?: ArrayLike<number>;
+  volumeMm3?: unknown; faceGroups?: ArrayLike<number>; faceGroupsIndexed?: ArrayLike<number>;
+  topologyIdentity?: NonNullable<EngineeringPart["occtMesh"]>["topologyIdentity"];
+  topologyEvolution?: NonNullable<EngineeringPart["occtMesh"]>["topologyEvolution"];
+};
+
+function meshPayload(data: OcctWorkerMeshData): NonNullable<EngineeringPart["occtMesh"]> {
   if (!data?.brep || !data?.positions || !data?.indices) throw new Error("OCCT خروجی B-rep یا مش معتبر برنگرداند.");
   return {
     positions: Array.from(data.positions as ArrayLike<number>),
@@ -78,12 +85,12 @@ export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
     const source = await response.text();
     const blobUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
     const worker = new Worker(blobUrl, { type: "module" });
-    let result: any;
+    let result: OcctWorkerMeshData;
     try {
-      result = await new Promise((resolve, reject) => {
+      result = await new Promise<OcctWorkerMeshData>((resolve, reject) => {
         worker.onmessage = (event: MessageEvent) => {
           if (event.data?.type === "occt-solid-error") reject(new Error(event.data.message || "خطای بازسازی OCCT"));
-          else if (event.data?.brep && event.data?.positions) resolve(event.data);
+          else if (event.data?.brep && event.data?.positions) resolve(event.data as OcctWorkerMeshData);
         };
         worker.onerror = (event: ErrorEvent) => reject(new Error(event.message || "خطای Worker بازسازی OCCT"));
         worker.postMessage(payload);
