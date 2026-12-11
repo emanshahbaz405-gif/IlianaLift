@@ -33,7 +33,7 @@ export function signInWithEmail(email: string, password: string): Promise<Transl
 }
 
 export async function signOutUser(): Promise<void> {
-  await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+  await fetch(apiUrl('/api/auth/logout'), { method: 'POST', credentials: 'include' });
   window.dispatchEvent(new Event('iliana:auth-changed'));
 }
 
