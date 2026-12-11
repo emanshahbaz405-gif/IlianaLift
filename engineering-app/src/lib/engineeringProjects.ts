@@ -31,11 +31,13 @@ const typedArrays:Record<string,(values:number[])=>unknown> = {
   Float64Array:values=>Float64Array.from(values)
 };
 export function serializeEngineeringModel(model:EngineeringProjectModel):string{
-  return JSON.stringify(model,(_key,value)=>{
+  const serialized=JSON.stringify(model,(_key,value)=>{
     if(ArrayBuffer.isView(value)&&!(value instanceof DataView))return {$ilianaTypedArray:value.constructor.name,data:Array.from(value as unknown as ArrayLike<number>)};
     if(value instanceof ArrayBuffer)return {$ilianaArrayBuffer:Array.from(new Uint8Array(value))};
     return value;
   });
+  if(typeof serialized!=='string')throw new Error('Engineering model is not serializable');
+  return serialized;
 }
 export function deserializeEngineeringModel(raw:unknown):EngineeringProjectModel{
   const value=JSON.parse(JSON.stringify(raw),(_key,item)=>{
@@ -70,8 +72,8 @@ export async function loadEngineeringProjectVersion(id:string,revision:number):P
   return deserializeEngineeringModel(data.snapshot.document.project);
 }
 export async function createEngineeringProject(name:string,model:EngineeringProjectModel):Promise<EngineeringProjectSummary>{
-  return request('/api/engineering-projects',{method:'POST',body:JSON.stringify({name,document:{schemaVersion:1,equipmentType:model.equipmentType,project:JSON.parse(serializeEngineeringModel(model))}})});
+  return request<EngineeringProjectSummary>('/api/engineering-projects',{method:'POST',body:JSON.stringify({name,document:{schemaVersion:1,equipmentType:model.equipmentType,project:JSON.parse(serializeEngineeringModel(model))}})});
 }
 export async function saveEngineeringProject(id:string,name:string,model:EngineeringProjectModel,expectedRevision:number):Promise<EngineeringProjectSummary>{
-  return request(`/api/engineering-projects/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify({name,document:{schemaVersion:1,equipmentType:model.equipmentType,project:JSON.parse(serializeEngineeringModel(model))},expectedRevision})});
+  return request<EngineeringProjectSummary>(`/api/engineering-projects/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify({name,document:{schemaVersion:1,equipmentType:model.equipmentType,project:JSON.parse(serializeEngineeringModel(model))},expectedRevision})});
 }
