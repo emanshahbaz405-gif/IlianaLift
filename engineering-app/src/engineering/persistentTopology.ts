@@ -287,7 +287,7 @@ export function reconcilePersistentTopologyNames(
     parentMap[targetKind].set(targetIndex, list);
   };
   const deletedLinks: TopologyLineageLink[] = [];
-  for (const { source, maps, crossMaps, deleted } of sourceMaps) {
+  for (const { source, maps, deleted } of sourceMaps) {
     for (const kind of ["face", "edge", "vertex"] as TopologyKind[]) {
       const oldNames = source.identity?.persistentNames?.[kindPlural[kind]] || [];
       for (const [sourceIndex, mapped] of maps[kind]) {
