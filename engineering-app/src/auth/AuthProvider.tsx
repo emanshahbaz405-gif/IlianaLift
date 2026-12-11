@@ -13,7 +13,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
     const refresh = async () => {
       try {
-        const response = await fetch(apiUrl('/api/auth/me', { credentials: 'include', headers: { Accept: 'application/json' } });
+        const response = await fetch(apiUrl('/api/auth/me'), { credentials: 'include', headers: { Accept: 'application/json' } });
         if (response.status === 401) {
           if (active) { setUser(null); setProfile(null); setProfileError(false); }
           return;
