@@ -92,7 +92,7 @@ export const PasswordLoginForm: React.FC<PasswordLoginFormProps> = ({
         {error && <div className={styles.errorMessage}>{error}</div>}
 
         <FormItem name="email">
-          <FormLabel>{tr("Email"))}</FormLabel>
+          <FormLabel>{tr("Email")}</FormLabel>
           <FormControl>
             <Input
               placeholder="your@email.com"
@@ -109,7 +109,7 @@ export const PasswordLoginForm: React.FC<PasswordLoginFormProps> = ({
         </FormItem>
 
         <FormItem name="password">
-          <FormLabel>{tr("Password"))}</FormLabel>
+          <FormLabel>{tr("Password")}</FormLabel>
           <FormControl>
             <Input
               type="password"
@@ -133,7 +133,7 @@ export const PasswordLoginForm: React.FC<PasswordLoginFormProps> = ({
           className={styles.forgotButton}
           onClick={() => setResetting(true)}
         >
-          Forgot password?
+          {tr("Forgot password?")}
         </button>
 
         <Button
@@ -144,7 +144,7 @@ export const PasswordLoginForm: React.FC<PasswordLoginFormProps> = ({
           {isLoading ? (
             <span className={styles.loadingText}>
               <Spinner className={styles.spinner} size="sm" />
-              Logging in...
+              {tr("Logging in...")}
             </span>
           ) : (
             tr("Log In")
