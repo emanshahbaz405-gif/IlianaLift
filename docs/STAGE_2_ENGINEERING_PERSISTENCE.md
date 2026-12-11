@@ -35,10 +35,10 @@ The persistence API supports repeated revision-checked writes and full cross-dev
 - All endpoints require the existing HttpOnly session.
 - Owner ID is derived only from the session, never from request data.
 - No secrets or production data are included.
-- Migration `0003_engineering_project_snapshots.sql` is additive and must be reviewed and applied to a non-production D1 database before any production rollout.
+- Migration `0003_engineering_project_snapshots.sql` was applied to the isolated Cloudflare D1 Preview database `ilianalift-preview` on 2026-12-11. The migration ledger and all three tables were verified; Preview contained zero users, projects, snapshots and chunks before/after migration. Production D1 was not changed.
 
 ## Verification status
 
-Automated Worker tests were added for owner isolation (list/read/update/delete), complete document round-trip, immutable revision creation, stale multi-device writes, and corrupted snapshot rejection. The test command now includes the new Worker suite. Per the project instruction, no tests, typecheck, lint, build, browser E2E, migration execution, Worker deployment, or production data migration were run for this change.
+Automated Worker tests were added for owner isolation (list/read/update/delete), complete document round-trip, immutable revision creation, stale multi-device writes, and corrupted snapshot rejection. The test command now includes the new Worker suite. Per the project instruction, no tests, typecheck, lint, build, browser E2E, or Worker deployment were run for this change. The Preview D1 migration was executed and schema-verified as described above; no production migration or data migration was run.
 
-Before release, run the suite against a real D1 Preview database and add/execute boundary tests for 5 MiB payloads, missing chunks, checksum mismatch, typed-array round-trip, offline browser recovery, and simultaneous requests from two independent sessions. Also verify the actual CAD workbench state after reload on a second device; the automated mock-D1 suite does not prove browser persistence or production D1 behavior.
+Before release, run the suite against the migrated D1 Preview database and add/execute boundary tests for 5 MiB payloads, missing chunks, checksum mismatch, typed-array round-trip, offline browser recovery, and simultaneous requests from two independent sessions. Deploy the branch only to the isolated Worker Preview after confirming its bindings and origin settings, then exercise the API from two authenticated test accounts. Also verify the actual CAD workbench state after reload on a second device; the automated mock-D1 suite does not prove browser persistence or production D1 behavior.
