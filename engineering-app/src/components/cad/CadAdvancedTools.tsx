@@ -251,7 +251,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
    const response=await fetch(url);if(!response.ok)throw new Error(tr("دریافت Worker توپولوژی ناموفق بود."));
    blobUrl=URL.createObjectURL(new Blob([await response.text()],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
-   const result=await new Promise<any>((resolve,reject)=>{
+   const result=await new Promise<OcctWorkerResult>((resolve,reject)=>{
     const cleanup=()=>{current.terminate();URL.revokeObjectURL(currentUrl);};
     current.onmessage=(event:MessageEvent)=>{if(event.data?.type==="occt-solid-error"){cleanup();reject(new Error(event.data.message||"خطای توپولوژی"));}else if(event.data?.type==="occt-inspect-result"){cleanup();resolve(event.data);}};
     current.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker"));};
@@ -363,7 +363,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
    const response=await fetch(url);if(!response.ok)throw new Error(tr("دریافت Worker برخوردسنجی OCCT ناموفق بود."));
    blobUrl=URL.createObjectURL(new Blob([await response.text()],{type:"text/javascript"}));worker=new Worker(blobUrl,{type:"module"});
    const current=worker,currentUrl=blobUrl;
-   const result=await new Promise<any>((resolve,reject)=>{
+   const result=await new Promise<OcctWorkerResult>((resolve,reject)=>{
     const cleanup=()=>{current.terminate();URL.revokeObjectURL(currentUrl);};
     current.onmessage=(event:MessageEvent)=>{if(event.data?.type==="occt-solid-error"){cleanup();reject(new Error(event.data.message||"خطای OCCT"));}else if(event.data?.type==="occt-interference-result"){cleanup();resolve(event.data);}};
     current.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker برخوردسنجی"));};
