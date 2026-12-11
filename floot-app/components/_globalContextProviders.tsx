@@ -5,6 +5,7 @@ import { TooltipProvider } from "./Tooltip";
 import { Toaster } from "./Toaster";
 import { ScrollToHashElement } from "./ScrollToHashElement";
 import { AuthProvider } from "../helpers/useAuth";
+import { LanguageProvider } from "../helpers/i18n";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -20,6 +21,7 @@ export const GlobalContextProviders = ({
   children: ReactNode;
 }) => {
   return (
+    <LanguageProvider>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <ThemeModeProvider>
@@ -32,6 +34,7 @@ export const GlobalContextProviders = ({
         </ThemeModeProvider>
       </AuthProvider>
     </QueryClientProvider>
+    </LanguageProvider>
   );
 };
 
