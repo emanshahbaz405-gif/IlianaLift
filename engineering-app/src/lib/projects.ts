@@ -1,4 +1,5 @@
 import { isElevatorCategory, type ElevatorCategory, type Specs } from '@/lib/elevatorCatalog';
+import { apiUrl } from '@/lib/api';
 
 export interface ElevatorProject {
   id: string;
@@ -12,7 +13,7 @@ export interface ElevatorProject {
 
 interface ProjectPayload { name: string; category: ElevatorCategory; specs: Specs; }
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, { ...init, credentials: 'include', headers: { 'content-type': 'application/json', ...(init?.headers || {}) } });
+  const response = await fetch(apiUrl(path), { ...init, credentials: 'include', headers: { 'content-type': 'application/json', ...(init?.headers || {}) } });
   if (!response.ok) {
     if (response.status === 401) throw new Error('Authentication required');
     if (response.status === 404) throw new Error('Project not found');
