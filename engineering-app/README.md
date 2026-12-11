@@ -29,6 +29,10 @@ Worker در مسیر `cloudflare/worker/` و پایگاه داده آن Cloudfla
 
 این دستورات راهنمای توسعه‌اند؛ اجرای آن‌ها در هر نوبت نیازمند رعایت دستور فعلی مالک درباره مجازبودن تست و Build است.
 
+## مدل پروژه و پیش‌نویس
+
+قرارداد پایدار ذخیره‌سازی در `src/lib/projectDocument.ts` با `schemaVersion: 1` تعریف شده است. فیلدهای legacy `category` و `specs` حفظ شده‌اند و API سند canonical را در `document` برمی‌گرداند. `revision` برای تشخیص تعارض ذخیره‌سازی استفاده می‌شود. پیش‌نویس محلی مرورگر در `src/lib/projectDrafts.ts` نگهداری می‌شود و فقط پس از تأیید کاربر بازیابی می‌شود.
+
 ## OCCT
 Worker از `occt-wasm@5.27.0` و فایل WASM متناظر از CDN عمومی jsDelivr بارگیری می‌کند. این وابستگی هنوز self-host نشده است. جزئیات و گیت‌های انتقال به میزبانی تحت کنترل IlianaLift در `docs/OCCT_ASSET_SELF_HOSTING.md` آمده است.
 
