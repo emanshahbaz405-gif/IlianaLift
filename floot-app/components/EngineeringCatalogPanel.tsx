@@ -4,7 +4,8 @@ import { ENGINEERING_COMPONENT_LIBRARY } from "../helpers/engineeringProjectMode
 import { useLanguage } from "../helpers/i18n";
 
 type Props={equipmentType:EngineeringEquipmentType;parts:EngineeringPart[];onAdd:(part:EngineeringPart)=>void};
-export default function EngineeringCatalogPanel({equipmentType,parts,onAdd}:Props){\n const { tr } = useLanguage();
+export default function EngineeringCatalogPanel({equipmentType,parts,onAdd}:Props){
+ const { tr } = useLanguage();
  const catalog=useMemo(()=>ENGINEERING_COMPONENT_LIBRARY.filter(item=>item.equipmentType===equipmentType),[equipmentType]);
  const [kind,setKind]=useState(catalog[0]?.kind||"");
  const [dimensions,setDimensions]=useState({width:300,depth:300,height:300});
