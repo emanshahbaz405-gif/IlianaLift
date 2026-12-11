@@ -19,7 +19,7 @@ const fromBase64 = value => {
 async function readJson(request) {
   if (!(request.headers.get("content-type")||"").includes("application/json")) return {error:"invalid_content_type"};
   const declared=Number(request.headers.get("content-length")||0);
-  if(declared>MAX_DOCUMENT_BYTES+64*1024)return {error:"payload_too_large"};
+  if(declared>MAX_DOCUMENT_BYTES+2*1024*1024)return {error:"payload_too_large"};
   const raw=await request.text();
   if(encoder.encode(raw).byteLength>MAX_DOCUMENT_BYTES+64*1024)return {error:"payload_too_large"};
   try{return {data:JSON.parse(raw)};}catch{return {error:"invalid_json"};}
@@ -31,7 +31,7 @@ function validateDocument(data) {
   if(!name||name.length>120||!document||typeof document!=="object"||Array.isArray(document))return null;
   if(document.schemaVersion!==1||!["elevator","escalator"].includes(document.equipmentType))return null;
   if(!document.project||typeof document.project!=="object"||Array.isArray(document.project))return null;
-  if(document.project.equipmentType!==document.equipmentType)return null;
+  if(document.project.equipmentType!==document.equipmentType||document.project.schemaVersion!==2||typeof document.project.id!=="string")return null;
   return {name,document,equipmentType:document.equipmentType,schemaVersion:1};
 }
 async function encodeDocument(document) {
@@ -76,7 +76,7 @@ async function saveSnapshot(env,{projectId,userId,revision,parentRevision,name,e
   }
   if(create) statements.push(env.DB.prepare("UPDATE engineering_projects SET head_snapshot_id=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND user_id=?").bind(snapshotId,projectId,userId));
   else statements.push(env.DB.prepare("UPDATE engineering_projects SET name=?,equipment_type=?,schema_version=1,revision=?,head_snapshot_id=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND user_id=? AND revision=?").bind(name,equipmentType,revision,snapshotId,projectId,userId,parentRevision));
-  const results=await env.DB.batch(statements);
+  let results;try{results=await env.DB.batch(statements);}catch(error){if(!create)return false;throw error;}
   if(!create && Number(results[results.length-1]?.meta?.changes||0)!==1){
     await env.DB.prepare("DELETE FROM engineering_project_snapshots WHERE id=? AND project_id=? AND user_id=?").bind(snapshotId,projectId,userId).run();
     return false;
