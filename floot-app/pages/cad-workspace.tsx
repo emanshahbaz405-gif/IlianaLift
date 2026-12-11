@@ -35,7 +35,8 @@ import { useLanguage, LanguageToggle } from "../helpers/i18n";
 import { updateEngineeringConstraints, updateEngineeringAssemblies, updateEngineeringSketches, updateEngineeringParts, updateEngineeringJoints, toggleEngineeringFeature, updateEngineeringFeatureLabel } from "../helpers/engineeringProjectModel";
 
 type Drawing = "plan" | "elevation" | "iso";
-export default function CadWorkspacePage() {\n  const { tr, direction } = useLanguage();
+export default function CadWorkspacePage() {
+  const { tr, direction, formatNumber } = useLanguage();
   const { project: engineeringProject, setProject: setEngineeringProject, undo: undoProject, redo: redoProject, canUndo, canRedo } = useEngineeringProjectHistory(()=>createEngineeringProject("elevator"));
   const input = engineeringProject.parameters as LiftDesignInput;
   const revision = engineeringProject.revision;
@@ -172,7 +173,7 @@ export default function CadWorkspacePage() {\n  const { tr, direction } = useLan
     try{
       const result=await runOcctWorker({type:"export-brep",brep:selectedPart.occtMesh.brep});
       download(selectedPart.name+".brep",String(result.brep),"application/octet-stream");
-      setCadExchangeMessage(tr("خروجی BREP آماده شد · ")+(result.topology?.faces||0)+" سطح · حجم "+Number(result.volumeMm3).toLocaleString("fa-IR")+" mm³");
+      setCadExchangeMessage(tr("خروجی BREP آماده شد · ")+(result.topology?.faces||0)+" سطح · حجم "+Number(result.volumeMm3).toLocaleString(direction === "rtl" ? "fa-IR" : "en-US")+" mm³");
     }catch(error){setCadExchangeMessage(error instanceof Error?error.message:String(error));}
     finally{setCadExchangeBusy(false);}
   };
@@ -182,7 +183,7 @@ export default function CadWorkspacePage() {\n  const { tr, direction } = useLan
     try{
       const result=await runOcctWorker({type:"inspect-brep",brep:selectedPart.occtMesh.brep});
       const t=result.topology||{};
-      setCadExchangeMessage(tr("کنترل OCCT: ")+(result.valid?tr("هندسه معتبر"):tr("هندسه نامعتبر"))+" · "+(t.solids||0)+" حجم · "+(t.shells||0)+" پوسته · "+(t.faces||0)+" سطح · "+(t.edges||0)+" یال · "+(t.vertices||0)+" رأس · حجم "+Number(result.volumeMm3).toLocaleString("fa-IR")+" mm³");
+      setCadExchangeMessage(tr("کنترل OCCT: ")+(result.valid?tr("هندسه معتبر"):tr("هندسه نامعتبر"))+" · "+(t.solids||0)+" حجم · "+(t.shells||0)+" پوسته · "+(t.faces||0)+" سطح · "+(t.edges||0)+" یال · "+(t.vertices||0)+" رأس · حجم "+Number(result.volumeMm3).toLocaleString(direction === "rtl" ? "fa-IR" : "en-US")+" mm³");
     }catch(error){setCadExchangeMessage(error instanceof Error?error.message:String(error));}
     finally{setCadExchangeBusy(false);}
   };
@@ -199,7 +200,7 @@ export default function CadWorkspacePage() {\n  const { tr, direction } = useLan
       const id=crypto.randomUUID();
       const part={id,kind:"cad-solid",name:file.name.replace(/\\.(step|stp|brep)$/i,""),x:Number.isFinite(minX)?minX:0,y:Number.isFinite(minY)?minY:0,z:Number.isFinite(minZ)?minZ:0,width:Math.max(1,maxX-minX),depth:Math.max(1,maxY-minY),height:Math.max(1,maxZ-minZ),material:`OCCT imported ${result.sourceFormat}`,editable:true,occtMesh:{positions,normals,indices,brep:String(result.brep),volumeMm3:Number(result.volumeMm3)}};
       setEngineeringProject(old=>addEngineeringPart(old,part));setSelected(id);setDrawing("iso");
-      setCadExchangeMessage(`مدل ${result.sourceFormat} وارد شد · ${result.topology?.solids||0} حجم · ${result.topology?.faces||0} سطح · حجم ${Number(result.volumeMm3).toLocaleString("fa-IR")} mm³ · اعتبار هندسی: ${result.valid?"تأیید OCCT":"نامعتبر"}`);
+      setCadExchangeMessage(`مدل ${result.sourceFormat} وارد شد · ${result.topology?.solids||0} حجم · ${result.topology?.faces||0} سطح · حجم ${Number(result.volumeMm3).toLocaleString(direction === "rtl" ? "fa-IR" : "en-US")} mm³ · اعتبار هندسی: ${result.valid?"تأیید OCCT":"نامعتبر"}`);
     }catch(error){setCadExchangeMessage(error instanceof Error?error.message:String(error));}
     finally{setCadExchangeBusy(false);event.target.value="";}
   };
@@ -225,7 +226,7 @@ export default function CadWorkspacePage() {\n  const { tr, direction } = useLan
         <div className={styles.modelMeta}><span>واحد: mm</span><span>اجزای مدل: {model.parts.length}</span><span>ابعاد چاه: {model.bounds.width} × {model.bounds.depth}</span><span>ارتفاع کل: {model.bounds.height} mm</span></div>
       </section>
     </div>
-    <section className={styles.panel}><div className={styles.drawingHead}><div><span>LIVE ENGINEERING CALCULATION / REV {revision}</span><h2>{tr("گزارش محاسبات زنده مدل مرکزی")}</h2></div><b>{calculation.valid?"INPUTS VALID":"REVIEW INPUTS"}</b></div><div className="grid grid-cols-2 gap-3 md:grid-cols-5">{[[tr("بار نامی تخمینی"),`${calculation.ratedLoadKg.toFixed(0)} kg`],[tr("مساحت کابین"),`${calculation.carAreaM2.toFixed(2)} m²`],[tr("زمان حرکت ایده‌آل"),`${calculation.idealTravelSeconds.toFixed(1)} s`],[tr("جرم وزنه تعادل"),`${calculation.counterweightMassEstimateKg.toFixed(0)} kg`],[tr("توان ماندگار تخمینی"),`${calculation.steadyStatePowerEstimateKw.toFixed(2)} kW`]].map(([label,value])=><div key={label} className="rounded border bg-slate-50 p-3"><small className="block text-slate-500">{label}</small><b className="mt-1 block">{value}</b></div>)}</div>{calculation.errors.map((message,index)=><p key={`e${index}`} className="mt-2 rounded bg-red-50 p-2 text-sm text-red-800">خطا: {message}</p>)}{calculation.warnings.map((message,index)=><p key={`w${index}`} className="mt-2 rounded bg-amber-50 p-2 text-sm text-amber-900">هشدار: {message}</p>)}</section>
+    <section className={styles.panel}><div className={styles.drawingHead}><div><span>LIVE ENGINEERING CALCULATION / REV {revision}</span><h2>{tr("گزارش محاسبات زنده مدل مرکزی")}</h2></div><b>{calculation.valid?"INPUTS VALID":"REVIEW INPUTS"}</b></div><div className="grid grid-cols-2 gap-3 md:grid-cols-5">{[[tr("بار نامی تخمینی"),`${calculation.ratedLoadKg.toFixed(0)} kg`],[tr("مساحت کابین"),`${calculation.carAreaM2.toFixed(2)} m²`],[tr("زمان حرکت ایده‌آل"),`${calculation.idealTravelSeconds.toFixed(1)} s`],[tr("جرم وزنه تعادل"),`${calculation.counterweightMassEstimateKg.toFixed(0)} kg`],[tr("توان ماندگار تخمینی"),`${calculation.steadyStatePowerEstimateKw.toFixed(2)} kW`]].map(([label,value])=><div key={label} className="rounded border bg-slate-50 p-3"><small className="block text-slate-500">{label}</small><b className="mt-1 block">{value}</b></div>)}</div>{calculation.errors.map((message,index)=><p key={`e${index}`} className="mt-2 rounded bg-red-50 p-2 text-sm text-red-800">خطا: {tr(message)}</p>)}{calculation.warnings.map((message,index)=><p key={`w${index}`} className="mt-2 rounded bg-amber-50 p-2 text-sm text-amber-900">هشدار: {message}</p>)}</section>
     <section className={styles.panel}><div className={styles.drawingHead}><div><span>PARAMETRIC ASSEMBLY / COMPONENT LIBRARY</span><h2>{tr("درخت قطعات و کتابخانه اولیه")}</h2></div><b>{model.parts.length} INSTANCES</b></div><div className={styles.partsGrid}>{ENGINEERING_COMPONENT_LIBRARY.filter(item=>item.equipmentType==="elevator").map(item=><button key={item.kind} className={`${styles.partCard} ${model.parts.some(p=>p.kind===item.kind)?styles.partPresent:""}`} onClick={()=>setSelected(model.parts.find(p=>p.kind===item.kind)?.id||item.kind)}><b>{tr(item.nameFa)}</b><span>{tr(item.descriptionFa)}</span><small>{partCounts(item.kind)} نمونه · {item.material}</small></button>)}</div>
       <div className={editorStyles.libraryTools}><b>افزودن قطعه از کتابخانه</b><div>{LIFT_PART_LIBRARY.filter(item=>item.kind!=="shaft").map(item=><button key={item.kind} onClick={()=>addPart(item.kind)}>{item.nameFa} +</button>)}</div></div>
       <div className={styles.tree}><b>{tr("ساختار اسمبلی فعلی · انتخاب قطعه برای ویرایش")}</b>{model.parts.map(part=><button key={part.id} className={selected===part.id?styles.partSelected:""} onClick={()=>setSelected(part.id)}><span>{part.id}</span><strong>{tr(part.name)}</strong><small>{part.width} × {part.depth} × {part.height} mm</small></button>)}</div>
