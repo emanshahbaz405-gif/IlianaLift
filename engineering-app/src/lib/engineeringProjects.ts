@@ -6,7 +6,7 @@ export interface EngineeringProjectSummary {
   revision:number; createdAt:string; updatedAt:string; snapshotId?:string;
 }
 export interface EngineeringProjectSnapshot extends EngineeringProjectSummary {
-  snapshot:{id:string;revision:number;parentRevision:number|null;createdAt:string;document:EngineeringProjectModel};
+  snapshot:{id:string;revision:number;parentRevision:number|null;createdAt:string;document:{schemaVersion:number;equipmentType:'elevator'|'escalator';project:unknown}};
 }
 export class EngineeringProjectConflictError extends Error {
   constructor(public readonly currentRevision:number){super('This project was changed by another device. Reload it before saving.');this.name='EngineeringProjectConflictError';}
