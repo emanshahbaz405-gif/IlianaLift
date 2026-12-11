@@ -1,4 +1,3 @@
-import { supabase } from '@/lib/supabase';
 import { isElevatorCategory, type ElevatorCategory, type Specs } from '@/lib/elevatorCatalog';
 
 export interface ElevatorProject {
@@ -11,82 +10,35 @@ export interface ElevatorProject {
   updated_at: string;
 }
 
-interface ProjectRow {
-  id: string;
-  name: string;
-  category: string;
-  specs: unknown;
-  user_id: string;
-  created_at: string;
-  updated_at: string;
-}
-
-const PROJECT_COLUMNS = 'id, name, category, specs, user_id, created_at, updated_at';
-
-function toProject(row: ProjectRow): ElevatorProject {
-  if (!isElevatorCategory(row.category) || typeof row.specs !== 'object' || row.specs === null) {
-    throw new Error('Unexpected project data');
+interface ProjectPayload { name: string; category: ElevatorCategory; specs: Specs; }
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, { ...init, credentials: 'include', headers: { 'content-type': 'application/json', ...(init?.headers || {}) } });
+  if (!response.ok) {
+    if (response.status === 401) throw new Error('Authentication required');
+    if (response.status === 404) throw new Error('Project not found');
+    throw new Error('Project request failed');
   }
-  return { ...row, category: row.category, specs: row.specs as Specs };
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
 }
-
+function validateProject(row: ElevatorProject): ElevatorProject {
+  if (!isElevatorCategory(row.category) || typeof row.specs !== 'object' || row.specs === null) throw new Error('Unexpected project data');
+  return row;
+}
 export async function listProjects(): Promise<ElevatorProject[]> {
-  const { data, error } = await supabase
-    .from('elevator_projects')
-    .select(PROJECT_COLUMNS)
-    .order('updated_at', { ascending: false });
-
-  if (error) throw error;
-  return (data as ProjectRow[]).map(toProject);
+  const data = await api<{ projects: ElevatorProject[] }>('/api/projects');
+  return data.projects.map(validateProject);
 }
-
 export async function getProject(id: string): Promise<ElevatorProject | null> {
-  const { data, error } = await supabase
-    .from('elevator_projects')
-    .select(PROJECT_COLUMNS)
-    .eq('id', id)
-    .maybeSingle();
-
-  if (error) throw error;
-  return data ? toProject(data as ProjectRow) : null;
+  try { return validateProject(await api<ElevatorProject>(`/api/projects/${encodeURIComponent(id)}`)); }
+  catch (error) { if (error instanceof Error && error.message === 'Project not found') return null; throw error; }
 }
-
-export async function createProject(input: {
-  name: string;
-  category: ElevatorCategory;
-  specs: Specs;
-}): Promise<ElevatorProject> {
-  const { data, error } = await supabase
-    .from('elevator_projects')
-    .insert({ name: input.name, category: input.category, specs: input.specs })
-    .select(PROJECT_COLUMNS)
-    .single();
-
-  if (error) throw error;
-  return toProject(data as ProjectRow);
+export async function createProject(input: ProjectPayload): Promise<ElevatorProject> {
+  return validateProject(await api<ElevatorProject>('/api/projects', { method: 'POST', body: JSON.stringify(input) }));
 }
-
-export async function updateProject(
-  id: string,
-  input: { name: string; category: ElevatorCategory; specs: Specs }
-): Promise<ElevatorProject> {
-  const { data, error } = await supabase
-    .from('elevator_projects')
-    .update({
-      name: input.name,
-      category: input.category,
-      specs: input.specs,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', id)
-    .select(PROJECT_COLUMNS)
-    .single();
-
-  if (error) throw error;
-  return toProject(data as ProjectRow);
+export async function updateProject(id: string, input: ProjectPayload): Promise<ElevatorProject> {
+  return validateProject(await api<ElevatorProject>(`/api/projects/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) }));
 }
-
 export async function deleteProject(id: string): Promise<void> {
-  const { error } = await supabase.from('elevator_projects').delete().eq('id', id);
-  if (error) throw error;
+  await api<{ok:boolean}>(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
