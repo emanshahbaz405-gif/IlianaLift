@@ -2,6 +2,7 @@ import React,{useState} from "react";
 import type { EngineeringPart, EngineeringProjectModel } from "../helpers/engineeringProjectModel";
 import type { CadSketch } from "../helpers/cadAdvanced";
 import { exportProjectDxf, exportProjectIfc4, exportEngineeringBomCsv, exportModelicaTemplate, exportProjectObj, exportProjectUrdf, importDxfSketches, exportEngineeringProjectArchive, importEngineeringProjectArchive } from "../helpers/cadInterchange";
+import { OCCT_CAD_WORKER_URL } from "../helpers/occtRuntime";
 
 type Props={
  project:EngineeringProjectModel;parts:EngineeringPart[];sketches:CadSketch[];drawings:{plan:string;elevation:string;isometric:string};
@@ -31,7 +32,7 @@ export default function CadInterchangePanel({project,parts,sketches,onImportPart
  const [selectedId,setSelectedId]=useState(parts.find(p=>p.occtMesh?.brep)?.id||"");
  const [busy,setBusy]=useState(false),[message,setMessage]=useState("");
  const selected=parts.find(p=>p.id===selectedId&&p.occtMesh?.brep);
- const workerUrl="https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@af7f4feb879b01bd056edbab1a6b06ea3bd4221b/floot-app/workers/occt-cad-worker.js";
+ const workerUrl=OCCT_CAD_WORKER_URL;
  const handleProject=async(file:File)=>{try{setBusy(true);setMessage("در حال بازیابی پروژه، تاریخچه و B-repها…");const imported=importEngineeringProjectArchive(await file.text());onImportProject(imported);setSelectedId(imported.additionalParts.find(p=>p.occtMesh?.brep)?.id||"");setMessage("پروژه کامل همراه با قطعات، اسکچ‌ها، مونتاژها، تاریخچه و هندسه دقیق بازیابی شد.");}catch(e){setMessage(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
  const handleDxf=async(file:File)=>{try{setBusy(true);const imported=importDxfSketches(await file.text());onImportSketches(imported);setMessage(imported.length+" اسکچ از DXF وارد شد.");}catch(e){setMessage(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
  const handleIfc=async(file:File)=>{try{setBusy(true);setMessage("در حال خواندن هندسه IFC…");const bytes=await file.arrayBuffer();const result=await runWorker("https://cdn.jsdelivr.net/gh/emanshahbaz405-gif/IlianaLift@544579869889a5410a399157ce0466bf623696c0/floot-app/workers/ifc-import-worker.js",{type:"import-ifc",bytes}, "ifc-import-result");for(const item of result.parts||[])onImportPart(makePart(item.name,item.kind,{...item,brep:"",volumeMm3:0},"Imported IFC · "+result.schema));setMessage((result.parts||[]).length+" جزء از "+result.schema+" وارد شد.");}catch(e){setMessage(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
