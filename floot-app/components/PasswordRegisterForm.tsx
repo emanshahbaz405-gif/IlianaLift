@@ -64,7 +64,7 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
 
         if (errorMessage.includes("Email already in use")) {
           setError(
-            "This email is already registered. Please try logging in instead."
+            tr("This email is already registered. Please try logging in instead.")
           );
         } else if (errorMessage.toLowerCase().includes("display name")) {
           setError(tr("Please provide a valid display name that isn't empty."));
@@ -95,7 +95,7 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
         className={`${styles.form} ${className || ""}`}
       >
         <FormItem name="email">
-          <FormLabel>{tr(tr("Email"))}</FormLabel>
+          <FormLabel>{tr("Email"))}</FormLabel>
           <FormControl>
             <Input
               placeholder="your@email.com"
@@ -112,7 +112,7 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
         </FormItem>
 
         <FormItem name="displayName">
-          <FormLabel>{tr(tr("Display Name"))}</FormLabel>
+          <FormLabel>{tr("Display Name"))}</FormLabel>
           <FormControl>
             <Input
               id="register-display-name"
@@ -133,7 +133,7 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
         </FormItem>
 
         <FormItem name="password">
-          <FormLabel>{tr(tr("Password"))}</FormLabel>
+          <FormLabel>{tr("Password"))}</FormLabel>
           <FormControl>
             <Input
               type="password"
