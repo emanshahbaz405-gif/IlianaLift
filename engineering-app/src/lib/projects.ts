@@ -3,6 +3,7 @@ import { apiUrl } from '@/lib/api';
 import {
   createProjectDocument,
   isProjectDocumentV1,
+  isValidProjectSpecs,
   type ProjectDocumentV1,
 } from '@/lib/projectDocument';
 
@@ -50,7 +51,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 function validateProject(row: ElevatorProject): ElevatorProject {
-  if (!isElevatorCategory(row.category) || typeof row.specs !== 'object' || row.specs === null) {
+  if (!isElevatorCategory(row.category) || !isValidProjectSpecs(row.specs)) {
     throw new Error('Unexpected project data');
   }
   const schemaVersion = Number(row.schemaVersion ?? 1);
