@@ -55,3 +55,26 @@ The exact filenames must be taken from the published `occt-wasm@5.27.0` package,
 ## Current decision
 
 Keep the existing pinned CDN path temporarily so the unvalidated application is not broken. The next implementation gate is to obtain and inspect the exact published package artifact and confirm Floot static hosting. Do not claim CDN independence until the first-party worker, glue and WASM have all been loaded successfully from IlianaLift-controlled hosting.
+
+## Upstream package/API verification (2026-12-11)
+
+The published npm documentation for `occt-wasm@5.27.0` was checked before changing the worker loader:
+
+- The package exposes an ESM JavaScript glue module and a separate `occt-wasm.wasm` binary. They must be deployed as a matched pair from the exact same package version.
+- The documented initialization API supports an explicit `wasm` URL. For a worker/bundler where the package's relative glue import cannot resolve, the documented pattern is to dynamically import the first-party glue module and pass its default `createModule` export together with the first-party WASM URL to `OcctKernel.init({ createModule, wasm })`.
+- The package documentation describes the module as approximately 4.5 MB Brotli-compressed. This is not the exact uncompressed file size; byte size and SHA-256 must be taken from the actual npm tarball before deployment.
+- The documented browser baseline is Chrome/Edge 114+, Safari 17.2+, and Firefox 121+ because the binary requires WebAssembly SIMD, tail calls and exception handling. This is an upstream compatibility constraint and must be reflected in product support messaging after verification.
+- The published license declaration is `(MIT OR Apache-2.0) AND LGPL-2.1-only WITH OCCT-exception-1.0`. The package documents the license files `LICENSE-MIT`, `LICENSE-APACHE`, `LICENSE_LGPL_21.txt`, `OCCT_LGPL_EXCEPTION.txt`, `LICENSE_RAPIDJSON.txt` and `SOURCE.txt`; these must be taken from the exact package artifact and delivered with the deployed binary.
+
+Sources checked: [npm package 5.27.0](https://www.npmjs.com/package/occt-wasm?activeTab=readme) and [version history](https://www.npmjs.com/package/occt-wasm?activeTab=versions).
+
+### What is and is not completed by this verification
+
+- [x] Confirmed the supported explicit-WASM initialization pattern from upstream documentation.
+- [x] Confirmed the published license identifiers and required notice/source files.
+- [x] Confirmed the documented browser feature baseline.
+- [ ] Retrieved and inspected the exact `occt-wasm@5.27.0` npm tarball and recorded per-file SHA-256/byte sizes.
+- [ ] Confirmed Floot's actual static URL mapping, MIME type, cache headers and binary-size limits.
+- [ ] Deployed the matched JS/WASM pair and verified worker initialization from first-party URLs.
+
+Do not change the production worker loader or remove the existing CDN fallback until the three remaining gates above are completed. The upstream documentation is sufficient to plan the loader, but it is not a substitute for inspecting the exact package artifact or verifying the target host.
