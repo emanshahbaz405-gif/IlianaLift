@@ -258,7 +258,7 @@ export function reconcilePersistentTopologyNames(
   }
   // OCCT also reports cross-dimensional generation, e.g. an input edge creating a face
   // or an input face creating new edges. Preserve those parent references explicitly.
-  const firstEvolution = evolution[0];
+  const firstEvolution = evolution.length === 1 ? evolution[0] : undefined;
   for (let inputIndex = 0; inputIndex < inputSources.length; inputIndex++) {
     const source = inputSources[inputIndex];
     const faceNames = source.identity?.persistentNames?.faces || [];
