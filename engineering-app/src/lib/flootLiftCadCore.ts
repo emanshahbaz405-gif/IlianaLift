@@ -67,7 +67,7 @@ export function renderCadElevation(model:LiftCadModel):string{
 }
 export function renderCadIsometric(model:LiftCadModel):string{
  const s=Math.min(.13,420/Math.max(model.bounds.width,model.bounds.depth,model.bounds.height)),ox=390,oy=445,project=(x:number,y:number,z:number)=>[ox+(x-y)*s*.72,oy-(x+y)*s*.36-z*s];
- const box=(p:CadPart,color:string)=>{const a=project(p.x,p.y,p.z),b=project(p.x+p.width,p.y,p.z),c=project(p.x+p.width,p.y+p.depth,p.z),d=project(p.x,p.y+p.depth,p.z),e=project(p.x,p.y,p.z+p.height),f=project(p.x+p.width,p.y,p.z+p.height),g=project(p.x+p.width,p.y+p.depth,p.z+p.height),h=project(p.x,p.y+p.depth,p.z+p.height);return `<g fill="${color}" fill-opacity=".22" stroke="#d7b76b" stroke-width="2"><path d="M${a}L${b}L${f}L${e}Z"/><path d="M${b}L${c}L${g}L${f}Z"/><path d="M${e}L${f}L${g}L${h}Z"/></g>`;};
+ const box=(p:CadPart,color:string)=>{const a=project(p.x,p.y,p.z),b=project(p.x+p.width,p.y,p.z),c=project(p.x+p.width,p.y+p.depth,p.z),d=project(p.x,p.y+p.depth,p.z),e=project(p.x,p.y,p.z+p.height),f=project(p.x+p.width,p.y,p.z+p.height),g=project(p.x+p.width,p.y+p.depth,p.z+p.height),h=project(p.x,p.y+p.depth,p.z+p.height);return `<g fill="${color}" fill-opacity=".22" stroke="#d7b76b" stroke-width="2"><path d="M${a}L${b}L${f}L${e}Z"/><path d="M${b}L${c}L${g}L${f}Z"/><path d="M${a}L${d}L${h}L${e}Z"/><path d="M${e}L${f}L${g}L${h}Z"/></g>`;};
  let body=model.parts.filter(p=>p.kind==="shaft").map(p=>box(p,"#647b91")).join("");
  body+=model.parts.filter(p=>p.kind==="car").map(p=>box(p,"#31516b")).join("");
  body+=model.parts.filter(p=>p.kind==="counterweight"||p.kind==="guide-rail").map(p=>box(p,"#b78f3a")).join("");
