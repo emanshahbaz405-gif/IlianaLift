@@ -352,7 +352,7 @@ export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIt
   const radii=sketch.entities.flatMap(entity=>[entity.radius||0,entity.minorRadius||0]);
   const scale=Math.max(1,maxX-minX,maxY-minY,...radii);
   const evaluate=()=>constraintResiduals(sketch);
-  let residuals=evaluate(),iteration=0,damping=1e-3,acceptedSteps=0;
+  let residuals=evaluate(),iteration=0,damping=1e-3;
   const norm=(values:number[])=>Math.sqrt(values.reduce((sum,value)=>sum+value*value,0));
   let score=norm(residuals);
   for(iteration=0;iteration<maxIterations&&score>tolerance&&vars.length&&residuals.length;iteration++){
