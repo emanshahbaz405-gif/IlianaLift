@@ -56,7 +56,7 @@ export function useEngineeringCloudPersistence(
       setRecoveryAvailable(false);
       await refreshList();
     }catch(error){
-      if(error instanceof EngineeringProjectConflictError){setStatus('conflict');setMessage(`تعارض نسخه: نسخه سرور ${error.currentRevision} است. ابتدا پروژه را دوباره بارگذاری کنید.`);}
+      if(error instanceof EngineeringProjectConflictError){const saved=writeLocalDraft(id||snapshot.id,snapshot,revision.current);setRecoveryAvailable(saved);setStatus('conflict');setMessage(`تعارض نسخه: نسخه سرور ${error.currentRevision} است. تغییرات محلی ${saved?'نگهداری شد':'قابل نگهداری نبود'}؛ ابتدا نسخه سرور را بررسی کنید.`);}
       else{
         const saved=writeLocalDraft(id||snapshot.id,snapshot,revision.current);
         setStatus('offline');setMessage(saved?'اتصال برقرار نیست؛ پیش‌نویس محلی نگهداری شد.':'ذخیره سرور ناموفق بود و فضای پیش‌نویس محلی نیز در دسترس نیست.');
@@ -67,13 +67,13 @@ export function useEngineeringCloudPersistence(
     }
   },[projectId,refreshList,writeLocalDraft]);
   useEffect(()=>{
-    if(!projectId)return;
+    if(!projectId||status==='conflict')return;
     if(skipNextAutosave.current){skipNextAutosave.current=false;return;}
     const timer=window.setTimeout(()=>{
       queue.current=queue.current.then(()=>persist()).catch(()=>undefined);
     },1200);
     return()=>window.clearTimeout(timer);
-  },[project.revision,project.name,projectId,persist]);
+  },[project.revision,project.name,projectId,persist,status]);
   useEffect(()=>{
     const retry=()=>{if(status==='offline'){queue.current=queue.current.then(()=>persist()).catch(()=>undefined);}};
     window.addEventListener('online',retry);
