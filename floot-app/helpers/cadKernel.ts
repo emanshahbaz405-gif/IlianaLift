@@ -110,7 +110,7 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         else if(second&&["circle","ellipse","arc"].includes(first.kind)&&["circle","ellipse","arc"].includes(second.kind))values.push((first.radius||0)-(second.radius||0));
         else invalid();break;
       case "equal-radius":
-        if(second&&["circle","ellipse"].includes(first.kind)&&["circle","ellipse"].includes(second.kind))values.push((first.radius||0)-(second.radius||0));else invalid();break;
+        if(second&&["circle","ellipse","arc"].includes(first.kind)&&["circle","ellipse","arc"].includes(second.kind))values.push((first.radius||0)-(second.radius||0));else invalid();break;
       case "tangent":{
         const circle=first.kind==="circle"||first.kind==="arc"?first:second?.kind==="circle"||second?.kind==="arc"?second:undefined;
         const ellipse=first.kind==="ellipse"?first:second?.kind==="ellipse"?second:undefined;
