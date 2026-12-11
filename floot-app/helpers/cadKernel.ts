@@ -106,7 +106,7 @@ function segmentAt(entity: SketchEntity, index?: number): [CadPoint,CadPoint] | 
 const wrapAngle=(value:number)=>{while(value>Math.PI)value-=Math.PI*2;while(value< -Math.PI)value+=Math.PI*2;return value;};
 const angleOnArc=(entity:SketchEntity,angle:number)=>{if(entity.kind!=="arc")return true;const start=entity.startAngleRad||0,sweep=(entity.endAngleRad??Math.PI)-start;if(Math.abs(sweep)>=Math.PI*2-1e-8)return true;const positive=(value:number)=>((value%(Math.PI*2))+Math.PI*2)%(Math.PI*2);const delta=sweep>=0?positive(angle-start):positive(start-angle);return delta<=Math.abs(sweep)+1e-6;};
 type SketchSegment = { start: CadPoint; end: CadPoint };
-function sketchSegments(entity: SketchEntity, sampleCount = 64): SketchSegment[] {
+function sketchSegments(entity: SketchEntity, sampleCount = 64, selectedIndex?: number): SketchSegment[] {
   const points = sampleSketchEntity(entity, sampleCount);
   if (points.length < 2) return [];
   const segments: SketchSegment[] = [];
@@ -114,7 +114,10 @@ function sketchSegments(entity: SketchEntity, sampleCount = 64): SketchSegment[]
   if (entity.kind === "circle" || entity.kind === "ellipse" || (entity.kind === "polyline" && entity.closed)) {
     segments.push({ start: points[points.length - 1], end: points[0] });
   }
-  return segments.filter(segment => distance(segment.start, segment.end) > 1e-10);
+  const usable = segments.filter(segment => distance(segment.start, segment.end) > 1e-10);
+  if (selectedIndex === undefined) return usable;
+  const index = clampIndex(selectedIndex, usable.length);
+  return usable[index] ? [usable[index]] : [];
 }
 function closestPointOnSegment(point: CadPoint, segment: SketchSegment): CadPoint {
   const dx = segment.end.x - segment.start.x, dy = segment.end.y - segment.start.y;
@@ -134,8 +137,8 @@ function segmentIntersection(a: CadPoint, b: CadPoint, c: CadPoint, d: CadPoint)
   if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return null;
   return { x: a.x + Math.max(0, Math.min(1, t)) * rx, y: a.y + Math.max(0, Math.min(1, t)) * ry };
 }
-function closestCurveContact(first: SketchEntity, second: SketchEntity): { gap: number; tangentCross: number } | null {
-  const firstSegments = sketchSegments(first), secondSegments = sketchSegments(second);
+function closestCurveContact(first: SketchEntity, second: SketchEntity, firstSegmentIndex?: number, secondSegmentIndex?: number): { gap: number; tangentCross: number } | null {
+  const firstSegments = sketchSegments(first, 64, firstSegmentIndex), secondSegments = sketchSegments(second, 64, secondSegmentIndex);
   let best: { gap: number; tangentCross: number } | null = null;
   for (const a of firstSegments) for (const b of secondSegments) {
     const dxA = a.end.x - a.start.x, dyA = a.end.y - a.start.y;
@@ -197,7 +200,7 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         if(second&&["circle","ellipse","arc"].includes(first.kind)&&["circle","ellipse","arc"].includes(second.kind))values.push((first.radius||0)-(second.radius||0));else invalid();break;
       case "tangent":{
         if(!second){invalid();break;}
-        const contact=closestCurveContact(first,second);
+        const contact=closestCurveContact(first,second,constraint.segmentIndex,constraint.secondSegmentIndex);
         if(contact)values.push(contact.gap,contact.tangentCross);
         else invalid();
         break;
@@ -205,7 +208,7 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
       case "horizontal-distance": values.push(s1?(s1[1].x-s1[0].x)-(constraint.value||0):1e3);break;
       case "vertical-distance": values.push(s1?(s1[1].y-s1[0].y)-(constraint.value||0):1e3);break;
       case "angle":
-        if(d1&&d2)values.push(wrapAngle(Math.atan2(d2[1].y-d2[0].y,d2[1].x-d2[0].x)-Math.atan2(d1[1].y-d1[0].y,d1[1].x-d1[0].x)-(constraint.value||90)*Math.PI/180));else invalid();break;
+        if(d1&&d2)values.push(wrapAngle(Math.atan2(d2[1].y-d2[0].y,d2[1].x-d2[0].x)-Math.atan2(d1[1].y-d1[0].y,d1[1].x-d1[0].x)-(constraint.value??90)*Math.PI/180));else invalid();break;
       case "midpoint":{
         const target=second?constraintPointAt(second,constraint.secondPointIndex):undefined;
         if(s1&&target)values.push((s1[0].x+s1[1].x)/2-target.x,(s1[0].y+s1[1].y)/2-target.y);else invalid();break;
