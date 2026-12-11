@@ -47,6 +47,14 @@ function makeDatabase() {
           return { results: [] };
         },
         async run() {
+          if (sql.startsWith('INSERT INTO elevator_projects')) {
+            const [id, userId, name, category, specs, schemaVersion] = args;
+            projects.set(id, {
+              id, user_id: userId, name, category, specs, schema_version: schemaVersion, revision: 1,
+              created_at: '2026-12-11T00:02:00.000Z', updated_at: '2026-12-11T00:02:00.000Z',
+            });
+            return { meta: { changes: 1 } };
+          }
           if (sql.startsWith('UPDATE elevator_projects')) {
             const [name, category, specs, schemaVersion, id, userId, expected, expectedAgain] = args;
             const row = projects.get(id);
@@ -124,6 +132,26 @@ describe('project API ownership and versioning', () => {
     }), env);
     expect(stale.status).toBe(409);
     expect(env.DB.projects.get('project-a').name).toBe('Lift A revised');
+  });
+
+  it('creates, lists and deletes an owned versioned project', async () => {
+    const env = await makeEnv();
+    const created = await handle(request('/api/projects', env.tokens['user-a'], 'POST', {
+      name: 'New lift', category: 'passenger', specs: { stops: 4 }, schemaVersion: 1,
+    }), env);
+    const project = await created.json();
+    expect(created.status).toBe(201);
+    expect(project.schemaVersion).toBe(1);
+    expect(project.revision).toBe(1);
+
+    const list = await handle(request('/api/projects', env.tokens['user-a']), env);
+    const listed = await list.json();
+    expect(list.status).toBe(200);
+    expect(listed.projects.some((item) => item.id === project.id)).toBe(true);
+
+    const removed = await handle(request('/api/projects/' + project.id, env.tokens['user-a'], 'DELETE'), env);
+    expect(removed.status).toBe(200);
+    expect(env.DB.projects.has(project.id)).toBe(false);
   });
 
   it('rejects unsupported schema versions and unsafe parameter shapes', () => {
