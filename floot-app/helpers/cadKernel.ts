@@ -79,6 +79,7 @@ function segmentAt(entity: SketchEntity, index?: number): [CadPoint,CadPoint] | 
   return null;
 }
 const wrapAngle=(value:number)=>{while(value>Math.PI)value-=Math.PI*2;while(value< -Math.PI)value+=Math.PI*2;return value;};
+const angleOnArc=(entity:SketchEntity,angle:number)=>{if(entity.kind!=="arc")return true;const start=entity.startAngleRad||0,sweep=(entity.endAngleRad??Math.PI)-start;if(Math.abs(sweep)>=Math.PI*2-1e-8)return true;const positive=(value:number)=>((value%(Math.PI*2))+Math.PI*2)%(Math.PI*2);const delta=sweep>=0?positive(angle-start):positive(start-angle);return delta<=Math.abs(sweep)+1e-6;};
 function constraintResiduals(sketch: CadKernelSketch): number[] {
   const byId = new Map(sketch.entities.map(entity => [entity.id, entity]));
   const values: number[] = [];
@@ -113,13 +114,23 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         if(second&&["circle","ellipse","arc"].includes(first.kind)&&["circle","ellipse","arc"].includes(second.kind))values.push((first.radius||0)-(second.radius||0));else invalid();break;
       case "tangent":{
         const circle=first.kind==="circle"||first.kind==="arc"?first:second?.kind==="circle"||second?.kind==="arc"?second:undefined;
+        const otherCircle=circle?(circle===first?second:first):undefined;
         const ellipse=first.kind==="ellipse"?first:second?.kind==="ellipse"?second:undefined;
-        const line=first.kind==="polyline"?first:second?.kind==="polyline"?second:undefined;
+        const line=first.kind==="polyline"||first.kind==="spline"?first:second?.kind==="polyline"||second?.kind==="spline"?second:undefined;
         const seg=line?(line===first?s1:s2):null;
-        if(circle&&seg){const dx=seg[1].x-seg[0].x,dy=seg[1].y-seg[0].y,len=Math.hypot(dx,dy),center=circle.points[0];values.push(len>1e-9?Math.abs(dx*(seg[0].y-center.y)-(seg[0].x-center.x)*dy)/len-(circle.radius||0):1e3);}
-        else if(circle&&second?.kind==="circle")values.push(distance(circle.points[0],second.points[0])-(circle.radius||0)-(second.radius||0));
-        else if(ellipse&&line){const seg2=line===first?s1:s2;if(seg2){const dx=seg2[1].x-seg2[0].x,dy=seg2[1].y-seg2[0].y,len=Math.hypot(dx,dy),center=ellipse.points[0],rx=ellipse.radius||0,ry=ellipse.minorRadius||0;if(len>1e-9&&rx>1e-9&&ry>1e-9){const nx=dy/len,ny=-dx/len,signedDistance=nx*(center.x-seg2[0].x)+ny*(center.y-seg2[0].y),support=Math.sqrt((rx*nx)**2+(ry*ny)**2);values.push(Math.abs(signedDistance)-support);}else invalid();}else invalid();}
-        else invalid();break;
+        if(circle&&seg){
+          const dx=seg[1].x-seg[0].x,dy=seg[1].y-seg[0].y,len2=dx*dx+dy*dy,center=circle.points[0];
+          if(len2>1e-18){const projection=((center.x-seg[0].x)*dx+(center.y-seg[0].y)*dy)/len2,touch={x:seg[0].x+projection*dx,y:seg[0].y+projection*dy};values.push(distance(center,touch)-(circle.radius||0));if(circle.kind==="arc")values.push(angleOnArc(circle,Math.atan2(touch.y-center.y,touch.x-center.x))?0:1e3);}
+          else invalid();
+        }else if(circle&&otherCircle&&["circle","arc"].includes(otherCircle.kind)){
+          const centerA=circle.points[0],centerB=otherCircle.points[0],angle=Math.atan2(centerB.y-centerA.y,centerB.x-centerA.x);
+          values.push(distance(centerA,centerB)-(circle.radius||0)-(otherCircle.radius||0));
+          if(circle.kind==="arc")values.push(angleOnArc(circle,angle)?0:1e3);
+          if(otherCircle.kind==="arc")values.push(angleOnArc(otherCircle,angle+Math.PI)?0:1e3);
+        }else if(ellipse&&line&&seg){
+          const dx=seg[1].x-seg[0].x,dy=seg[1].y-seg[0].y,len=Math.hypot(dx,dy),center=ellipse.points[0],rx=ellipse.radius||0,ry=ellipse.minorRadius||0;
+          if(len>1e-9&&rx>1e-9&&ry>1e-9){const nx=dy/len,ny=-dx/len,signedDistance=nx*(center.x-seg[0].x)+ny*(center.y-seg[0].y),support=Math.sqrt((rx*nx)**2+(ry*ny)**2);values.push(Math.abs(signedDistance)-support);}else invalid();
+        }else invalid();break;
       }
       case "horizontal-distance": values.push(s1?(s1[1].x-s1[0].x)-(constraint.value||0):1e3);break;
       case "vertical-distance": values.push(s1?(s1[1].y-s1[0].y)-(constraint.value||0):1e3);break;
