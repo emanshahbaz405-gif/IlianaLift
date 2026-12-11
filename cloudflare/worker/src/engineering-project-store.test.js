@@ -8,12 +8,14 @@ function fakeD1(){
       if(sql.includes('FROM engineering_projects WHERE id=? AND user_id=?')){const row=projects.get(args[0]);return row&&row.user_id===args[1]?{...row}:null;}
       if(sql.includes('FROM engineering_projects WHERE id=?')){const row=projects.get(args[0]);return row?{...row}:null;}
       if(sql.includes('FROM engineering_project_snapshots WHERE id=?')){const row=snapshots.get(args[0]);return row&&row.project_id===args[1]&&row.user_id===args[2]?{...row}:null;}
+      if(sql.includes('FROM engineering_project_snapshots WHERE project_id=? AND user_id=? AND revision=?')){const row=[...snapshots.values()].find(x=>x.project_id===args[0]&&x.user_id===args[1]&&x.revision===args[2]);return row?{...row}:null;}
       return null;
   };
   const all=(sql,args)=>{
 
       if(sql.includes('FROM engineering_projects WHERE user_id=?'))return {results:[...projects.values()].filter(x=>x.user_id===args[0]).map(x=>({...x}))};
       if(sql.includes('FROM engineering_project_chunks WHERE snapshot_id=?'))return {results:[...(chunks.get(args[0])||[])].sort((a,b)=>a.chunk_index-b.chunk_index).map(x=>({...x}))};
+      if(sql.includes('FROM engineering_project_snapshots WHERE project_id=? AND user_id=?'))return {results:[...snapshots.values()].filter(x=>x.project_id===args[0]&&x.user_id===args[1]).map(x=>({...x}))};
       return {results:[]};
   };
 
@@ -91,6 +93,11 @@ describe('full engineering D1 snapshots',()=>{
     expect(stale.status).toBe(409);
     expect(db.snapshots.size).toBe(2);
     expect(db.projects.get(created.id).name).toBe('Lift A v2');
+    const versions=await (await call(db,'/api/engineering-projects/'+created.id+'/versions','user-a')).json();
+    expect(versions.versions.map(item=>item.revision)).toEqual([2,1]);
+    const prior=await call(db,'/api/engineering-projects/'+created.id+'/versions/1','user-a');
+    expect(prior.status).toBe(200);
+    expect((await prior.json()).snapshot.revision).toBe(1);
   });
   it('rejects a corrupted or incomplete snapshot instead of returning partial CAD',async()=>{
     const db=fakeD1(),document={schemaVersion:1,equipmentType:'elevator',project:makeModel()};
