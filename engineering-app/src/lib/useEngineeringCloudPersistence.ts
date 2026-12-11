@@ -90,16 +90,18 @@ export function useEngineeringCloudPersistence(
     setProjectId(result.id);setServerRevision(result.revision);revision.current=result.revision;
     skipNextAutosave.current=true;
     const key=draftKey(result.id);
+    let staleLocalDraft=false;
     try{
       const raw=localStorage.getItem(key);
       if(raw){
         const draft=JSON.parse(raw) as LocalDraft;
         if(draft.baseRevision===result.revision){setRecoveryAvailable(true);}
-        else if(draft.baseRevision<result.revision){setStatus('conflict');setMessage('یک پیش‌نویس محلی قدیمی‌تر وجود دارد؛ برای جلوگیری از حذف تغییرات، به‌صورت خودکار اعمال نشد.');}
+        else if(draft.baseRevision<result.revision)staleLocalDraft=true;
       }
     }catch{}
     onRestore(result.snapshot.document);
-    setStatus('saved');setMessage(`پروژه از نسخه ${result.revision} بازیابی شد.`);
+    if(staleLocalDraft){setStatus('conflict');setMessage('یک پیش‌نویس محلی قدیمی‌تر وجود دارد؛ برای جلوگیری از حذف تغییرات، به‌صورت خودکار اعمال نشد.');}
+    else{setStatus('saved');setMessage(`پروژه از نسخه ${result.revision} بازیابی شد.`);}
   },[onRestore]);
   const restoreLocalDraft=useCallback(()=>{
     const localProjectId=projectId||latest.current.id;
