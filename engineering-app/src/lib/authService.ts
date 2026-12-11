@@ -7,19 +7,19 @@ export function mapAuthError(error: AuthError): TranslationKey {
   const message = error.message.toLowerCase();
 
   if (code === 'invalid_credentials' || message.includes('invalid login')) {
-    return 'auth.errorInvalidCredentials';
+    return 'auth.invalidCredentials';
   }
   if (code === 'user_already_exists' || message.includes('already registered')) {
-    return 'auth.errorExists';
+    return 'auth.emailInUse';
   }
   if (code === 'email_not_confirmed' || message.includes('email not confirmed')) {
-    return 'auth.errorUnverified';
+    return 'auth.emailUnverified';
   }
   if (code.includes('rate_limit') || error.status === 429) {
-    return 'auth.errorRate';
+    return 'auth.rateLimited';
   }
   if (error.name === 'AuthRetryableFetchError') {
-    return 'auth.errorNetwork';
+    return 'auth.networkError';
   }
   return 'common.genericError';
 }
