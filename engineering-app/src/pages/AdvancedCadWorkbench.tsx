@@ -4,7 +4,7 @@ import { createEngineeringProject, deriveEngineeringProject, addEngineeringPart,
 import { recomputeEngineeringFeatureGraph } from "../engineering/cadFeatureGraph";
 import { createOcctFeatureExecutor } from "../engineering/occtFeatureExecutor";
 import type { CadGeometryDefinition, CadJoint } from "../engineering/cadKernel";
-import { getRigidAssemblyPartIds, type CadAssembly, type CadSketch } from "../engineering/cadAdvanced";
+import type { CadAssembly, CadSketch } from "../engineering/cadAdvanced";
 import EngineeringViewport from "../components/cad/EngineeringViewport";
 import CadAdvancedTools from "../components/cad/CadAdvancedTools";
 import CadConstraintPanel from "../components/cad/CadConstraintPanel";
