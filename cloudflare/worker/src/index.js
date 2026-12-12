@@ -172,7 +172,13 @@ export async function handle(request,env) {
     const [emailAllowed,ipAllowed]=await Promise.all([rateLimit(env,"login-email:"+emailKey),rateLimit(env,"login-ip:"+ipKey)]);
     if (!emailAllowed||!ipAllowed) return json({error:"rate_limited"},429);
     const user=await env.DB.prepare("SELECT id,email,password_hash,password_salt,full_name,phone,is_admin FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
-    const candidate=user ? await passwordHash(password,user.password_salt) : await passwordHash(password,"00112233445566778899aabbccddeeff");
+    let candidate;
+    try {
+      candidate=user ? await passwordHash(password,user.password_salt) : await passwordHash(password,"p2c6$00112233445566778899aabbccddeeff");
+    } catch (error) {
+      console.error("login_password_hash_failed",{name:String(error?.name||"Error"),message:String(error?.message||"").slice(0,200)});
+      return json({error:"password_reset_required"},503);
+    }
     const expected=user ? user.password_hash : "0".repeat(64);
     const candidateBytes=fromHex(candidate), expectedBytes=fromHex(expected);
     const matches=crypto.subtle.timingSafeEqual(candidateBytes,expectedBytes);
