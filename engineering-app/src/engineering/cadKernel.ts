@@ -409,20 +409,8 @@ export type CadJointIssue = { jointId: string; code: "missing-part" | "self-link
 
 export function validateCadJoints(parts: EngineeringPart[], joints: CadJoint[]): CadJointIssue[] {
   const partIds = new Set(parts.map(part => part.id));
-  const parentByChild = new Map<string, string>();
-  const accepted: CadJoint[] = [];
   const issues: CadJointIssue[] = [];
-  const hasPath = (from: string, target: string): boolean => {
-    const stack = [from], seen = new Set<string>();
-    while (stack.length) {
-      const current = stack.pop()!;
-      if (current === target) return true;
-      if (seen.has(current)) continue;
-      seen.add(current);
-      accepted.filter(joint => joint.parentPartId === current).forEach(joint => stack.push(joint.childPartId));
-    }
-    return false;
-  };
+  const seenIds = new Set<string>();
   for (const joint of joints) {
     if (!partIds.has(joint.parentPartId) || !partIds.has(joint.childPartId)) {
       issues.push({ jointId: joint.id, code: "missing-part", message: "قطعه والد یا فرزند اتصال در مدل موجود نیست." });
@@ -432,17 +420,21 @@ export function validateCadJoints(parts: EngineeringPart[], joints: CadJoint[]):
       issues.push({ jointId: joint.id, code: "self-link", message: "یک قطعه نمی‌تواند به خودش متصل شود." });
       continue;
     }
-    if (parentByChild.has(joint.childPartId)) {
-      issues.push({ jointId: joint.id, code: "duplicate-parent", message: "برای این قطعه بیش از یک اتصال والد تعریف شده است." });
+    if (seenIds.has(joint.id)) {
+      issues.push({ jointId: joint.id, code: "duplicate-parent", message: "شناسه اتصال تکراری است و باید یکتا باشد." });
       continue;
     }
-    if (hasPath(joint.childPartId, joint.parentPartId)) {
-      issues.push({ jointId: joint.id, code: "cycle", message: "این اتصال چرخه‌ای در گراف مونتاژ ایجاد می‌کند." });
-      continue;
+    seenIds.add(joint.id);
+    if (![joint.offset.x, joint.offset.y, joint.offset.z].every(Number.isFinite)) {
+      issues.push({ jointId: joint.id, code: "duplicate-parent", message: "مختصات آفست اتصال باید عددی و متناهی باشد." });
     }
-    parentByChild.set(joint.childPartId, joint.parentPartId);
-    accepted.push(joint);
+    if (joint.value !== undefined && !Number.isFinite(joint.value)) {
+      issues.push({ jointId: joint.id, code: "duplicate-parent", message: "پارامتر حرکتی اتصال معتبر نیست." });
+    }
   }
+  // Closed loops and multiple constraints between the same pair are intentionally
+  // retained for the numerical solver; rank and residual diagnostics decide whether
+  // they are redundant, solvable, or contradictory.
   return issues;
 }
 
@@ -500,7 +492,7 @@ export function applyCadJoints(parts: EngineeringPart[], joints: CadJoint[]): En
   return result;
 }
 
-export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoint[]): { parts: EngineeringPart[]; status: CadKinematicStatus & { residual: number; iterations: number; jacobianRank: number; degreesOfFreedom: number } } {
+export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoint[], anchorPartId?: string): { parts: EngineeringPart[]; status: CadKinematicStatus & { residual: number; iterations: number; jacobianRank: number; degreesOfFreedom: number } } {
   const result = parts.map(part => ({ ...part }));
   if (!result.length) return { parts: result, status: { solved: true, jointCount: 0, movableDof: 0, issues: [], residual: 0, iterations: 0, jacobianRank: 0, degreesOfFreedom: 0, message: "مونتاژ خالی است." } };
   const byId = new Map(result.map(part => [part.id, part]));
@@ -516,7 +508,7 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
     }
     return true;
   });
-  const rootId = result[0].id;
+  const rootId = anchorPartId && byId.has(anchorPartId) ? anchorPartId : result[0].id;
   type PoseVariable = { partId: string; axis: "x" | "y" | "z" | "rx" | "ry" | "rz" };
   const variables: PoseVariable[] = [];
   for (const part of result) if (part.id !== rootId) {
