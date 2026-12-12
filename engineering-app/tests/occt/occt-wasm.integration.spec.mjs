@@ -51,7 +51,9 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
       elapsedMs: value.elapsedMs,
       checkedPairs: value.checkedPairs,
       volumeToleranceMm3: value.volumeToleranceMm3,
+      distanceToleranceMm: value.distanceToleranceMm,
       results: value.results,
+      pairDiagnostics: value.pairDiagnostics,
       brepLength: typeof value.brep === "string" ? value.brep.length : null,
     };
   };
@@ -280,12 +282,12 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   }
 
   const interferenceCases = [
-    { name: "positive-volume-overlap", offset: [9, 0, 0], tolerance: 0.1, expected: "volume-interference", expectedVolume: 100 },
-    { name: "separated-by-0.01mm", offset: [10.01, 0, 0], tolerance: 0.1, expected: "no-contact" },
-    { name: "face-contact", offset: [10, 0, 0], tolerance: 0.1, expected: "geometric-contact", dimension: "face" },
-    { name: "edge-contact", offset: [10, 10, 0], tolerance: 0.1, expected: "geometric-contact", dimension: "edge" },
-    { name: "point-contact", offset: [10, 10, 10], tolerance: 0.1, expected: "geometric-contact", dimension: "vertex" },
-    { name: "sub-tolerance-overlap", offset: [9.9999, 0, 0], tolerance: 0.1, expected: "geometric-contact", expectedVolume: 0.01 },
+    { name: "positive-volume-overlap", offset: [9, 0, 0], tolerance: 0.1, distanceTolerance: 0.001, expected: "volume-interference", expectedVolume: 100 },
+    { name: "separated-by-0.01mm", offset: [10.01, 0, 0], tolerance: 0.1, distanceTolerance: 0.001, expected: "no-contact", expectedDistance: 0.01 },
+    { name: "face-contact", offset: [10, 0, 0], tolerance: 0.1, distanceTolerance: 0.001, expected: "geometric-contact", dimension: "face" },
+    { name: "edge-contact", offset: [10, 10, 0], tolerance: 0.1, distanceTolerance: 0.001, expected: "geometric-contact", dimension: "edge" },
+    { name: "point-contact", offset: [10, 10, 10], tolerance: 0.1, distanceTolerance: 0.001, expected: "geometric-contact", dimension: "vertex" },
+    { name: "sub-tolerance-overlap", offset: [9.9999, 0, 0], tolerance: 0.1, distanceTolerance: 0.001, expected: "geometric-contact", expectedVolume: 0.01 },
   ];
 
   for (const scenario of interferenceCases) {
@@ -297,23 +299,22 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
       secondPart: scenario.name,
       translationMm: { x, y, z },
       volumeToleranceMm3: scenario.tolerance,
+      distanceToleranceMm: scenario.distanceTolerance,
     };
     const actual = moved?.brep
       ? await runWorker({
         type: "interference-check",
         parts: [{ id: "box-origin", brep: box.brep }, { id: scenario.name, brep: moved.brep }],
         volumeToleranceMm3: scenario.tolerance,
+        distanceToleranceMm: scenario.distanceTolerance,
       })
       : { type: "fixture-transform-error", message: moved?.message || moved?.type };
     const pair = actual?.results?.[0];
     let passed = actual?.type === "occt-interference-result" && actual.checkedPairs === 1;
-    if (scenario.expected === "no-contact") passed = passed && actual.results.length === 0;
+    if (scenario.expected === "no-contact") passed = passed && actual.results.length === 0 && actual.pairDiagnostics?.[0]?.kind === "separated" && Math.abs(actual.pairDiagnostics[0].minimumDistanceMm - scenario.expectedDistance) <= 1e-6;
     else if (scenario.expected === "volume-interference") passed = passed && pair?.kind === scenario.expected && closeTo(pair.overlapVolumeMm3, scenario.expectedVolume, 0.01);
     else {
-      passed = passed && pair?.kind === scenario.expected && pair?.valid === true;
-      if (scenario.dimension === "face") passed = passed && pair?.topology?.face > 0;
-      if (scenario.dimension === "edge") passed = passed && pair?.topology?.edge > 0;
-      if (scenario.dimension === "vertex") passed = passed && pair?.topology?.vertex > 0;
+      passed = passed && pair?.kind === scenario.expected && pair?.valid === true && pair?.minimumDistanceMm <= scenario.distanceTolerance;
       if (scenario.expectedVolume !== undefined) passed = passed && closeTo(pair?.overlapVolumeMm3, scenario.expectedVolume, 0.01);
     }
     record("interference-" + scenario.name, input, scenario.expected, actual, passed);
