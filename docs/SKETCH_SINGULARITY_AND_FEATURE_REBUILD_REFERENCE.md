@@ -27,7 +27,7 @@ The current rank calculation is numerical and finite-difference based. These fix
 ## OCCT chained Feature rebuild matrix
 
 The browser integration suite now exercises real OCCT B-rep operations and composes operation history through:
-- Fillet → Shell, starting from the reference box.
+- Fillet → Fillet on a second edge, starting from the reference box.
 - Loft → Fillet, starting from the circular-frustum Loft.
 - Parameter-edited box (width 10 → 12 mm) → Fillet.
 - Parameter-edited Loft (radii 5/10 mm and height 10 mm → radii 6/11 mm and height 12 mm) → Fillet.
