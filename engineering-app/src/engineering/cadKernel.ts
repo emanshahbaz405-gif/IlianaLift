@@ -593,32 +593,39 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
   let residuals = residualVector();
   const norm = (values: number[]) => Math.sqrt(values.reduce((sum, value) => sum + value * value, 0));
   let residual = norm(residuals), iterations = 0, jacobian: number[][] = [];
-  const maxIterations = 45, tolerance = 0.05, epsilon = 1e-4;
+  const maxIterations = 80, tolerance = 0.05, epsilon = 1e-4;
+  let damping = 1e-2;
+  const buildJacobian = () => variables.map(variable => {
+    const before = get(variable);
+    const step = variable.axis === "x" || variable.axis === "y" || variable.axis === "z" ? epsilon : epsilon * 0.1;
+    set(variable, before + step); const plus = residualVector();
+    set(variable, before - step); const minus = residualVector();
+    set(variable, before);
+    return residuals.map((value, index) => ((plus[index] ?? value) - (minus[index] ?? value)) / (2 * step));
+  });
   for (; iterations < maxIterations && residual > tolerance && variables.length && residuals.length; iterations++) {
-    jacobian = variables.map(variable => {
-      const before = get(variable);
-      set(variable, before + epsilon);
-      const shifted = residualVector();
-      set(variable, before);
-      return residuals.map((value, index) => ((shifted[index] ?? value) - value) / epsilon);
-    });
+    jacobian = buildJacobian();
     const gradient = variables.map((_, i) => residuals.reduce((sum, value, j) => sum + jacobian[i][j] * value, 0));
     const normal = variables.map((_, i) => variables.map((_, k) =>
-      residuals.reduce((sum, _value, j) => sum + jacobian[i][j] * jacobian[k][j], 0) + (i === k ? 1e-3 : 0)
+      residuals.reduce((sum, _value, j) => sum + jacobian[i][j] * jacobian[k][j], 0) +
+      (i === k ? damping * Math.max(1, residuals.reduce((sum, _value, j) => sum + jacobian[i][j] ** 2, 0)) : 0)
     ));
     const delta = solveLinear(normal, gradient.map(value => -value));
-    if (!delta) break;
+    if (!delta || delta.some(value => !Number.isFinite(value))) break;
     const before = variables.map(get);
-    let accepted = false, scale = 1;
-    for (let attempt = 0; attempt < 9; attempt++, scale *= .5) {
-      variables.forEach((variable, index) => {
-        const limit = variable.axis === "x" || variable.axis === "y" || variable.axis === "z" ? 500 : .35;
-        set(variable, before[index] + Math.max(-limit, Math.min(limit, (delta[index] || 0) * scale)));
-      });
-      const next = residualVector(), nextNorm = norm(next);
-      if (nextNorm < residual) { residuals = next; residual = nextNorm; accepted = true; break; }
+    const limits = variables.map(variable => variable.axis === "x" || variable.axis === "y" || variable.axis === "z" ? 250 : 0.2);
+    const scaled = delta.map((value, index) => Math.max(-limits[index], Math.min(limits[index], value)));
+    variables.forEach((variable, index) => set(variable, before[index] + scaled[index]));
+    const candidate = residualVector(), candidateNorm = norm(candidate);
+    if (Number.isFinite(candidateNorm) && candidateNorm < residual) {
+      const improvement = residual - candidateNorm;
+      residuals = candidate; residual = candidateNorm;
+      damping = Math.max(1e-9, damping * (improvement > residual * 0.25 ? 0.35 : 0.7));
+    } else {
+      variables.forEach((variable, index) => set(variable, before[index]));
+      damping = Math.min(1e9, damping * 8);
+      if (damping >= 1e8) break;
     }
-    if (!accepted) { variables.forEach((variable, index) => set(variable, before[index])); break; }
   }
   residuals = residualVector(); residual = norm(residuals);
   jacobian = variables.map(variable => {
@@ -668,15 +675,23 @@ export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoin
   const count = Math.max(2, Math.min(180, Math.floor(frameCount)));
   const frames: CadMotionFrame[] = [];
   let seed = parts.map(part => ({ ...part }));
+  let failedAt: number | null = null;
   for (let index = 0; index < count; index++) {
     const ratio = index / (count - 1);
     const driverValue = fromValue + (toValue - fromValue) * ratio;
     const frameJoints = joints.map(joint => joint.id === driverJointId
-      ? { ...joint, value: driverValue, motionDriven: joint.kind === "revolute" }
+      ? { ...joint, value: driverValue, motionDriven: true }
       : joint);
-    const solved = solveAssemblyKinematics(seed, frameJoints);
-    frames.push({ index, driverValue, parts: solved.parts.map(part => ({ ...part })), status: solved.status });
-    seed = solved.parts;
+    const solved = solveAssemblyKinematics(seed, frameJoints, driver.parentPartId);
+    const continuity = index === 0 ? 0 : Math.sqrt(solved.parts.reduce((sum, part, partIndex) => {
+      const previous = seed[partIndex];
+      if (!previous || previous.id !== part.id) return sum;
+      return sum + (part.x-previous.x)**2 + (part.y-previous.y)**2 + (part.z-previous.z)**2;
+    }, 0));
+    const frameStatus = { ...solved.status, motionContinuityDelta: continuity, ...(failedAt === null && !solved.status.solved ? { motionFailure: true } : {}) };
+    if (!solved.status.solved && failedAt === null) failedAt = index;
+    frames.push({ index, driverValue, parts: solved.parts.map(part => ({ ...part })), status: frameStatus });
+    if (solved.status.solved) seed = solved.parts;
   }
   return frames;
 }
