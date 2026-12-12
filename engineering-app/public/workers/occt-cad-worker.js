@@ -79,7 +79,7 @@ self.addEventListener("message",async({data})=>{
     };
     const placedShape=part=>{
       let shape=keep(kernel.fromBREP(String(part.brep)));
-      const box=kernel.getBoundingBox(shape);
+      const box=kernel.getBoundingBox(shape,true);
       const min={x:boxCoordinate(box,"x","min"),y:boxCoordinate(box,"y","min"),z:boxCoordinate(box,"z","min")};
       const max={x:boxCoordinate(box,"x","max"),y:boxCoordinate(box,"y","max"),z:boxCoordinate(box,"z","max")};
       const base={x:max.x-min.x,y:max.y-min.y,z:max.z-min.z};
