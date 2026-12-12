@@ -98,7 +98,23 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
       });
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(x, y, z);
-      mesh.rotation.set(part.rotationX || 0, part.rotationY || 0, part.rotationZ ?? rotationZ);
+      if (part.rotationX !== undefined || part.rotationY !== undefined || part.rotationZ !== undefined) {
+        const modelQuaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+          part.rotationX || 0, part.rotationY || 0, part.rotationZ || 0, "XYZ",
+        ));
+        const axisSwap = new THREE.Matrix4().set(
+          1, 0, 0, 0,
+          0, 0, 1, 0,
+          0, 1, 0, 0,
+          0, 0, 0, 1,
+        );
+        const sceneMatrix = axisSwap.clone()
+          .multiply(new THREE.Matrix4().makeRotationFromQuaternion(modelQuaternion))
+          .multiply(axisSwap);
+        mesh.quaternion.setFromRotationMatrix(sceneMatrix).normalize();
+      } else {
+        mesh.rotation.set(0, 0, rotationZ);
+      }
       mesh.userData.partId = part.id;
       scene.add(mesh);
       selectable.push(mesh);
