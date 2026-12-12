@@ -24,35 +24,80 @@ export function previewLoginPage() {
     <span class="tag">محیط آزمایشی · Preview</span>
     <h1>ورود به حساب کاربری</h1>
     <p>برای بررسی احراز هویت و اعتبار نشست، با حساب آزمایشی قبلی وارد شوید. این صفحه فقط به Worker آزمایشی متصل است.</p>
-    <form id="login">
+    <form id="login" novalidate>
       <label for="email">ایمیل</label>
       <input id="email" name="email" type="email" autocomplete="username" required maxlength="254" dir="ltr">
       <label for="password">رمز عبور</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128" dir="ltr">
-      <button id="submit" type="submit">ورود آزمایشی</button>
+      <button id="submit" type="button">ورود آزمایشی</button>
     </form>
-    <p id="status" role="status" aria-live="polite">رمز عبور فقط برای درخواست ورود ارسال می‌شود و در این صفحه ذخیره نمی‌شود.</p>
+    <p id="status" role="status" aria-live="polite">رمز عبور فقط هنگام فشردن دکمه ورود برای بررسی ارسال می‌شود؛ این صفحه آن را ذخیره نمی‌کند.</p>
     <a href="/register">ساخت حساب آزمایشی</a>
   </main>
   <script>
-    const form=document.getElementById('login'),button=document.getElementById('submit'),status=document.getElementById('status');
-    function show(message,type=''){status.textContent=message;status.className=type;}
-    form.addEventListener('submit',async event=>{
-      event.preventDefault();button.disabled=true;show('در حال بررسی اطلاعات ورود…');
-      const payload={email:form.email.value.trim(),password:form.password.value};
-      try{
-        const response=await fetch('/api/auth/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(payload)});
-        const data=await response.json().catch(()=>({}));
-        if(!response.ok){
-          const messages={invalid_credentials:'ایمیل یا رمز عبور صحیح نیست.',rate_limited:'تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کنید.',password_reset_required:'قالب رمز این حساب قدیمی است و نیاز به بازیابی رمز دارد.'};
-          show(messages[data.error]||'ورود انجام نشد. لطفاً دوباره تلاش کنید.','error');
+    (() => {
+      const form = document.getElementById('login');
+      const email = document.getElementById('email');
+      const password = document.getElementById('password');
+      const button = document.getElementById('submit');
+      const statusNode = document.getElementById('status');
+      let submitting = false;
+
+      function show(message, type = '') {
+        statusNode.textContent = message;
+        statusNode.className = type;
+      }
+
+      async function login() {
+        if (submitting) return;
+        if (!email.value.trim() || !password.value) {
+          show('لطفاً ایمیل و رمز عبور را وارد کنید.', 'error');
           return;
         }
-        form.password.value='';
-        show('ورود موفق بود؛ نشست امن ایجاد شد.\nحساب: '+(data.user?.email||payload.email)+'\nمی‌توانید این صفحه را دوباره بارگذاری کنید تا اعتبار نشست را بررسی کنید.','success');
-      }catch{show('ارتباط با سرویس آزمایشی برقرار نشد.','error');}
-      finally{button.disabled=false;}
-    });
+        if (!email.checkValidity() || password.value.length < 8) {
+          show('لطفاً قالب ایمیل و حداقل طول رمز عبور را بررسی کنید.', 'error');
+          return;
+        }
+
+        submitting = true;
+        button.disabled = true;
+        show('در حال بررسی اطلاعات ورود…');
+        const payload = { email: email.value.trim(), password: password.value };
+        try {
+          const response = await fetch('/api/auth/login', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            const messages = {
+              invalid_credentials: 'ایمیل یا رمز عبور صحیح نیست.',
+              rate_limited: 'تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کنید.',
+              password_reset_required: 'قالب رمز این حساب قدیمی است و نیاز به بازیابی رمز دارد.'
+            };
+            show(messages[data.error] || 'ورود انجام نشد. لطفاً دوباره تلاش کنید.', 'error');
+            return;
+          }
+          password.value = '';
+          show('ورود موفق بود؛ نشست امن ایجاد شد.\nحساب: ' + (data.user?.email || payload.email) + '\nمی‌توانید این صفحه را دوباره بارگذاری کنید تا اعتبار نشست را بررسی کنید.', 'success');
+        } catch {
+          show('ارتباط با سرویس آزمایشی برقرار نشد.', 'error');
+        } finally {
+          submitting = false;
+          button.disabled = false;
+        }
+      }
+
+      button.addEventListener('click', login);
+      form.addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          login();
+        }
+      });
+    })();
   </script>
 </body>
 </html>`;
