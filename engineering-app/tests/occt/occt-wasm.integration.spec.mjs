@@ -295,15 +295,15 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
     ? await seedIdentity("loft-frustum-rebuilt", rebuiltLoft.topologyIdentity)
     : undefined;
 
-  const filletThenFillet = fillet?.brep ? await execute(
-    "fillet-then-fillet-chained-rebuild",
-    { type: "edge-modifier", operation: "fillet", source: "fillet-edge-0-r1", edgeIndices: [1], value: 0.5 },
-    { valid: true, positiveVolume: true, topologyHistory: "present after Fillet → Fillet" },
-    () => runWorker({ type: "edge-modifier", operation: "fillet", brep: fillet.brep, edgeIndices: [1], value: 0.5 }),
-    result => isSolidResult(result, "occt-modifier-result") &&
+  const filletThenBoolean = fillet?.brep && shifted?.brep ? await execute(
+    "fillet-then-boolean-fuse-chained-rebuild",
+    { type: "boolean-op", operation: "fuse", first: "fillet-edge-0-r1", second: "translated-reference-box" },
+    { valid: true, positiveVolume: true, topologyHistory: "present after Fillet → Boolean fuse" },
+    () => runWorker({ type: "boolean-op", operation: "fuse", firstBrep: fillet.brep, secondBrep: shifted.brep }),
+    result => isSolidResult(result, "occt-boolean-result") &&
       Array.isArray(result.topologyEvolution) && result.topologyEvolution.length > 0,
   ) : undefined;
-  if (filletThenFillet?.brep) brepArtifacts["fillet-then-fillet-edge-1-r0-5.brep"] = filletThenFillet.brep;
+  if (filletThenBoolean?.brep) brepArtifacts["fillet-then-boolean-fuse.brep"] = filletThenBoolean.brep;
 
   const parameterBox = await execute(
     "primitive-parameter-change-rebuild-width-12",
@@ -352,11 +352,11 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   }
 
   if (fillet) await reconcile("fillet", fillet, [{ partId: "box-origin", identity: baseIdentity }]);
-  if (filletThenFillet?.brep && fillet) await reconcile(
-    "fillet-then-fillet-chain",
-    filletThenFillet,
+  if (filletThenBoolean?.brep && fillet) await reconcile(
+    "fillet-then-boolean-fuse-chain",
+    filletThenBoolean,
     [{ partId: "box-origin", identity: baseIdentity }],
-    [...fillet.topologyEvolution, ...filletThenFillet.topologyEvolution],
+    [...fillet.topologyEvolution, ...filletThenBoolean.topologyEvolution],
   );
   if (shell) await reconcile("shell", shell, [{ partId: "box-origin", identity: baseIdentity }]);
   if (loftThenFillet?.brep && loftIdentity) await reconcile(
