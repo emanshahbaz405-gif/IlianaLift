@@ -19,7 +19,7 @@ const normalizePhone = value => {
   if (/^9\d{9}$/.test(phone)) phone="0"+phone;
   return phone;
 };
-async function passwordHash(password,salt) {
+export async function passwordHash(password,salt) {
   const versioned = String(salt).startsWith("p2c6$");
   if (!versioned) {
     const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);
