@@ -368,7 +368,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
     const cleanup=()=>{current.terminate();URL.revokeObjectURL(currentUrl);};
     current.onmessage=(event:MessageEvent)=>{if(event.data?.type==="occt-solid-error"){cleanup();reject(new Error(event.data.message||"خطای OCCT"));}else if(event.data?.type==="occt-interference-result"){cleanup();resolve(event.data);}};
     current.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker برخوردسنجی"));};
-    current.postMessage({type:"interference-check",parts:candidates.map(part=>({id:part.id,brep:part.occtMesh!.brep})),volumeToleranceMm3:.001});
+    current.postMessage({type:"interference-check",parts:candidates.map(part=>({id:part.id,brep:part.occtMesh!.brep})),volumeToleranceMm3:.001,distanceToleranceMm:.001});
    });
    setExactInterferenceResults(result.results||[]);
    setOcctMessage("بررسی دقیق OCCT انجام شد · "+result.checkedPairs+" جفت بررسی شد · "+(result.results||[]).length+" مورد برخورد/تماس/خطا");
