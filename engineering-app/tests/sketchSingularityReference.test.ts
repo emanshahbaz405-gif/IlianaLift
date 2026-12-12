@@ -65,6 +65,8 @@ describe("Sketch singularity and Jacobian reference fixtures", () => {
     it(`${fixture.id} reports the independently expected rank and DOF`, () => {
       const result = solveSketchNumerically(buildSketch(fixture), 0);
       expect(result.solverStatus).toMatchObject(fixture.expected);
+      expect(result.solverStatus?.linearSolver).toBe("householder-qr-pivoted");
+      expect(result.solverStatus?.rankMethod).toBe("one-sided-jacobi-svd");
       expect(result.solverStatus?.converged).toBe(true);
       expect(Number.isFinite(result.solverStatus?.conditionRatio)).toBe(true);
       if (fixture.expected.singularity === "near-singular") {
@@ -75,6 +77,26 @@ describe("Sketch singularity and Jacobian reference fixtures", () => {
         expect(result.solverStatus?.conditionRatio).toBeLessThan(1e-8);
       }
     });
+  });
+
+
+  it("uses the QR least-squares path to reduce a near-singular sketch residual", () => {
+    const sketch: CadKernelSketch = {
+      id: "near-singular-recovery",
+      name: "Near-singular recovery",
+      plane: "XY",
+      entities: [{ id: "line", kind: "polyline", points: [{ x: 0, y: 0 }, { x: 10, y: 0.0001 }] }],
+      constraints: [
+        { id: "target-length", kind: "point-distance", entityIds: ["line"], pointIndex: 0, secondPointIndex: 1, value: 10.001 },
+        { id: "fixed-x-span", kind: "x-distance", entityIds: ["line"], pointIndex: 0, secondPointIndex: 1, value: 10 },
+      ],
+    };
+    const result = solveSketchNumerically(sketch, 160, 1e-6);
+    expect(result.solverStatus?.linearSolver).toBe("householder-qr-pivoted");
+    expect(result.solverStatus?.rankMethod).toBe("one-sided-jacobi-svd");
+    expect(result.solverStatus?.converged).toBe(true);
+    expect(result.solverStatus?.residual).toBeLessThan(1e-6);
+    expect(result.entities[0].points[1].y).toBeGreaterThan(0.1);
   });
 
   it("keeps the reported rank and DOF deterministic across repeated evaluations", () => {
