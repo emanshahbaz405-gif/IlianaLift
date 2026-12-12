@@ -1,4 +1,4 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig } from "./tests/occt/node_modules/@playwright/test/index.mjs";
 
 export default defineConfig({
   testDir: "./tests/occt",
