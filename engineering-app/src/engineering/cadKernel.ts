@@ -524,7 +524,7 @@ function analyzeAssemblyGraph(parts: EngineeringPart[], joints: CadJoint[], join
     const componentParts = parts.filter(part => find(part.id) === root);
     const componentIds = new Set(componentParts.map(part => part.id));
     const componentJoints = joints.filter(joint => componentIds.has(joint.parentPartId) && componentIds.has(joint.childPartId));
-    if (componentParts.length === 4 && componentJoints.length === 4 && componentJoints.every(joint => joint.kind === "revolute")) {
+    if (roots.size === 1 && componentParts.length === 4 && componentJoints.length === 4 && componentJoints.every(joint => joint.kind === "revolute")) {
       const axes = new Set(componentJoints.map(joint => joint.axis));
       if (axes.size === 1) fourBarCandidates.push({ partIds: componentParts.map(part => part.id), jointIds: componentJoints.map(joint => joint.id), expectedPlanarDof: 1, observedDof: dof, matches: dof === 1 });
     }
@@ -723,7 +723,7 @@ export type CadMotionFrame = {
   index: number;
   driverValue: number;
   parts: EngineeringPart[];
-  status: CadKinematicStatus & { residual: number; iterations: number; jacobianRank: number; degreesOfFreedom: number; motionContinuityDelta?: number; collisionPairs?: Array<{ firstId: string; secondId: string; method: "mesh-bvh" | "mesh-containment" }>; collisionCount?: number };
+  status: CadKinematicStatus & { residual: number; iterations: number; jacobianRank: number; degreesOfFreedom: number; motionContinuityDelta?: number; collisionPairs?: Array<{ firstId: string; secondId: string; method: "mesh-bvh" | "mesh-containment" }>; collisionCount?: number; sweptCollisionPairs?: Array<{ firstId: string; secondId: string; method: "mesh-bvh" | "mesh-containment" }>; degreesOfFreedomDelta?: number };
 };
 
 export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoint[], driverJointId: string, fromValue: number, toValue: number, frameCount = 24): CadMotionFrame[] {
@@ -749,7 +749,30 @@ export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoin
     }, 0));
     const frameCollisions = detectMeshInterferences(solved.parts);
     const collisionPairs = frameCollisions.map(pair => ({ firstId: pair.first.id, secondId: pair.second.id, method: pair.method }));
-    const frameStatus = { ...solved.status, motionContinuityDelta: continuity, collisionPairs, collisionCount: collisionPairs.length, ...(failedAt === null && !solved.status.solved ? { motionFailure: true } : {}) };
+    const swept = new Map(collisionPairs.map(pair => [pair.firstId + "|" + pair.secondId, pair]));
+    if (index > 0 && solved.status.solved) {
+      for (const alpha of [0.25, 0.5, 0.75]) {
+        const interpolated = solved.parts.map((part, partIndex) => {
+          const previous = seed[partIndex];
+          if (!previous || previous.id !== part.id) return { ...part };
+          return { ...part,
+            x: previous.x + (part.x - previous.x) * alpha,
+            y: previous.y + (part.y - previous.y) * alpha,
+            z: previous.z + (part.z - previous.z) * alpha,
+            rotationX: (previous.rotationX || 0) + ((part.rotationX || 0) - (previous.rotationX || 0)) * alpha,
+            rotationY: (previous.rotationY || 0) + ((part.rotationY || 0) - (previous.rotationY || 0)) * alpha,
+            rotationZ: (previous.rotationZ || 0) + ((part.rotationZ || 0) - (previous.rotationZ || 0)) * alpha
+          };
+        });
+        for (const pair of detectMeshInterferences(interpolated)) {
+          const key = pair.first.id + "|" + pair.second.id;
+          swept.set(key, { firstId: pair.first.id, secondId: pair.second.id, method: pair.method });
+        }
+      }
+    }
+    const sweptCollisionPairs = [...swept.values()];
+    const degreesOfFreedomDelta = index > 0 ? solved.status.degreesOfFreedom - (frames[index - 1].status.degreesOfFreedom || 0) : 0;
+    const frameStatus = { ...solved.status, motionContinuityDelta: continuity, collisionPairs, collisionCount: collisionPairs.length, sweptCollisionPairs, degreesOfFreedomDelta, ...(failedAt === null && !solved.status.solved ? { motionFailure: true } : {}) };
     if (!solved.status.solved && failedAt === null) failedAt = index;
     frames.push({ index, driverValue, parts: solved.parts.map(part => ({ ...part })), status: frameStatus });
     if (solved.status.solved) seed = solved.parts;
