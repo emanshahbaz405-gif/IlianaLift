@@ -105,6 +105,19 @@ describe("Planar linkage reference mechanisms", () => {
     expect(result.status.singularity?.state).toBe("near-singular");
   });
 
+  it("rejects contradictory parallel revolute constraints between the same two rigid parts", () => {
+    const parts = [part("fixed-frame", { x: 0, y: 0 }), part("moving-link", { x: 0, y: 0 })];
+    const joints = [
+      joint("pivot-near", "fixed-frame", "moving-link", { x: 0, y: 0 }, { x: 0, y: 0 }),
+      joint("pivot-far", "fixed-frame", "moving-link", { x: 10, y: 0 }, { x: 20, y: 0 }),
+    ];
+    const result = solveAssemblyKinematics(parts, joints, "fixed-frame", { mode: "planar" });
+    expect(result.status.solved).toBe(false);
+    expect(result.status.constraintState).toBe("inconsistent");
+    expect(result.status.residual).toBeGreaterThan(0.05);
+    expect(result.status.jointDiagnostics?.some(item => item.state === "violated")).toBe(true);
+  });
+
   it("solves two four-bar loops sharing one grounded frame and reports two independent mobilities", () => {
     const parts: EngineeringPart[] = [], joints: CadJoint[] = [];
     appendFourBar(parts, joints, "left-", { x: 0, y: 0 }, 100, 30, 80, 50, 0.8);
