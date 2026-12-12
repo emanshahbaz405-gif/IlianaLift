@@ -70,7 +70,7 @@ describe("Planar linkage reference mechanisms", () => {
   });
 
   it("retains one mobility degree near the outer dead-center while flagging the singular neighborhood", () => {
-    const source = fourBar(Math.PI - 0.01);
+    const source = fourBar(Math.PI - 0.001);
     const result = solveAssemblyKinematics(source.parts, source.joints, "fb-ground", { mode: "planar" });
     expect(result.status.solved).toBe(true);
     expect(result.status.degreesOfFreedom).toBe(1);
