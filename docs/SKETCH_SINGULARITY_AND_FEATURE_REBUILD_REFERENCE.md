@@ -27,7 +27,7 @@ The nonlinear constraint Jacobian is still evaluated by central finite differenc
 ## OCCT chained Feature rebuild matrix
 
 The browser integration suite now exercises real OCCT B-rep operations and composes operation history through:
-- Fillet → Boolean fuse → Shell, starting from the reference box and a second overlapping solid.
+- Loft → Fillet → Boolean fuse, starting from a circular-frustum Loft and a second overlapping solid.
 - Fillet → Boolean fuse, starting from the reference box.
 - Loft → Fillet, starting from the circular-frustum Loft.
 - Parameter-edited box (width 10 → 12 mm) → Fillet.
