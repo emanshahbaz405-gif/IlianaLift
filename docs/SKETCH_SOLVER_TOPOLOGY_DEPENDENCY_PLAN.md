@@ -71,11 +71,14 @@ The modules should communicate through stable sketch IDs, feature IDs, source-pa
 ### Real OCCT topology verification
 The pinned OCCT WebAssembly browser suite already creates real B-reps and checks Boolean fuse, Fillet, Shell and Loft outputs, including operation history and topology identities. It currently validates those operations individually. The current PR extends this suite with a chained Boolean-fuse → Shell rebuild and composes both OCCT history records before persistent-name reconciliation. This explicitly tests multi-operation lineage rather than only isolated feature outputs.
 
-### Remaining verification
-- Confirm the new Sketch diagnostic and tangent tests on the final PR head with all required CI workflows.
-- Review the chained Boolean → Shell topology report for unique face/edge/vertex IDs, parent lineage and unresolved mappings.
-- Add chained Fillet and Loft lineage cases only after the first chain demonstrates stable, reproducible history.
-- Extend tangent regression coverage to line-spline, arc-spline and circle-circle branches; spline tangency remains numerical until a stable curve-parameter solver is available.
+### Additional solver and Feature-replay work on this PR
+- Replaced the Sketch least-squares normal-equation step with damped, column-pivoted Householder QR on an augmented system.
+- Replaced Gram-matrix conditioning/rank estimation with a one-sided Jacobi SVD on the rectangular finite-difference Jacobian; the selected method is reported in solver status.
+- Added a near-singular recovery test that changes a line length while preserving its X span, in addition to the fixed rank/DOF reference matrix.
+- Added a five-Feature dependency-graph regression. It checks deterministic dependency order, propagation of an upstream parameter edit through all five downstream operations, and full rollback if a downstream executor fails.
+- Extended the real OCCT browser fixture with a three-operation Fillet → Boolean fuse → Shell chain and composed source history from both original solids.
+- Added manufacturer-published reference-data checks for elevator T70/A rail section properties and Donghua C-13T-14.29 escalator step-chain dimensions. These are source-data/unit-consistency checks only; vendor-native CAD import and load-case engineering validation remain outstanding.
+- The next gate is to review final CI/OCCT artifacts and inspect any failed cases before claiming acceptance.
 
 ## Acceptance criteria for this first solver slice
 
