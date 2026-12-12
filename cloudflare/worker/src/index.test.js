@@ -160,3 +160,21 @@ describe('project API ownership and versioning', () => {
     expect(validateProjectPayload({ name: 'Test', category: 'passenger', specs: { stops: Infinity } })).toBeNull();
   });
 });
+
+describe('preview-only signup page', () => {
+  it('serves the registration form only when the preview flag is enabled', async () => {
+    const env = await makeEnv();
+    const disabled = await handle(new Request('https://api.example.test/register'), env);
+    expect(disabled.status).toBe(404);
+
+    env.PREVIEW_SIGNUP_ENABLED = 'true';
+    const enabled = await handle(new Request('https://api.example.test/register'), env);
+    const html = await enabled.text();
+    expect(enabled.status).toBe(200);
+    expect(enabled.headers.get('content-type')).toContain('text/html');
+    expect(enabled.headers.get('cache-control')).toBe('no-store');
+    expect(enabled.headers.get('x-robots-tag')).toContain('noindex');
+    expect(html).toContain('ساخت حساب کاربری');
+    expect(html).toContain('/api/auth/signup');
+  });
+});
