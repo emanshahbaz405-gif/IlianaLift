@@ -66,7 +66,7 @@ The modules should communicate through stable sketch IDs, feature IDs, source-pa
 - Tangency between a polyline segment and a circle/arc uses an analytic center-to-line distance residual, finite-segment range penalty, and arc-span contact check.
 - Circle-to-circle / arc-to-arc tangency uses an analytic center-distance residual with the closest external/internal tangency branch.
 - Spline and ellipse tangency still uses a refined sampled-curve contact estimate; this remains approximate and is not presented as an exact analytic constraint.
-- Regression cases cover redundant and contradictory constraints, invalid references, and exact/violated line-to-arc tangency.
+- Regression cases cover redundant and contradictory constraints, invalid references, exact/violated line-to-arc tangency, and refined sampled spline-to-line tangency while preserving spline control points.
 
 ### Real OCCT topology verification
 The pinned OCCT WebAssembly browser suite already creates real B-reps and checks Boolean fuse, Fillet, Shell and Loft outputs, including operation history and topology identities. It currently validates those operations individually. The current PR extends this suite with a chained Boolean-fuse → Shell rebuild and composes both OCCT history records before persistent-name reconciliation. This explicitly tests multi-operation lineage rather than only isolated feature outputs.
