@@ -2,7 +2,8 @@ import { handleEngineeringProjectRoute } from "./engineering-project-store.js";
 import { previewSignupPage } from "./preview-signup-page.js";
 
 const SESSION_SECONDS = 60 * 60 * 24 * 14;
-const PASSWORD_ITERATIONS = 310000;
+const PASSWORD_ITERATIONS = 100000;
+const PASSWORD_KDF_ROUNDS = 6;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CATEGORIES = new Set(["passenger","freight","hospital","home","car_lift","industrial","escalator"]);
 const json = (data, status=200, headers={}) => new Response(JSON.stringify(data), {status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...headers}});
@@ -19,8 +20,21 @@ const normalizePhone = value => {
   return phone;
 };
 async function passwordHash(password,salt) {
-  const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);
-  return hex(await crypto.subtle.deriveBits({name:"PBKDF2",salt:fromHex(salt),iterations:PASSWORD_ITERATIONS,hash:"SHA-256"},key,256));
+  const versioned = String(salt).startsWith("p2c6$");
+  if (!versioned) {
+    const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);
+    return hex(await crypto.subtle.deriveBits({name:"PBKDF2",salt:fromHex(salt),iterations:310000,hash:"SHA-256"},key,256));
+  }
+  const baseSalt=fromHex(String(salt).slice(5));
+  let material=enc.encode(password);
+  for (let round=0; round<PASSWORD_KDF_ROUNDS; round++) {
+    const key=await crypto.subtle.importKey("raw",material,"PBKDF2",false,["deriveBits"]);
+    const roundSalt=new Uint8Array(baseSalt.length+1);
+    roundSalt.set(baseSalt);
+    roundSalt[baseSalt.length]=round;
+    material=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt:roundSalt,iterations:PASSWORD_ITERATIONS,hash:"SHA-256"},key,256));
+  }
+  return hex(material);
 }
 function cookie(token, maxAge=SESSION_SECONDS) {
   return `iliana_session=${token}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${maxAge}`;
@@ -127,7 +141,7 @@ export async function handle(request,env) {
     const ipKey=await digest(ip);
     if (!await rateLimit(env,"signup:"+ipKey)) return json({error:"rate_limited"},429);
     if (await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE").bind(email).first()) return json({error:"email_in_use"},409);
-    const id=crypto.randomUUID(), salt=randomHex(16);
+    const id=crypto.randomUUID(), salt="p2c6$"+randomHex(16);
     let hash;
     try { hash=await passwordHash(password,salt); }
     catch (error) {
