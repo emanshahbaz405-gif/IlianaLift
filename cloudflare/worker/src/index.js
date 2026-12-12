@@ -1,5 +1,6 @@
 import { handleEngineeringProjectRoute } from "./engineering-project-store.js";
 import { previewSignupPage } from "./preview-signup-page.js";
+import { previewLoginPage } from "./preview-login-page.js";
 import { scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 
@@ -139,6 +140,10 @@ export async function handle(request,env) {
   if (request.method==="OPTIONS") return new Response(null,{status:204,headers:{...corsHeaders(request,env),"access-control-allow-methods":"GET,POST,PUT,DELETE,OPTIONS","access-control-allow-headers":"Content-Type","access-control-max-age":"86400"}});
   if (path === "/register") {
     if (request.method === "GET" && env.PREVIEW_SIGNUP_ENABLED === "true") return previewSignupPage();
+    return json({error:"not_found"},404);
+  }
+  if (path === "/login") {
+    if (request.method === "GET" && env.PREVIEW_SIGNUP_ENABLED === "true") return previewLoginPage();
     return json({error:"not_found"},404);
   }
   if (!path.startsWith("/api/")) return json({error:"Not found"},404);
