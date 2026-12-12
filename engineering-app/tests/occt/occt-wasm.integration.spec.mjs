@@ -155,10 +155,10 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   const fillet = await execute(
     "fillet-one-edge-radius-1mm",
     { type: "edge-modifier", operation: "fillet", edgeIndices: [0], value: 1 },
-    { valid: true, volumeMm3: "between 900 and 1000", topologyHistory: "present" },
+    { valid: true, volumeMm3: 997.853981633974, absoluteToleranceMm3: 0.001, topologyHistory: "present" },
     () => runWorker({ type: "edge-modifier", operation: "fillet", brep: box.brep, edgeIndices: [0], value: 1 }),
     (result) => isSolidResult(result, "occt-modifier-result") &&
-      Number(result.volumeMm3) > 900 && Number(result.volumeMm3) < 1000 &&
+      closeTo(result.volumeMm3, 997.853981633974, 0.001) &&
       Array.isArray(result.topologyEvolution) && result.topologyEvolution.length > 0,
   );
   if (typeof fillet?.brep === "string") brepArtifacts["box-fillet-edge-0-r1.brep"] = fillet.brep;
@@ -166,10 +166,10 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   const shell = await execute(
     "shell-open-face-0-thickness-1mm",
     { type: "shell-solid", faceIndex: 0, thickness: 1 },
-    { valid: true, volumeMm3: "between 0 and 1000", topologyHistory: "present" },
+    { valid: true, volumeMm3: 424, absoluteToleranceMm3: 0.01, faces: 11, edges: 24, vertices: 16, topologyHistory: "present" },
     () => runWorker({ type: "shell-solid", brep: box.brep, faceIndex: 0, thickness: 1 }),
     (result) => isSolidResult(result, "occt-modifier-result") &&
-      Number(result.volumeMm3) > 0 && Number(result.volumeMm3) < 1000 &&
+      closeTo(result.volumeMm3, 424, 0.01) && result.topology?.face === 11 && result.topology?.edge === 24 && result.topology?.vertex === 16 &&
       Array.isArray(result.topologyEvolution) && result.topologyEvolution.length > 0,
   );
   if (typeof shell?.brep === "string") brepArtifacts["box-shell-face-0-t1.brep"] = shell.brep;
