@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { EscalatorInput } from "../../engineering/escalatorDesignEngine";
 import { validateEscalatorWizard, type EscalatorWizardStep } from "../../engineering/escalatorWizardValidation";
 
@@ -40,6 +40,7 @@ const FIELDS: Record<EscalatorWizardStep, Field[]> = {
 export default function EscalatorWizard({ value, onApply }: Props) {
   const [draft, setDraft] = useState<EscalatorInput>({ ...value });
   const [step, setStep] = useState<EscalatorWizardStep>(0);
+  useEffect(() => setDraft({ ...value }), [value]);
   const validation = useMemo(() => validateEscalatorWizard(draft), [draft]);
 
   const updateField = (field: Field, rawValue: string) => {
