@@ -377,7 +377,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
  };
  const runMotionSimulation=()=>{
-  try{const frames=simulateAssemblyMotion(parts,joints,motionJointId,motionFrom,motionTo,motionSteps);setMotionFrames(frames);setMotionFrameIndex(0);if(frames[0])onPartsChange(frames[0].parts);setOcctMessage("شبیه‌سازی حرکت ساخته شد · "+frames.length+" فریم · باقیمانده نهایی "+frames[frames.length-1].status.residual.toExponential(2));}
+  try{const frames=simulateAssemblyMotion(parts,joints,motionJointId,motionFrom,motionTo,motionSteps,{mode:kinematicMode});setMotionFrames(frames);setMotionFrameIndex(0);if(frames[0])onPartsChange(frames[0].parts);setOcctMessage("شبیه‌سازی حرکت ساخته شد · "+frames.length+" فریم · باقیمانده نهایی "+frames[frames.length-1].status.residual.toExponential(2));}
   catch(error){setOcctMessage(error instanceof Error?error.message:String(error));}
  };
  return <section dir={direction} className="mt-4 space-y-4 rounded-lg border bg-white p-4 text-slate-800">
