@@ -197,8 +197,8 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   if (typeof loft?.brep === "string") brepArtifacts["loft-frustum-r5-r10-h10.brep"] = loft.brep;
 
   const topologyCases = [];
-  const reconcile = async (label, output, sources) => {
-    if (!output?.topologyIdentity || !Array.isArray(output.topologyEvolution) || !output.topologyEvolution.length) {
+  const reconcile = async (label, output, sources, evolutionOverride = output?.topologyEvolution) => {
+    if (!output?.topologyIdentity || !Array.isArray(evolutionOverride) || !evolutionOverride.length) {
       topologyCases.push({ label, passed: false, reason: "OCCT did not return usable topology evolution history" });
       return;
     }
@@ -245,7 +245,7 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
     }, {
       label,
       outputIdentity: output.topologyIdentity,
-      evolution: output.topologyEvolution,
+      evolution: evolutionOverride,
       sources,
     });
     const passed = ["faces", "edges", "vertices"].every(kind => result.unique[kind].count === result.unique[kind].uniqueCount) &&
@@ -263,6 +263,29 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   const shiftedIdentity = shifted?.topologyIdentity
     ? await seedIdentity("box-shifted", shifted.topologyIdentity)
     : undefined;
+
+  if (boolean?.brep && Array.isArray(boolean.topologyEvolution) && shiftedIdentity) {
+    const chainedShell = await execute(
+      "boolean-then-shell-chained-rebuild",
+      { type: "shell-solid", source: "boolean-fuse-overlap", faceIndex: 0, thickness: 1 },
+      { valid: true, positiveVolume: true, topologyHistory: "present after both operations" },
+      () => runWorker({ type: "shell-solid", brep: boolean.brep, faceIndex: 0, thickness: 1 }),
+      result => isSolidResult(result, "occt-modifier-result") &&
+        Array.isArray(result.topologyEvolution) && result.topologyEvolution.length > 0,
+    );
+    if (chainedShell?.brep) {
+      brepArtifacts["boolean-fuse-then-shell.brep"] = chainedShell.brep;
+      await reconcile(
+        "boolean-then-shell-chain",
+        chainedShell,
+        [
+          { partId: "box-origin", identity: baseIdentity },
+          { partId: "box-shifted", identity: shiftedIdentity },
+        ],
+        [...boolean.topologyEvolution, ...chainedShell.topologyEvolution],
+      );
+    }
+  }
 
   if (fillet) await reconcile("fillet", fillet, [{ partId: "box-origin", identity: baseIdentity }]);
   if (shell) await reconcile("shell", shell, [{ partId: "box-origin", identity: baseIdentity }]);
