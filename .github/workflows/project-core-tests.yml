@@ -2,6 +2,7 @@ name: IlianaLift project core quality
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
   push:
     branches: [main]
@@ -12,6 +13,7 @@ permissions:
 
 jobs:
   project-core-quality:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     name: Active app quality and project ownership tests
     runs-on: ubuntu-latest
     steps:
@@ -39,5 +41,8 @@ jobs:
           engineering-app/tests/projectDocument.test.ts
           engineering-app/tests/projectDrafts.test.ts
           cloudflare/worker/src/index.test.js
+          cloudflare/worker/src/auth.test.js
+          cloudflare/worker/src/preview-login-page.test.js
+          cloudflare/worker/src/engineering-project-store.test.js
       - name: Production build validation
         run: npm --prefix engineering-app run build

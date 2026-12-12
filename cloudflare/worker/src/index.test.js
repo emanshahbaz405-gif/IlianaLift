@@ -1,5 +1,5 @@
 /* global describe, expect, it */
-import { handle, validateProjectPayload } from './index.js';
+import { handle, validateProjectPayload, passwordHash } from './index.js';
 
 const encoder = new TextEncoder();
 const digest = async (value) => {
@@ -158,5 +158,42 @@ describe('project API ownership and versioning', () => {
     expect(validateProjectPayload({ name: 'Test', category: 'passenger', schemaVersion: 7, specs: { stops: 6 } })).toBeNull();
     expect(validateProjectPayload({ name: 'Test', category: 'passenger', specs: { nested: { value: 1 } } })).toBeNull();
     expect(validateProjectPayload({ name: 'Test', category: 'passenger', specs: { stops: Infinity } })).toBeNull();
+  });
+});
+
+describe('preview-only signup page', () => {
+  it('serves the registration form only when the preview flag is enabled', async () => {
+    const env = await makeEnv();
+    const disabled = await handle(new Request('https://api.example.test/register'), env);
+    expect(disabled.status).toBe(404);
+
+    env.PREVIEW_SIGNUP_ENABLED = 'true';
+    const enabled = await handle(new Request('https://api.example.test/register'), env);
+    const html = await enabled.text();
+    expect(enabled.status).toBe(200);
+    expect(enabled.headers.get('content-type')).toContain('text/html');
+    expect(enabled.headers.get('cache-control')).toBe('no-store');
+    expect(enabled.headers.get('x-robots-tag')).toContain('noindex');
+    expect(html).toContain('ساخت حساب کاربری');
+    expect(html).toContain('/api/auth/signup');
+    expect(html).toContain('payload.phone');
+    expect(html).toContain('payload.email');
+    const slash = String.fromCharCode(92);
+    expect(html).toContain(slash + 'd{9}');
+    expect(html).not.toContain(slash + slash + 'd{9}');
+    expect(html).toContain(slash + 's@');
+    expect(html).not.toContain(slash + slash + 's@');
+  });
+});
+
+
+describe('Worker-compatible password hashing', () => {
+  it('derives a deterministic 256-bit hash with the six-round 100k PBKDF2 scheme', async () => {
+    const salt = 'p2c6$00112233445566778899aabbccddeeff';
+    const first = await passwordHash('test-password-only', salt);
+    const second = await passwordHash('test-password-only', salt);
+    expect(first).toMatch(/^[a-f0-9]{64}$/);
+    expect(second).toBe(first);
+    expect(await passwordHash('different-password', salt)).not.toBe(first);
   });
 });

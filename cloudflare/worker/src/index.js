@@ -1,5 +1,19 @@
+import { handleEngineeringProjectRoute } from "./engineering-project-store.js";
+import { previewSignupPage } from "./preview-signup-page.js";
+import { previewLoginPage } from "./preview-login-page.js";
+import { scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+
+const scryptAsync = promisify(scryptCallback);
+
 const SESSION_SECONDS = 60 * 60 * 24 * 14;
-const PASSWORD_ITERATIONS = 310000;
+const PASSWORD_ITERATIONS = 100000;
+const PASSWORD_KDF_ROUNDS = 6;
+const SCRYPT_N = 16384;
+const SCRYPT_R = 8;
+const SCRYPT_P = 5;
+const SCRYPT_MAXMEM = 32 * 1024 * 1024;
+const SCRYPT_PREFIX = "scrypt$16384$8$5$";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CATEGORIES = new Set(["passenger","freight","hospital","home","car_lift","industrial","escalator"]);
 const json = (data, status=200, headers={}) => new Response(JSON.stringify(data), {status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...headers}});
@@ -15,9 +29,26 @@ const normalizePhone = value => {
   if (/^9\d{9}$/.test(phone)) phone="0"+phone;
   return phone;
 };
-async function passwordHash(password,salt) {
-  const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);
-  return hex(await crypto.subtle.deriveBits({name:"PBKDF2",salt:fromHex(salt),iterations:PASSWORD_ITERATIONS,hash:"SHA-256"},key,256));
+export async function passwordHash(password,salt) {
+  const encodedSalt=String(salt);
+  if (encodedSalt.startsWith(SCRYPT_PREFIX)) {
+    const saltHex=encodedSalt.slice(SCRYPT_PREFIX.length);
+    if (!/^[a-f0-9]{32}$/i.test(saltHex)) throw new Error("invalid_password_salt");
+    const derived=await scryptAsync(String(password),fromHex(saltHex),32,{N:SCRYPT_N,r:SCRYPT_R,p:SCRYPT_P,maxmem:SCRYPT_MAXMEM});
+    return derived.toString("hex");
+  }
+  if (!encodedSalt.startsWith("p2c6$")) throw new Error("password_reset_required");
+  const baseSalt=fromHex(encodedSalt.slice(5));
+  if (baseSalt.length!==16) throw new Error("invalid_password_salt");
+  let material=enc.encode(password);
+  for (let round=0; round<PASSWORD_KDF_ROUNDS; round++) {
+    const key=await crypto.subtle.importKey("raw",material,"PBKDF2",false,["deriveBits"]);
+    const roundSalt=new Uint8Array(baseSalt.length+1);
+    roundSalt.set(baseSalt);
+    roundSalt[baseSalt.length]=round;
+    material=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt:roundSalt,iterations:PASSWORD_ITERATIONS,hash:"SHA-256"},key,256));
+  }
+  return hex(material);
 }
 function cookie(token, maxAge=SESSION_SECONDS) {
   return `iliana_session=${token}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${maxAge}`;
@@ -30,7 +61,8 @@ function getCookie(request) {
 function corsHeaders(request, env) {
   const origin=request.headers.get("Origin");
   const allowed=new Set([env.APP_ORIGIN,"http://localhost:5173","http://127.0.0.1:5173"].filter(Boolean));
-  if (origin && allowed.has(origin)) return {"access-control-allow-origin":origin,"access-control-allow-credentials":"true","vary":"Origin"};
+  const sameOrigin = origin === new URL(request.url).origin;
+  if (origin && (sameOrigin || allowed.has(origin))) return {"access-control-allow-origin":origin,"access-control-allow-credentials":"true","vary":"Origin"};
   return {};
 }
 async function bodyJson(request) {
@@ -106,10 +138,47 @@ function profile(user) {
 export async function handle(request,env) {
   const url=new URL(request.url), path=url.pathname;
   if (request.method==="OPTIONS") return new Response(null,{status:204,headers:{...corsHeaders(request,env),"access-control-allow-methods":"GET,POST,PUT,DELETE,OPTIONS","access-control-allow-headers":"Content-Type","access-control-max-age":"86400"}});
+  if (path === "/register") {
+    if (request.method === "GET" && env.PREVIEW_SIGNUP_ENABLED === "true") return previewSignupPage();
+    return json({error:"not_found"},404);
+  }
+  if (path === "/login") {
+    if (env.PREVIEW_SIGNUP_ENABLED !== "true") return json({error:"not_found"},404);
+    if (request.method === "GET") return previewLoginPage();
+    if (request.method === "POST") {
+      let form;
+      try { form = await request.formData(); } catch { return json({error:"invalid_form"},400); }
+      const email = String(form.get("email") || "");
+      const password = String(form.get("password") || "");
+      const apiRequest = new Request(new URL("/api/auth/login", request.url), {
+        method: "POST",
+        headers: { "content-type": "application/json", "accept": "application/json" },
+        body: JSON.stringify({ email, password })
+      });
+      const apiResponse = await handle(apiRequest, env);
+      const result = await apiResponse.json().catch(() => ({}));
+      const messages = {
+        invalid_credentials: "ایمیل یا رمز عبور صحیح نیست.",
+        rate_limited: "تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کنید.",
+        password_reset_required: "ورود انجام نشد؛ این حساب به بازیابی رمز نیاز دارد."
+      };
+      const success = apiResponse.ok;
+      const message = success
+        ? "ورود موفق بود؛ نشست امن ایجاد شد. برای بررسی نشست، صفحه را دوباره بارگذاری کنید."
+        : (messages[result.error] || "ورود انجام نشد. لطفاً دوباره تلاش کنید.");
+      const html = `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>نتیجه ورود | ایلیانا لیفت</title><body style="font-family:Tahoma,Arial,sans-serif;background:#f1f5f9;padding:24px;color:#0f172a"><main style="max-width:440px;margin:8vh auto;background:white;padding:28px;border-radius:16px"><h2>${success ? "ورود موفق" : "ورود ناموفق"}</h2><p>${message}</p><a href="/login">بازگشت به صفحه ورود</a></main></body></html>`;
+      const headers = new Headers({ "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" });
+      const setCookie = apiResponse.headers.get("set-cookie");
+      if (setCookie) headers.set("set-cookie", setCookie);
+      return new Response(html, { status: 200, headers });
+    }
+    return json({error:"not_found"},404);
+  }
   if (!path.startsWith("/api/")) return json({error:"Not found"},404);
   const requestOrigin=request.headers.get("Origin");
   const allowedOrigins=new Set([env.APP_ORIGIN,"http://localhost:5173","http://127.0.0.1:5173"].filter(Boolean));
-  if (requestOrigin && !allowedOrigins.has(requestOrigin)) return json({error:"origin_not_allowed"},403);
+  const sameOrigin = requestOrigin === new URL(request.url).origin;
+  if (requestOrigin && !sameOrigin && !allowedOrigins.has(requestOrigin)) return json({error:"origin_not_allowed"},403);
   if (request.method==="POST" && path==="/api/auth/signup") {
     const data=await bodyJson(request);
     const email=normalizeEmail(data?.email), fullName=String(data?.fullName||"").trim(), phone=normalizePhone(data?.phone), password=String(data?.password||"");
@@ -118,11 +187,27 @@ export async function handle(request,env) {
     const ipKey=await digest(ip);
     if (!await rateLimit(env,"signup:"+ipKey)) return json({error:"rate_limited"},429);
     if (await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE").bind(email).first()) return json({error:"email_in_use"},409);
-    const id=crypto.randomUUID(), salt=randomHex(16), hash=await passwordHash(password,salt);
+    const id=crypto.randomUUID(), salt=SCRYPT_PREFIX+randomHex(16);
+    let hash;
+    try { hash=await passwordHash(password,salt); }
+    catch (error) {
+      console.error("signup_password_hash_failed",{name:String(error?.name||"Error"),message:String(error?.message||"").slice(0,240)});
+      return json({error:"signup_unavailable"},503);
+    }
     try {
       await env.DB.prepare("INSERT INTO users(id,email,password_hash,password_salt,full_name,phone,is_admin) VALUES(?,?,?,?,?,?,0)").bind(id,email,hash,salt,fullName,phone).run();
-    } catch { return json({error:"email_in_use"},409); }
-    const token=await createSession(env,id);
+    } catch (error) {
+      const message=String(error?.message||"");
+      if (message.includes("UNIQUE constraint failed: users.email")) return json({error:"email_in_use"},409);
+      console.error("signup_user_insert_failed",{name:String(error?.name||"Error"),message:message.slice(0,240)});
+      return json({error:"signup_storage_failed"},503);
+    }
+    let token;
+    try { token=await createSession(env,id); }
+    catch (error) {
+      console.error("signup_session_create_failed",{name:String(error?.name||"Error"),message:String(error?.message||"").slice(0,240)});
+      return json({error:"account_created_session_failed"},503);
+    }
     return json({user:{id,email,full_name:fullName,phone,is_admin:false},profile:{user_id:id,full_name:fullName,phone,is_admin:false}},201,{"set-cookie":cookie(token)});
   }
   if (request.method==="POST" && path==="/api/auth/login") {
@@ -133,11 +218,22 @@ export async function handle(request,env) {
     const [emailAllowed,ipAllowed]=await Promise.all([rateLimit(env,"login-email:"+emailKey),rateLimit(env,"login-ip:"+ipKey)]);
     if (!emailAllowed||!ipAllowed) return json({error:"rate_limited"},429);
     const user=await env.DB.prepare("SELECT id,email,password_hash,password_salt,full_name,phone,is_admin FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
-    const candidate=user ? await passwordHash(password,user.password_salt) : await passwordHash(password,"00112233445566778899aabbccddeeff");
+    let candidate;
+    try {
+      candidate=user ? await passwordHash(password,user.password_salt) : await passwordHash(password,SCRYPT_PREFIX+"00112233445566778899aabbccddeeff");
+    } catch (error) {
+      console.error("login_password_hash_failed",{name:String(error?.name||"Error"),message:String(error?.message||"").slice(0,200)});
+      return json({error:"password_reset_required"},503);
+    }
     const expected=user ? user.password_hash : "0".repeat(64);
     const candidateBytes=fromHex(candidate), expectedBytes=fromHex(expected);
-    const matches=crypto.subtle.timingSafeEqual(candidateBytes,expectedBytes);
+    const matches=candidateBytes.length===expectedBytes.length && timingSafeEqual(candidateBytes,expectedBytes);
     if (!user || !matches) return json({error:"invalid_credentials"},401);
+    if (String(user.password_salt).startsWith("p2c6$")) {
+      const upgradedSalt=SCRYPT_PREFIX+randomHex(16);
+      const upgradedHash=await passwordHash(password,upgradedSalt);
+      await env.DB.prepare("UPDATE users SET password_hash=?,password_salt=? WHERE id=? AND password_salt=?").bind(upgradedHash,upgradedSalt,user.id,user.password_salt).run();
+    }
     const token=await createSession(env,user.id);
     return json({user:{id:user.id,email:user.email,full_name:user.full_name,phone:user.phone,is_admin:Boolean(user.is_admin)},profile:profile({...user,is_admin:Boolean(user.is_admin)})},200,{"set-cookie":cookie(token)});
   }
@@ -152,6 +248,8 @@ export async function handle(request,env) {
   }
   const user=await currentUser(request,env);
   if (!user) return json({error:"unauthorized"},401);
+  const engineeringResponse=await handleEngineeringProjectRoute(request,env,user,path);
+  if (engineeringResponse) return engineeringResponse;
   if (request.method==="GET" && path==="/api/projects") {
     const rows=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects WHERE user_id=? ORDER BY updated_at DESC").bind(user.id).all();
     return json({projects:(rows.results||[]).map(projectRecord)});
