@@ -127,6 +127,28 @@ describe("CAD kernel deterministic regression cases", () => {
     expect(result.solverStatus?.constraintDiagnostics?.find(item => item.constraintId === "line-arc-tangent")?.residual).toBeLessThanOrEqual(1e-5);
   });
 
+  it("checks spline-to-line tangency with refined curve sampling without altering spline controls", () => {
+    const spline = {
+      id: "spline", kind: "spline" as const,
+      points: [{ x: -5, y: 0 }, { x: 0, y: 5 }, { x: 5, y: 0 }],
+      degree: 2, weights: [1, 1, 1], knots: [0, 0, 0, 1, 1, 1],
+    };
+    const line = { id: "line", kind: "polyline" as const, points: [{ x: -6, y: 2.5 }, { x: 6, y: 2.5 }] };
+    const source: CadKernelSketch = {
+      id: "spline-line-tangent", name: "Spline line tangent", plane: "XY",
+      entities: [spline, line],
+      constraints: [
+        { id: "fix-spline", kind: "fixed", entityIds: ["spline"], reference: { points: spline.points.map(point => ({ ...point })) } },
+        { id: "fix-line", kind: "fixed", entityIds: ["line"], reference: { points: line.points.map(point => ({ ...point })) } },
+        { id: "spline-line-tangent", kind: "tangent", entityIds: ["spline", "line"] },
+      ],
+    };
+    const result = solveSketchNumerically(source, 0);
+    const diagnostic = result.solverStatus?.constraintDiagnostics?.find(item => item.constraintId === "spline-line-tangent");
+    expect(diagnostic?.residual).toBeLessThan(0.02);
+    expect(result.entities.find(entity => entity.id === "spline")!.points).toEqual(spline.points);
+  });
+
   it("rejects mutually contradictory horizontal and vertical-distance constraints", () => {
     const source = lineSketch([
       { id: "horizontal", kind: "horizontal", entityIds: ["line-1"] },
