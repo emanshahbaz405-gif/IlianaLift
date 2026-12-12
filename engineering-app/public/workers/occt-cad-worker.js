@@ -69,9 +69,45 @@ self.addEventListener("message",async({data})=>{
     const volumeTolerance=Math.max(1e-9,Number(data.volumeToleranceMm3||.001));
     const distanceTolerance=Math.max(0,Number(data.distanceToleranceMm||.001));
     if(typeof kernel.distanceBetween!=="function")throw Error("نسخه OCCT فاقد سنجش فاصله دقیق بین دو B-rep است.");
+    const boxCoordinate=(box,axis,side)=>{
+      const cap=axis.toUpperCase(),camel=side+cap;
+      const value=box?.[side]?.[axis]??box?.[camel]??box?.[axis+(side==="min"?"Min":"Max")];
+      return Number(value);
+    };
+    const placedShape=part=>{
+      let shape=keep(kernel.fromBREP(String(part.brep)));
+      const box=kernel.getBoundingBox(shape);
+      const min={x:boxCoordinate(box,"x","min"),y:boxCoordinate(box,"y","min"),z:boxCoordinate(box,"z","min")};
+      const max={x:boxCoordinate(box,"x","max"),y:boxCoordinate(box,"y","max"),z:boxCoordinate(box,"z","max")};
+      const base={x:max.x-min.x,y:max.y-min.y,z:max.z-min.z};
+      if(!Object.values({...min,...max,...base}).every(Number.isFinite)||Object.values(base).some(value=>value<=1e-8))throw Error("ابعاد B-rep برای اعمال موقعیت مونتاژ معتبر نیست.");
+      const desired={x:Number(part.width??base.x),y:Number(part.depth??base.y),z:Number(part.height??base.z)};
+      const factors=[desired.x/base.x,desired.y/base.y,desired.z/base.z];
+      if(factors.some(value=>!Number.isFinite(value)||value<=0))throw Error("مقیاس قطعه در مدل مهندسی معتبر نیست.");
+      if(Math.max(...factors)-Math.min(...factors)>1e-4*Math.max(1,...factors))throw Error("تبدیل غیر یکنواخت برای B-rep دقیق پشتیبانی نمی‌شود؛ هندسه دقیق تغییر نکرد.");
+      const factor=factors.reduce((sum,value)=>sum+value,0)/3;
+      const center={x:(min.x+max.x)/2,y:(min.y+max.y)/2,z:(min.z+max.z)/2};
+      if(Math.abs(factor-1)>1e-8){
+        if(typeof kernel.scale!=="function")throw Error("نسخه OCCT فاقد تبدیل مقیاس برای B-rep است.");
+        shape=keep(kernel.scale(shape,center,factor));
+      }
+      const rotations=[["x",Number(part.rotationX||0)],["y",Number(part.rotationY||0)],["z",Number(part.rotationZ||0)]];
+      for(const [axis,angle] of rotations){
+        if(!Number.isFinite(angle))throw Error("زاویه چرخش قطعه معتبر نیست.");
+        if(Math.abs(angle)>1e-10){
+          const direction=axis==="x"?{x:1,y:0,z:0}:axis==="y"?{x:0,y:1,z:0}:{x:0,y:0,z:1};
+          shape=keep(kernel.rotate(shape,{point:center,direction},angle));
+        }
+      }
+      const target={x:Number(part.x??min.x)+desired.x/2,y:Number(part.y??min.y)+desired.y/2,z:Number(part.z??min.z)+desired.z/2};
+      const delta={x:target.x-center.x,y:target.y-center.y,z:target.z-center.z};
+      if(!Object.values(delta).every(Number.isFinite))throw Error("موقعیت قطعه در مونتاژ معتبر نیست.");
+      if(Math.hypot(delta.x,delta.y,delta.z)>1e-9)shape=keep(kernel.translate(shape,delta.x,delta.y,delta.z));
+      return shape;
+    };
     for(let i=0;i<source.length;i++)for(let j=i+1;j<source.length;j++){
-      const first=keep(kernel.fromBREP(String(source[i].brep))),second=keep(kernel.fromBREP(String(source[j].brep)));
       try{
+        const first=placedShape(source[i]),second=placedShape(source[j]);
         const common=keep(kernel.common(first,second));
         const overlapVolumeMm3=Math.max(0,Number(kernel.getVolume(common)||0));
         const topology=counts(common);
