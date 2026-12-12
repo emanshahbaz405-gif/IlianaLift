@@ -42,6 +42,12 @@ export type CadSolveStatus = {
   iterations: number;
   message: string;
   redundantEquations?: number;
+  singularity?: "regular" | "near-singular" | "singular" | "not-applicable";
+  conditionRatio?: number;
+  linearSolver?: "householder-qr-pivoted";
+  rankMethod?: "one-sided-jacobi-svd";
+  constraintDiagnostics?: Array<{ constraintId: string; kind: string; state: "satisfied" | "violated" | "invalid" | "redundant"; residual: number; equationCount: number; message: string }>;
+  dimensionDiagnostics?: Array<{ dimensionId: string; state: "satisfied" | "violated" | "invalid" | "redundant"; residual: number; message: string }>;
 };
 export type CadKernelSketch = {
   id: string; name: string; plane: "XY" | "XZ" | "YZ"; offsetMm?: number;
@@ -60,7 +66,29 @@ const cloneSketch = <T extends CadKernelSketch>(sketch: T): T => ({
   dimensions: (sketch.dimensions || []).map(d => ({ ...d })),
 });
 const distance = (a: CadPoint, b: CadPoint) => Math.hypot(b.x-a.x,b.y-a.y);
-const sampledLength = (entity:SketchEntity,segments=128) => {const points=sampleSketchEntity(entity,segments);return points.slice(1).reduce((sum,point,index)=>sum+distance(points[index],point),0);};
+const sampledLength = (entity:SketchEntity,segments=128):number => {
+  if(entity.kind==="arc")return Math.abs((entity.endAngleRad??Math.PI)-(entity.startAngleRad||0))*Math.max(0,entity.radius||0);
+  if(entity.kind==="circle")return 2*Math.PI*Math.max(0,entity.radius||0);
+  if(entity.kind==="ellipse"){
+    const a=Math.max(0,entity.radius||0),b=Math.max(0,entity.minorRadius||a);
+    // Ramanujan's second approximation is stable for circles and highly eccentric ellipses.
+    return Math.PI*(3*(a+b)-Math.sqrt(Math.max(0,(3*a+b)*(a+3*b))));
+  }
+  if(entity.kind==="polyline"){
+    const points=entity.points;
+    let length=points.slice(1).reduce((sum,point,index)=>sum+distance(points[index],point),0);
+    if(entity.closed&&points.length>2)length+=distance(points[points.length-1],points[0]);
+    return length;
+  }
+  let previous=0,current=0;
+  for(const count of [Math.max(32,segments/4),Math.max(64,segments/2),Math.max(128,segments),256,512]){
+    const points=sampleSketchEntity(entity,count);
+    current=points.slice(1).reduce((sum,point,index)=>sum+distance(points[index],point),0);
+    if(previous>0&&Math.abs(current-previous)<=Math.max(1e-8,current*1e-7))break;
+    previous=current;
+  }
+  return current;
+};
 function sketchEntityMidpoint(entity: SketchEntity, segmentIndex?: number): CadPoint | null {
   if ((entity.kind === "arc" || entity.kind === "spline") && segmentIndex === undefined) {
     const points = sampleSketchEntity(entity, 128);
@@ -150,8 +178,58 @@ function segmentIntersection(a: CadPoint, b: CadPoint, c: CadPoint, d: CadPoint)
   if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return null;
   return { x: a.x + Math.max(0, Math.min(1, t)) * rx, y: a.y + Math.max(0, Math.min(1, t)) * ry };
 }
+function distanceToSketchCurve(curve:SketchEntity,point:CadPoint):number|null {
+  if(curve.kind==="circle"||curve.kind==="arc"){
+    const center=curve.points[0]||{x:0,y:0},dx=point.x-center.x,dy=point.y-center.y;
+    const angle=Math.atan2(dy,dx);
+    if(curve.kind==="arc"&&!angleOnArc(curve,angle))return Math.min(
+      distance(point,{x:center.x+Math.cos(curve.startAngleRad||0)*(curve.radius||0),y:center.y+Math.sin(curve.startAngleRad||0)*(curve.radius||0)}),
+      distance(point,{x:center.x+Math.cos(curve.endAngleRad??Math.PI)*(curve.radius||0),y:center.y+Math.sin(curve.endAngleRad??Math.PI)*(curve.radius||0)})
+    );
+    return Math.abs(Math.hypot(dx,dy)-(curve.radius||0));
+  }
+  const segments=sketchSegments(curve,512);
+  if(!segments.length)return null;
+  return Math.min(...segments.map(segment=>distance(point,closestPointOnSegment(point,segment))));
+}
+
+function arcAnglePenalty(curve:SketchEntity,angle:number):number {
+  if(curve.kind!=="arc"||angleOnArc(curve,angle))return 0;
+  const start=curve.startAngleRad||0,end=curve.endAngleRad??Math.PI;
+  return Math.min(Math.abs(wrapAngle(angle-start)),Math.abs(wrapAngle(angle-end)))*Math.max(0,curve.radius||0);
+}
+function exactLineCircleTangency(line:SketchEntity,circle:SketchEntity,lineSegmentIndex?:number):number[]|null {
+  if(line.kind!=="polyline"||(circle.kind!=="circle"&&circle.kind!=="arc"))return null;
+  const segment=segmentAt(line,lineSegmentIndex);
+  if(!segment)return null;
+  const [a,b]=segment,dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
+  if(length<1e-10)return [1e3];
+  const center=circle.points[0]||{x:0,y:0},lengthSquared=length*length;
+  const parameter=((center.x-a.x)*dx+(center.y-a.y)*dy)/lengthSquared;
+  const projected={x:a.x+parameter*dx,y:a.y+parameter*dy};
+  const signedDistance=Math.abs(dx*(center.y-a.y)-dy*(center.x-a.x))/length-(circle.radius||0);
+  const outside=Math.max(0,-parameter,parameter-1)*length;
+  const contactAngle=Math.atan2(projected.y-center.y,projected.x-center.x);
+  return [signedDistance,outside,arcAnglePenalty(circle,contactAngle)];
+}
+function exactCircleCircleTangency(first:SketchEntity,second:SketchEntity):number[]|null {
+  if(!["circle","arc"].includes(first.kind)||!["circle","arc"].includes(second.kind))return null;
+  const a=first.points[0]||{x:0,y:0},b=second.points[0]||{x:0,y:0};
+  const dx=b.x-a.x,dy=b.y-a.y,centerDistance=Math.hypot(dx,dy);
+  if(centerDistance<1e-10)return [1e3];
+  const firstRadius=Math.max(0,first.radius||0),secondRadius=Math.max(0,second.radius||0);
+  const external=firstRadius+secondRadius,internal=Math.abs(firstRadius-secondRadius);
+  const target=Math.abs(centerDistance-external)<=Math.abs(centerDistance-internal)?external:internal;
+  const direction=Math.atan2(dy,dx);
+  const anglePenalty=target===external
+    ?arcAnglePenalty(first,direction)+arcAnglePenalty(second,wrapAngle(direction+Math.PI))
+    :arcAnglePenalty(first,firstRadius>=secondRadius?direction:wrapAngle(direction+Math.PI))+arcAnglePenalty(second,firstRadius>=secondRadius?direction:wrapAngle(direction+Math.PI));
+  return [centerDistance-target,anglePenalty];
+}
 function closestCurveContact(first: SketchEntity, second: SketchEntity, firstSegmentIndex?: number, secondSegmentIndex?: number): { gap: number; tangentCross: number } | null {
-  const firstSegments = sketchSegments(first, 64, firstSegmentIndex), secondSegments = sketchSegments(second, 64, secondSegmentIndex);
+  const firstCount=first.kind==="spline"||first.kind==="arc"?512:first.kind==="ellipse"||first.kind==="circle"?256:128;
+  const secondCount=second.kind==="spline"||second.kind==="arc"?512:second.kind==="ellipse"||second.kind==="circle"?256:128;
+  const firstSegments = sketchSegments(first, firstCount, firstSegmentIndex), secondSegments = sketchSegments(second, secondCount, secondSegmentIndex);
   let best: { gap: number; tangentCross: number } | null = null;
   for (const a of firstSegments) for (const b of secondSegments) {
     const dxA = a.end.x - a.start.x, dyA = a.end.y - a.start.y;
@@ -215,9 +293,15 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         if(second&&["circle","ellipse","arc"].includes(first.kind)&&["circle","ellipse","arc"].includes(second.kind))values.push((first.radius||0)-(second.radius||0));else invalid();break;
       case "tangent":{
         if(!second){invalid();break;}
-        const contact=closestCurveContact(first,second,constraint.segmentIndex,constraint.secondSegmentIndex);
-        if(contact)values.push(contact.gap,contact.tangentCross);
-        else invalid();
+        const exactLineCircle=exactLineCircleTangency(first,second,constraint.segmentIndex)||exactLineCircleTangency(second,first,constraint.secondSegmentIndex);
+        const exactCircleCircle=exactCircleCircleTangency(first,second);
+        if(exactLineCircle)values.push(...exactLineCircle);
+        else if(exactCircleCircle)values.push(...exactCircleCircle);
+        else {
+          const contact=closestCurveContact(first,second,constraint.segmentIndex,constraint.secondSegmentIndex);
+          if(contact)values.push(contact.gap,contact.tangentCross);
+          else invalid();
+        }
         break;
       }
       case "horizontal-distance": values.push(s1?(s1[1].x-s1[0].x)-(constraint.value||0):1e3);break;
@@ -228,6 +312,12 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         const midpoint=sketchEntityMidpoint(first,constraint.segmentIndex);
         const target=second?constraintPointAt(second,constraint.secondPointIndex):undefined;
         if(midpoint&&target)values.push(midpoint.x-target.x,midpoint.y-target.y);else invalid();break;
+      }
+      case "point-on-curve":{
+        const target=second?constraintPointAt(second,constraint.secondPointIndex):undefined;
+        const gap=target?distanceToSketchCurve(first,target):null;
+        if(gap!==null&&Number.isFinite(gap))values.push(gap);else invalid();
+        break;
       }
       case "point-on-line":{
         const target=second?constraintPointAt(second,constraint.secondPointIndex):undefined;
@@ -290,14 +380,13 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
       values.push((dimension.kind==="diameter"?radius*2:radius)-dimension.value);
     }else{
       const segment=dimension.segmentIndex===undefined&&(entity.kind==="arc"||entity.kind==="spline")?null:segmentAt(entity,dimension.segmentIndex);
-      const points=sampleSketchEntity(entity,128);
-      const measured=segment?distance(segment[0],segment[1]):points.slice(1).reduce((sum,point,index)=>sum+distance(points[index],point),0);
+      const measured=segment?distance(segment[0],segment[1]):sampledLength(entity);
       values.push(Number.isFinite(measured)&&measured>0?measured-dimension.value:1e3);
     }
   }
   return values;
 }
-function solveLinear(a:number[][],b:number[]):number[]|null{
+function solveLinear(a:number[][],b:number[]):number[]|null {
   const n=b.length,m=a.map((row,index)=>[...row,b[index]]);
   for(let col=0;col<n;col++){
     let pivot=col;
@@ -311,54 +400,110 @@ function solveLinear(a:number[][],b:number[]):number[]|null{
   const solution=m.map(row=>row[n]);
   return solution.every(Number.isFinite)?solution:null;
 }
-function matrixRank(input:number[][],epsilon=1e-8):number{
-  if(!input.length||!input[0]?.length)return 0;
-  const a=input.map(row=>[...row]);let rank=0,row=0;
-  const scale=Math.max(1,...a.flat().map(value=>Math.abs(value)));
-  for(let col=0;col<a[0].length&&row<a.length;col++){
-    let pivot=row;
-    for(let candidate=row+1;candidate<a.length;candidate++)if(Math.abs(a[candidate][col])>Math.abs(a[pivot][col]))pivot=candidate;
-    if(Math.abs(a[pivot][col])<=epsilon*scale)continue;
-    [a[row],a[pivot]]=[a[pivot],a[row]];
-    const divisor=a[row][col];
-    for(let j=col;j<a[row].length;j++)a[row][j]/=divisor;
-    for(let candidate=0;candidate<a.length;candidate++)if(candidate!==row){const factor=a[candidate][col];for(let j=col;j<a[candidate].length;j++)a[candidate][j]-=factor*a[row][j];}
-    rank++;row++;
+
+function solveLeastSquaresQr(jacobian:number[][],residuals:number[],damping:number):number[]|null {
+  const rowCount=jacobian.length,columnCount=jacobian[0]?.length||0;
+  if(!columnCount||!rowCount)return null;
+  const matrix=Array.from({length:rowCount+columnCount},(_,row)=>
+    row<rowCount?[...jacobian[row]]:Array.from({length:columnCount},(_,column)=>
+      row-rowCount===column?Math.sqrt(damping*Math.max(1,jacobian.reduce((sum,line)=>sum+line[column]*line[column],0))):0
+    )
+  );
+  const rhs=[...residuals.map(value=>-value),...new Array(columnCount).fill(0)];
+  const permutation=Array.from({length:columnCount},(_,index)=>index);
+  const stableNorm=(values:number[])=>Math.hypot(...values);
+  for(let k=0;k<columnCount;k++){
+    let pivot=k,pivotNorm=-1;
+    for(let column=k;column<columnCount;column++){
+      const norm=stableNorm(matrix.slice(k).map(row=>row[column]));
+      if(norm>pivotNorm){pivotNorm=norm;pivot=column;}
+    }
+    if(!Number.isFinite(pivotNorm)||pivotNorm<1e-18)return null;
+    if(pivot!==k){
+      for(const row of matrix)[row[k],row[pivot]]=[row[pivot],row[k]];
+      [permutation[k],permutation[pivot]]=[permutation[pivot],permutation[k]];
+    }
+    const column=matrix.slice(k).map(row=>row[k]);
+    const norm=stableNorm(column);
+    if(!Number.isFinite(norm)||norm<1e-18)return null;
+    const alpha=column[0]>=0?-norm:norm;
+    column[0]-=alpha;
+    const denominator=column.reduce((sum,value)=>sum+value*value,0);
+    if(!Number.isFinite(denominator)||denominator<1e-30)return null;
+    const beta=2/denominator;
+    for(let j=k;j<columnCount;j++){
+      let dot=0;
+      for(let row=k;row<matrix.length;row++)dot+=column[row-k]*matrix[row][j];
+      const factor=beta*dot;
+      for(let row=k;row<matrix.length;row++)matrix[row][j]-=factor*column[row-k];
+    }
+    let dot=0;
+    for(let row=k;row<rhs.length;row++)dot+=column[row-k]*rhs[row];
+    const factor=beta*dot;
+    for(let row=k;row<rhs.length;row++)rhs[row]-=factor*column[row-k];
+    matrix[k][k]=alpha;
+    for(let row=k+1;row<matrix.length;row++)matrix[row][k]=0;
   }
-  return rank;
+  const pivoted=new Array(columnCount).fill(0);
+  for(let row=columnCount-1;row>=0;row--){
+    let value=rhs[row];
+    for(let column=row+1;column<columnCount;column++)value-=matrix[row][column]*pivoted[column];
+    const diagonal=matrix[row][row];
+    if(!Number.isFinite(diagonal)||Math.abs(diagonal)<1e-18)return null;
+    pivoted[row]=value/diagonal;
+  }
+  const solution=new Array(columnCount).fill(0);
+  for(let index=0;index<columnCount;index++)solution[permutation[index]]=pivoted[index];
+  return solution.every(Number.isFinite)?solution:null;
 }
-function matrixConditionRatio(input: number[][]): number {
-  const rowCount = input.length, columnCount = input[0]?.length || 0;
-  if (!rowCount || !columnCount) return 1;
-  const normalized = input.map(row => {
-    const length = Math.sqrt(row.reduce((sum, value) => sum + value * value, 0));
-    return row.map(value => value / Math.max(length, 1e-12));
-  });
-  const gram = Array.from({ length: rowCount }, (_, i) => Array.from({ length: rowCount }, (_, j) =>
-    normalized[i].reduce((sum, value, k) => sum + value * normalized[j][k], 0)
-  ));
-  for (let iteration = 0; iteration < Math.min(1500, rowCount * rowCount * 30); iteration++) {
-    let p = 0, q = 0, largest = 0;
-    for (let i = 0; i < rowCount; i++) for (let j = i + 1; j < rowCount; j++) {
-      if (Math.abs(gram[i][j]) > largest) { largest = Math.abs(gram[i][j]); p = i; q = j; }
+
+function jacobiSingularValues(input:number[][]):number[] {
+  const rowCount=input.length,columnCount=input[0]?.length||0;
+  if(!rowCount||!columnCount)return [];
+  // One-sided Jacobi SVD works on the rectangular matrix directly; orient it
+  // so the number of columns is the smaller dimension and avoid squaring
+  // the condition number through JᵀJ.
+  const source=rowCount>=columnCount?input:input[0].map((_,column)=>input.map(row=>row[column]));
+  const rows=source.length,columns=source[0]?.length||0;
+  const matrix=source.map(row=>[...row]);
+  const maxSweeps=Math.max(24,columns*columns*12);
+  for(let sweep=0;sweep<maxSweeps;sweep++){
+    let rotated=false;
+    for(let p=0;p<columns;p++)for(let q=p+1;q<columns;q++){
+      let alpha=0,beta=0,gamma=0;
+      for(let row=0;row<rows;row++){
+        const a=matrix[row][p],b=matrix[row][q];
+        alpha+=a*a;beta+=b*b;gamma+=a*b;
+      }
+      if(alpha===0||beta===0||Math.abs(gamma)<=1e-13*Math.sqrt(alpha*beta))continue;
+      const zeta=(beta-alpha)/(2*gamma);
+      const sign=zeta<0?-1:1;
+      const tangent=sign/(Math.abs(zeta)+Math.sqrt(1+zeta*zeta));
+      const cosine=1/Math.sqrt(1+tangent*tangent),sine=cosine*tangent;
+      for(let row=0;row<rows;row++){
+        const a=matrix[row][p],b=matrix[row][q];
+        matrix[row][p]=cosine*a-sine*b;
+        matrix[row][q]=sine*a+cosine*b;
+      }
+      rotated=true;
     }
-    if (largest < 1e-12) break;
-    const angle = 0.5 * Math.atan2(2 * gram[p][q], gram[q][q] - gram[p][p]);
-    const c = Math.cos(angle), s = Math.sin(angle);
-    const app = gram[p][p], aqq = gram[q][q], apq = gram[p][q];
-    gram[p][p] = c * c * app - 2 * s * c * apq + s * s * aqq;
-    gram[q][q] = s * s * app + 2 * s * c * apq + c * c * aqq;
-    gram[p][q] = gram[q][p] = 0;
-    for (let k = 0; k < rowCount; k++) if (k !== p && k !== q) {
-      const akp = gram[k][p], akq = gram[k][q];
-      gram[k][p] = gram[p][k] = c * akp - s * akq;
-      gram[k][q] = gram[q][k] = s * akp + c * akq;
-    }
+    if(!rotated)break;
   }
-  const eigenvalues = gram.map((row, index) => Math.max(0, row[index]));
-  const largest = Math.max(...eigenvalues);
-  const smallest = Math.min(...eigenvalues);
-  return largest > 1e-14 ? Math.sqrt(smallest / largest) : 0;
+  return Array.from({length:columns},(_,column)=>
+    Math.hypot(...matrix.map(row=>row[column]))
+  ).sort((a,b)=>b-a);
+}
+function matrixRank(input:number[][],epsilon=1e-8):number {
+  const singularValues=jacobiSingularValues(input);
+  const largest=singularValues[0]||0;
+  if(largest<=1e-18)return 0;
+  const threshold=largest*epsilon*Math.max(input.length,input[0]?.length||0);
+  return singularValues.filter(value=>value>threshold).length;
+}
+function matrixConditionRatio(input:number[][]):number {
+  const singularValues=jacobiSingularValues(input);
+  if(!singularValues.length||singularValues[0]<=1e-18)return 0;
+  return singularValues[singularValues.length-1]/singularValues[0];
 }
 
 export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIterations=100,tolerance=1e-5):T{
@@ -399,14 +544,7 @@ export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIt
       set(variable,original);
       for(let row=0;row<residuals.length;row++)jacobian[row][column]=((plus[row]??residuals[row])-(minus[row]??residuals[row]))/(2*h)*scale;
     }
-    const normal=Array.from({length:vars.length},()=>new Array(vars.length).fill(0));
-    const gradient=new Array(vars.length).fill(0);
-    for(let i=0;i<vars.length;i++){
-      for(let row=0;row<residuals.length;row++)gradient[i]+=jacobian[row][i]*residuals[row];
-      for(let j=0;j<vars.length;j++)for(let row=0;row<residuals.length;row++)normal[i][j]+=jacobian[row][i]*jacobian[row][j];
-      normal[i][i]+=damping*Math.max(1,normal[i][i]);
-    }
-    const delta=solveLinear(normal,gradient.map(value=>-value));
+    const delta=solveLeastSquaresQr(jacobian,residuals,damping);
     if(!delta){damping=Math.min(1e12,damping*10);if(damping>=1e12)break;continue;}
     const before=vars.map(get);
     let accepted=false,step=1;
@@ -438,7 +576,33 @@ export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIt
     "over-constrained":"مدل همگرا شده اما قیود افزونه یا بیش‌ازحد تعریف شده‌اند.",
     "inconsistent":"حل‌گر به تلرانس نرسید؛ قیود متناقض، تکین یا نیازمند مقداردهی اولیه بهتر هستند."
   };
-  return {...sketch,solverStatus:{state,converged,degreesOfFreedom,equationCount:residuals.length,jacobianRank:rank,residual:maxResidual,iterations:iteration,redundantEquations,message:messages[state]}} as T;
+  const groups=[
+    ...sketch.constraints.map(constraint=>({id:constraint.id,kind:constraint.kind,dimension:false,rows:constraintResiduals({...sketch,constraints:[constraint],dimensions:[]})})),
+    ...(sketch.dimensions||[]).filter(dimension=>dimension.driving).map(dimension=>({id:dimension.id,kind:dimension.kind,dimension:true,rows:constraintResiduals({...sketch,constraints:[],dimensions:[dimension]})}))
+  ];
+  let rowOffset=0,acceptedRows:number[][]=[],acceptedRank=0;
+  const diagnostics=groups.map(group=>{
+    const start=rowOffset,end=rowOffset+group.rows.length;rowOffset=end;
+    const local=group.rows;
+    const localResidual=local.reduce((maximum,value)=>Math.max(maximum,Math.abs(value)),0);
+    const invalid=local.length===0||local.some(value=>!Number.isFinite(value)||Math.abs(value)>=500);
+    const candidateRows=[...acceptedRows,...finalJacobian.slice(start,end)];
+    const nextRank=matrixRank(candidateRows);
+    const rankContribution=nextRank-acceptedRank;
+    const diagnosticState:"satisfied"|"violated"|"invalid"|"redundant"=invalid?"invalid":localResidual>tolerance?"violated":rankContribution===0?"redundant":"satisfied";
+    const diagnosticMessages={satisfied:"قید با تلرانس فعلی برقرار است.",violated:"باقیمانده قید از تلرانس مجاز بیشتر است.",invalid:"مرجع هندسی یا نوع داده قید نامعتبر است.",redundant:"این قید در رتبه ژاکوبین مستقل نیست و افزونه تشخیص داده شده است."};
+    if(!invalid){acceptedRows=candidateRows;acceptedRank=nextRank;}
+    return {id:group.id,kind:group.kind,dimension:group.dimension,residual:localResidual,equationCount:local.length,state:diagnosticState,message:diagnosticMessages[diagnosticState]};
+  });
+  const constraintDiagnostics=diagnostics.filter(item=>!item.dimension).map(({id,kind,residual,equationCount,state,message})=>({constraintId:id,kind,residual,equationCount,state,message}));
+  const dimensionDiagnostics=diagnostics.filter(item=>item.dimension).map(({id,residual,state,message})=>({dimensionId:id,residual,state,message}));
+  const conditionRatio=matrixConditionRatio(finalJacobian);
+  // A zero/degenerate Jacobian row is a geometric singularity even when it also
+  // contributes to the equation-count redundancy. Keep this distinct from
+  // ordinary duplicated constraints, whose rows are non-zero but dependent.
+  const hasDegenerateJacobianRow=finalJacobian.some(row=>Math.sqrt(row.reduce((sum,value)=>sum+value*value,0))<1e-10);
+  const singularity:NonNullable<CadSolveStatus["singularity"]>=!residuals.length?"not-applicable":hasDegenerateJacobianRow||conditionRatio<1e-8?"singular":redundantEquations>0?"not-applicable":conditionRatio<1e-5?"near-singular":"regular";
+  return {...sketch,solverStatus:{state,converged,degreesOfFreedom,equationCount:residuals.length,jacobianRank:rank,residual:maxResidual,iterations:iteration,redundantEquations,singularity,conditionRatio,linearSolver:"householder-qr-pivoted",rankMethod:"one-sided-jacobi-svd",constraintDiagnostics,dimensionDiagnostics,message:messages[state]}} as T;
 }
 export type CadJointIssue = { jointId: string; code: "missing-part" | "self-link" | "duplicate-parent" | "cycle"; message: string };
 

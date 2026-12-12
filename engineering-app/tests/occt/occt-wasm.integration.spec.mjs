@@ -196,9 +196,34 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   );
   if (typeof loft?.brep === "string") brepArtifacts["loft-frustum-r5-r10-h10.brep"] = loft.brep;
 
+  const loftThenFillet = loft?.brep ? await execute(
+    "loft-then-fillet-chained-rebuild",
+    { type: "edge-modifier", operation: "fillet", source: "loft-frustum", edgeIndices: [0], value: 0.5 },
+    { valid: true, positiveVolume: true, topologyHistory: "present after Loft → Fillet" },
+    () => runWorker({ type: "edge-modifier", operation: "fillet", brep: loft.brep, edgeIndices: [0], value: 0.5 }),
+    result => isSolidResult(result, "occt-modifier-result") &&
+      Array.isArray(result.topologyEvolution) && result.topologyEvolution.length > 0,
+  ) : undefined;
+  if (loftThenFillet?.brep) brepArtifacts["loft-then-fillet-r0-5.brep"] = loftThenFillet.brep;
+
+  const rebuiltLoft = await execute(
+    "loft-parameter-change-rebuild-r6-r11-h12",
+    { type: "loft-solid", sections: [{ radius: 6, offsetMm: 0 }, { radius: 11, offsetMm: 12 }], ruled: false },
+    { valid: true, volumeMm3: Math.PI * 12 / 3 * (36 + 66 + 121), topologyHistory: "fresh parameter-driven rebuild" },
+    () => runWorker({
+      type: "loft-solid",
+      sections: [circleSection(6, 0), circleSection(11, 12)],
+      ruled: false,
+    }),
+    result => isSolidResult(result, "occt-loft-result") &&
+      closeTo(result.volumeMm3, Math.PI * 12 / 3 * (36 + 66 + 121), 28.03) &&
+      Array.isArray(result.topologyIdentity?.faceHashes) && result.topologyIdentity.faceHashes.length > 0,
+  );
+  if (rebuiltLoft?.brep) brepArtifacts["loft-frustum-r6-r11-h12-rebuilt.brep"] = rebuiltLoft.brep;
+
   const topologyCases = [];
-  const reconcile = async (label, output, sources) => {
-    if (!output?.topologyIdentity || !Array.isArray(output.topologyEvolution) || !output.topologyEvolution.length) {
+  const reconcile = async (label, output, sources, evolutionOverride = output?.topologyEvolution) => {
+    if (!output?.topologyIdentity || !Array.isArray(evolutionOverride) || !evolutionOverride.length) {
       topologyCases.push({ label, passed: false, reason: "OCCT did not return usable topology evolution history" });
       return;
     }
@@ -227,7 +252,8 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
         const targetId = item.targetIds[0];
         const target = (registry?.[plural] || []).find(name => name.id === targetId);
         const sourceTargetCount = sourceTargetCounts.get(item.kind + "|" + item.inputPartId + "|" + item.sourceId)?.length || 0;
-        const shouldInherit = (item.relation === "unchanged" || item.relation === "modified") && sourceTargetCount === 1;
+        const sourceKind = item.sourceId.split(":")[1];
+        const shouldInherit = sourceKind === item.kind && (item.relation === "unchanged" || item.relation === "modified") && sourceTargetCount === 1;
         const passed = shouldInherit
           ? targetId === item.sourceId
           : targetId !== item.sourceId && Boolean(target?.parentIds?.includes(item.sourceId));
@@ -245,7 +271,7 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
     }, {
       label,
       outputIdentity: output.topologyIdentity,
-      evolution: output.topologyEvolution,
+      evolution: evolutionOverride,
       sources,
     });
     const passed = ["faces", "edges", "vertices"].every(kind => result.unique[kind].count === result.unique[kind].uniqueCount) &&
@@ -263,9 +289,127 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   const shiftedIdentity = shifted?.topologyIdentity
     ? await seedIdentity("box-shifted", shifted.topologyIdentity)
     : undefined;
+  const loftIdentity = loft?.topologyIdentity
+    ? await seedIdentity("loft-frustum", loft.topologyIdentity)
+    : undefined;
+  const rebuiltLoftIdentity = rebuiltLoft?.topologyIdentity
+    ? await seedIdentity("loft-frustum-rebuilt", rebuiltLoft.topologyIdentity)
+    : undefined;
+
+  const filletThenBoolean = fillet?.brep && shifted?.brep ? await execute(
+    "fillet-then-boolean-fuse-chained-rebuild",
+    { type: "boolean-op", operation: "fuse", first: "fillet-edge-0-r1", second: "translated-reference-box" },
+    { valid: true, positiveVolume: true, topologyHistory: "present after Fillet → Boolean fuse" },
+    () => runWorker({ type: "boolean-op", operation: "fuse", firstBrep: fillet.brep, secondBrep: shifted.brep }),
+    result => isSolidResult(result, "occt-boolean-result") &&
+      Array.isArray(result.topologyEvolution) && result.topologyEvolution.length > 0,
+  ) : undefined;
+  if (filletThenBoolean?.brep) brepArtifacts["fillet-then-boolean-fuse.brep"] = filletThenBoolean.brep;
+
+  const loftFilletBoolean = loftThenFillet?.brep && shifted?.brep ? await execute(
+    "loft-fillet-boolean-three-feature-chain",
+    { type: "boolean-op", operation: "fuse", first: "loft-then-fillet", second: "translated-reference-box" },
+    { valid: true, positiveVolume: true, topologyHistory: "composed through Loft → Fillet → Boolean fuse" },
+    () => runWorker({ type: "boolean-op", operation: "fuse", firstBrep: loftThenFillet.brep, secondBrep: shifted.brep }),
+    result => isSolidResult(result, "occt-boolean-result") &&
+      Array.isArray(result.topologyEvolution) && result.topologyEvolution.length > 0,
+  ) : undefined;
+  if (loftFilletBoolean?.brep) brepArtifacts["loft-fillet-boolean-three-feature-chain.brep"] = loftFilletBoolean.brep;
+
+  const parameterBox = await execute(
+    "primitive-parameter-change-rebuild-width-12",
+    { type: "primitive-solid", primitive: "box", parameters: { width: 12, depth: 10, height: 10 } },
+    { valid: true, volumeMm3: 1200, topology: { solid: 1, face: 6, edge: 12, vertex: 8 } },
+    () => runWorker({ type: "primitive-solid", primitive: "box", parameters: { width: 12, depth: 10, height: 10 } }),
+    result => isSolidResult(result, "occt-primitive-result") &&
+      closeTo(result.volumeMm3, 1200, 0.001) &&
+      result.topology?.face === 6 && result.topology?.edge === 12 && result.topology?.vertex === 8,
+  );
+  if (parameterBox?.brep) brepArtifacts["box-width-12-rebuilt.brep"] = parameterBox.brep;
+  const parameterBoxIdentity = parameterBox?.topologyIdentity
+    ? await seedIdentity("box-width-12-rebuilt", parameterBox.topologyIdentity)
+    : undefined;
+  const parameterBoxFillet = parameterBox?.brep ? await execute(
+    "parameter-rebuild-then-fillet",
+    { type: "edge-modifier", operation: "fillet", source: "box-width-12", edgeIndices: [0], value: 1 },
+    { valid: true, positiveVolume: true, topologyHistory: "present after parameter rebuild → Fillet" },
+    () => runWorker({ type: "edge-modifier", operation: "fillet", brep: parameterBox.brep, edgeIndices: [0], value: 1 }),
+    result => isSolidResult(result, "occt-modifier-result") &&
+      Array.isArray(result.topologyEvolution) && result.topologyEvolution.length > 0,
+  ) : undefined;
+  if (parameterBoxFillet?.brep) brepArtifacts["box-width-12-then-fillet-r1.brep"] = parameterBoxFillet.brep;
+
+  if (boolean?.brep && Array.isArray(boolean.topologyEvolution) && shiftedIdentity) {
+    const chainedShell = await execute(
+      "boolean-then-shell-chained-rebuild",
+      { type: "shell-solid", source: "boolean-fuse-overlap", faceIndex: 0, thickness: 1 },
+      { valid: true, positiveVolume: true, topologyHistory: "present after both operations" },
+      () => runWorker({ type: "shell-solid", brep: boolean.brep, faceIndex: 0, thickness: 1 }),
+      result => isSolidResult(result, "occt-modifier-result") &&
+        Array.isArray(result.topologyEvolution) && result.topologyEvolution.length > 0,
+    );
+    if (chainedShell?.brep) {
+      brepArtifacts["boolean-fuse-then-shell.brep"] = chainedShell.brep;
+      await reconcile(
+        "boolean-then-shell-chain",
+        chainedShell,
+        [
+          { partId: "box-origin", identity: baseIdentity },
+          { partId: "box-shifted", identity: shiftedIdentity },
+        ],
+        [...boolean.topologyEvolution, ...chainedShell.topologyEvolution],
+      );
+    }
+  }
 
   if (fillet) await reconcile("fillet", fillet, [{ partId: "box-origin", identity: baseIdentity }]);
+  if (loftFilletBoolean?.brep && loftThenFillet?.brep && loftIdentity && shiftedIdentity) await reconcile(
+    "loft-fillet-boolean-three-feature-chain",
+    loftFilletBoolean,
+    [
+      { partId: "loft-frustum", identity: loftIdentity },
+      { partId: "box-shifted", identity: shiftedIdentity },
+    ],
+    [...loftThenFillet.topologyEvolution, ...loftFilletBoolean.topologyEvolution],
+  );
+  if (filletThenBoolean?.brep && fillet) await reconcile(
+    "fillet-then-boolean-fuse-chain",
+    filletThenBoolean,
+    [{ partId: "box-origin", identity: baseIdentity }],
+    [...fillet.topologyEvolution, ...filletThenBoolean.topologyEvolution],
+  );
   if (shell) await reconcile("shell", shell, [{ partId: "box-origin", identity: baseIdentity }]);
+  if (loftThenFillet?.brep && loftIdentity) await reconcile(
+    "loft-then-fillet-chain",
+    loftThenFillet,
+    [{ partId: "loft-frustum", identity: loftIdentity }],
+    loftThenFillet.topologyEvolution,
+  );
+  if (rebuiltLoft?.brep && rebuiltLoftIdentity) {
+    const rebuiltLoftFillet = await execute(
+      "parameter-rebuilt-loft-then-fillet",
+      { type: "edge-modifier", operation: "fillet", source: "loft-r6-r11-h12", edgeIndices: [0], value: 0.5 },
+      { valid: true, positiveVolume: true, topologyHistory: "present after parameter rebuild → Fillet" },
+      () => runWorker({ type: "edge-modifier", operation: "fillet", brep: rebuiltLoft.brep, edgeIndices: [0], value: 0.5 }),
+      result => isSolidResult(result, "occt-modifier-result") &&
+        Array.isArray(result.topologyEvolution) && result.topologyEvolution.length > 0,
+    );
+    if (rebuiltLoftFillet?.brep) {
+      brepArtifacts["loft-r6-r11-h12-then-fillet-r0-5.brep"] = rebuiltLoftFillet.brep;
+      await reconcile(
+        "parameter-rebuilt-loft-then-fillet-chain",
+        rebuiltLoftFillet,
+        [{ partId: "loft-frustum-rebuilt", identity: rebuiltLoftIdentity }],
+        rebuiltLoftFillet.topologyEvolution,
+      );
+    }
+  }
+  if (parameterBoxFillet?.brep && parameterBoxIdentity) await reconcile(
+    "parameter-rebuilt-box-then-fillet-chain",
+    parameterBoxFillet,
+    [{ partId: "box-width-12-rebuilt", identity: parameterBoxIdentity }],
+    parameterBoxFillet.topologyEvolution,
+  );
   if (boolean && shiftedIdentity) await reconcile("boolean-fuse", boolean, [
     { partId: "box-origin", identity: baseIdentity },
     { partId: "box-shifted", identity: shiftedIdentity },
@@ -340,4 +484,71 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   await writeFile(join(outputDir, "topology-report.json"), JSON.stringify(topologyCases, null, 2));
 
   expect(failures, "OCCT reference cases failed. See test-results/occt/report.json for input, expected, actual and elapsed time.").toEqual([]);
+});
+
+
+test("Feature Graph replays a dependent chain through the real OCCT worker executor", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/");
+  const result = await page.evaluate(async () => {
+    const run = (payload) => new Promise((resolve, reject) => {
+      const worker = new Worker("/workers/occt-cad-worker.js", { type: "module" });
+      const timer = setTimeout(() => { worker.terminate(); reject(new Error("OCCT seed worker timeout")); }, 90_000);
+      worker.onmessage = event => { clearTimeout(timer); worker.terminate(); resolve(event.data); };
+      worker.onerror = event => { clearTimeout(timer); worker.terminate(); reject(new Error(event.message)); };
+      worker.postMessage(payload);
+    });
+    const seed = await run({ type: "primitive-solid", primitive: "box", parameters: { width: 10, depth: 10, height: 10 } });
+    if (seed?.type !== "occt-primitive-result" || seed.valid !== true || !seed.brep) {
+      throw new Error("Could not create a valid OCCT seed solid for Feature Graph integration.");
+    }
+    const { createEngineeringProject } = await import("/src/engineering/engineeringProjectModel.ts");
+    const { recomputeEngineeringFeatureGraph } = await import("/src/engineering/cadFeatureGraph.ts");
+    const { createOcctFeatureExecutor } = await import("/src/engineering/occtFeatureExecutor.ts");
+    const snapshot = {
+      id: "feature-graph-seed", kind: "occt-test-solid", name: "OCCT seed",
+      x: 0, y: 0, z: 0, width: 10, depth: 10, height: 10,
+      material: "test fixture", editable: true,
+      occtMesh: {
+        positions: Array.from(seed.positions), normals: Array.from(seed.normals || []),
+        indices: Array.from(seed.indices), brep: seed.brep, volumeMm3: Number(seed.volumeMm3),
+        faceGroups: seed.faceGroups ? Array.from(seed.faceGroups) : undefined,
+        faceGroupsIndexed: seed.faceGroupsIndexed ? Array.from(seed.faceGroupsIndexed) : undefined,
+        topologyIdentity: seed.topologyIdentity, topologyEvolution: seed.topologyEvolution
+      }
+    };
+    const project = createEngineeringProject("elevator", "Real OCCT Feature Graph regression");
+    project.additionalParts = [snapshot];
+    const record = (id, operation, inputPartId, outputPartId, operationParameters) => ({
+      id, operation, label: id, inputPartIds: [inputPartId], outputPartId,
+      parameters: {
+        workerType: operation,
+        operationParameters,
+        partSnapshot: { ...snapshot, id: outputPartId, name: outputPartId }
+      },
+      createdAt: "2026-12-12T00:00:00.000Z", status: "active"
+    });
+    project.featureHistory = [
+      record("occt-transform-1", "transform-solid", "feature-graph-seed", "feature-graph-translated",
+        { operation: "translate", x: 5, y: 0, z: 0 }),
+      record("occt-fillet-2", "edge-modifier", "feature-graph-translated", "feature-graph-filleted",
+        { operation: "fillet", edgeIndices: [0], value: 0.5 })
+    ];
+    const rebuilt = await recomputeEngineeringFeatureGraph(project, createOcctFeatureExecutor(project));
+    const finalPart = rebuilt.parts.find(part => part.id === "feature-graph-filleted");
+    return {
+      completed: rebuilt.completed, failed: rebuilt.failed, rolledBack: rebuilt.rolledBack,
+      finalHasBrep: Boolean(finalPart?.occtMesh?.brep),
+      finalVolumeMm3: finalPart?.occtMesh?.volumeMm3,
+      topologyEvolutionCount: finalPart?.occtMesh?.topologyEvolution?.length || 0,
+      topologyIdentityFaces: finalPart?.occtMesh?.topologyIdentity?.faceHashes?.length || 0
+    };
+  });
+  expect(result.rolledBack).toBe(false);
+  expect(result.failed).toEqual([]);
+  expect(result.completed).toEqual(["occt-transform-1", "occt-fillet-2"]);
+  expect(result.finalHasBrep).toBe(true);
+  expect(Number(result.finalVolumeMm3)).toBeGreaterThan(0);
+  expect(result.topologyEvolutionCount).toBeGreaterThan(0);
+  expect(result.topologyIdentityFaces).toBeGreaterThan(0);
 });
