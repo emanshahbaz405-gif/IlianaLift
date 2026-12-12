@@ -59,6 +59,39 @@ function fourBar(inputAngle: number, drive = false) {
   return { parts, joints };
 }
 
+function coupledFourBarPair(inputAngle: number, drive = false) {
+  const parts: EngineeringPart[] = [], joints: CadJoint[] = [];
+  const groundId = "coupled-ground", commonId = "coupled-common-link";
+  const commonOrigin = { x: 30, y: 10 }, commonAngle = 0.5;
+  const cos = Math.cos(commonAngle), sin = Math.sin(commonAngle);
+  const world = (u: number, v: number): Point => ({
+    x: commonOrigin.x + u * cos - v * sin,
+    y: commonOrigin.y + u * sin + v * cos,
+  });
+  const secondRowLocal = { x: 100 * sin, y: 100 * cos };
+  const rows = [
+    { key: "one", a: { x: 0, y: 0 }, d: { x: 100, y: 0 }, bLocal: { x: 0, y: 0 }, cLocal: { x: 80, y: 0 }, b: world(0, 0), c: world(80, 0) },
+    { key: "two", a: { x: 0, y: 100 }, d: { x: 100, y: 100 }, bLocal: secondRowLocal, cLocal: { x: secondRowLocal.x + 80, y: secondRowLocal.y }, b: world(secondRowLocal.x, secondRowLocal.y), c: world(secondRowLocal.x + 80, secondRowLocal.y) },
+  ];
+  parts.push(part(groundId, { x: 0, y: 0 }), part(commonId, commonOrigin, commonAngle));
+  for (const row of rows) {
+    const crankAngle = Math.atan2(row.b.y - row.a.y, row.b.x - row.a.x);
+    const rockerAngle = Math.atan2(row.d.y - row.c.y, row.d.x - row.c.x);
+    const crankLength = Math.hypot(row.b.x - row.a.x, row.b.y - row.a.y);
+    const rockerLength = Math.hypot(row.d.x - row.c.x, row.d.y - row.c.y);
+    const crankId = "coupled-" + row.key + "-crank";
+    const rockerId = "coupled-" + row.key + "-rocker";
+    parts.push(part(crankId, row.a, crankAngle), part(rockerId, row.c, rockerAngle));
+    joints.push(
+      joint("coupled-" + row.key + "-A", groundId, crankId, row.a, { x: 0, y: 0 }, drive && row.key === "one", crankAngle),
+      joint("coupled-" + row.key + "-B", crankId, commonId, { x: crankLength, y: 0 }, row.bLocal),
+      joint("coupled-" + row.key + "-C", commonId, rockerId, row.cLocal, { x: 0, y: 0 }),
+      joint("coupled-" + row.key + "-D", rockerId, groundId, { x: rockerLength, y: 0 }, row.d),
+    );
+  }
+  return { parts, joints };
+}
+
 describe("Planar linkage reference mechanisms", () => {
   it("drives a four-bar input crank to a new angle while preserving loop closure", () => {
     const source = fourBar(0.8, true);
@@ -151,6 +184,24 @@ describe("Planar linkage reference mechanisms", () => {
     expect(frames[8].driverValue).toBeCloseTo(3.28);
     expect(Math.max(...frames.slice(1).map(frame => frame.status.motionContinuityDelta || 0))).toBeLessThan(12);
     expect(frames.every(frame => frame.status.mechanismDiagnostics?.loops.every(loop => loop.state === "satisfied"))).toBe(true);
+  });
+
+
+  it("solves and drives two four-bar loops coupled through one shared moving rigid link", () => {
+    const source = coupledFourBarPair(0.8, true);
+    const initial = solveAssemblyKinematics(source.parts, source.joints, "coupled-ground", { mode: "planar" });
+    expect(initial.status.solved).toBe(true);
+    expect(initial.status.mechanismDiagnostics?.componentCount).toBe(1);
+    expect(initial.status.mechanismDiagnostics?.independentLoopCount).toBe(3);
+    expect(initial.status.mechanismDiagnostics?.loops.every(loop => loop.state === "satisfied")).toBe(true);
+
+    const frames = simulateAssemblyMotion(source.parts, source.joints, "coupled-one-A", 0.8, 0.9, 5, { mode: "planar" });
+    expect(frames).toHaveLength(5);
+    expect(frames.every(frame => frame.status.solved)).toBe(true);
+    expect(frames.every(frame => frame.status.mechanismDiagnostics?.loops.every(loop => loop.state === "satisfied"))).toBe(true);
+    const firstCrank = frames[4].parts.find(item => item.id === "coupled-one-crank")!;
+    const secondCrank = frames[4].parts.find(item => item.id === "coupled-two-crank")!;
+    expect(firstCrank.rotationZ).toBeCloseTo(secondCrank.rotationZ || 0, 2);
   });
 
   it("solves three four-bar loops in one connected grounded multi-loop assembly", () => {
