@@ -552,7 +552,7 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
       const delta = new THREE.Vector3(child.x, child.y, child.z).sub(target);
       if (joint.kind === "distance") values.push(new THREE.Vector3(child.x - parent.x, child.y - parent.y, child.z - parent.z).length() - (joint.value || 0));
       else if (joint.kind === "planar") values.push(delta.dot(worldAxis));
-      else if (joint.kind === "cylindrical" || joint.kind === "slider") {
+      else if (joint.kind === "cylindrical" || joint.kind === "slider" || joint.kind === "screw") {
         const u = basisU.clone().applyQuaternion(parentQ), v = basisV.clone().applyQuaternion(parentQ);
         values.push(delta.dot(u), delta.dot(v));
       } else values.push(delta.x, delta.y, delta.z);
