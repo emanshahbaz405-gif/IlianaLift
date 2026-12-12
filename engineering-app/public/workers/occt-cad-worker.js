@@ -65,22 +65,31 @@ self.addEventListener("message",async({data})=>{
     const source=Array.isArray(data.parts)?data.parts.filter(part=>part?.brep&&part?.id):[];
     const pairCount=source.length*(source.length-1)/2;
     if(pairCount>3000)throw Error("برای جلوگیری از مصرف بیش از حد حافظه، بررسی دقیق به حداکثر ۳۰۰۰ جفت قطعه محدود شده است.");
-    const results=[];
+    const results=[],pairDiagnostics=[];
     const volumeTolerance=Math.max(1e-9,Number(data.volumeToleranceMm3||.001));
+    const distanceTolerance=Math.max(0,Number(data.distanceToleranceMm||.001));
+    if(typeof kernel.distanceBetween!=="function")throw Error("نسخه OCCT فاقد سنجش فاصله دقیق بین دو B-rep است.");
     for(let i=0;i<source.length;i++)for(let j=i+1;j<source.length;j++){
       const first=keep(kernel.fromBREP(String(source[i].brep))),second=keep(kernel.fromBREP(String(source[j].brep)));
       try{
         const common=keep(kernel.common(first,second));
         const overlapVolumeMm3=Math.max(0,Number(kernel.getVolume(common)||0));
         const topology=counts(common);
-        if(overlapVolumeMm3>volumeTolerance||topology.face>0||topology.edge>0||topology.vertex>0){
-          results.push({firstId:String(source[i].id),secondId:String(source[j].id),overlapVolumeMm3,topology,valid:kernel.isValid(common),kind:overlapVolumeMm3>volumeTolerance?"volume-interference":"geometric-contact"});
-        }
+        const minimumDistanceMm=Number(kernel.distanceBetween(first,second));
+        if(!Number.isFinite(minimumDistanceMm)||minimumDistanceMm<0)throw Error("فاصله کمینه OCCT برای این جفت مقدار معتبر برنگرداند.");
+        const volumeInterference=overlapVolumeMm3>volumeTolerance;
+        const geometricContact=topology.face>0||topology.edge>0||topology.vertex>0||minimumDistanceMm<=distanceTolerance;
+        const kind=volumeInterference?"volume-interference":geometricContact?"geometric-contact":"separated";
+        const diagnostic={firstId:String(source[i].id),secondId:String(source[j].id),overlapVolumeMm3,minimumDistanceMm,distanceToleranceMm:distanceTolerance,topology,valid:kernel.isValid(common),kind};
+        pairDiagnostics.push(diagnostic);
+        if(kind!=="separated")results.push(diagnostic);
       }catch(error){
-        results.push({firstId:String(source[i].id),secondId:String(source[j].id),kind:"calculation-error",message:error instanceof Error?error.message:String(error)});
+        const diagnostic={firstId:String(source[i].id),secondId:String(source[j].id),kind:"calculation-error",message:error instanceof Error?error.message:String(error)};
+        pairDiagnostics.push(diagnostic);
+        results.push(diagnostic);
       }
     }
-    self.postMessage({type:"occt-interference-result",results,checkedPairs:pairCount,volumeToleranceMm3:volumeTolerance});
+    self.postMessage({type:"occt-interference-result",results,pairDiagnostics,checkedPairs:pairCount,volumeToleranceMm3:volumeTolerance,distanceToleranceMm:distanceTolerance});
     return;
   }
   if(data.type==="build-sketch-solid")shape=build(data.sketch,data.operation,data.depthMm,data.revolveAngleDeg);
