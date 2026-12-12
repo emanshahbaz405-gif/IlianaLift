@@ -1,6 +1,6 @@
 /* global describe, expect, it */
-import { validateShaftWizard } from "./shaftWizardValidation";
-import type { LiftDesignInput } from "./liftDesignEngine";
+import { validateShaftWizard } from "../src/engineering/shaftWizardValidation";
+import type { LiftDesignInput } from "../src/engineering/liftDesignEngine";
 
 const validInput: LiftDesignInput = {
   system:"passenger", drive:"traction", floors:6, travelMm:18000, ratedPersons:8,
