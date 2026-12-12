@@ -212,25 +212,28 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
         const ids = (registry?.[kind] || []).map(item => item.id);
         return [kind, { count: ids.length, uniqueCount: new Set(ids).size }];
       }));
-      const preservation = [];
-      for (let inputIndex = 0; inputIndex < sources.length; inputIndex++) {
-        const sourceNames = sources[inputIndex].identity?.persistentNames;
-        for (const [kind, plural] of [["face", "faces"], ["edge", "edges"], ["vertex", "vertices"]]) {
-          for (const record of evolution) {
-            const mappings = record.unchangedIndexed?.[plural]?.[inputIndex] || [];
-            const outputNames = registry?.[plural] || [];
-            mappings.forEach((targetIndex, sourceIndex) => {
-              if (targetIndex < 0 || !sourceNames?.[plural]?.[sourceIndex]) return;
-              preservation.push({
-                kind, sourceId: sourceNames[plural][sourceIndex].id,
-                targetId: outputNames[targetIndex]?.id || null,
-                passed: outputNames[targetIndex]?.id === sourceNames[plural][sourceIndex].id,
-              });
-            });
-          }
-        }
-      }
       const lineage = registry?.lineage || [];
+      const sourceTargetCounts = new Map();
+      for (const item of lineage) {
+        const key = item.kind + "|" + item.inputPartId + "|" + item.sourceId;
+        const targets = new Set(sourceTargetCounts.get(key) || []);
+        item.targetIds.forEach(id => targets.add(id));
+        sourceTargetCounts.set(key, [...targets]);
+      }
+      const preservation = lineage.filter(item => item.targetIds.length > 0).map(item => {
+        const plural = item.kind === "face" ? "faces" : item.kind === "edge" ? "edges" : "vertices";
+        const targetId = item.targetIds[0];
+        const target = (registry?.[plural] || []).find(name => name.id === targetId);
+        const sourceTargetCount = sourceTargetCounts.get(item.kind + "|" + item.inputPartId + "|" + item.sourceId)?.length || 0;
+        const shouldInherit = (item.relation === "unchanged" || item.relation === "modified") && sourceTargetCount === 1;
+        const passed = shouldInherit
+          ? targetId === item.sourceId
+          : targetId !== item.sourceId && Boolean(target?.parentIds?.includes(item.sourceId));
+        return {
+          kind: item.kind, relation: item.relation, sourceId: item.sourceId, targetId,
+          sourceTargetCount, parentIds: target?.parentIds || [], passed,
+        };
+      });
       return {
         unique,
         lineageCount: lineage.length,
