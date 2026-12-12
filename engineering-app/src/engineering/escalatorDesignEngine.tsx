@@ -57,7 +57,8 @@ export function calculateEscalator(input: EscalatorInput): EscalatorReport {
   const horizontal = rise / Math.tan(angle);
   const landingLength = (topSteps + bottomSteps) * pitch;
   const envelope = horizontal + landingLength;
-  const stepCount = pitch > 0 ? Math.ceil(inclined / pitch) : 0;
+  const stepRatio = pitch > 0 ? inclined / pitch : 0;
+  const stepCount = pitch > 0 ? Math.ceil(stepRatio - Number.EPSILON * Math.max(1, Math.abs(stepRatio)) * 8) : 0;
   const frequency = pitch > 0 ? speed / (pitch / 1000) * 60 : 0;
   const metrics = [inclined, horizontal, envelope, stepCount, frequency];
   if (metrics.some(value => !Number.isFinite(value))) errors.push("مقیاس ورودی‌ها از محدوده محاسبه عددی خارج است؛ مقادیر را بازبینی کنید.");
