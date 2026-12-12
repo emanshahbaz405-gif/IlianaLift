@@ -196,6 +196,31 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   );
   if (typeof loft?.brep === "string") brepArtifacts["loft-frustum-r5-r10-h10.brep"] = loft.brep;
 
+  const loftThenFillet = loft?.brep ? await execute(
+    "loft-then-fillet-chained-rebuild",
+    { type: "edge-modifier", operation: "fillet", source: "loft-frustum", edgeIndices: [0], value: 0.5 },
+    { valid: true, positiveVolume: true, topologyHistory: "present after Loft → Fillet" },
+    () => runWorker({ type: "edge-modifier", operation: "fillet", brep: loft.brep, edgeIndices: [0], value: 0.5 }),
+    result => isSolidResult(result, "occt-modifier-result") &&
+      Array.isArray(result.topologyEvolution) && result.topologyEvolution.length > 0,
+  ) : undefined;
+  if (loftThenFillet?.brep) brepArtifacts["loft-then-fillet-r0-5.brep"] = loftThenFillet.brep;
+
+  const rebuiltLoft = await execute(
+    "loft-parameter-change-rebuild-r6-r11-h12",
+    { type: "loft-solid", sections: [{ radius: 6, offsetMm: 0 }, { radius: 11, offsetMm: 12 }], ruled: false },
+    { valid: true, volumeMm3: Math.PI * 12 / 3 * (36 + 66 + 121), topologyHistory: "fresh parameter-driven rebuild" },
+    () => runWorker({
+      type: "loft-solid",
+      sections: [circleSection(6, 0), circleSection(11, 12)],
+      ruled: false,
+    }),
+    result => isSolidResult(result, "occt-loft-result") &&
+      closeTo(result.volumeMm3, Math.PI * 12 / 3 * (36 + 66 + 121), 28.03) &&
+      Array.isArray(result.topologyIdentity?.faceHashes) && result.topologyIdentity.faceHashes.length > 0,
+  );
+  if (rebuiltLoft?.brep) brepArtifacts["loft-frustum-r6-r11-h12-rebuilt.brep"] = rebuiltLoft.brep;
+
   const topologyCases = [];
   const reconcile = async (label, output, sources, evolutionOverride = output?.topologyEvolution) => {
     if (!output?.topologyIdentity || !Array.isArray(evolutionOverride) || !evolutionOverride.length) {
@@ -263,6 +288,45 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   const shiftedIdentity = shifted?.topologyIdentity
     ? await seedIdentity("box-shifted", shifted.topologyIdentity)
     : undefined;
+  const loftIdentity = loft?.topologyIdentity
+    ? await seedIdentity("loft-frustum", loft.topologyIdentity)
+    : undefined;
+  const rebuiltLoftIdentity = rebuiltLoft?.topologyIdentity
+    ? await seedIdentity("loft-frustum-rebuilt", rebuiltLoft.topologyIdentity)
+    : undefined;
+
+  const filletThenShell = fillet?.brep ? await execute(
+    "fillet-then-shell-chained-rebuild",
+    { type: "shell-solid", source: "fillet-edge-0-r1", faceIndex: 0, thickness: 0.5 },
+    { valid: true, positiveVolume: true, topologyHistory: "present after Fillet → Shell" },
+    () => runWorker({ type: "shell-solid", brep: fillet.brep, faceIndex: 0, thickness: 0.5 }),
+    result => isSolidResult(result, "occt-modifier-result") &&
+      Array.isArray(result.topologyEvolution) && result.topologyEvolution.length > 0,
+  ) : undefined;
+  if (filletThenShell?.brep) brepArtifacts["fillet-then-shell-t0-5.brep"] = filletThenShell.brep;
+
+  const parameterBox = await execute(
+    "primitive-parameter-change-rebuild-width-12",
+    { type: "primitive-solid", primitive: "box", parameters: { width: 12, depth: 10, height: 10 } },
+    { valid: true, volumeMm3: 1200, topology: { solid: 1, face: 6, edge: 12, vertex: 8 } },
+    () => runWorker({ type: "primitive-solid", primitive: "box", parameters: { width: 12, depth: 10, height: 10 } }),
+    result => isSolidResult(result, "occt-primitive-result") &&
+      closeTo(result.volumeMm3, 1200, 0.001) &&
+      result.topology?.face === 6 && result.topology?.edge === 12 && result.topology?.vertex === 8,
+  );
+  if (parameterBox?.brep) brepArtifacts["box-width-12-rebuilt.brep"] = parameterBox.brep;
+  const parameterBoxIdentity = parameterBox?.topologyIdentity
+    ? await seedIdentity("box-width-12-rebuilt", parameterBox.topologyIdentity)
+    : undefined;
+  const parameterBoxFillet = parameterBox?.brep ? await execute(
+    "parameter-rebuild-then-fillet",
+    { type: "edge-modifier", operation: "fillet", source: "box-width-12", edgeIndices: [0], value: 1 },
+    { valid: true, positiveVolume: true, topologyHistory: "present after parameter rebuild → Fillet" },
+    () => runWorker({ type: "edge-modifier", operation: "fillet", brep: parameterBox.brep, edgeIndices: [0], value: 1 }),
+    result => isSolidResult(result, "occt-modifier-result") &&
+      Array.isArray(result.topologyEvolution) && result.topologyEvolution.length > 0,
+  ) : undefined;
+  if (parameterBoxFillet?.brep) brepArtifacts["box-width-12-then-fillet-r1.brep"] = parameterBoxFillet.brep;
 
   if (boolean?.brep && Array.isArray(boolean.topologyEvolution) && shiftedIdentity) {
     const chainedShell = await execute(
@@ -288,7 +352,44 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   }
 
   if (fillet) await reconcile("fillet", fillet, [{ partId: "box-origin", identity: baseIdentity }]);
+  if (filletThenShell?.brep && fillet) await reconcile(
+    "fillet-then-shell-chain",
+    filletThenShell,
+    [{ partId: "box-origin", identity: baseIdentity }],
+    [...fillet.topologyEvolution, ...filletThenShell.topologyEvolution],
+  );
   if (shell) await reconcile("shell", shell, [{ partId: "box-origin", identity: baseIdentity }]);
+  if (loftThenFillet?.brep && loftIdentity) await reconcile(
+    "loft-then-fillet-chain",
+    loftThenFillet,
+    [{ partId: "loft-frustum", identity: loftIdentity }],
+    loftThenFillet.topologyEvolution,
+  );
+  if (rebuiltLoft?.brep && rebuiltLoftIdentity) {
+    const rebuiltLoftFillet = await execute(
+      "parameter-rebuilt-loft-then-fillet",
+      { type: "edge-modifier", operation: "fillet", source: "loft-r6-r11-h12", edgeIndices: [0], value: 0.5 },
+      { valid: true, positiveVolume: true, topologyHistory: "present after parameter rebuild → Fillet" },
+      () => runWorker({ type: "edge-modifier", operation: "fillet", brep: rebuiltLoft.brep, edgeIndices: [0], value: 0.5 }),
+      result => isSolidResult(result, "occt-modifier-result") &&
+        Array.isArray(result.topologyEvolution) && result.topologyEvolution.length > 0,
+    );
+    if (rebuiltLoftFillet?.brep) {
+      brepArtifacts["loft-r6-r11-h12-then-fillet-r0-5.brep"] = rebuiltLoftFillet.brep;
+      await reconcile(
+        "parameter-rebuilt-loft-then-fillet-chain",
+        rebuiltLoftFillet,
+        [{ partId: "loft-frustum-rebuilt", identity: rebuiltLoftIdentity }],
+        rebuiltLoftFillet.topologyEvolution,
+      );
+    }
+  }
+  if (parameterBoxFillet?.brep && parameterBoxIdentity) await reconcile(
+    "parameter-rebuilt-box-then-fillet-chain",
+    parameterBoxFillet,
+    [{ partId: "box-width-12-rebuilt", identity: parameterBoxIdentity }],
+    parameterBoxFillet.topologyEvolution,
+  );
   if (boolean && shiftedIdentity) await reconcile("boolean-fuse", boolean, [
     { partId: "box-origin", identity: baseIdentity },
     { partId: "box-shifted", identity: shiftedIdentity },
