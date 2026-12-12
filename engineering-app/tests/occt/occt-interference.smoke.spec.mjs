@@ -93,3 +93,45 @@ test("OCCT classifies volume overlap, separation and face/edge/vertex contact", 
   await writeFile(join(dir, "reference-box-10mm.brep"), box.brep, "utf8");
   expect(failures, JSON.stringify(failures, null, 2)).toEqual([]);
 });
+
+
+test("OCCT applies the current CAD assembly placement and uniform scale before exact checks", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/");
+  const run = async payload => page.evaluate(request => new Promise(resolve => {
+    const worker = new Worker("/workers/occt-cad-worker.js", { type: "module" });
+    const timer = setTimeout(() => { worker.terminate(); resolve({ type: "test-timeout" }); }, 60_000);
+    worker.onmessage = event => { clearTimeout(timer); worker.terminate(); resolve(event.data); };
+    worker.onerror = event => { clearTimeout(timer); worker.terminate(); resolve({ type: "worker-error", message: event.message }); };
+    worker.postMessage(request);
+  }), payload);
+
+  const box = await run({ type: "primitive-solid", primitive: "box", parameters: { width: 10, depth: 10, height: 10 } });
+  expect(box.type).toBe("occt-primitive-result");
+  const base = { brep: box.brep, width: 10, depth: 10, height: 10, y: 0, z: 0 };
+  const translated = await run({
+    type: "interference-check",
+    parts: [
+      { ...base, id: "fixed", x: 0 },
+      { ...base, id: "moved", x: 9 },
+    ],
+    volumeToleranceMm3: 0.1,
+    distanceToleranceMm: 0.001,
+  });
+  expect(translated.type).toBe("occt-interference-result");
+  expect(translated.pairDiagnostics[0].kind).toBe("volume-interference");
+  expect(Math.abs(translated.pairDiagnostics[0].overlapVolumeMm3 - 100)).toBeLessThan(0.01);
+
+  const scaled = await run({
+    type: "interference-check",
+    parts: [
+      { ...base, id: "reference", x: 0 },
+      { ...base, id: "uniformly-scaled", x: 0, width: 20, depth: 20, height: 20 },
+    ],
+    volumeToleranceMm3: 0.1,
+    distanceToleranceMm: 0.001,
+  });
+  expect(scaled.type).toBe("occt-interference-result");
+  expect(scaled.pairDiagnostics[0].kind).toBe("volume-interference");
+  expect(Math.abs(scaled.pairDiagnostics[0].overlapVolumeMm3 - 1000)).toBeLessThan(0.01);
+});
