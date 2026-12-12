@@ -439,7 +439,8 @@ export function validateCadJoints(parts: EngineeringPart[], joints: CadJoint[]):
 }
 
 export type CadJointResidual = { jointId: string; residual: number; state: "satisfied" | "violated" };
-export type CadKinematicStatus = { solved: boolean; jointCount: number; movableDof: number; issues: CadJointIssue[]; message: string; equationCount?: number; redundantEquations?: number; constraintState?: "under-constrained" | "fully-constrained" | "redundant" | "inconsistent"; jointDiagnostics?: CadJointResidual[]; referenceMobility?: { expected: number; observed: number; matches: boolean; jointKind: CadJoint["kind"] } };
+export type CadLoopDiagnostic = { jointIds: string[]; residual: number; state: "satisfied" | "inconsistent" };
+export type CadKinematicStatus = { solved: boolean; jointCount: number; movableDof: number; issues: CadJointIssue[]; message: string; equationCount?: number; redundantEquations?: number; constraintState?: "under-constrained" | "fully-constrained" | "redundant" | "inconsistent"; jointDiagnostics?: CadJointResidual[]; referenceMobility?: { expected: number; observed: number; matches: boolean; jointKind: CadJoint["kind"] }; mechanismDiagnostics?: { componentCount: number; independentLoopCount: number; loops: CadLoopDiagnostic[]; fourBarCandidates: Array<{ partIds: string[]; jointIds: string[]; expectedPlanarDof: number; observedDof: number; matches: boolean }> }; singularity?: { state: "regular" | "near-singular" | "singular" | "indeterminate"; currentRank: number; perturbedRank: number; rankDrop: number } };
 
 export function applyCadJoints(parts: EngineeringPart[], joints: CadJoint[]): EngineeringPart[] {
   const result = parts.map(part => ({ ...part }));
@@ -491,6 +492,44 @@ export function applyCadJoints(parts: EngineeringPart[], joints: CadJoint[]): En
     child.rotationX = euler.x; child.rotationY = euler.y; child.rotationZ = euler.z;
   }
   return result;
+}
+
+function analyzeAssemblyGraph(parts: EngineeringPart[], joints: CadJoint[], jointDiagnostics: CadJointResidual[], dof: number) {
+  const parent = new Map(parts.map(part => [part.id, part.id]));
+  const find = (id: string): string => { const p = parent.get(id); if (!p || p === id) return id; const root = find(p); parent.set(id, root); return root; };
+  const tree = new Map<string, Array<{ partId: string; jointId: string }>>(parts.map(part => [part.id, []]));
+  const loops: CadLoopDiagnostic[] = [];
+  const pathBetween = (start: string, end: string): string[] => {
+    const queue: Array<{ id: string; joints: string[] }> = [{ id: start, joints: [] }], visited = new Set([start]);
+    while (queue.length) { const item = queue.shift()!; if (item.id === end) return item.joints;
+      for (const edge of tree.get(item.id) || []) if (!visited.has(edge.partId)) { visited.add(edge.partId); queue.push({ id: edge.partId, joints: [...item.joints, edge.jointId] }); }
+    } return [];
+  };
+  const diagnostics = new Map(jointDiagnostics.map(item => [item.jointId, item]));
+  let independentLoopCount = 0;
+  for (const joint of joints) {
+    if (!parent.has(joint.parentPartId) || !parent.has(joint.childPartId)) continue;
+    const a = find(joint.parentPartId), b = find(joint.childPartId);
+    if (a !== b) { parent.set(a, b); tree.get(joint.parentPartId)?.push({ partId: joint.childPartId, jointId: joint.id }); tree.get(joint.childPartId)?.push({ partId: joint.parentPartId, jointId: joint.id }); }
+    else {
+      independentLoopCount++;
+      const jointIds = [...pathBetween(joint.parentPartId, joint.childPartId), joint.id];
+      const residual = Math.sqrt(jointIds.reduce((sum, id) => sum + (diagnostics.get(id)?.residual || 0) ** 2, 0));
+      loops.push({ jointIds, residual, state: residual <= 0.05 ? "satisfied" : "inconsistent" });
+    }
+  }
+  const roots = new Set(parts.map(part => find(part.id)));
+  const fourBarCandidates: Array<{ partIds: string[]; jointIds: string[]; expectedPlanarDof: number; observedDof: number; matches: boolean }> = [];
+  for (const root of roots) {
+    const componentParts = parts.filter(part => find(part.id) === root);
+    const componentIds = new Set(componentParts.map(part => part.id));
+    const componentJoints = joints.filter(joint => componentIds.has(joint.parentPartId) && componentIds.has(joint.childPartId));
+    if (componentParts.length === 4 && componentJoints.length === 4 && componentJoints.every(joint => joint.kind === "revolute")) {
+      const axes = new Set(componentJoints.map(joint => joint.axis));
+      if (axes.size === 1) fourBarCandidates.push({ partIds: componentParts.map(part => part.id), jointIds: componentJoints.map(joint => joint.id), expectedPlanarDof: 1, observedDof: dof, matches: dof === 1 });
+    }
+  }
+  return { componentCount: roots.size, independentLoopCount, loops, fourBarCandidates };
 }
 
 export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoint[], anchorPartId?: string): { parts: EngineeringPart[]; status: CadKinematicStatus & { residual: number; iterations: number; jacobianRank: number; degreesOfFreedom: number } } {
@@ -642,16 +681,31 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
     const jointResidual = Math.sqrt(jointValues.reduce((sum, value) => sum + value * value, 0));
     return { jointId: joint.id, residual: jointResidual, state: jointResidual <= tolerance ? "satisfied" : "violated" };
   });
+  const mechanismDiagnostics = analyzeAssemblyGraph(result, valid, jointDiagnostics, degreesOfFreedom);
   const solved = issues.length === 0 && residual <= tolerance;
   const constraintState = !solved ? "inconsistent" :
     degreesOfFreedom > 0 ? "under-constrained" :
     redundantEquations > 0 ? "redundant" : "fully-constrained";
+  const currentRank = rank;
+  const beforePerturbation = variables.map(get);
+  variables.forEach((variable, index) => set(variable, beforePerturbation[index] + (variable.axis === "x" || variable.axis === "y" || variable.axis === "z" ? 0.01 : 1e-4) * (index % 2 ? -1 : 1)));
+  const perturbedResiduals = residualVector();
+  const perturbedJacobian = variables.map(variable => {
+    const before = get(variable), step = variable.axis === "x" || variable.axis === "y" || variable.axis === "z" ? 1e-3 : 1e-5;
+    set(variable, before + step); const plus = residualVector();
+    set(variable, before - step); const minus = residualVector(); set(variable, before);
+    return perturbedResiduals.map((value, index) => ((plus[index] ?? value) - (minus[index] ?? value)) / (2 * step));
+  });
+  const perturbedRank = matrixRank(perturbedResiduals.map((_, row) => variables.map((_, column) => perturbedJacobian[column]?.[row] || 0)));
+  variables.forEach((variable, index) => set(variable, beforePerturbation[index]));
+  const rankDrop = Math.max(0, perturbedRank - currentRank);
+  const singularity = { state: rankDrop > 0 ? "near-singular" as const : currentRank < Math.min(variables.length, residuals.length) && degreesOfFreedom === 0 ? "indeterminate" as const : "regular" as const, currentRank, perturbedRank, rankDrop };
   return {
     parts: result,
     status: {
       solved, jointCount: valid.length, movableDof: degreesOfFreedom, issues,
       residual, iterations, jacobianRank: rank, degreesOfFreedom,
-      equationCount, redundantEquations, constraintState, jointDiagnostics,
+      equationCount, redundantEquations, constraintState, jointDiagnostics, mechanismDiagnostics, singularity,
       ...(result.length === 2 && valid.length === 1 ? (() => {
         const expectedByKind: Partial<Record<CadJoint["kind"], number>> = { fixed: 0, revolute: 1, slider: 1, cylindrical: 2, planar: 3, ball: 3, distance: 5, screw: 1 };
         const expected = expectedByKind[valid[0].kind];
@@ -669,7 +723,7 @@ export type CadMotionFrame = {
   index: number;
   driverValue: number;
   parts: EngineeringPart[];
-  status: CadKinematicStatus & { residual: number; iterations: number; jacobianRank: number; degreesOfFreedom: number };
+  status: CadKinematicStatus & { residual: number; iterations: number; jacobianRank: number; degreesOfFreedom: number; motionContinuityDelta?: number; collisionPairs?: Array<{ firstId: string; secondId: string; method: "mesh-bvh" | "mesh-containment" }>; collisionCount?: number };
 };
 
 export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoint[], driverJointId: string, fromValue: number, toValue: number, frameCount = 24): CadMotionFrame[] {
@@ -693,7 +747,9 @@ export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoin
       if (!previous || previous.id !== part.id) return sum;
       return sum + (part.x-previous.x)**2 + (part.y-previous.y)**2 + (part.z-previous.z)**2;
     }, 0));
-    const frameStatus = { ...solved.status, motionContinuityDelta: continuity, ...(failedAt === null && !solved.status.solved ? { motionFailure: true } : {}) };
+    const frameCollisions = detectMeshInterferences(solved.parts);
+    const collisionPairs = frameCollisions.map(pair => ({ firstId: pair.first.id, secondId: pair.second.id, method: pair.method }));
+    const frameStatus = { ...solved.status, motionContinuityDelta: continuity, collisionPairs, collisionCount: collisionPairs.length, ...(failedAt === null && !solved.status.solved ? { motionFailure: true } : {}) };
     if (!solved.status.solved && failedAt === null) failedAt = index;
     frames.push({ index, driverValue, parts: solved.parts.map(part => ({ ...part })), status: frameStatus });
     if (solved.status.solved) seed = solved.parts;
