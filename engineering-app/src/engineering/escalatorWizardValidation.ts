@@ -44,7 +44,6 @@ export function validateEscalatorWizard(input: EscalatorInput): EscalatorWizardV
   const calculation = calculateEscalator(input);
   for (const message of calculation.errors) {
     if (!errors.includes(message)) errors.push(message);
-    if (!stepErrors[0].includes(message) && !stepErrors[1].includes(message)) stepErrors[2].push(message);
   }
   return { calculation, errors, warnings: calculation.warnings, stepErrors };
 }
