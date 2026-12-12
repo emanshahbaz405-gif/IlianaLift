@@ -42,6 +42,10 @@ export type CadSolveStatus = {
   iterations: number;
   message: string;
   redundantEquations?: number;
+  singularity?: "regular" | "near-singular" | "singular" | "not-applicable";
+  conditionRatio?: number;
+  constraintDiagnostics?: Array<{ constraintId: string; kind: string; state: "satisfied" | "violated" | "invalid" | "redundant"; residual: number; equationCount: number; message: string }>;
+  dimensionDiagnostics?: Array<{ dimensionId: string; state: "satisfied" | "violated" | "invalid" | "redundant"; residual: number; message: string }>;
 };
 export type CadKernelSketch = {
   id: string; name: string; plane: "XY" | "XZ" | "YZ"; offsetMm?: number;
@@ -480,7 +484,28 @@ export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIt
     "over-constrained":"مدل همگرا شده اما قیود افزونه یا بیش‌ازحد تعریف شده‌اند.",
     "inconsistent":"حل‌گر به تلرانس نرسید؛ قیود متناقض، تکین یا نیازمند مقداردهی اولیه بهتر هستند."
   };
-  return {...sketch,solverStatus:{state,converged,degreesOfFreedom,equationCount:residuals.length,jacobianRank:rank,residual:maxResidual,iterations:iteration,redundantEquations,message:messages[state]}} as T;
+  const groups=[
+    ...sketch.constraints.map(constraint=>({id:constraint.id,kind:constraint.kind,dimension:false,rows:constraintResiduals({...sketch,constraints:[constraint],dimensions:[]})})),
+    ...(sketch.dimensions||[]).filter(dimension=>dimension.driving).map(dimension=>({id:dimension.id,kind:dimension.kind,dimension:true,rows:constraintResiduals({...sketch,constraints:[],dimensions:[dimension]})}))
+  ];
+  let rowOffset=0;
+  const diagnostics=groups.map(group=>{
+    const start=rowOffset,end=rowOffset+group.rows.length;rowOffset=end;
+    const local=group.rows;
+    const localResidual=local.reduce((maximum,value)=>Math.max(maximum,Math.abs(value)),0);
+    const invalid=local.length===0||local.some(value=>!Number.isFinite(value)||Math.abs(value)>=500);
+    const without=finalJacobian.filter((_,index)=>index<start||index>=end);
+    const rankWithout=matrixRank(without);
+    const rankContribution=rank-rankWithout;
+    const diagnosticState:"satisfied"|"violated"|"invalid"|"redundant"=invalid?"invalid":localResidual>tolerance?"violated":rankContribution===0?"redundant":"satisfied";
+    const diagnosticMessages={satisfied:"قید با تلرانس فعلی برقرار است.",violated:"باقیمانده قید از تلرانس مجاز بیشتر است.",invalid:"مرجع هندسی یا نوع داده قید نامعتبر است.",redundant:"این قید در رتبه ژاکوبین مستقل نیست و افزونه تشخیص داده شده است."};
+    return {id:group.id,kind:group.kind,dimension:group.dimension,residual:localResidual,equationCount:local.length,state:diagnosticState,message:diagnosticMessages[diagnosticState]};
+  });
+  const constraintDiagnostics=diagnostics.filter(item=>!item.dimension).map(({id,kind,residual,equationCount,state,message})=>({constraintId:id,kind,residual,equationCount,state,message}));
+  const dimensionDiagnostics=diagnostics.filter(item=>item.dimension).map(({id,residual,state,message})=>({dimensionId:id,residual,state,message}));
+  const conditionRatio=matrixConditionRatio(finalJacobian);
+  const singularity:NonNullable<CadSolveStatus["singularity"]>=!residuals.length?"not-applicable":redundantEquations>0?"not-applicable":conditionRatio<1e-8?"singular":conditionRatio<1e-5?"near-singular":"regular";
+  return {...sketch,solverStatus:{state,converged,degreesOfFreedom,equationCount:residuals.length,jacobianRank:rank,residual:maxResidual,iterations:iteration,redundantEquations,singularity,conditionRatio,constraintDiagnostics,dimensionDiagnostics,message:messages[state]}} as T;
 }
 export type CadJointIssue = { jointId: string; code: "missing-part" | "self-link" | "duplicate-parent" | "cycle"; message: string };
 
