@@ -438,7 +438,8 @@ export function validateCadJoints(parts: EngineeringPart[], joints: CadJoint[]):
   return issues;
 }
 
-export type CadKinematicStatus = { solved: boolean; jointCount: number; movableDof: number; issues: CadJointIssue[]; message: string };
+export type CadJointResidual = { jointId: string; residual: number; state: "satisfied" | "violated" };
+export type CadKinematicStatus = { solved: boolean; jointCount: number; movableDof: number; issues: CadJointIssue[]; message: string; equationCount?: number; redundantEquations?: number; constraintState?: "under-constrained" | "fully-constrained" | "redundant" | "inconsistent"; jointDiagnostics?: CadJointResidual[] };
 
 export function applyCadJoints(parts: EngineeringPart[], joints: CadJoint[]): EngineeringPart[] {
   const result = parts.map(part => ({ ...part }));
@@ -530,9 +531,9 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
     else part.rotationZ = value;
   };
   const poseQuaternion = (part: EngineeringPart) => new THREE.Quaternion().setFromEuler(new THREE.Euler(part.rotationX || 0, part.rotationY || 0, part.rotationZ || 0, "XYZ"));
-  const residualVector = (): number[] => {
+  const residualVector = (sourceJoints: CadJoint[] = valid): number[] => {
     const values: number[] = [];
-    for (const joint of valid) {
+    for (const joint of sourceJoints) {
       const parent = byId.get(joint.parentPartId)!, child = byId.get(joint.childPartId)!;
       const parentQ = poseQuaternion(parent), childQ = poseQuaternion(child);
       const localAxis = new THREE.Vector3(joint.axis === "x" ? 1 : 0, joint.axis === "y" ? 1 : 0, joint.axis === "z" ? 1 : 0);
@@ -627,15 +628,28 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
   });
   const rows = residuals.map((_, row) => variables.map((_, column) => jacobian[column]?.[row] || 0));
   const rank = matrixRank(rows), degreesOfFreedom = Math.max(0, variables.length - rank);
+  const equationCount = residuals.length;
+  const redundantEquations = Math.max(0, equationCount - rank);
+  const jointDiagnostics: CadJointResidual[] = valid.map(joint => {
+    const jointValues = residualVector([joint]);
+    const jointResidual = Math.sqrt(jointValues.reduce((sum, value) => sum + value * value, 0));
+    return { jointId: joint.id, residual: jointResidual, state: jointResidual <= tolerance ? "satisfied" : "violated" };
+  });
   const solved = issues.length === 0 && residual <= tolerance;
+  const constraintState = !solved ? "inconsistent" :
+    degreesOfFreedom > 0 ? "under-constrained" :
+    redundantEquations > 0 ? "redundant" : "fully-constrained";
   return {
     parts: result,
     status: {
       solved, jointCount: valid.length, movableDof: degreesOfFreedom, issues,
       residual, iterations, jacobianRank: rank, degreesOfFreedom,
+      equationCount, redundantEquations, constraintState, jointDiagnostics,
       message: issues.length ? "برخی اتصالات به قطعات ناموجود یا اتصال خودارجاعی اشاره می‌کنند." :
-        solved ? "حل عددی قیود مونتاژ همگرا شد؛ چرخه‌ها و چند اتصال روی یک قطعه در دستگاه معادلات لحاظ شدند." :
-        "حل‌گر به تلرانس همگرایی نرسید؛ مقدار باقیمانده و وضعیت قیود باید بازبینی شود."
+        constraintState === "inconsistent" ? "مجموعه قیود به‌طور همزمان ارضا نشده است؛ اتصال‌های دارای باقیمانده بالا را بررسی کنید." :
+        constraintState === "redundant" ? "حل عددی همگرا شد، اما بخشی از معادلات افزونه‌اند و باید از نظر طراحی بررسی شوند." :
+        constraintState === "under-constrained" ? "حل عددی همگرا شد، اما مجموعه هنوز درجه آزادی باقی‌مانده دارد." :
+        "حل عددی قیود مونتاژ همگرا شد و مجموعه نسبت به قطعه لنگر کاملاً مقید است."
     }
   };
 }
