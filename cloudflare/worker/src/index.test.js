@@ -1,5 +1,5 @@
 /* global describe, expect, it */
-import { handle, validateProjectPayload } from './index.js';
+import { handle, validateProjectPayload, passwordHash } from './index.js';
 
 const encoder = new TextEncoder();
 const digest = async (value) => {
@@ -183,5 +183,17 @@ describe('preview-only signup page', () => {
     expect(html).not.toContain(slash + slash + 'd{9}');
     expect(html).toContain(slash + 's@');
     expect(html).not.toContain(slash + slash + 's@');
+  });
+});
+
+
+describe('Worker-compatible password hashing', () => {
+  it('derives a deterministic 256-bit hash with the six-round 100k PBKDF2 scheme', async () => {
+    const salt = 'p2c6$00112233445566778899aabbccddeeff';
+    const first = await passwordHash('test-password-only', salt);
+    const second = await passwordHash('test-password-only', salt);
+    expect(first).toMatch(/^[a-f0-9]{64}$/);
+    expect(second).toBe(first);
+    expect(await passwordHash('different-password', salt)).not.toBe(first);
   });
 });
