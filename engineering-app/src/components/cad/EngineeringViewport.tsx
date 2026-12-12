@@ -4,6 +4,7 @@ import { TransformControls } from "three/addons/controls/TransformControls.js";
 import styles from "./EngineeringViewport.module.css";
 import type { EngineeringPart, EngineeringEquipmentType } from "../helpers/engineeringProjectModel";
 import { createExtrudedProfile, createRevolvedProfile } from "../helpers/cadKernel";
+import { getRigidAssemblyPartIds, type CadAssembly, type CadJoint } from "../helpers/cadAdvanced";
 
 type Props = {
   parts: EngineeringPart[];
@@ -11,6 +12,8 @@ type Props = {
   bounds: { width: number; depth: number; height: number };
   selectedPartId?: string;
   selectedPartIds?: string[];
+  assemblies?: CadAssembly[];
+  joints?: CadJoint[];
   onSelectPart?: (id: string, additive?: boolean) => void;
   onTransformPart?: (id: string, patch: Partial<EngineeringPart>) => void;
   onTransformParts?: (patches: Array<{ id: string; patch: Partial<EngineeringPart> }>) => void;
@@ -22,7 +25,7 @@ const colors: Record<string, string> = {
   handrail: "#e8d39b", landing: "#6e8799", drive: "#b78f3a", tension: "#8798a5", skirt: "#9baebc",
 };
 
-export default function EngineeringViewport({ parts, equipmentType, bounds, selectedPartId, selectedPartIds, onSelectPart, onTransformPart, onTransformParts }: Props) {
+export default function EngineeringViewport({ parts, equipmentType, bounds, selectedPartId, selectedPartIds, assemblies = [], joints = [], onSelectPart, onTransformPart, onTransformParts }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const selectRef = useRef(onSelectPart);
   const transformRef = useRef(onTransformPart);
@@ -174,7 +177,9 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
     });
 
     const selectedIds = selectedPartIds?.length ? selectedPartIds : (selectedPartId ? [selectedPartId] : []);
-    const transformableParts = parts.filter(part => selectedIds.includes(part.id) && part.editable && (partMeshes.get(part.id)?.length || 0) > 0);
+    const hasEditableSelection = parts.some(part => selectedIds.includes(part.id) && part.editable);
+    const rigidGroupIds = getRigidAssemblyPartIds(parts, assemblies, joints, selectedIds);
+    const transformableParts = hasEditableSelection ? parts.filter(part => rigidGroupIds.includes(part.id) && (partMeshes.get(part.id)?.length || 0) > 0) : [];
     const transformGroup = new THREE.Group();
     const pivot = new THREE.Vector3();
     if (transformableParts.length) {
@@ -278,7 +283,7 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
       renderer.dispose();
       if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement);
     };
-  }, [parts, equipmentType, bounds.width, bounds.depth, bounds.height, selectedPartId, selectedPartIds, transformMode, snapEnabled, snapStepMm]);
+  }, [parts, equipmentType, bounds.width, bounds.depth, bounds.height, selectedPartId, selectedPartIds, assemblies, joints, transformMode, snapEnabled, snapStepMm]);
 
   return <div className={styles.frame}>
     <div className={styles.toolbar}>
