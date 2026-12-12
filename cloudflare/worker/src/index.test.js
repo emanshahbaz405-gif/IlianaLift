@@ -176,5 +176,7 @@ describe('preview-only signup page', () => {
     expect(enabled.headers.get('x-robots-tag')).toContain('noindex');
     expect(html).toContain('ساخت حساب کاربری');
     expect(html).toContain('/api/auth/signup');
+    expect(html).toContain(String.raw`if(!/^(?:09|\\+98|0098|98)?9?\\d{9}$/.test(payload.phone))`);
+    expect(html).toContain(String.raw`if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(payload.email))`);
   });
 });
