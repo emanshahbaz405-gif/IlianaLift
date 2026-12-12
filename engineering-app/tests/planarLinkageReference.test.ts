@@ -154,7 +154,7 @@ describe("Planar linkage reference mechanisms", () => {
 
   it("solves three four-bar loops in one connected grounded multi-loop assembly", () => {
     const parts: EngineeringPart[] = [], joints: CadJoint[] = [];
-    appendFourBar(parts, joints, "lower-", { x: 0, y:: 0 }, 100, 30, 80, 50, 0.8);
+    appendFourBar(parts, joints, "lower-", { x: 0, y: 0 }, 100, 30, 80, 50, 0.8);
     appendFourBar(parts, joints, "middle-", { x: 0, y: 100 }, 100, 30, 80, 50, -0.6, false, "lower-ground");
     appendFourBar(parts, joints, "upper-", { x: 0, y: 200 }, 100, 30, 80, 50, 1.1, false, "lower-ground");
     const result = solveAssemblyKinematics(parts, joints, "lower-ground", { mode: "planar" });
