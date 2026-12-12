@@ -61,7 +61,8 @@ export function useEngineeringCloudPersistence(
       if(!id)skipNextAutosave.current=true;
       setProjectId(result.id);setServerRevision(result.revision);revision.current=result.revision;
       setStatus('saved');setMessage(`نسخه ${result.revision} در سرور ذخیره شد.`);
-      try{localStorage.removeItem(draftKey(result.id));localStorage.removeItem(draftKey(snapshot.id));}catch{}
+      try{localStorage.removeItem(draftKey(result.id));localStorage.removeItem(draftKey(snapshot.id));}
+      catch(error){setMessage(error instanceof Error?`ذخیره سرور موفق بود؛ پاک‌سازی پیش‌نویس محلی انجام نشد: ${error.message}`:'ذخیره سرور موفق بود؛ پاک‌سازی پیش‌نویس محلی انجام نشد.');}
       setRecoveryAvailable(false);
       await refreshList();
       await refreshVersions(result.id);
@@ -107,7 +108,7 @@ export function useEngineeringCloudPersistence(
         const draft=JSON.parse(raw) as LocalDraft;
         if(draft.baseRevision<result.revision)staleLocalDraft=true;
       }
-    }catch{}
+    }catch{hasLocalDraft=false;}
     setRecoveryAvailable(hasLocalDraft);
     onRestore(result.snapshot.document);
     await refreshVersions(result.id);
@@ -140,7 +141,8 @@ export function useEngineeringCloudPersistence(
       skipNextAutosave.current=true;
       setProjectId(result.id);setServerRevision(result.revision);revision.current=result.revision;
       setStatus('saved');setMessage('نسخه بازیابی‌شده به‌عنوان پروژه مستقل ذخیره شد.');
-      try{localStorage.removeItem(draftKey(result.id));localStorage.removeItem(draftKey(model.id));}catch{}
+      try{localStorage.removeItem(draftKey(result.id));localStorage.removeItem(draftKey(model.id));}
+      catch(error){setMessage(error instanceof Error?`پروژه ذخیره شد؛ پاک‌سازی پیش‌نویس محلی انجام نشد: ${error.message}`:'پروژه ذخیره شد؛ پاک‌سازی پیش‌نویس محلی انجام نشد.');}
       setRecoveryAvailable(false);
       await refreshList();await refreshVersions(result.id);
     }catch(error){
