@@ -386,6 +386,21 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
   }
   return values;
 }
+function solveLinear(a:number[][],b:number[]):number[]|null {
+  const n=b.length,m=a.map((row,index)=>[...row,b[index]]);
+  for(let col=0;col<n;col++){
+    let pivot=col;
+    for(let row=col+1;row<n;row++)if(Math.abs(m[row][col])>Math.abs(m[pivot][col]))pivot=row;
+    if(!Number.isFinite(m[pivot][col])||Math.abs(m[pivot][col])<1e-14)return null;
+    [m[col],m[pivot]]=[m[pivot],m[col]];
+    const divisor=m[col][col];
+    for(let j=col;j<=n;j++)m[col][j]/=divisor;
+    for(let row=0;row<n;row++)if(row!==col){const factor=m[row][col];for(let j=col;j<=n;j++)m[row][j]-=factor*m[col][j];}
+  }
+  const solution=m.map(row=>row[n]);
+  return solution.every(Number.isFinite)?solution:null;
+}
+
 function solveLeastSquaresQr(jacobian:number[][],residuals:number[],damping:number):number[]|null {
   const rowCount=jacobian.length,columnCount=jacobian[0]?.length||0;
   if(!columnCount||!rowCount)return null;
