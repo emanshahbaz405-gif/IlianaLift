@@ -337,7 +337,7 @@ function matrixConditionRatio(input: number[][]): number {
   const gram = Array.from({ length: rowCount }, (_, i) => Array.from({ length: rowCount }, (_, j) =>
     normalized[i].reduce((sum, value, k) => sum + value * normalized[j][k], 0)
   ));
-  for (let iteration = 0; iteration < rowCount * rowCount * 30; iteration++) {
+  for (let iteration = 0; iteration < Math.min(1500, rowCount * rowCount * 30); iteration++) {
     let p = 0, q = 0, largest = 0;
     for (let i = 0; i < rowCount; i++) for (let j = i + 1; j < rowCount; j++) {
       if (Math.abs(gram[i][j]) > largest) { largest = Math.abs(gram[i][j]); p = i; q = j; }
