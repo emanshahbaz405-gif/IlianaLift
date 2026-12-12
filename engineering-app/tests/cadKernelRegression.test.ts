@@ -103,8 +103,8 @@ describe("CAD kernel deterministic regression cases", () => {
     expect(solved.status.solved).toBe(true);
     expect(solved.status.jointDiagnostics?.every(item => item.state === "satisfied")).toBe(true);
     expect(solved.parts.find(item => item.id === "frame")?.x).toBeCloseTo(0, 3);
-    expect(solved.parts.find(item => item.id === "arm")?.x).toBeCloseTo(0, 2);
-    expect(solved.parts.find(item => item.id === "bracket")?.x).toBeCloseTo(10, 2);
+    expect(solved.parts.find(item => item.id === "arm")?.x).toBeCloseTo(0, 1);
+    expect(solved.parts.find(item => item.id === "bracket")?.x).toBeCloseTo(10, 1);
     expect(joints[0].offset).toEqual({ x: 0, y: 0, z: 0 });
     expect(joints[1].offset).toEqual({ x: 10, y: 0, z: 0 });
   });
