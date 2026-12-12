@@ -4,7 +4,7 @@ import { createEngineeringProject, deriveEngineeringProject, addEngineeringPart,
 import { recomputeEngineeringFeatureGraph } from "../engineering/cadFeatureGraph";
 import { createOcctFeatureExecutor } from "../engineering/occtFeatureExecutor";
 import type { CadGeometryDefinition, CadJoint } from "../engineering/cadKernel";
-import type { CadAssembly, CadSketch } from "../engineering/cadAdvanced";
+import { getGroupTransformAnchorPartId, type CadAssembly, type CadSketch } from "../engineering/cadAdvanced";
 import EngineeringViewport from "../components/cad/EngineeringViewport";
 import CadAdvancedTools from "../components/cad/CadAdvancedTools";
 import CadConstraintPanel from "../components/cad/CadConstraintPanel";
@@ -43,7 +43,7 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator"}:{onBack:(
  const [selectedPartId,setSelectedPartId]=useState<string>();
  const [selectedPartIds,setSelectedPartIds]=useState<string[]>([]);
  const selectPart=useCallback((id:string,additive=false)=>{if(!additive){setSelectedPartId(id);setSelectedPartIds([id]);return;}setSelectedPartIds(current=>{const next=current.includes(id)?current.filter(item=>item!==id):[...current,id];setSelectedPartId(next[next.length-1]);return next;});},[]);
- const transformParts=useCallback((patches:Array<{id:string;patch:Partial<EngineeringPart>}>)=>history.setProject(current=>{const patchById=new Map(patches.map(item=>[item.id,item.patch]));const updated=updateEngineeringParts(current,deriveEngineeringProject(current).parts.map(part=>patchById.has(part.id)?{...part,...patchById.get(part.id)}:part));const joints=(current.joints||[]) as CadJoint[];if(!joints.length)return updated;const anchorId=patches.find(item=>patchById.has(item.id))?.id;const solved=deriveEngineeringProject(updated,anchorId).parts;return updateEngineeringParts(updated,solved);}),[history.setProject]);
+ const transformParts=useCallback((patches:Array<{id:string;patch:Partial<EngineeringPart>}>)=>history.setProject(current=>{const currentParts=deriveEngineeringProject(current).parts;const patchById=new Map(patches.map(item=>[item.id,item.patch]));const updated=updateEngineeringParts(current,currentParts.map(part=>patchById.has(part.id)?{...part,...patchById.get(part.id)}:part));const joints=(current.joints||[]) as CadJoint[];if(!joints.length)return updated;const anchorId=getGroupTransformAnchorPartId(currentParts,joints,patches.map(item=>item.id),patches[0]?.id);const solved=deriveEngineeringProject(updated,anchorId).parts;return updateEngineeringParts(updated,solved);}),[history.setProject]);
  const [selectedCloudVersion,setSelectedCloudVersion]=useState("");
  const restoreCloudProject=useCallback((model:typeof project)=>history.setProject(model),[history.setProject]);
  const cloud=useEngineeringCloudPersistence(project,restoreCloudProject);
