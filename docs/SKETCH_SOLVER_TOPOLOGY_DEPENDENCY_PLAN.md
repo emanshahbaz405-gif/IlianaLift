@@ -56,6 +56,27 @@ The modules should communicate through stable sketch IDs, feature IDs, source-pa
 - On sketch edit, stage dependent feature recomputes transactionally; commit only if all active dependent features succeed.
 - Surface solver state and per-constraint diagnostics without silently accepting inconsistent or invalid sketches.
 
+
+## Implementation progress on the existing PR branch
+
+### Completed in the current work slice
+- Solver output now includes a stable-ID diagnostic for each individual geometric constraint and driving dimension: satisfied, violated, invalid, or redundant.
+- Redundancy attribution is deterministic and incremental in sketch constraint order; it does not mark every member of a duplicate pair as redundant.
+- The Sketch panel displays each constraint's state, residual, and diagnostic message, plus a global Jacobian conditioning indicator.
+- Tangency between a polyline segment and a circle/arc uses an analytic center-to-line distance residual, finite-segment range penalty, and arc-span contact check.
+- Circle-to-circle / arc-to-arc tangency uses an analytic center-distance residual with the closest external/internal tangency branch.
+- Spline and ellipse tangency still uses a refined sampled-curve contact estimate; this remains approximate and is not presented as an exact analytic constraint.
+- Regression cases cover redundant and contradictory constraints, invalid references, and exact/violated line-to-arc tangency.
+
+### Real OCCT topology verification
+The pinned OCCT WebAssembly browser suite already creates real B-reps and checks Boolean fuse, Fillet, Shell and Loft outputs, including operation history and topology identities. It currently validates those operations individually. The current PR extends this suite with a chained Boolean-fuse → Shell rebuild and composes both OCCT history records before persistent-name reconciliation. This explicitly tests multi-operation lineage rather than only isolated feature outputs.
+
+### Remaining verification
+- Confirm the new Sketch diagnostic and tangent tests on the final PR head with all required CI workflows.
+- Review the chained Boolean → Shell topology report for unique face/edge/vertex IDs, parent lineage and unresolved mappings.
+- Add chained Fillet and Loft lineage cases only after the first chain demonstrates stable, reproducible history.
+- Extend tangent regression coverage to line-spline, arc-spline and circle-circle branches; spline tangency remains numerical until a stable curve-parameter solver is available.
+
 ## Acceptance criteria for this first solver slice
 
 - Existing solver and sketch entity IDs remain backward compatible.
