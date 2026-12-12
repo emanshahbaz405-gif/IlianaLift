@@ -143,7 +143,35 @@ export async function handle(request,env) {
     return json({error:"not_found"},404);
   }
   if (path === "/login") {
-    if (request.method === "GET" && env.PREVIEW_SIGNUP_ENABLED === "true") return previewLoginPage();
+    if (env.PREVIEW_SIGNUP_ENABLED !== "true") return json({error:"not_found"},404);
+    if (request.method === "GET") return previewLoginPage();
+    if (request.method === "POST") {
+      let form;
+      try { form = await request.formData(); } catch { return json({error:"invalid_form"},400); }
+      const email = String(form.get("email") || "");
+      const password = String(form.get("password") || "");
+      const apiRequest = new Request(new URL("/api/auth/login", request.url), {
+        method: "POST",
+        headers: { "content-type": "application/json", "accept": "application/json" },
+        body: JSON.stringify({ email, password })
+      });
+      const apiResponse = await handle(apiRequest, env);
+      const result = await apiResponse.json().catch(() => ({}));
+      const messages = {
+        invalid_credentials: "ایمیل یا رمز عبور صحیح نیست.",
+        rate_limited: "تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کنید.",
+        password_reset_required: "ورود انجام نشد؛ این حساب به بازیابی رمز نیاز دارد."
+      };
+      const success = apiResponse.ok;
+      const message = success
+        ? "ورود موفق بود؛ نشست امن ایجاد شد. برای بررسی نشست، صفحه را دوباره بارگذاری کنید."
+        : (messages[result.error] || "ورود انجام نشد. لطفاً دوباره تلاش کنید.");
+      const html = `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>نتیجه ورود | ایلیانا لیفت</title><body style="font-family:Tahoma,Arial,sans-serif;background:#f1f5f9;padding:24px;color:#0f172a"><main style="max-width:440px;margin:8vh auto;background:white;padding:28px;border-radius:16px"><h2>${success ? "ورود موفق" : "ورود ناموفق"}</h2><p>${message}</p><a href="/login">بازگشت به صفحه ورود</a></main></body></html>`;
+      const headers = new Headers({ "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" });
+      const setCookie = apiResponse.headers.get("set-cookie");
+      if (setCookie) headers.set("set-cookie", setCookie);
+      return new Response(html, { status: 200, headers });
+    }
     return json({error:"not_found"},404);
   }
   if (!path.startsWith("/api/")) return json({error:"Not found"},404);
