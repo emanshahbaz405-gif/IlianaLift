@@ -44,6 +44,8 @@ export type CadSolveStatus = {
   redundantEquations?: number;
   singularity?: "regular" | "near-singular" | "singular" | "not-applicable";
   conditionRatio?: number;
+  linearSolver?: "householder-qr-pivoted";
+  rankMethod?: "one-sided-jacobi-svd";
   constraintDiagnostics?: Array<{ constraintId: string; kind: string; state: "satisfied" | "violated" | "invalid" | "redundant"; residual: number; equationCount: number; message: string }>;
   dimensionDiagnostics?: Array<{ dimensionId: string; state: "satisfied" | "violated" | "invalid" | "redundant"; residual: number; message: string }>;
 };
@@ -384,68 +386,109 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
   }
   return values;
 }
-function solveLinear(a:number[][],b:number[]):number[]|null{
-  const n=b.length,m=a.map((row,index)=>[...row,b[index]]);
-  for(let col=0;col<n;col++){
-    let pivot=col;
-    for(let row=col+1;row<n;row++)if(Math.abs(m[row][col])>Math.abs(m[pivot][col]))pivot=row;
-    if(!Number.isFinite(m[pivot][col])||Math.abs(m[pivot][col])<1e-14)return null;
-    [m[col],m[pivot]]=[m[pivot],m[col]];
-    const divisor=m[col][col];
-    for(let j=col;j<=n;j++)m[col][j]/=divisor;
-    for(let row=0;row<n;row++)if(row!==col){const factor=m[row][col];for(let j=col;j<=n;j++)m[row][j]-=factor*m[col][j];}
+function solveLeastSquaresQr(jacobian:number[][],residuals:number[],damping:number):number[]|null {
+  const rowCount=jacobian.length,columnCount=jacobian[0]?.length||0;
+  if(!columnCount||!rowCount)return null;
+  const matrix=Array.from({length:rowCount+columnCount},(_,row)=>
+    row<rowCount?[...jacobian[row]]:Array.from({length:columnCount},(_,column)=>
+      row-rowCount===column?Math.sqrt(damping*Math.max(1,jacobian.reduce((sum,line)=>sum+line[column]*line[column],0))):0
+    )
+  );
+  const rhs=[...residuals.map(value=>-value),...new Array(columnCount).fill(0)];
+  const permutation=Array.from({length:columnCount},(_,index)=>index);
+  const stableNorm=(values:number[])=>Math.hypot(...values);
+  for(let k=0;k<columnCount;k++){
+    let pivot=k,pivotNorm=-1;
+    for(let column=k;column<columnCount;column++){
+      const norm=stableNorm(matrix.slice(k).map(row=>row[column]));
+      if(norm>pivotNorm){pivotNorm=norm;pivot=column;}
+    }
+    if(!Number.isFinite(pivotNorm)||pivotNorm<1e-18)return null;
+    if(pivot!==k){
+      for(const row of matrix)[row[k],row[pivot]]=[row[pivot],row[k]];
+      [permutation[k],permutation[pivot]]=[permutation[pivot],permutation[k]];
+    }
+    const column=matrix.slice(k).map(row=>row[k]);
+    const norm=stableNorm(column);
+    if(!Number.isFinite(norm)||norm<1e-18)return null;
+    const alpha=column[0]>=0?-norm:norm;
+    column[0]-=alpha;
+    const denominator=column.reduce((sum,value)=>sum+value*value,0);
+    if(!Number.isFinite(denominator)||denominator<1e-30)return null;
+    const beta=2/denominator;
+    for(let j=k;j<columnCount;j++){
+      let dot=0;
+      for(let row=k;row<matrix.length;row++)dot+=column[row-k]*matrix[row][j];
+      const factor=beta*dot;
+      for(let row=k;row<matrix.length;row++)matrix[row][j]-=factor*column[row-k];
+    }
+    let dot=0;
+    for(let row=k;row<rhs.length;row++)dot+=column[row-k]*rhs[row];
+    const factor=beta*dot;
+    for(let row=k;row<rhs.length;row++)rhs[row]-=factor*column[row-k];
+    matrix[k][k]=alpha;
+    for(let row=k+1;row<matrix.length;row++)matrix[row][k]=0;
   }
-  const solution=m.map(row=>row[n]);
+  const pivoted=new Array(columnCount).fill(0);
+  for(let row=columnCount-1;row>=0;row--){
+    let value=rhs[row];
+    for(let column=row+1;column<columnCount;column++)value-=matrix[row][column]*pivoted[column];
+    const diagonal=matrix[row][row];
+    if(!Number.isFinite(diagonal)||Math.abs(diagonal)<1e-18)return null;
+    pivoted[row]=value/diagonal;
+  }
+  const solution=new Array(columnCount).fill(0);
+  for(let index=0;index<columnCount;index++)solution[permutation[index]]=pivoted[index];
   return solution.every(Number.isFinite)?solution:null;
 }
-function matrixRank(input:number[][],epsilon=1e-8):number{
-  if(!input.length||!input[0]?.length)return 0;
-  const a=input.map(row=>[...row]);let rank=0,row=0;
-  const scale=Math.max(1,...a.flat().map(value=>Math.abs(value)));
-  for(let col=0;col<a[0].length&&row<a.length;col++){
-    let pivot=row;
-    for(let candidate=row+1;candidate<a.length;candidate++)if(Math.abs(a[candidate][col])>Math.abs(a[pivot][col]))pivot=candidate;
-    if(Math.abs(a[pivot][col])<=epsilon*scale)continue;
-    [a[row],a[pivot]]=[a[pivot],a[row]];
-    const divisor=a[row][col];
-    for(let j=col;j<a[row].length;j++)a[row][j]/=divisor;
-    for(let candidate=0;candidate<a.length;candidate++)if(candidate!==row){const factor=a[candidate][col];for(let j=col;j<a[candidate].length;j++)a[candidate][j]-=factor*a[row][j];}
-    rank++;row++;
+
+function jacobiSingularValues(input:number[][]):number[] {
+  const rowCount=input.length,columnCount=input[0]?.length||0;
+  if(!rowCount||!columnCount)return [];
+  // One-sided Jacobi SVD works on the rectangular matrix directly; orient it
+  // so the number of columns is the smaller dimension and avoid squaring
+  // the condition number through JᵀJ.
+  const source=rowCount>=columnCount?input:input[0].map((_,column)=>input.map(row=>row[column]));
+  const rows=source.length,columns=source[0]?.length||0;
+  const matrix=source.map(row=>[...row]);
+  const maxSweeps=Math.max(24,columns*columns*12);
+  for(let sweep=0;sweep<maxSweeps;sweep++){
+    let rotated=false;
+    for(let p=0;p<columns;p++)for(let q=p+1;q<columns;q++){
+      let alpha=0,beta=0,gamma=0;
+      for(let row=0;row<rows;row++){
+        const a=matrix[row][p],b=matrix[row][q];
+        alpha+=a*a;beta+=b*b;gamma+=a*b;
+      }
+      if(alpha===0||beta===0||Math.abs(gamma)<=1e-13*Math.sqrt(alpha*beta))continue;
+      const zeta=(beta-alpha)/(2*gamma);
+      const sign=zeta<0?-1:1;
+      const tangent=sign/(Math.abs(zeta)+Math.sqrt(1+zeta*zeta));
+      const cosine=1/Math.sqrt(1+tangent*tangent),sine=cosine*tangent;
+      for(let row=0;row<rows;row++){
+        const a=matrix[row][p],b=matrix[row][q];
+        matrix[row][p]=cosine*a-sine*b;
+        matrix[row][q]=sine*a+cosine*b;
+      }
+      rotated=true;
+    }
+    if(!rotated)break;
   }
-  return rank;
+  return Array.from({length:columns},(_,column)=>
+    Math.hypot(...matrix.map(row=>row[column]))
+  ).sort((a,b)=>b-a);
 }
-function matrixConditionRatio(input: number[][]): number {
-  const rowCount = input.length, columnCount = input[0]?.length || 0;
-  if (!rowCount || !columnCount) return 1;
-  const normalized = input.map(row => {
-    const length = Math.sqrt(row.reduce((sum, value) => sum + value * value, 0));
-    return row.map(value => value / Math.max(length, 1e-12));
-  });
-  const gram = Array.from({ length: rowCount }, (_, i) => Array.from({ length: rowCount }, (_, j) =>
-    normalized[i].reduce((sum, value, k) => sum + value * normalized[j][k], 0)
-  ));
-  for (let iteration = 0; iteration < Math.min(1500, rowCount * rowCount * 30); iteration++) {
-    let p = 0, q = 0, largest = 0;
-    for (let i = 0; i < rowCount; i++) for (let j = i + 1; j < rowCount; j++) {
-      if (Math.abs(gram[i][j]) > largest) { largest = Math.abs(gram[i][j]); p = i; q = j; }
-    }
-    if (largest < 1e-12) break;
-    const angle = 0.5 * Math.atan2(2 * gram[p][q], gram[q][q] - gram[p][p]);
-    const c = Math.cos(angle), s = Math.sin(angle);
-    const app = gram[p][p], aqq = gram[q][q], apq = gram[p][q];
-    gram[p][p] = c * c * app - 2 * s * c * apq + s * s * aqq;
-    gram[q][q] = s * s * app + 2 * s * c * apq + c * c * aqq;
-    gram[p][q] = gram[q][p] = 0;
-    for (let k = 0; k < rowCount; k++) if (k !== p && k !== q) {
-      const akp = gram[k][p], akq = gram[k][q];
-      gram[k][p] = gram[p][k] = c * akp - s * akq;
-      gram[k][q] = gram[q][k] = s * akp + c * akq;
-    }
-  }
-  const eigenvalues = gram.map((row, index) => Math.max(0, row[index]));
-  const largest = Math.max(...eigenvalues);
-  const smallest = Math.min(...eigenvalues);
-  return largest > 1e-14 ? Math.sqrt(smallest / largest) : 0;
+function matrixRank(input:number[][],epsilon=1e-8):number {
+  const singularValues=jacobiSingularValues(input);
+  const largest=singularValues[0]||0;
+  if(largest<=1e-18)return 0;
+  const threshold=largest*epsilon*Math.max(input.length,input[0]?.length||0);
+  return singularValues.filter(value=>value>threshold).length;
+}
+function matrixConditionRatio(input:number[][]):number {
+  const singularValues=jacobiSingularValues(input);
+  if(!singularValues.length||singularValues[0]<=1e-18)return 0;
+  return singularValues[singularValues.length-1]/singularValues[0];
 }
 
 export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIterations=100,tolerance=1e-5):T{
@@ -486,14 +529,7 @@ export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIt
       set(variable,original);
       for(let row=0;row<residuals.length;row++)jacobian[row][column]=((plus[row]??residuals[row])-(minus[row]??residuals[row]))/(2*h)*scale;
     }
-    const normal=Array.from({length:vars.length},()=>new Array(vars.length).fill(0));
-    const gradient=new Array(vars.length).fill(0);
-    for(let i=0;i<vars.length;i++){
-      for(let row=0;row<residuals.length;row++)gradient[i]+=jacobian[row][i]*residuals[row];
-      for(let j=0;j<vars.length;j++)for(let row=0;row<residuals.length;row++)normal[i][j]+=jacobian[row][i]*jacobian[row][j];
-      normal[i][i]+=damping*Math.max(1,normal[i][i]);
-    }
-    const delta=solveLinear(normal,gradient.map(value=>-value));
+    const delta=solveLeastSquaresQr(jacobian,residuals,damping);
     if(!delta){damping=Math.min(1e12,damping*10);if(damping>=1e12)break;continue;}
     const before=vars.map(get);
     let accepted=false,step=1;
@@ -551,7 +587,7 @@ export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIt
   // ordinary duplicated constraints, whose rows are non-zero but dependent.
   const hasDegenerateJacobianRow=finalJacobian.some(row=>Math.sqrt(row.reduce((sum,value)=>sum+value*value,0))<1e-10);
   const singularity:NonNullable<CadSolveStatus["singularity"]>=!residuals.length?"not-applicable":hasDegenerateJacobianRow||conditionRatio<1e-8?"singular":redundantEquations>0?"not-applicable":conditionRatio<1e-5?"near-singular":"regular";
-  return {...sketch,solverStatus:{state,converged,degreesOfFreedom,equationCount:residuals.length,jacobianRank:rank,residual:maxResidual,iterations:iteration,redundantEquations,singularity,conditionRatio,constraintDiagnostics,dimensionDiagnostics,message:messages[state]}} as T;
+  return {...sketch,solverStatus:{state,converged,degreesOfFreedom,equationCount:residuals.length,jacobianRank:rank,residual:maxResidual,iterations:iteration,redundantEquations,singularity,conditionRatio,linearSolver:"householder-qr-pivoted",rankMethod:"one-sided-jacobi-svd",constraintDiagnostics,dimensionDiagnostics,message:messages[state]}} as T;
 }
 export type CadJointIssue = { jointId: string; code: "missing-part" | "self-link" | "duplicate-parent" | "cycle"; message: string };
 
