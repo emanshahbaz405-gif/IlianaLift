@@ -616,10 +616,10 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
         const targetRotation = parentQ.clone().multiply(localRotation);
         const difference = targetRotation.invert().multiply(childQ).normalize();
         values.push(difference.x * 200, difference.y * 200, difference.z * 200);
-      } else if (["revolute", "cylindrical", "screw", "planar", "gear", "belt"].includes(joint.kind) && !(planarMode && joint.kind === "revolute")) {
+      } else if (["revolute", "cylindrical", "screw", "planar", "gear", "belt"].includes(joint.kind)) {
         const childAxis = localAxis.clone().applyQuaternion(childQ).normalize();
         const alignment = new THREE.Vector3().crossVectors(worldAxis, childAxis);
-        values.push(alignment.x * 200, alignment.y * 200, alignment.z * 200);
+        if (!(planarMode && joint.kind === "revolute")) values.push(alignment.x * 200, alignment.y * 200, alignment.z * 200);
         if (joint.kind === "gear" || joint.kind === "belt" || joint.kind === "screw") {
           const relative = parentQ.clone().invert().multiply(childQ).normalize();
           const projection = new THREE.Vector3(relative.x, relative.y, relative.z).dot(localAxis);
