@@ -91,6 +91,42 @@ describe("CAD kernel deterministic regression cases", () => {
     expect(result.solverStatus?.constraintDiagnostics?.[0]).toMatchObject({ constraintId: "missing-entity", state: "invalid" });
   });
 
+  it("uses analytic line-to-arc tangency and reports a violated contact independently", () => {
+    const source: CadKernelSketch = {
+      id: "line-arc-tangent", name: "Line arc tangent", plane: "XY",
+      entities: [
+        { id: "line", kind: "polyline", points: [{ x: -10, y: 6 }, { x: 10, y: 6 }] },
+        { id: "arc", kind: "arc", points: [{ x: 0, y: 0 }], radius: 5, startAngleRad: 0, endAngleRad: Math.PI },
+      ],
+      constraints: [
+        { id: "fix-line", kind: "fixed", entityIds: ["line"], reference: { points: [{ x: -10, y: 6 }, { x: 10, y: 6 }] } },
+        { id: "fix-arc", kind: "fixed", entityIds: ["arc"], reference: { points: [{ x: 0, y: 0 }], radius: 5, startAngleRad: 0, endAngleRad: Math.PI } },
+        { id: "line-arc-tangent", kind: "tangent", entityIds: ["line", "arc"] },
+      ],
+    };
+    const result = solveSketchNumerically(source);
+    const diagnostic = result.solverStatus?.constraintDiagnostics?.find(item => item.constraintId === "line-arc-tangent");
+    expect(diagnostic?.state).toBe("violated");
+    expect(diagnostic?.residual).toBeCloseTo(1, 3);
+  });
+
+  it("recognizes an exact line-to-arc tangency on the supported arc span", () => {
+    const source: CadKernelSketch = {
+      id: "exact-line-arc-tangent", name: "Exact line arc tangent", plane: "XY",
+      entities: [
+        { id: "line", kind: "polyline", points: [{ x: -10, y: 5 }, { x: 10, y: 5 }] },
+        { id: "arc", kind: "arc", points: [{ x: 0, y: 0 }], radius: 5, startAngleRad: 0, endAngleRad: Math.PI },
+      ],
+      constraints: [
+        { id: "fix-line", kind: "fixed", entityIds: ["line"], reference: { points: [{ x: -10, y: 5 }, { x: 10, y: 5 }] } },
+        { id: "fix-arc", kind: "fixed", entityIds: ["arc"], reference: { points: [{ x: 0, y: 0 }], radius: 5, startAngleRad: 0, endAngleRad: Math.PI } },
+        { id: "line-arc-tangent", kind: "tangent", entityIds: ["line", "arc"] },
+      ],
+    };
+    const result = solveSketchNumerically(source);
+    expect(result.solverStatus?.constraintDiagnostics?.find(item => item.constraintId === "line-arc-tangent")?.residual).toBeLessThanOrEqual(1e-5);
+  });
+
   it("rejects mutually contradictory horizontal and vertical-distance constraints", () => {
     const source = lineSketch([
       { id: "horizontal", kind: "horizontal", entityIds: ["line-1"] },
