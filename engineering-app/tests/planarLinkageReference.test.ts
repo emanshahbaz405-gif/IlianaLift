@@ -130,8 +130,9 @@ describe("Planar linkage reference mechanisms", () => {
     const branchSide = (solvedParts: EngineeringPart[], prefix: string) => {
       const crank = solvedParts.find(item => item.id === prefix + "crank")!;
       const coupler = solvedParts.find(item => item.id === prefix + "coupler")!;
-      const dx = 100 - crank.x, dy = -crank.y;
-      return dx * (coupler.y - crank.y) - dy * (coupler.x - crank.x);
+      const crankEnd = { x: crank.x + 30 * Math.cos(crank.rotationZ || 0), y: crank.y + 30 * Math.sin(crank.rotationZ || 0) };
+      const dx = 100 - crankEnd.x, dy = -crankEnd.y;
+      return dx * (coupler.y - crankEnd.y) - dy * (coupler.x - crankEnd.x);
     };
     expect(upper.status.solved).toBe(true);
     expect(lower.status.solved).toBe(true);
