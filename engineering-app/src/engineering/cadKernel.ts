@@ -776,8 +776,73 @@ export type CadMotionFrame = {
   index: number;
   driverValue: number;
   parts: EngineeringPart[];
-  status: CadKinematicStatus & { residual: number; iterations: number; jacobianRank: number; degreesOfFreedom: number; motionContinuityDelta?: number; collisionPairs?: Array<{ firstId: string; secondId: string; method: "mesh-bvh" | "mesh-containment" }>; collisionCount?: number; sweptCollisionPairs?: Array<{ firstId: string; secondId: string; method: "mesh-bvh" | "mesh-containment" }>; degreesOfFreedomDelta?: number };
+  status: CadKinematicStatus & { residual: number; iterations: number; jacobianRank: number; degreesOfFreedom: number; motionContinuityDelta?: number; collisionPairs?: Array<{ firstId: string; secondId: string; method: "mesh-bvh" | "mesh-containment" }>; collisionCount?: number; sweptCollisionPairs?: CadSweptCollisionPair[]; degreesOfFreedomDelta?: number };
 };
+
+
+export type CadSweptCollisionPair = { firstId: string; secondId: string; method: "mesh-bvh" | "mesh-containment"; sampleAlpha: number };
+
+export function detectSweptMeshInterferences(
+  previousParts: EngineeringPart[],
+  currentParts: EngineeringPart[],
+  options: { maxStepMm?: number; maxAngularStepRad?: number; maxSamples?: number } = {},
+): CadSweptCollisionPair[] {
+  const previousById = new Map(previousParts.map(part => [part.id, part]));
+  const common = currentParts.filter(part => previousById.has(part.id));
+  if (!common.length) return [];
+  const maxSamples = Math.max(1, Math.min(512, Math.floor(options.maxSamples || 256)));
+  let maxPathDistance = 0, maxAngle = 0, minFeature = Infinity, maxDimensionChange = 0;
+  for (const current of common) {
+    const previous = previousById.get(current.id)!;
+    const dx = current.x - previous.x, dy = current.y - previous.y, dz = current.z - previous.z;
+    const q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(previous.rotationX || 0, previous.rotationY || 0, previous.rotationZ || 0, "XYZ"));
+    const q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(current.rotationX || 0, current.rotationY || 0, current.rotationZ || 0, "XYZ"));
+    const angle = q0.angleTo(q1);
+    const radius = 0.5 * Math.max(
+      Math.hypot(previous.width, previous.depth, previous.height),
+      Math.hypot(current.width, current.depth, current.height),
+    );
+    maxPathDistance = Math.max(maxPathDistance, Math.hypot(dx, dy, dz) + angle * radius);
+    maxAngle = Math.max(maxAngle, angle);
+    minFeature = Math.min(minFeature, previous.width, previous.depth, previous.height, current.width, current.depth, current.height);
+    maxDimensionChange = Math.max(maxDimensionChange,
+      Math.abs(current.width - previous.width), Math.abs(current.depth - previous.depth), Math.abs(current.height - previous.height));
+  }
+  const maxStepMm = Math.max(0.1, options.maxStepMm ?? Math.max(0.5, Math.min(5, minFeature * 0.5)));
+  const maxAngularStepRad = Math.max(0.005, options.maxAngularStepRad ?? Math.PI / 36);
+  const requestedSteps = Math.max(1, Math.ceil(maxPathDistance / maxStepMm), Math.ceil(maxAngle / maxAngularStepRad), Math.ceil(maxDimensionChange / maxStepMm));
+  const steps = Math.min(maxSamples, requestedSteps);
+  const collisions = new Map<string, CadSweptCollisionPair>();
+  for (let index = 0; index <= steps; index++) {
+    const alpha = index / steps;
+    const interpolated = currentParts.map(current => {
+      const previous = previousById.get(current.id);
+      if (!previous) return { ...current };
+      const startQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(previous.rotationX || 0, previous.rotationY || 0, previous.rotationZ || 0, "XYZ"));
+      const endQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(current.rotationX || 0, current.rotationY || 0, current.rotationZ || 0, "XYZ"));
+      const rotation = startQ.slerp(endQ, alpha);
+      const euler = new THREE.Euler().setFromQuaternion(rotation, "XYZ");
+      return {
+        ...current,
+        x: previous.x + (current.x - previous.x) * alpha,
+        y: previous.y + (current.y - previous.y) * alpha,
+        z: previous.z + (current.z - previous.z) * alpha,
+        width: previous.width + (current.width - previous.width) * alpha,
+        depth: previous.depth + (current.depth - previous.depth) * alpha,
+        height: previous.height + (current.height - previous.height) * alpha,
+        rotationX: euler.x, rotationY: euler.y, rotationZ: euler.z,
+      };
+    });
+    for (const pair of detectMeshInterferences(interpolated)) {
+      const ids = [pair.first.id, pair.second.id].sort();
+      const key = ids.join("|");
+      if (!collisions.has(key)) collisions.set(key, {
+        firstId: pair.first.id, secondId: pair.second.id, method: pair.method, sampleAlpha: alpha,
+      });
+    }
+  }
+  return [...collisions.values()];
+}
 
 export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoint[], driverJointId: string, fromValue: number, toValue: number, frameCount = 24, options: { mode?: "spatial" | "planar" } = {}): CadMotionFrame[] {
   const driver = joints.find(joint => joint.id === driverJointId);
@@ -802,28 +867,9 @@ export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoin
     }, 0));
     const frameCollisions = detectMeshInterferences(solved.parts);
     const collisionPairs = frameCollisions.map(pair => ({ firstId: pair.first.id, secondId: pair.second.id, method: pair.method }));
-    const swept = new Map(collisionPairs.map(pair => [pair.firstId + "|" + pair.secondId, pair]));
-    if (index > 0 && solved.status.solved) {
-      for (const alpha of [0.25, 0.5, 0.75]) {
-        const interpolated = solved.parts.map((part, partIndex) => {
-          const previous = seed[partIndex];
-          if (!previous || previous.id !== part.id) return { ...part };
-          return { ...part,
-            x: previous.x + (part.x - previous.x) * alpha,
-            y: previous.y + (part.y - previous.y) * alpha,
-            z: previous.z + (part.z - previous.z) * alpha,
-            rotationX: (previous.rotationX || 0) + ((part.rotationX || 0) - (previous.rotationX || 0)) * alpha,
-            rotationY: (previous.rotationY || 0) + ((part.rotationY || 0) - (previous.rotationY || 0)) * alpha,
-            rotationZ: (previous.rotationZ || 0) + ((part.rotationZ || 0) - (previous.rotationZ || 0)) * alpha
-          };
-        });
-        for (const pair of detectMeshInterferences(interpolated)) {
-          const key = pair.first.id + "|" + pair.second.id;
-          swept.set(key, { firstId: pair.first.id, secondId: pair.second.id, method: pair.method });
-        }
-      }
-    }
-    const sweptCollisionPairs = [...swept.values()];
+    const sweptCollisionPairs = index > 0 && solved.status.solved
+      ? detectSweptMeshInterferences(seed, solved.parts)
+      : collisionPairs.map(pair => ({ ...pair, sampleAlpha: 1 }));
     const degreesOfFreedomDelta = index > 0 ? solved.status.degreesOfFreedom - (frames[index - 1].status.degreesOfFreedom || 0) : 0;
     const frameStatus = { ...solved.status, motionContinuityDelta: continuity, collisionPairs, collisionCount: collisionPairs.length, sweptCollisionPairs, degreesOfFreedomDelta, ...(failedAt === null && !solved.status.solved ? { motionFailure: true } : {}) };
     if (!solved.status.solved && failedAt === null) failedAt = index;
