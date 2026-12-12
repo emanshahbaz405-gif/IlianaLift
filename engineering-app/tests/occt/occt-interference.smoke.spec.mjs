@@ -134,4 +134,19 @@ test("OCCT applies the current CAD assembly placement and uniform scale before e
   expect(scaled.type).toBe("occt-interference-result");
   expect(scaled.pairDiagnostics[0].kind).toBe("volume-interference");
   expect(Math.abs(scaled.pairDiagnostics[0].overlapVolumeMm3 - 1000)).toBeLessThan(0.01);
+
+  const rectangular = await run({ type: "primitive-solid", primitive: "box", parameters: { width: 10, depth: 20, height: 10 } });
+  expect(rectangular.type).toBe("occt-primitive-result");
+  const rotated = await run({
+    type: "interference-check",
+    parts: [
+      { id: "stationary-rectangle", brep: rectangular.brep, x: 0, y: 0, z: 0, width: 10, depth: 20, height: 10 },
+      { id: "rotated-rectangle", brep: rectangular.brep, x: 10, y: 5, z: 0, width: 10, depth: 20, height: 10, rotationZ: Math.PI / 2 },
+    ],
+    volumeToleranceMm3: 0.1,
+    distanceToleranceMm: 0.001,
+  });
+  expect(rotated.type).toBe("occt-interference-result");
+  expect(rotated.pairDiagnostics[0].kind).toBe("volume-interference");
+  expect(Math.abs(rotated.pairDiagnostics[0].overlapVolumeMm3 - 500)).toBeLessThan(0.01);
 });
