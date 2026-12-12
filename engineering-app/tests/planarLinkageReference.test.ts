@@ -123,8 +123,8 @@ describe("Planar linkage reference mechanisms", () => {
   it("preserves either valid four-bar assembly branch from its own initial configuration", () => {
     const upperParts: EngineeringPart[] = [], upperJoints: CadJoint[] = [];
     const lowerParts: EngineeringPart[] = [], lowerJoints: CadJoint[] = [];
-    appendFourBar(upperParts, upperJoints, "upper-branch-", { x: 0, y: 0 }, 100, 30, 80, 50, 0.8, false, undefined, 1);
-    appendFourBar(lowerParts, lowerJoints, "lower-branch-", { x: 0, y: 0 }, 100, 30, 80, 50, 0.8, false, undefined, -1);
+    appendFourBar(upperParts, upperJoints, "upper-branch-", { x: 0, y: 0 }, 100, 30, 80, 50, 0.8, true, undefined, 1);
+    appendFourBar(lowerParts, lowerJoints, "lower-branch-", { x: 0, y: 0 }, 100, 30, 80, 50, 0.8, true, undefined, -1);
     const upper = solveAssemblyKinematics(upperParts, upperJoints, "upper-branch-ground", { mode: "planar" });
     const lower = solveAssemblyKinematics(lowerParts, lowerJoints, "lower-branch-ground", { mode: "planar" });
     const branchSide = (solvedParts: EngineeringPart[], prefix: string) => {
