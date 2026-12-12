@@ -1,0 +1,99 @@
+/* global describe, expect, it */
+import { solveAssemblyKinematics, type CadJoint } from "../src/engineering/cadKernel";
+import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
+
+type Point = { x: number; y: number };
+const part = (id: string, point: Point, rotationZ = 0): EngineeringPart => ({
+  id, kind: "linkage-reference", name: id, x: point.x, y: point.y, z: 0,
+  width: 2, depth: 2, height: 2, material: "reference", editable: true, rotationZ,
+});
+const joint = (id: string, parentPartId: string, childPartId: string, offset: Point, childOffset: Point = { x: 0, y: 0 }, motionDriven = false, value = 0): CadJoint => ({
+  id, kind: "revolute", parentPartId, childPartId,
+  offset: { x: offset.x, y: offset.y, z: 0 },
+  childOffset: { x: childOffset.x, y: childOffset.y, z: 0 },
+  axis: "z", value, motionDriven,
+});
+
+function appendFourBar(
+  parts: EngineeringPart[],
+  joints: CadJoint[],
+  prefix: string,
+  anchor: Point,
+  groundLength: number,
+  crankLength: number,
+  couplerLength: number,
+  rockerLength: number,
+  inputAngle: number,
+  drive = false,
+) {
+  const groundEnd = { x: anchor.x + groundLength, y: anchor.y };
+  const crankEnd = { x: anchor.x + crankLength * Math.cos(inputAngle), y: anchor.y + crankLength * Math.sin(inputAngle) };
+  const dx = groundEnd.x - crankEnd.x, dy = groundEnd.y - crankEnd.y;
+  const centerDistance = Math.hypot(dx, dy);
+  if (centerDistance > couplerLength + rockerLength || centerDistance < Math.abs(couplerLength - rockerLength)) throw new Error("Reference four-bar dimensions do not close.");
+  const along = (couplerLength ** 2 - rockerLength ** 2 + centerDistance ** 2) / (2 * centerDistance);
+  const height = Math.sqrt(Math.max(0, couplerLength ** 2 - along ** 2));
+  const ux = dx / centerDistance, uy = dy / centerDistance;
+  const couplerEnd = { x: crankEnd.x + along * ux - height * uy, y: crankEnd.y + along * uy + height * ux };
+  const couplerAngle = Math.atan2(couplerEnd.y - crankEnd.y, couplerEnd.x - crankEnd.x);
+  const rockerAngle = Math.atan2(groundEnd.y - couplerEnd.y, groundEnd.x - couplerEnd.x);
+  const groundId = prefix + "ground";
+  const crankId = prefix + "crank";
+  const couplerId = prefix + "coupler";
+  const rockerId = prefix + "rocker";
+  if (!parts.some(item => item.id === groundId)) parts.push(part(groundId, { x: 0, y: 0 }));
+  parts.push(part(crankId, anchor, inputAngle), part(couplerId, crankEnd, couplerAngle), part(rockerId, couplerEnd, rockerAngle));
+  joints.push(
+    joint(prefix + "A", groundId, crankId, anchor, { x: 0, y: 0 }, drive, inputAngle),
+    joint(prefix + "B", crankId, couplerId, { x: crankLength, y: 0 }),
+    joint(prefix + "C", couplerId, rockerId, { x: couplerLength, y: 0 }),
+    joint(prefix + "D", rockerId, groundId, { x: rockerLength, y: 0 }, groundEnd),
+  );
+}
+
+function fourBar(inputAngle: number, drive = false) {
+  const parts: EngineeringPart[] = [], joints: CadJoint[] = [];
+  appendFourBar(parts, joints, "fb-", { x: 0, y: 0 }, 100, 30, 80, 50, inputAngle, drive);
+  return { parts, joints };
+}
+
+describe("Planar linkage reference mechanisms", () => {
+  it("solves a regular four-bar reference with one mobility degree of freedom", () => {
+    const source = fourBar(0.8);
+    const result = solveAssemblyKinematics(source.parts, source.joints, "fb-ground", { mode: "planar" });
+    expect(result.status.solved).toBe(true);
+    expect(result.status.degreesOfFreedom).toBe(1);
+    expect(result.status.mechanismDiagnostics?.fourBarCandidates).toMatchObject([{ expectedPlanarDof: 1, observedDof: 1, matches: true }]);
+    expect(result.status.mechanismDiagnostics?.loops).toHaveLength(1);
+    expect(result.status.mechanismDiagnostics?.loops[0].state).toBe("satisfied");
+  });
+
+  it("retains one mobility degree near the outer dead-center while flagging the singular neighborhood", () => {
+    const source = fourBar(Math.PI - 0.01);
+    const result = solveAssemblyKinematics(source.parts, source.joints, "fb-ground", { mode: "planar" });
+    expect(result.status.solved).toBe(true);
+    expect(result.status.degreesOfFreedom).toBe(1);
+    expect(result.status.singularity?.state).not.toBe("regular");
+  });
+
+  it("reports the instantaneous mobility change at the exact outer dead-center", () => {
+    const source = fourBar(Math.PI);
+    const result = solveAssemblyKinematics(source.parts, source.joints, "fb-ground", { mode: "planar" });
+    expect(result.status.solved).toBe(true);
+    expect(result.status.degreesOfFreedom).toBeGreaterThan(1);
+    expect(result.status.singularity?.state).toBe("near-singular");
+  });
+
+  it("solves two four-bar loops sharing one grounded frame and reports two independent mobilities", () => {
+    const parts: EngineeringPart[] = [], joints: CadJoint[] = [];
+    appendFourBar(parts, joints, "left-", { x: 0, y: 0 }, 100, 30, 80, 50, 0.8);
+    appendFourBar(parts, joints, "upper-", { x: 0, y: 100 }, 100, 30, 80, 50, -0.6);
+    const result = solveAssemblyKinematics(parts, joints, "left-ground", { mode: "planar" });
+    expect(result.status.solved).toBe(true);
+    expect(result.status.degreesOfFreedom).toBe(2);
+    expect(result.status.mechanismDiagnostics?.componentCount).toBe(1);
+    expect(result.status.mechanismDiagnostics?.independentLoopCount).toBe(2);
+    expect(result.status.mechanismDiagnostics?.loops).toHaveLength(2);
+    expect(result.status.mechanismDiagnostics?.loops.every(loop => loop.state === "satisfied")).toBe(true);
+  });
+});
