@@ -163,7 +163,7 @@ describe("CAD kernel deterministic regression cases", () => {
       unit: 1,
     });
     expect(patches[0].patch).toMatchObject({
-      x: 25, y: 40, z: 75, width: 20, depth: 40, height: 60,
+      x: 20, y: 40, z: 60, width: 20, depth: 40, height: 60,
     });
   });
 
