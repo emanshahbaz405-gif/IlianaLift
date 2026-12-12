@@ -173,7 +173,6 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
       }
     });
 
-    const selectedPart = parts.find(part => part.id === selectedPartId);
     const selectedIds = selectedPartIds?.length ? selectedPartIds : (selectedPartId ? [selectedPartId] : []);
     const transformableParts = parts.filter(part => selectedIds.includes(part.id) && part.editable && (partMeshes.get(part.id)?.length || 0) > 0);
     const transformGroup = new THREE.Group();
