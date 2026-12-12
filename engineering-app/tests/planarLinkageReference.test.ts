@@ -59,6 +59,16 @@ function fourBar(inputAngle: number, drive = false) {
 }
 
 describe("Planar linkage reference mechanisms", () => {
+  it("drives a four-bar input crank to a new angle while preserving loop closure", () => {
+    const source = fourBar(0.8, true);
+    source.joints[0] = { ...source.joints[0], value: 1.0 };
+    const result = solveAssemblyKinematics(source.parts, source.joints, "fb-ground", { mode: "planar" });
+    const crank = result.parts.find(item => item.id === "fb-crank");
+    expect(result.status.solved).toBe(true);
+    expect(crank?.rotationZ).toBeCloseTo(1.0, 2);
+    expect(result.status.mechanismDiagnostics?.loops[0].state).toBe("satisfied");
+  });
+
   it("solves a regular four-bar reference with one mobility degree of freedom", () => {
     const source = fourBar(0.8);
     const result = solveAssemblyKinematics(source.parts, source.joints, "fb-ground", { mode: "planar" });
