@@ -191,8 +191,43 @@ function distanceToSketchCurve(curve:SketchEntity,point:CadPoint):number|null {
   return Math.min(...segments.map(segment=>distance(point,closestPointOnSegment(point,segment))));
 }
 
+function arcAnglePenalty(curve:SketchEntity,angle:number):number {
+  if(curve.kind!=="arc"||angleOnArc(curve,angle))return 0;
+  const start=curve.startAngleRad||0,end=curve.endAngleRad??Math.PI;
+  return Math.min(Math.abs(wrapAngle(angle-start)),Math.abs(wrapAngle(angle-end)))*Math.max(0,curve.radius||0);
+}
+function exactLineCircleTangency(line:SketchEntity,circle:SketchEntity,lineSegmentIndex?:number):number[]|null {
+  if(line.kind!=="polyline"||(circle.kind!=="circle"&&circle.kind!=="arc"))return null;
+  const segment=segmentAt(line,lineSegmentIndex);
+  if(!segment)return null;
+  const [a,b]=segment,dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
+  if(length<1e-10)return [1e3];
+  const center=circle.points[0]||{x:0,y:0},lengthSquared=length*length;
+  const parameter=((center.x-a.x)*dx+(center.y-a.y)*dy)/lengthSquared;
+  const projected={x:a.x+parameter*dx,y:a.y+parameter*dy};
+  const signedDistance=Math.abs(dx*(center.y-a.y)-dy*(center.x-a.x))/length-(circle.radius||0);
+  const outside=Math.max(0,-parameter,parameter-1)*length;
+  const contactAngle=Math.atan2(projected.y-center.y,projected.x-center.x);
+  return [signedDistance,outside,arcAnglePenalty(circle,contactAngle)];
+}
+function exactCircleCircleTangency(first:SketchEntity,second:SketchEntity):number[]|null {
+  if(!["circle","arc"].includes(first.kind)||!["circle","arc"].includes(second.kind))return null;
+  const a=first.points[0]||{x:0,y:0},b=second.points[0]||{x:0,y:0};
+  const dx=b.x-a.x,dy=b.y-a.y,centerDistance=Math.hypot(dx,dy);
+  if(centerDistance<1e-10)return [1e3];
+  const firstRadius=Math.max(0,first.radius||0),secondRadius=Math.max(0,second.radius||0);
+  const external=firstRadius+secondRadius,internal=Math.abs(firstRadius-secondRadius);
+  const target=Math.abs(centerDistance-external)<=Math.abs(centerDistance-internal)?external:internal;
+  const direction=Math.atan2(dy,dx);
+  const anglePenalty=target===external
+    ?arcAnglePenalty(first,direction)+arcAnglePenalty(second,wrapAngle(direction+Math.PI))
+    :arcAnglePenalty(first,firstRadius>=secondRadius?direction:wrapAngle(direction+Math.PI))+arcAnglePenalty(second,firstRadius>=secondRadius?direction:wrapAngle(direction+Math.PI));
+  return [centerDistance-target,anglePenalty];
+}
 function closestCurveContact(first: SketchEntity, second: SketchEntity, firstSegmentIndex?: number, secondSegmentIndex?: number): { gap: number; tangentCross: number } | null {
-  const firstSegments = sketchSegments(first, 64, firstSegmentIndex), secondSegments = sketchSegments(second, 64, secondSegmentIndex);
+  const firstCount=first.kind==="spline"||first.kind==="arc"?512:first.kind==="ellipse"||first.kind==="circle"?256:128;
+  const secondCount=second.kind==="spline"||second.kind==="arc"?512:second.kind==="ellipse"||second.kind==="circle"?256:128;
+  const firstSegments = sketchSegments(first, firstCount, firstSegmentIndex), secondSegments = sketchSegments(second, secondCount, secondSegmentIndex);
   let best: { gap: number; tangentCross: number } | null = null;
   for (const a of firstSegments) for (const b of secondSegments) {
     const dxA = a.end.x - a.start.x, dyA = a.end.y - a.start.y;
@@ -256,9 +291,15 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         if(second&&["circle","ellipse","arc"].includes(first.kind)&&["circle","ellipse","arc"].includes(second.kind))values.push((first.radius||0)-(second.radius||0));else invalid();break;
       case "tangent":{
         if(!second){invalid();break;}
-        const contact=closestCurveContact(first,second,constraint.segmentIndex,constraint.secondSegmentIndex);
-        if(contact)values.push(contact.gap,contact.tangentCross);
-        else invalid();
+        const exactLineCircle=exactLineCircleTangency(first,second,constraint.segmentIndex)||exactLineCircleTangency(second,first,constraint.secondSegmentIndex);
+        const exactCircleCircle=exactCircleCircleTangency(first,second);
+        if(exactLineCircle)values.push(...exactLineCircle);
+        else if(exactCircleCircle)values.push(...exactCircleCircle);
+        else {
+          const contact=closestCurveContact(first,second,constraint.segmentIndex,constraint.secondSegmentIndex);
+          if(contact)values.push(contact.gap,contact.tangentCross);
+          else invalid();
+        }
         break;
       }
       case "horizontal-distance": values.push(s1?(s1[1].x-s1[0].x)-(constraint.value||0):1e3);break;
