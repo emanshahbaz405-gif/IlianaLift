@@ -130,7 +130,12 @@ export async function handle(request,env) {
     const id=crypto.randomUUID(), salt=randomHex(16), hash=await passwordHash(password,salt);
     try {
       await env.DB.prepare("INSERT INTO users(id,email,password_hash,password_salt,full_name,phone,is_admin) VALUES(?,?,?,?,?,?,0)").bind(id,email,hash,salt,fullName,phone).run();
-    } catch { return json({error:"email_in_use"},409); }
+    } catch (error) {
+      const message=String(error?.message||"");
+      if (/UNIQUE constraint failed:\\s*users\\.email/i.test(message)) return json({error:"email_in_use"},409);
+      console.error("signup_user_insert_failed",{name:String(error?.name||"Error"),message:message.slice(0,240)});
+      return json({error:"signup_storage_failed"},503);
+    }
     const token=await createSession(env,id);
     return json({user:{id,email,full_name:fullName,phone,is_admin:false},profile:{user_id:id,full_name:fullName,phone,is_admin:false}},201,{"set-cookie":cookie(token)});
   }
