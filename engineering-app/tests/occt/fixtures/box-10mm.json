@@ -1,0 +1,39 @@
+{
+  "fixtureId": "iliana-occt-box-10mm-v1",
+  "description": "A right-handed axis-aligned 10 mm cube generated and serialized by the pinned OCCT WebAssembly worker.",
+  "generator": {
+    "worker": "/workers/occt-cad-worker.js",
+    "package": "occt-wasm",
+    "version": "5.27.0",
+    "request": {
+      "type": "primitive-solid",
+      "primitive": "box",
+      "parameters": {
+        "width": 10,
+        "depth": 10,
+        "height": 10
+      }
+    }
+  },
+  "expected": {
+    "valid": true,
+    "volumeMm3": 1000,
+    "surfaceAreaMm2": 600,
+    "boundingBoxMm": {
+      "xLength": 10,
+      "yLength": 10,
+      "zLength": 10
+    },
+    "topology": {
+      "solid": 1,
+      "face": 6,
+      "edge": 12,
+      "vertex": 8
+    },
+    "tolerance": {
+      "linearMm": 0.0001,
+      "volumeMm3": 0.001,
+      "relativeVolume": 0.000001
+    }
+  }
+}
