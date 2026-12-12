@@ -439,7 +439,7 @@ export function validateCadJoints(parts: EngineeringPart[], joints: CadJoint[]):
 }
 
 export type CadJointResidual = { jointId: string; residual: number; state: "satisfied" | "violated" };
-export type CadKinematicStatus = { solved: boolean; jointCount: number; movableDof: number; issues: CadJointIssue[]; message: string; equationCount?: number; redundantEquations?: number; constraintState?: "under-constrained" | "fully-constrained" | "redundant" | "inconsistent"; jointDiagnostics?: CadJointResidual[] };
+export type CadKinematicStatus = { solved: boolean; jointCount: number; movableDof: number; issues: CadJointIssue[]; message: string; equationCount?: number; redundantEquations?: number; constraintState?: "under-constrained" | "fully-constrained" | "redundant" | "inconsistent"; jointDiagnostics?: CadJointResidual[]; referenceMobility?: { expected: number; observed: number; matches: boolean; jointKind: CadJoint["kind"] } };
 
 export function applyCadJoints(parts: EngineeringPart[], joints: CadJoint[]): EngineeringPart[] {
   const result = parts.map(part => ({ ...part }));
@@ -552,7 +552,7 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
       const delta = new THREE.Vector3(child.x, child.y, child.z).sub(target);
       if (joint.kind === "distance") values.push(new THREE.Vector3(child.x - parent.x, child.y - parent.y, child.z - parent.z).length() - (joint.value || 0));
       else if (joint.kind === "planar") values.push(delta.dot(worldAxis));
-      else if (joint.kind === "cylindrical") {
+      else if (joint.kind === "cylindrical" || joint.kind === "slider") {
         const u = basisU.clone().applyQuaternion(parentQ), v = basisV.clone().applyQuaternion(parentQ);
         values.push(delta.dot(u), delta.dot(v));
       } else values.push(delta.x, delta.y, delta.z);
@@ -652,6 +652,11 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
       solved, jointCount: valid.length, movableDof: degreesOfFreedom, issues,
       residual, iterations, jacobianRank: rank, degreesOfFreedom,
       equationCount, redundantEquations, constraintState, jointDiagnostics,
+      ...(result.length === 2 && valid.length === 1 ? (() => {
+        const expectedByKind: Partial<Record<CadJoint["kind"], number>> = { fixed: 0, revolute: 1, slider: 1, cylindrical: 2, planar: 3, ball: 3, distance: 5, screw: 1 };
+        const expected = expectedByKind[valid[0].kind];
+        return expected === undefined ? {} : { referenceMobility: { expected, observed: degreesOfFreedom, matches: expected === degreesOfFreedom, jointKind: valid[0].kind } };
+      })() : {}),
       message: issues.length ? "برخی اتصالات به قطعات ناموجود یا اتصال خودارجاعی اشاره می‌کنند." :
         constraintState === "inconsistent" ? "مجموعه قیود به‌طور همزمان ارضا نشده است؛ اتصال‌های دارای باقیمانده بالا را بررسی کنید." :
         constraintState === "redundant" ? "حل عددی همگرا شد، اما بخشی از معادلات افزونه‌اند و باید از نظر طراحی بررسی شوند." :
