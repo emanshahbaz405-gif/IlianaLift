@@ -62,6 +62,35 @@ describe("CAD kernel deterministic regression cases", () => {
     expect(Math.abs(result.entities[0].points[1].y - result.entities[0].points[0].y)).toBeLessThanOrEqual(1e-5);
   });
 
+  it("reports redundant constraints by their own stable IDs", () => {
+    const source = lineSketch([
+      { id: "horizontal-primary", kind: "horizontal", entityIds: ["line-1"] },
+      { id: "horizontal-duplicate", kind: "horizontal", entityIds: ["line-1"] },
+    ]);
+    const result = solveSketchNumerically(source);
+    const diagnostics = result.solverStatus?.constraintDiagnostics || [];
+    expect(diagnostics).toHaveLength(2);
+    expect(diagnostics.find(item => item.constraintId === "horizontal-primary")?.state).toBe("satisfied");
+    expect(diagnostics.find(item => item.constraintId === "horizontal-duplicate")?.state).toBe("redundant");
+  });
+
+  it("reports each contradictory constraint independently instead of only a sketch-wide failure", () => {
+    const source = lineSketch([
+      { id: "horizontal-conflict", kind: "horizontal", entityIds: ["line-1"] },
+      { id: "vertical-conflict", kind: "vertical-distance", entityIds: ["line-1"], value: 10 },
+    ]);
+    const result = solveSketchNumerically(source);
+    expect(result.solverStatus?.state).toBe("inconsistent");
+    expect(result.solverStatus?.constraintDiagnostics?.map(item => item.constraintId)).toEqual(["horizontal-conflict", "vertical-conflict"]);
+    expect(result.solverStatus?.constraintDiagnostics?.every(item => item.state === "violated")).toBe(true);
+  });
+
+  it("reports invalid constraint references explicitly", () => {
+    const source = lineSketch([{ id: "missing-entity", kind: "horizontal", entityIds: ["missing-line"] }]);
+    const result = solveSketchNumerically(source);
+    expect(result.solverStatus?.constraintDiagnostics?.[0]).toMatchObject({ constraintId: "missing-entity", state: "invalid" });
+  });
+
   it("rejects mutually contradictory horizontal and vertical-distance constraints", () => {
     const source = lineSketch([
       { id: "horizontal", kind: "horizontal", entityIds: ["line-1"] },
