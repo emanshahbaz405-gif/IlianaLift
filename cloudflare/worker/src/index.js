@@ -127,7 +127,13 @@ export async function handle(request,env) {
     const ipKey=await digest(ip);
     if (!await rateLimit(env,"signup:"+ipKey)) return json({error:"rate_limited"},429);
     if (await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE").bind(email).first()) return json({error:"email_in_use"},409);
-    const id=crypto.randomUUID(), salt=randomHex(16), hash=await passwordHash(password,salt);
+    const id=crypto.randomUUID(), salt=randomHex(16);
+    let hash;
+    try { hash=await passwordHash(password,salt); }
+    catch (error) {
+      console.error("signup_password_hash_failed",{name:String(error?.name||"Error"),message:String(error?.message||"").slice(0,240)});
+      return json({error:"signup_unavailable"},503);
+    }
     try {
       await env.DB.prepare("INSERT INTO users(id,email,password_hash,password_salt,full_name,phone,is_admin) VALUES(?,?,?,?,?,?,0)").bind(id,email,hash,salt,fullName,phone).run();
     } catch (error) {
@@ -136,7 +142,12 @@ export async function handle(request,env) {
       console.error("signup_user_insert_failed",{name:String(error?.name||"Error"),message:message.slice(0,240)});
       return json({error:"signup_storage_failed"},503);
     }
-    const token=await createSession(env,id);
+    let token;
+    try { token=await createSession(env,id); }
+    catch (error) {
+      console.error("signup_session_create_failed",{name:String(error?.name||"Error"),message:String(error?.message||"").slice(0,240)});
+      return json({error:"account_created_session_failed"},503);
+    }
     return json({user:{id,email,full_name:fullName,phone,is_admin:false},profile:{user_id:id,full_name:fullName,phone,is_admin:false}},201,{"set-cookie":cookie(token)});
   }
   if (request.method==="POST" && path==="/api/auth/login") {
