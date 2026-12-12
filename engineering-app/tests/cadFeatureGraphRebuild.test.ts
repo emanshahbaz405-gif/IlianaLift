@@ -1,5 +1,5 @@
 /* global describe, expect, it */
-import { createEngineeringProject, type EngineeringFeatureRecord, type EngineeringPart } from "../src/engineering/engineeringProjectModel";
+import { createEngineeringProject, deriveEngineeringProject, type EngineeringFeatureRecord, type EngineeringPart } from "../src/engineering/engineeringProjectModel";
 import { recomputeEngineeringFeatureGraph } from "../src/engineering/cadFeatureGraph";
 
 const basePart = (): EngineeringPart => ({
@@ -49,7 +49,7 @@ describe("dependent Feature graph rebuild regression", () => {
 
   it("rolls back the entire dependent chain if a downstream Feature fails", async () => {
     const project = projectWithChain([1, 2, 3, 4, 5]);
-    const before = project.additionalParts.map(part => ({ ...part }));
+    const before = deriveEngineeringProject(project).parts;
     const result = await recomputeEngineeringFeatureGraph(project, async (item, inputs) => {
       if (item.id === "feature-4") throw new Error("reference rebuild failure");
       return executeParametricStep(item, inputs);
@@ -57,8 +57,6 @@ describe("dependent Feature graph rebuild regression", () => {
     expect(result.rolledBack).toBe(true);
     expect(result.failed).toEqual([{ featureId: "feature-4", message: "reference rebuild failure" }]);
     expect(result.completed).toEqual([]);
-    expect(result.parts).toEqual(before.concat(
-      result.parts.filter(part => part.id !== "feature-chain-seed" && part.id !== "shaft-main")
-    ).filter(part => part.id === "feature-chain-seed"));
+    expect(result.parts).toEqual(before);
   });
 });
