@@ -39,6 +39,7 @@ function partFromGeometry(name:string,definition:CadGeometryDefinition):Engineer
 export function AdvancedCadWorkbench({onBack,equipmentType="elevator"}:{onBack:()=>void;equipmentType?:"elevator"|"escalator"}){
  const history=useEngineeringProjectHistory(()=>equipmentType==="elevator"?createEngineeringProject("elevator"):createEngineeringProject("escalator"));
  const project=history.project;
+ const setProject=history.setProject;
  const [selectedCloudProject,setSelectedCloudProject]=useState("");
  const [selectedPartId,setSelectedPartId]=useState<string>();
  const [selectedPartIds,setSelectedPartIds]=useState<string[]>([]);
@@ -65,8 +66,8 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator"}:{onBack:(
    resolvedParts=solved.parts;
   }
   setTransformError("");
-  history.setProject(current=>updateEngineeringParts(current,resolvedParts));
- },[parts,project.joints,history.setProject]);
+  setProject(current=>updateEngineeringParts(current,resolvedParts));
+ },[parts,project.joints,setProject]);
  const addPart=(part:EngineeringPart)=>history.setProject(current=>addEngineeringPart(current,part));
  const createMeshPart=(name:string,result:NonNullable<EngineeringPart["occtMesh"]>,sourceIds:string[]=[],feature?:{workerType:string;parameters:Record<string,unknown>;sourceSketchId?:string})=>addPart(partFromMesh(name,result,sourceIds,feature));
  const recompute=async()=>{const result=await recomputeEngineeringFeatureGraph(project,createOcctFeatureExecutor(project));if(result.rolledBack||result.failed.length)throw new Error(result.failed.map(x=>x.message).join("; ")||"Recompute rolled back");history.setProject(current=>updateEngineeringFeatureOutputs(current,result.parts));};
