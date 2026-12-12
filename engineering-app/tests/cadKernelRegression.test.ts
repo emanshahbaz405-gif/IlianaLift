@@ -104,7 +104,7 @@ describe("CAD kernel deterministic regression cases", () => {
         { id: "line-arc-tangent", kind: "tangent", entityIds: ["line", "arc"] },
       ],
     };
-    const result = solveSketchNumerically(source);
+    const result = solveSketchNumerically(source, 0);
     const diagnostic = result.solverStatus?.constraintDiagnostics?.find(item => item.constraintId === "line-arc-tangent");
     expect(diagnostic?.state).toBe("violated");
     expect(diagnostic?.residual).toBeCloseTo(1, 3);
@@ -123,7 +123,7 @@ describe("CAD kernel deterministic regression cases", () => {
         { id: "line-arc-tangent", kind: "tangent", entityIds: ["line", "arc"] },
       ],
     };
-    const result = solveSketchNumerically(source);
+    const result = solveSketchNumerically(source, 0);
     expect(result.solverStatus?.constraintDiagnostics?.find(item => item.constraintId === "line-arc-tangent")?.residual).toBeLessThanOrEqual(1e-5);
   });
 
