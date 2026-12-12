@@ -1,6 +1,7 @@
 /* global describe, expect, it */
 import { detectMeshInterferences, detectSweptMeshInterferences, solveAssemblyKinematics, solveSketchNumerically, type CadJoint, type CadKernelSketch } from "../src/engineering/cadKernel";
-import { getGroupTransformAnchorPartId, getRigidAssemblyPartIds, translateEngineeringParts } from "../src/engineering/cadAdvanced";
+import * as THREE from "three";
+import { buildGroupTransformPatches, getGroupTransformAnchorPartId, getRigidAssemblyPartIds, getUniformGroupScaleFactor, translateEngineeringParts } from "../src/engineering/cadAdvanced";
 import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
 
 const lineSketch = (constraints: CadKernelSketch["constraints"]): CadKernelSketch => ({
@@ -133,4 +134,62 @@ describe("CAD kernel deterministic regression cases", () => {
       ["outer", "inner", "mesh-containment"],
     ]);
   });
+
+  it("rotates a selected rigid group without changing the relative distance between part centers", () => {
+    const parts = [part("first", 0, 10), part("second", 20, 10)];
+    const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+    const patches = buildGroupTransformPatches(parts, ["first", "second"], {
+      pivot: { x: 10, y: 5, z: 5 },
+      position: { x: 10, y: 5, z: 5 },
+      quaternion: { x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w },
+      scale: { x: 1, y: 1, z: 1 },
+      unit: 1,
+    });
+    const updated = parts.map(source => ({ ...source, ...patches.find(item => item.id === source.id)?.patch }));
+    const center = (item: EngineeringPart) => new THREE.Vector3(item.x + item.width / 2, item.z + item.height / 2, item.y + item.depth / 2);
+    expect(center(updated[0]).distanceTo(center(updated[1]))).toBeCloseTo(20, 6);
+    expect(updated[0].rotationZ).toBeCloseTo(-Math.PI / 2, 6);
+    expect(updated[1].rotationZ).toBeCloseTo(-Math.PI / 2, 6);
+  });
+
+  it("applies one uniform scale factor to every group dimension and center offset", () => {
+    const source = part("scaled", 10, 10, 20, 30, 20, 30);
+    expect(getUniformGroupScaleFactor({ x: 1.5, y: 1, z: 1 })).toBe(1.5);
+    const patches = buildGroupTransformPatches([source], ["scaled"], {
+      pivot: { x: 0, y: 0, z: 0 },
+      position: { x: 0, y: 0, z: 0 },
+      quaternion: { x: 0, y: 0, z: 0, w: 1 },
+      scale: { x: 2, y: 1, z: 1 },
+      unit: 1,
+    });
+    expect(patches[0].patch).toMatchObject({
+      x: 25, y: 40, z: 75, width: 20, depth: 40, height: 60,
+    });
+  });
+
+  it("keeps an externally hinged rigid group and its internal fixed link solvable after rotation", () => {
+    const parts = [part("frame", 0, 10), part("arm", 0, 10), part("bracket", 10, 10)];
+    const joints: CadJoint[] = [
+      { id: "frame-arm-hinge", kind: "revolute", parentPartId: "frame", childPartId: "arm", offset: { x: 0, y: 0, z: 0 }, childOffset: { x: 0, y: 0, z: 0 }, axis: "z", value: 0 },
+      { id: "arm-bracket-fixed", kind: "fixed", parentPartId: "arm", childPartId: "bracket", offset: { x: 10, y: 0, z: 0 }, childOffset: { x: 0, y: 0, z: 0 }, axis: "z", rotationOffset: { x: 0, y: 0, z: 0 } },
+    ];
+    const groupIds = getRigidAssemblyPartIds(parts, [], joints, ["arm"]);
+    expect(groupIds).toEqual(["arm", "bracket"]);
+    expect(getGroupTransformAnchorPartId(parts, joints, groupIds, "arm")).toBe("frame");
+    const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+    const patches = buildGroupTransformPatches(parts, groupIds, {
+      pivot: { x: 10, y: 5, z: 5 },
+      position: { x: 10, y: 5, z: 5 },
+      quaternion: { x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w },
+      scale: { x: 1, y: 1, z: 1 },
+      unit: 1,
+    });
+    const transformed = parts.map(source => ({ ...source, ...patches.find(item => item.id === source.id)?.patch }));
+    const solved = solveAssemblyKinematics(transformed, joints, "frame", { mode: "planar" });
+    expect(solved.status.solved).toBe(true);
+    expect(solved.status.jointDiagnostics?.every(item => item.state === "satisfied")).toBe(true);
+    expect(joints[0].offset).toEqual({ x: 0, y: 0, z: 0 });
+    expect(joints[1].offset).toEqual({ x: 10, y: 0, z: 0 });
+  });
+
 });
