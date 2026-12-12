@@ -1,5 +1,5 @@
 /* global describe, expect, it */
-import { solveAssemblyKinematics, type CadJoint } from "../src/engineering/cadKernel";
+import { simulateAssemblyMotion, solveAssemblyKinematics, type CadJoint } from "../src/engineering/cadKernel";
 import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
 
 type Point = { x: number; y: number };
@@ -67,6 +67,16 @@ describe("Planar linkage reference mechanisms", () => {
     expect(result.status.solved).toBe(true);
     expect(crank?.rotationZ).toBeCloseTo(1.0, 2);
     expect(result.status.mechanismDiagnostics?.loops[0].state).toBe("satisfied");
+  });
+
+  it("tracks a driven four-bar through successive planar motion frames", () => {
+    const source = fourBar(0.8, true);
+    const frames = simulateAssemblyMotion(source.parts, source.joints, "fb-A", 0.8, 1.0, 5, { mode: "planar" });
+    expect(frames).toHaveLength(5);
+    expect(frames.every(frame => frame.status.solved)).toBe(true);
+    expect(frames[0].driverValue).toBeCloseTo(0.8);
+    expect(frames[4].driverValue).toBeCloseTo(1.0);
+    expect(frames[4].status.degreesOfFreedom).toBe(0);
   });
 
   it("solves a regular four-bar reference with one mobility degree of freedom", () => {
