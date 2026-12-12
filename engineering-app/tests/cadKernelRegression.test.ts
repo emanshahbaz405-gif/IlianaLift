@@ -1,5 +1,5 @@
 /* global describe, expect, it */
-import { detectMeshInterferences, detectSweptMeshInterferences, solveAssemblyKinematics, solveSketchNumerically, type CadJoint, type CadKernelSketch } from "../src/engineering/cadKernel";
+import { detectMeshInterferences, detectSweptMeshInterferences, solveAssemblyKinematics, solveSketchNumerically, validateCadJoints, type CadJoint, type CadKernelSketch } from "../src/engineering/cadKernel";
 import * as THREE from "three";
 import { buildGroupTransformPatches, getGroupTransformAnchorPartId, getRigidAssemblyPartIds, getUniformGroupScaleFactor, translateEngineeringParts } from "../src/engineering/cadAdvanced";
 import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
@@ -108,6 +108,27 @@ describe("CAD kernel deterministic regression cases", () => {
     expect(solved.parts.find(item => item.id === "bracket")?.x).toBeCloseTo(10, 1);
     expect(joints[0].offset).toEqual({ x: 0, y: 0, z: 0 });
     expect(joints[1].offset).toEqual({ x: 10, y: 0, z: 0 });
+  });
+
+
+  it("rejects invalid assembly links before a transform can be committed", () => {
+    const parts = [part("frame", 0, 10), part("arm", 10, 10)];
+    const issues = validateCadJoints(parts, [
+      { id: "missing-parent", kind: "fixed", parentPartId: "absent", childPartId: "arm", offset: { x: 0, y: 0, z: 0 }, axis: "z" },
+      { id: "self-link", kind: "fixed", parentPartId: "arm", childPartId: "arm", offset: { x: 0, y: 0, z: 0 }, axis: "z" },
+    ]);
+    expect(issues.map(issue => issue.code)).toEqual(["missing-part", "self-link"]);
+  });
+
+  it("does not accept contradictory fixed-joint constraints after an assembly edit", () => {
+    const parts = [part("frame", 0, 10), part("arm", 10, 10)];
+    const joints: CadJoint[] = [
+      { id: "fixed-reference", kind: "fixed", parentPartId: "frame", childPartId: "arm", offset: { x: 10, y: 0, z: 0 }, childOffset: { x: 0, y: 0, z: 0 }, axis: "z" },
+      { id: "fixed-contradiction", kind: "fixed", parentPartId: "frame", childPartId: "arm", offset: { x: 25, y: 0, z: 0 }, childOffset: { x: 0, y: 0, z: 0 }, axis: "z" },
+    ];
+    const solved = solveAssemblyKinematics(parts, joints, "frame");
+    expect(solved.status.solved).toBe(false);
+    expect(solved.status.jointDiagnostics?.some(item => item.state === "violated")).toBe(true);
   });
 
   it("detects intersecting closed box meshes and reports the same pair on repeat runs", () => {
