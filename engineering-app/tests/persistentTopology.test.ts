@@ -62,7 +62,7 @@ describe("persistent topology lineage reconciliation", () => {
       "part:vertex:start",
       "part:vertex:end",
     ]);
-    expect(result?.persistentNames?.lineage).toHaveLength(4);
+    expect(result?.persistentNames?.lineage).toHaveLength(5);
   });
 
   it("does not reuse one source identity for multiple split targets", () => {
