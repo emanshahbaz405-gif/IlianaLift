@@ -213,4 +213,67 @@ describe("CAD kernel deterministic regression cases", () => {
     expect(joints[1].offset).toEqual({ x: 10, y: 0, z: 0 });
   });
 
+
+  it("constrains a point to the analytic endpoint of a fixed circular arc", () => {
+    const arc = {
+      id: "arc-1", kind: "arc" as const, points: [{ x: 0, y: 0 }],
+      radius: 10, startAngleRad: 0, endAngleRad: Math.PI / 2,
+    };
+    const source: CadKernelSketch = {
+      id: "arc-point", name: "Arc point relation", plane: "XY",
+      entities: [arc, { id: "point-1", kind: "polyline", points: [{ x: 0, y: 14 }] }],
+      constraints: [
+        { id: "fix-arc", kind: "fixed", entityIds: ["arc-1"], reference: {
+          points: [{ x: 0, y: 0 }], radius: 10, startAngleRad: 0, endAngleRad: Math.PI / 2,
+        } },
+        { id: "point-on-arc", kind: "point-on-curve", entityIds: ["arc-1", "point-1"], secondPointIndex: 0 },
+      ],
+    };
+    const result = solveSketchNumerically(source);
+    const point = result.entities.find(entity => entity.id === "point-1")!.points[0];
+    expect(result.solverStatus?.converged).toBe(true);
+    expect(point.x).toBeCloseTo(0, 3);
+    expect(point.y).toBeCloseTo(10, 3);
+  });
+
+  it("constrains a point to a fixed rational spline without replacing the spline control points", () => {
+    const spline = {
+      id: "spline-1", kind: "spline" as const,
+      points: [{ x: 0, y: 0 }, { x: 5, y: 10 }, { x: 10, y: 0 }],
+      degree: 2, weights: [1, 1, 1], knots: [0, 0, 0, 1, 1, 1],
+    };
+    const source: CadKernelSketch = {
+      id: "spline-point", name: "Spline point relation", plane: "XY",
+      entities: [spline, { id: "point-2", kind: "polyline", points: [{ x: 5, y: 14 }] }],
+      constraints: [
+        { id: "fix-spline", kind: "fixed", entityIds: ["spline-1"], reference: {
+          points: spline.points.map(point => ({ ...point })),
+        } },
+        { id: "point-on-spline", kind: "point-on-curve", entityIds: ["spline-1", "point-2"], secondPointIndex: 0 },
+      ],
+    };
+    const result = solveSketchNumerically(source);
+    const point = result.entities.find(entity => entity.id === "point-2")!.points[0];
+    expect(result.solverStatus?.converged).toBe(true);
+    expect(Math.abs(point.y)).toBeLessThan(11);
+    expect(result.entities.find(entity => entity.id === "spline-1")!.points).toEqual(spline.points);
+  });
+
+  it("uses analytic arc length and closed-curve perimeter for driving dimensions", () => {
+    const source: CadKernelSketch = {
+      id: "curve-dimensions", name: "Curve dimensions", plane: "XY",
+      entities: [
+        { id: "arc-length", kind: "arc", points: [{ x: 0, y: 0 }], radius: 10, startAngleRad: 0, endAngleRad: Math.PI / 2 },
+        { id: "circle-length", kind: "circle", points: [{ x: 30, y: 0 }], radius: 5 },
+      ],
+      constraints: [],
+      dimensions: [
+        { id: "arc-dimension", entityId: "arc-length", kind: "length", value: 5 * Math.PI, driving: true },
+        { id: "circle-dimension", entityId: "circle-length", kind: "length", value: 10 * Math.PI, driving: true },
+      ],
+    };
+    const result = solveSketchNumerically(source);
+    expect(result.solverStatus?.converged).toBe(true);
+    expect(result.solverStatus?.residual).toBeLessThanOrEqual(1e-5);
+  });
 });
