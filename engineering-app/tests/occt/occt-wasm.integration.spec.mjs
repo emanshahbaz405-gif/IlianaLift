@@ -485,3 +485,70 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
 
   expect(failures, "OCCT reference cases failed. See test-results/occt/report.json for input, expected, actual and elapsed time.").toEqual([]);
 });
+
+
+test("Feature Graph replays a dependent chain through the real OCCT worker executor", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/");
+  const result = await page.evaluate(async () => {
+    const run = (payload) => new Promise((resolve, reject) => {
+      const worker = new Worker("/workers/occt-cad-worker.js", { type: "module" });
+      const timer = setTimeout(() => { worker.terminate(); reject(new Error("OCCT seed worker timeout")); }, 90_000);
+      worker.onmessage = event => { clearTimeout(timer); worker.terminate(); resolve(event.data); };
+      worker.onerror = event => { clearTimeout(timer); worker.terminate(); reject(new Error(event.message)); };
+      worker.postMessage(payload);
+    });
+    const seed = await run({ type: "primitive-solid", primitive: "box", parameters: { width: 10, depth: 10, height: 10 } });
+    if (seed?.type !== "occt-primitive-result" || seed.valid !== true || !seed.brep) {
+      throw new Error("Could not create a valid OCCT seed solid for Feature Graph integration.");
+    }
+    const { createEngineeringProject } = await import("/src/engineering/engineeringProjectModel.ts");
+    const { recomputeEngineeringFeatureGraph } = await import("/src/engineering/cadFeatureGraph.ts");
+    const { createOcctFeatureExecutor } = await import("/src/engineering/occtFeatureExecutor.ts");
+    const snapshot = {
+      id: "feature-graph-seed", kind: "occt-test-solid", name: "OCCT seed",
+      x: 0, y: 0, z: 0, width: 10, depth: 10, height: 10,
+      material: "test fixture", editable: true,
+      occtMesh: {
+        positions: Array.from(seed.positions), normals: Array.from(seed.normals || []),
+        indices: Array.from(seed.indices), brep: seed.brep, volumeMm3: Number(seed.volumeMm3),
+        faceGroups: seed.faceGroups ? Array.from(seed.faceGroups) : undefined,
+        faceGroupsIndexed: seed.faceGroupsIndexed ? Array.from(seed.faceGroupsIndexed) : undefined,
+        topologyIdentity: seed.topologyIdentity, topologyEvolution: seed.topologyEvolution
+      }
+    };
+    const project = createEngineeringProject("elevator", "Real OCCT Feature Graph regression");
+    project.additionalParts = [snapshot];
+    const record = (id, operation, inputPartId, outputPartId, operationParameters) => ({
+      id, operation, label: id, inputPartIds: [inputPartId], outputPartId,
+      parameters: {
+        workerType: operation,
+        operationParameters,
+        partSnapshot: { ...snapshot, id: outputPartId, name: outputPartId }
+      },
+      createdAt: "2026-12-12T00:00:00.000Z", status: "active"
+    });
+    project.featureHistory = [
+      record("occt-transform-1", "transform-solid", "feature-graph-seed", "feature-graph-translated",
+        { operation: "translate", x: 5, y: 0, z: 0 }),
+      record("occt-fillet-2", "edge-modifier", "feature-graph-translated", "feature-graph-filleted",
+        { operation: "fillet", edgeIndices: [0], value: 0.5 })
+    ];
+    const rebuilt = await recomputeEngineeringFeatureGraph(project, createOcctFeatureExecutor(project));
+    const finalPart = rebuilt.parts.find(part => part.id === "feature-graph-filleted");
+    return {
+      completed: rebuilt.completed, failed: rebuilt.failed, rolledBack: rebuilt.rolledBack,
+      finalHasBrep: Boolean(finalPart?.occtMesh?.brep),
+      finalVolumeMm3: finalPart?.occtMesh?.volumeMm3,
+      topologyEvolutionCount: finalPart?.occtMesh?.topologyEvolution?.length || 0,
+      topologyIdentityFaces: finalPart?.occtMesh?.topologyIdentity?.faceHashes?.length || 0
+    };
+  });
+  expect(result.rolledBack).toBe(false);
+  expect(result.failed).toEqual([]);
+  expect(result.completed).toEqual(["occt-transform-1", "occt-fillet-2"]);
+  expect(result.finalHasBrep).toBe(true);
+  expect(Number(result.finalVolumeMm3)).toBeGreaterThan(0);
+  expect(result.topologyEvolutionCount).toBeGreaterThan(0);
+  expect(result.topologyIdentityFaces).toBeGreaterThan(0);
+});
