@@ -14,16 +14,16 @@ const lineSketch = (constraints: CadKernelSketch["constraints"]): CadKernelSketc
   constraints,
 });
 
-const part = (id: string, x: number, width: number): EngineeringPart => ({
+const part = (id: string, x: number, width: number, y = 0, z = 0, depth = 10, height = 10): EngineeringPart => ({
   id,
   kind: "test-solid",
   name: id,
   x,
-  y: 0,
-  z: 0,
+  y,
+  z,
   width,
-  depth: 10,
-  height: 10,
+  depth,
+  height,
   material: "test",
   editable: true,
 });
@@ -93,7 +93,7 @@ describe("CAD kernel deterministic regression cases", () => {
   });
 
   it("detects a fully contained closed mesh even when the surfaces do not intersect", () => {
-    const result = detectMeshInterferences([part("outer", 0, 20), part("inner", 5, 2)]);
+    const result = detectMeshInterferences([part("outer", 0, 20, 0, 0, 20, 20), part("inner", 5, 2, 5, 5, 2, 2)]);
     expect(result.map((item) => [item.first.id, item.second.id, item.method])).toEqual([
       ["outer", "inner", "mesh-containment"],
     ]);
