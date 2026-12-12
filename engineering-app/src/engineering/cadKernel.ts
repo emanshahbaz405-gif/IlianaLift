@@ -22,6 +22,7 @@ export type CadJoint = {
   parentPartId: string;
   childPartId: string;
   offset: { x: number; y: number; z: number };
+  childOffset?: { x: number; y: number; z: number };
   axis: "x" | "y" | "z";
   value?: number;
   secondaryValue?: number;
@@ -538,7 +539,7 @@ function analyzeAssemblyGraph(parts: EngineeringPart[], joints: CadJoint[], join
   return { componentCount: roots.size, independentLoopCount, loops, fourBarCandidates };
 }
 
-export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoint[], anchorPartId?: string): { parts: EngineeringPart[]; status: CadKinematicStatus & { residual: number; iterations: number; jacobianRank: number; degreesOfFreedom: number } } {
+export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoint[], anchorPartId?: string, options: { mode?: "spatial" | "planar" } = {}): { parts: EngineeringPart[]; status: CadKinematicStatus & { residual: number; iterations: number; jacobianRank: number; degreesOfFreedom: number } } {
   const result = parts.map(part => ({ ...part }));
   if (!result.length) return { parts: result, status: { solved: true, jointCount: 0, movableDof: 0, issues: [], residual: 0, iterations: 0, jacobianRank: 0, degreesOfFreedom: 0, message: "مونتاژ خالی است." } };
   const byId = new Map(result.map(part => [part.id, part]));
@@ -576,8 +577,13 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
     else part.rotationZ = value;
   };
   const poseQuaternion = (part: EngineeringPart) => new THREE.Quaternion().setFromEuler(new THREE.Euler(part.rotationX || 0, part.rotationY || 0, part.rotationZ || 0, "XYZ"));
+  const planarMode = options.mode === "planar";
   const residualVector = (sourceJoints: CadJoint[] = valid): number[] => {
     const values: number[] = [];
+    if (planarMode && sourceJoints === valid) {
+      const anchor = byId.get(rootId)!;
+      for (const part of result) if (part.id !== rootId) values.push(part.z - anchor.z, (part.rotationX || 0) - (anchor.rotationX || 0), (part.rotationY || 0) - (anchor.rotationY || 0));
+    }
     for (const joint of sourceJoints) {
       const parent = byId.get(joint.parentPartId)!, child = byId.get(joint.childPartId)!;
       const parentQ = poseQuaternion(parent), childQ = poseQuaternion(child);
@@ -594,8 +600,11 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
         if (length > 1e-9) offset.multiplyScalar((joint.value || 0) / length);
       }
       const target = new THREE.Vector3(parent.x, parent.y, parent.z).add(offset.applyQuaternion(parentQ));
-      const delta = new THREE.Vector3(child.x, child.y, child.z).sub(target);
-      if (joint.kind === "distance") values.push(new THREE.Vector3(child.x - parent.x, child.y - parent.y, child.z - parent.z).length() - (joint.value || 0));
+      const childOffset = new THREE.Vector3(joint.childOffset?.x || 0, joint.childOffset?.y || 0, joint.childOffset?.z || 0);
+      const childPivot = new THREE.Vector3(child.x, child.y, child.z).add(childOffset.applyQuaternion(childQ));
+      const delta = childPivot.sub(target);
+      if (joint.kind === "distance") values.push(delta.length() - (joint.value || 0));
+      else if (planarMode && joint.kind === "revolute") values.push(delta.x, delta.y);
       else if (joint.kind === "planar") values.push(delta.dot(worldAxis));
       else if (joint.kind === "cylindrical" || joint.kind === "slider" || joint.kind === "screw") {
         const u = basisU.clone().applyQuaternion(parentQ), v = basisV.clone().applyQuaternion(parentQ);
@@ -607,7 +616,7 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
         const targetRotation = parentQ.clone().multiply(localRotation);
         const difference = targetRotation.invert().multiply(childQ).normalize();
         values.push(difference.x * 200, difference.y * 200, difference.z * 200);
-      } else if (["revolute", "cylindrical", "screw", "planar", "gear", "belt"].includes(joint.kind)) {
+      } else if (["revolute", "cylindrical", "screw", "planar", "gear", "belt"].includes(joint.kind) && !(planarMode && joint.kind === "revolute")) {
         const childAxis = localAxis.clone().applyQuaternion(childQ).normalize();
         const alignment = new THREE.Vector3().crossVectors(worldAxis, childAxis);
         values.push(alignment.x * 200, alignment.y * 200, alignment.z * 200);
