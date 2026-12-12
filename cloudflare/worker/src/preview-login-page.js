@@ -24,12 +24,12 @@ export function previewLoginPage() {
     <span class="tag">محیط آزمایشی · Preview</span>
     <h1>ورود به حساب کاربری</h1>
     <p>برای بررسی احراز هویت و اعتبار نشست، با حساب آزمایشی قبلی وارد شوید. این صفحه فقط به Worker آزمایشی متصل است.</p>
-    <form id="login" novalidate>
+    <form id="login" method="post" action="/login" novalidate>
       <label for="email">ایمیل</label>
       <input id="email" name="email" type="email" autocomplete="username" required maxlength="254" dir="ltr">
       <label for="password">رمز عبور</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128" dir="ltr">
-      <button id="submit" type="button">ورود آزمایشی</button>
+      <button id="submit" type="submit">ورود آزمایشی</button>
     </form>
     <p id="status" role="status" aria-live="polite">رمز عبور فقط هنگام فشردن دکمه ورود برای بررسی ارسال می‌شود؛ این صفحه آن را ذخیره نمی‌کند.</p>
     <a href="/register">ساخت حساب آزمایشی</a>
@@ -90,12 +90,9 @@ export function previewLoginPage() {
         }
       }
 
-      button.addEventListener('click', login);
-      form.addEventListener('keydown', event => {
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          login();
-        }
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        login();
       });
     })();
   </script>
