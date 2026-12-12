@@ -525,8 +525,14 @@ function analyzeAssemblyGraph(parts: EngineeringPart[], joints: CadJoint[], join
     const componentIds = new Set(componentParts.map(part => part.id));
     const componentJoints = joints.filter(joint => componentIds.has(joint.parentPartId) && componentIds.has(joint.childPartId));
     if (roots.size === 1 && componentParts.length === 4 && componentJoints.length === 4 && componentJoints.every(joint => joint.kind === "revolute")) {
-      const axes = new Set(componentJoints.map(joint => joint.axis));
-      if (axes.size === 1) fourBarCandidates.push({ partIds: componentParts.map(part => part.id), jointIds: componentJoints.map(joint => joint.id), expectedPlanarDof: 1, observedDof: dof, matches: dof === 1 });
+      const worldAxes = componentJoints.map(joint => {
+        const parentPart = componentParts.find(part => part.id === joint.parentPartId)!;
+        const rotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(parentPart.rotationX || 0, parentPart.rotationY || 0, parentPart.rotationZ || 0, "XYZ"));
+        const axis = new THREE.Vector3(joint.axis === "x" ? 1 : 0, joint.axis === "y" ? 1 : 0, joint.axis === "z" ? 1 : 0);
+        return axis.applyQuaternion(rotation).normalize();
+      });
+      const axesParallel = worldAxes.every(axis => Math.abs(axis.dot(worldAxes[0])) >= 0.999);
+      if (axesParallel) fourBarCandidates.push({ partIds: componentParts.map(part => part.id), jointIds: componentJoints.map(joint => joint.id), expectedPlanarDof: 1, observedDof: dof, matches: dof === 1 });
     }
   }
   return { componentCount: roots.size, independentLoopCount, loops, fourBarCandidates };
