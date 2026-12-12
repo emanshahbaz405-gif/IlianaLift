@@ -41,6 +41,7 @@ jobs:
           engineering-app/tests/projectDocument.test.ts
           engineering-app/tests/projectDrafts.test.ts
           cloudflare/worker/src/index.test.js
+          cloudflare/worker/src/auth.test.js
           cloudflare/worker/src/engineering-project-store.test.js
       - name: Production build validation
         run: npm --prefix engineering-app run build
