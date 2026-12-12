@@ -102,8 +102,8 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
       const meshesForPart = partMeshes.get(part.id) || []; meshesForPart.push(mesh); partMeshes.set(part.id, meshesForPart);
       if (part.kind !== "shaft") {
         const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: selected ? "#fff0bd" : "#d6e0e8", transparent: true, opacity: 0.55 }));
-        edges.position.copy(mesh.position);
-        edges.rotation.copy(mesh.rotation);
+        edges.position.set(0, 0, 0);
+        edges.rotation.set(0, 0, 0);
         edges.userData.partId = part.id;
         mesh.add(edges);
       }
@@ -201,7 +201,7 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
         const width = Math.max(0.001, part.width * transformGroup.scale.x);
         const height = Math.max(0.001, part.height * transformGroup.scale.y);
         const depth = Math.max(0.001, part.depth * transformGroup.scale.z);
-        const originalRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(part.rotationX || 0, part.rotationY || 0, part.rotationZ || 0, "XYZ"));
+        const originalRotation = (partMeshes.get(part.id)?.[0]?.quaternion || new THREE.Quaternion()).clone();
         const nextRotation = transformGroup.quaternion.clone().multiply(originalRotation);
         const euler = new THREE.Euler().setFromQuaternion(nextRotation, "XYZ");
         return { id: part.id, patch: {
