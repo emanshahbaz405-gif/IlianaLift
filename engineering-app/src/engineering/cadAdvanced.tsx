@@ -67,6 +67,23 @@ export function getRigidAssemblyPartIds(parts: EngineeringPart[], assemblies: Ca
 export function moveAssemblyTree(parts: EngineeringPart[], assemblies: CadAssembly[], assemblyId: string, delta: { x: number; y: number; z: number }): EngineeringPart[] {
   return translateEngineeringParts(parts,getAssemblyPartIds(assemblies,assemblyId),delta);
 }
+
+export function getGroupTransformAnchorPartId(
+  parts: EngineeringPart[],
+  joints: CadJoint[],
+  transformedPartIds: string[],
+  fallbackPartId?: string,
+): string | undefined {
+  const known = new Set(parts.map(part => part.id));
+  const transformed = new Set(transformedPartIds.filter(id => known.has(id)));
+  if (!transformed.size) return fallbackPartId && known.has(fallbackPartId) ? fallbackPartId : parts[0]?.id;
+  const externalParents = joints
+    .filter(joint => transformed.has(joint.childPartId) && !transformed.has(joint.parentPartId) && known.has(joint.parentPartId))
+    .map(joint => joint.parentPartId);
+  if (externalParents.length) return externalParents[0];
+  if (fallbackPartId && known.has(fallbackPartId)) return fallbackPartId;
+  return parts.find(part => !transformed.has(part.id))?.id || [...transformed][0];
+}
 export function solveSketchConstraints<T extends CadSketch>(sketch:T,maxIterations=80,tolerance=1e-5):T {
   return solveSketchNumerically(sketch,maxIterations,tolerance);
 }
