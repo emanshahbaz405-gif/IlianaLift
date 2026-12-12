@@ -327,6 +327,40 @@ function matrixRank(input:number[][],epsilon=1e-8):number{
   }
   return rank;
 }
+function matrixConditionRatio(input: number[][]): number {
+  const rowCount = input.length, columnCount = input[0]?.length || 0;
+  if (!rowCount || !columnCount) return 1;
+  const normalized = input.map(row => {
+    const length = Math.sqrt(row.reduce((sum, value) => sum + value * value, 0));
+    return row.map(value => value / Math.max(length, 1e-12));
+  });
+  const gram = Array.from({ length: rowCount }, (_, i) => Array.from({ length: rowCount }, (_, j) =>
+    normalized[i].reduce((sum, value, k) => sum + value * normalized[j][k], 0)
+  ));
+  for (let iteration = 0; iteration < rowCount * rowCount * 30; iteration++) {
+    let p = 0, q = 0, largest = 0;
+    for (let i = 0; i < rowCount; i++) for (let j = i + 1; j < rowCount; j++) {
+      if (Math.abs(gram[i][j]) > largest) { largest = Math.abs(gram[i][j]); p = i; q = j; }
+    }
+    if (largest < 1e-12) break;
+    const angle = 0.5 * Math.atan2(2 * gram[p][q], gram[q][q] - gram[p][p]);
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const app = gram[p][p], aqq = gram[q][q], apq = gram[p][q];
+    gram[p][p] = c * c * app - 2 * s * c * apq + s * s * aqq;
+    gram[q][q] = s * s * app + 2 * s * c * apq + c * c * aqq;
+    gram[p][q] = gram[q][p] = 0;
+    for (let k = 0; k < rowCount; k++) if (k !== p && k !== q) {
+      const akp = gram[k][p], akq = gram[k][q];
+      gram[k][p] = gram[p][k] = c * akp - s * akq;
+      gram[k][q] = gram[q][k] = s * akp + c * akq;
+    }
+  }
+  const eigenvalues = gram.map((row, index) => Math.max(0, row[index]));
+  const largest = Math.max(...eigenvalues);
+  const smallest = Math.min(...eigenvalues);
+  return largest > 1e-14 ? Math.sqrt(smallest / largest) : 0;
+}
+
 export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIterations=100,tolerance=1e-5):T{
   const sketch=cloneSketch(source);
   const vars:Variable[]=[];
@@ -441,7 +475,7 @@ export function validateCadJoints(parts: EngineeringPart[], joints: CadJoint[]):
 
 export type CadJointResidual = { jointId: string; residual: number; state: "satisfied" | "violated" };
 export type CadLoopDiagnostic = { jointIds: string[]; residual: number; state: "satisfied" | "inconsistent" };
-export type CadKinematicStatus = { solved: boolean; jointCount: number; movableDof: number; issues: CadJointIssue[]; message: string; equationCount?: number; redundantEquations?: number; constraintState?: "under-constrained" | "fully-constrained" | "redundant" | "inconsistent"; jointDiagnostics?: CadJointResidual[]; referenceMobility?: { expected: number; observed: number; matches: boolean; jointKind: CadJoint["kind"] }; mechanismDiagnostics?: { componentCount: number; independentLoopCount: number; loops: CadLoopDiagnostic[]; fourBarCandidates: Array<{ partIds: string[]; jointIds: string[]; expectedPlanarDof: number; observedDof: number; matches: boolean }> }; singularity?: { state: "regular" | "near-singular" | "singular" | "indeterminate"; currentRank: number; perturbedRank: number; rankDrop: number } };
+export type CadKinematicStatus = { solved: boolean; jointCount: number; movableDof: number; issues: CadJointIssue[]; message: string; equationCount?: number; redundantEquations?: number; constraintState?: "under-constrained" | "fully-constrained" | "redundant" | "inconsistent"; jointDiagnostics?: CadJointResidual[]; referenceMobility?: { expected: number; observed: number; matches: boolean; jointKind: CadJoint["kind"] }; mechanismDiagnostics?: { componentCount: number; independentLoopCount: number; loops: CadLoopDiagnostic[]; fourBarCandidates: Array<{ partIds: string[]; jointIds: string[]; expectedPlanarDof: number; observedDof: number; matches: boolean }> }; singularity?: { state: "regular" | "near-singular" | "singular" | "indeterminate"; currentRank: number; perturbedRank: number; rankDrop: number; conditionRatio: number } };
 
 export function applyCadJoints(parts: EngineeringPart[], joints: CadJoint[]): EngineeringPart[] {
   const result = parts.map(part => ({ ...part }));
@@ -714,7 +748,8 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
   const perturbedRank = matrixRank(perturbedResiduals.map((_, row) => variables.map((_, column) => perturbedJacobian[column]?.[row] || 0)));
   variables.forEach((variable, index) => set(variable, beforePerturbation[index]));
   const rankDrop = Math.max(0, perturbedRank - currentRank);
-  const singularity = { state: rankDrop > 0 ? "near-singular" as const : currentRank < Math.min(variables.length, residuals.length) && degreesOfFreedom === 0 ? "indeterminate" as const : "regular" as const, currentRank, perturbedRank, rankDrop };
+  const conditionRatio = matrixConditionRatio(rows);
+  const singularity = { state: rankDrop > 0 || conditionRatio < 0.005 ? "near-singular" as const : currentRank < Math.min(variables.length, residuals.length) && degreesOfFreedom === 0 ? "indeterminate" as const : "regular" as const, currentRank, perturbedRank, rankDrop, conditionRatio };
   return {
     parts: result,
     status: {
