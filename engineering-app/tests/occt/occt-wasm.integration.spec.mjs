@@ -252,7 +252,8 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
         const targetId = item.targetIds[0];
         const target = (registry?.[plural] || []).find(name => name.id === targetId);
         const sourceTargetCount = sourceTargetCounts.get(item.kind + "|" + item.inputPartId + "|" + item.sourceId)?.length || 0;
-        const shouldInherit = (item.relation === "unchanged" || item.relation === "modified") && sourceTargetCount === 1;
+        const sourceKind = item.sourceId.split(":")[1];
+        const shouldInherit = sourceKind === item.kind && (item.relation === "unchanged" || item.relation === "modified") && sourceTargetCount === 1;
         const passed = shouldInherit
           ? targetId === item.sourceId
           : targetId !== item.sourceId && Boolean(target?.parentIds?.includes(item.sourceId));
