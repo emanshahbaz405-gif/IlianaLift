@@ -61,18 +61,20 @@ const buildSketch = (fixture: ReferenceCase): CadKernelSketch => ({
 });
 
 describe("Sketch singularity and Jacobian reference fixtures", () => {
-  it.each(referenceCases)("$id reports the independently expected rank and DOF", fixture => {
-    const result = solveSketchNumerically(buildSketch(fixture), 0);
-    expect(result.solverStatus).toMatchObject(fixture.expected);
-    expect(result.solverStatus?.converged).toBe(true);
-    expect(Number.isFinite(result.solverStatus?.conditionRatio)).toBe(true);
-    if (fixture.expected.singularity === "near-singular") {
-      expect(result.solverStatus?.conditionRatio).toBeGreaterThan(0);
-      expect(result.solverStatus?.conditionRatio).toBeLessThan(1e-5);
-    }
-    if (fixture.expected.singularity === "singular") {
-      expect(result.solverStatus?.conditionRatio).toBeLessThan(1e-8);
-    }
+  referenceCases.forEach(fixture => {
+    it(`${fixture.id} reports the independently expected rank and DOF`, () => {
+      const result = solveSketchNumerically(buildSketch(fixture), 0);
+      expect(result.solverStatus).toMatchObject(fixture.expected);
+      expect(result.solverStatus?.converged).toBe(true);
+      expect(Number.isFinite(result.solverStatus?.conditionRatio)).toBe(true);
+      if (fixture.expected.singularity === "near-singular") {
+        expect(result.solverStatus?.conditionRatio).toBeGreaterThan(0);
+        expect(result.solverStatus?.conditionRatio).toBeLessThan(1e-5);
+      }
+      if (fixture.expected.singularity === "singular") {
+        expect(result.solverStatus?.conditionRatio).toBeLessThan(1e-8);
+      }
+    });
   });
 
   it("keeps the reported rank and DOF deterministic across repeated evaluations", () => {
