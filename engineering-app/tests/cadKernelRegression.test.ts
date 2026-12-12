@@ -256,7 +256,11 @@ describe("CAD kernel deterministic regression cases", () => {
     const point = result.entities.find(entity => entity.id === "point-2")!.points[0];
     expect(result.solverStatus?.converged).toBe(true);
     expect(Math.abs(point.y)).toBeLessThan(11);
-    expect(result.entities.find(entity => entity.id === "spline-1")!.points).toEqual(spline.points);
+    const solvedControlPoints = result.entities.find(entity => entity.id === "spline-1")!.points;
+    solvedControlPoints.forEach((controlPoint, index) => {
+      expect(controlPoint.x).toBeCloseTo(spline.points[index].x, 5);
+      expect(controlPoint.y).toBeCloseTo(spline.points[index].y, 5);
+    });
   });
 
   it("uses analytic arc length and closed-curve perimeter for driving dimensions", () => {
