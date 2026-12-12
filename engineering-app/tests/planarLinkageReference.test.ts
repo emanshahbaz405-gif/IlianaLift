@@ -129,10 +129,10 @@ describe("Planar linkage reference mechanisms", () => {
     const lower = solveAssemblyKinematics(lowerParts, lowerJoints, "lower-branch-ground", { mode: "planar" });
     const branchSide = (solvedParts: EngineeringPart[], prefix: string) => {
       const crank = solvedParts.find(item => item.id === prefix + "crank")!;
-      const coupler = solvedParts.find(item => item.id === prefix + "coupler")!;
+      const rocker = solvedParts.find(item => item.id === prefix + "rocker")!;
       const crankEnd = { x: crank.x + 30 * Math.cos(crank.rotationZ || 0), y: crank.y + 30 * Math.sin(crank.rotationZ || 0) };
       const dx = 100 - crankEnd.x, dy = -crankEnd.y;
-      return dx * (coupler.y - crankEnd.y) - dy * (coupler.x - crankEnd.x);
+      return dx * (rocker.y - crankEnd.y) - dy * (rocker.x - crankEnd.x);
     };
     expect(upper.status.solved).toBe(true);
     expect(lower.status.solved).toBe(true);
