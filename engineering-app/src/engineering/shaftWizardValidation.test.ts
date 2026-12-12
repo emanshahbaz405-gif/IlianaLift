@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+/* global describe, expect, it */
 import { validateShaftWizard } from "./shaftWizardValidation";
 import type { LiftDesignInput } from "./liftDesignEngine";
 
