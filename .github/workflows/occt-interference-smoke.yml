@@ -1,0 +1,50 @@
+name: OCCT exact contact smoke test
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: occt-contact-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  exact-contact:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    name: Exact OCCT BREP contact classification
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: engineering-app
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: engineering-app/package-lock.json
+      - name: Install locked app dependencies
+        run: npm ci
+      - name: Install isolated Playwright runner
+        run: npm install --prefix tests/occt --no-save --package-lock=false @playwright/test@1.58.2
+      - name: Install Chromium
+        run: ./tests/occt/node_modules/.bin/playwright install --with-deps chromium
+      - name: Run exact contact cases in Chromium
+        run: ./tests/occt/node_modules/.bin/playwright test --config playwright.occt-contact.config.mjs
+      - name: Upload contact measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: occt-exact-contact-report
+          path: engineering-app/test-results-contact/
+          if-no-files-found: warn
+          retention-days: 30
