@@ -463,6 +463,9 @@ export function validateCadJoints(parts: EngineeringPart[], joints: CadJoint[]):
     if (![joint.offset.x, joint.offset.y, joint.offset.z].every(Number.isFinite)) {
       issues.push({ jointId: joint.id, code: "duplicate-parent", message: "مختصات آفست اتصال باید عددی و متناهی باشد." });
     }
+    if (joint.childOffset && ![joint.childOffset.x, joint.childOffset.y, joint.childOffset.z].every(Number.isFinite)) {
+      issues.push({ jointId: joint.id, code: "duplicate-parent", message: "مختصات آفست محور روی قطعه فرزند باید عددی و متناهی باشد." });
+    }
     if (joint.value !== undefined && !Number.isFinite(joint.value)) {
       issues.push({ jointId: joint.id, code: "duplicate-parent", message: "پارامتر حرکتی اتصال معتبر نیست." });
     }
