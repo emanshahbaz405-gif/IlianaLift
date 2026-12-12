@@ -546,7 +546,11 @@ export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIt
   const constraintDiagnostics=diagnostics.filter(item=>!item.dimension).map(({id,kind,residual,equationCount,state,message})=>({constraintId:id,kind,residual,equationCount,state,message}));
   const dimensionDiagnostics=diagnostics.filter(item=>item.dimension).map(({id,residual,state,message})=>({dimensionId:id,residual,state,message}));
   const conditionRatio=matrixConditionRatio(finalJacobian);
-  const singularity:NonNullable<CadSolveStatus["singularity"]>=!residuals.length?"not-applicable":redundantEquations>0?"not-applicable":conditionRatio<1e-8?"singular":conditionRatio<1e-5?"near-singular":"regular";
+  // A zero/degenerate Jacobian row is a geometric singularity even when it also
+  // contributes to the equation-count redundancy. Keep this distinct from
+  // ordinary duplicated constraints, whose rows are non-zero but dependent.
+  const hasDegenerateJacobianRow=finalJacobian.some(row=>Math.sqrt(row.reduce((sum,value)=>sum+value*value,0))<1e-10);
+  const singularity:NonNullable<CadSolveStatus["singularity"]>=!residuals.length?"not-applicable":hasDegenerateJacobianRow||conditionRatio<1e-8?"singular":redundantEquations>0?"not-applicable":conditionRatio<1e-5?"near-singular":"regular";
   return {...sketch,solverStatus:{state,converged,degreesOfFreedom,equationCount:residuals.length,jacobianRank:rank,residual:maxResidual,iterations:iteration,redundantEquations,singularity,conditionRatio,constraintDiagnostics,dimensionDiagnostics,message:messages[state]}} as T;
 }
 export type CadJointIssue = { jointId: string; code: "missing-part" | "self-link" | "duplicate-parent" | "cycle"; message: string };
