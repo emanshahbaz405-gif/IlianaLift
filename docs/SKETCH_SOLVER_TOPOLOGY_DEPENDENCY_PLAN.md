@@ -59,7 +59,7 @@ The modules should communicate through stable sketch IDs, feature IDs, source-pa
 ## Acceptance criteria for this first solver slice
 
 - Existing solver and sketch entity IDs remain backward compatible.
-- Point-on-curve works with fixed Arc and Spline references and does not mutate their source control geometry.
+- Point-on-curve works with fixed Arc and Spline references and preserves their source control geometry within the solver's numerical tolerance.
 - Arc and circle driving length dimensions use their exact analytic values.
 - Spline length converges as sampling resolution increases and remains deterministic.
 - Contradictory constraints remain reported as inconsistent; redundant constraints remain separately identified.
