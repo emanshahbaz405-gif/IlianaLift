@@ -36,29 +36,51 @@ export function calculateEscalator(input: EscalatorInput): EscalatorReport {
   const warnings: string[] = [];
   const values = Object.entries(input) as [keyof EscalatorInput, number][];
   if (values.some(([, value]) => !Number.isFinite(value))) errors.push("همه پارامترها باید عدد معتبر باشند.");
-  if (input.riseMm <= 0) errors.push("ارتفاع جابه‌جایی باید بیشتر از صفر باشد.");
-  if (input.inclinationDeg <= 0 || input.inclinationDeg >= 45) errors.push("زاویه شیب باید بین صفر و ۴۵ درجه باشد.");
-  if (input.stepWidthMm <= 0 || input.stepPitchMm <= 0) errors.push("عرض و گام پله باید مثبت باشند.");
-  if (input.speedMs <= 0) errors.push("سرعت نامی باید بیشتر از صفر باشد.");
-  if (input.horizontalStepsTop < 0 || input.horizontalStepsBottom < 0 || input.pitDepthMm < 0) errors.push("تعداد پله‌های افقی و عمق فضای انتهایی نمی‌توانند منفی باشند.");
+  if (Number.isFinite(input.riseMm) && input.riseMm <= 0) errors.push("ارتفاع جابه‌جایی باید بیشتر از صفر باشد.");
+  if (Number.isFinite(input.inclinationDeg) && (input.inclinationDeg <= 0 || input.inclinationDeg >= 45)) errors.push("زاویه شیب باید بین صفر و ۴۵ درجه باشد.");
+  if (Number.isFinite(input.stepWidthMm) && input.stepWidthMm <= 0) errors.push("عرض مفید پله باید بیشتر از صفر باشد.");
+  if (Number.isFinite(input.speedMs) && input.speedMs <= 0) errors.push("سرعت نامی باید بیشتر از صفر باشد.");
+  if (Number.isFinite(input.stepPitchMm) && input.stepPitchMm <= 0) errors.push("گام پله باید بیشتر از صفر باشد.");
+  if ([input.horizontalStepsTop, input.horizontalStepsBottom].some(value => Number.isFinite(value) && (!Number.isInteger(value) || value < 0))) errors.push("تعداد پله‌های افقی باید عدد صحیح و نامنفی باشد.");
+  if (Number.isFinite(input.pitDepthMm) && input.pitDepthMm < 0) errors.push("عمق فضای انتهایی نمی‌تواند منفی باشد.");
 
-  const angle = input.inclinationDeg * Math.PI / 180;
-  const safeSin = Math.max(Math.sin(angle), 0.000001);
-  const safeTan = Math.max(Math.tan(angle), 0.000001);
-  const inclinedTrussLengthMm = input.riseMm > 0 ? input.riseMm / safeSin : 0;
-  const horizontalProjectionMm = input.riseMm > 0 ? input.riseMm / safeTan : 0;
-  const landingLength = (input.horizontalStepsTop + input.horizontalStepsBottom) * Math.max(0, input.stepPitchMm);
-  const overallEnvelopeLengthMm = horizontalProjectionMm + landingLength;
-  const estimatedStepCount = input.stepPitchMm > 0 ? Math.ceil(inclinedTrussLengthMm / input.stepPitchMm) : 0;
-  const stepFrequencyPerMinute = input.stepPitchMm > 0 ? input.speedMs / (input.stepPitchMm / 1000) * 60 : 0;
+  const finite = (value: number) => Number.isFinite(value) ? value : 0;
+  const rise = Math.max(0, finite(input.riseMm));
+  const inclination = Math.min(44.999, Math.max(0.001, finite(input.inclinationDeg)));
+  const width = Math.max(0, finite(input.stepWidthMm));
+  const speed = Math.max(0, finite(input.speedMs));
+  const pitch = Math.max(0, finite(input.stepPitchMm));
+  const topSteps = Math.max(0, finite(input.horizontalStepsTop));
+  const bottomSteps = Math.max(0, finite(input.horizontalStepsBottom));
+  const angle = inclination * Math.PI / 180;
+  const inclined = rise / Math.sin(angle);
+  const horizontal = rise / Math.tan(angle);
+  const landingLength = (topSteps + bottomSteps) * pitch;
+  const envelope = horizontal + landingLength;
+  const stepRatio = pitch > 0 ? inclined / pitch : 0;
+  const stepCount = pitch > 0 ? Math.ceil(stepRatio - Number.EPSILON * Math.max(1, Math.abs(stepRatio)) * 8) : 0;
+  const frequency = pitch > 0 ? speed / (pitch / 1000) * 60 : 0;
+  const metrics = [inclined, horizontal, envelope, stepCount, frequency];
+  if (metrics.some(value => !Number.isFinite(value))) errors.push("مقیاس ورودی‌ها از محدوده محاسبه عددی خارج است؛ مقادیر را بازبینی کنید.");
 
-  if (input.inclinationDeg < 27 || input.inclinationDeg > 35) warnings.push("زاویه خارج از بازه متداول طراحی مفهومی است؛ هندسه و محدودیت‌های سازنده باید بررسی شوند.");
-  if (input.speedMs < 0.3 || input.speedMs > 0.75) warnings.push("سرعت خارج از بازه مقدماتی متداول است؛ انتخاب نهایی به نوع کاربری و مشخصات سازنده وابسته است.");
-  if (![600, 800, 1000].includes(input.stepWidthMm)) warnings.push("عرض انتخابی با اندازه‌های رایج کاتالوگی یکسان نیست؛ فضای مفید و الزامات دسترسی بررسی شود.");
-  if (input.horizontalStepsTop < 2 || input.horizontalStepsBottom < 2) warnings.push("طول ناحیه تخت ورودی/خروجی باید با طرح سازنده و الزامات ایمنی تطبیق داده شود.");
+  if (inclination < 27 || inclination > 35) warnings.push("زاویه خارج از بازه متداول طراحی مفهومی است؛ هندسه و محدودیت‌های سازنده باید بررسی شوند.");
+  if (speed < 0.3 || speed > 0.75) warnings.push("سرعت خارج از بازه مقدماتی متداول است؛ انتخاب نهایی به نوع کاربری و مشخصات سازنده وابسته است.");
+  if (![600, 800, 1000].includes(width)) warnings.push("عرض انتخابی با اندازه‌های رایج کاتالوگی یکسان نیست؛ فضای مفید و الزامات دسترسی بررسی شود.");
+  if (topSteps < 2 || bottomSteps < 2) warnings.push("طول ناحیه تخت ورودی/خروجی باید با طرح سازنده و الزامات ایمنی تطبیق داده شود.");
   warnings.push("گام پله و تعداد پله‌ها فرض مفهومی هستند؛ ظرفیت عبور نفرات از این گزارش قابل تأیید نیست.");
   warnings.push("طول خرپا و پاکت کلی، برآورد هندسی اولیه‌اند و جایگزین نقشه سازنده، تحلیل سازه، محاسبات زنجیر/ریل، موتور، ترمز و کنترل ایمنی نیستند.");
-  return { valid: errors.length === 0, errors, warnings, inclinedTrussLengthMm, horizontalProjectionMm, overallEnvelopeLengthMm, estimatedStepCount, stepFrequencyPerMinute };
+
+  const safeResult = (value: number) => Number.isFinite(value) ? value : 0;
+  return {
+    valid: errors.length === 0,
+    errors,
+    warnings,
+    inclinedTrussLengthMm: safeResult(inclined),
+    horizontalProjectionMm: safeResult(horizontal),
+    overallEnvelopeLengthMm: safeResult(envelope),
+    estimatedStepCount: safeResult(stepCount),
+    stepFrequencyPerMinute: safeResult(frequency),
+  };
 }
 
 export function renderEscalatorSvg(input: EscalatorInput, view: "plan" | "elevation" | "iso"): string {
