@@ -70,8 +70,11 @@ self.addEventListener("message",async({data})=>{
     const distanceTolerance=Math.max(0,Number(data.distanceToleranceMm||.001));
     if(typeof kernel.distanceBetween!=="function")throw Error("نسخه OCCT فاقد سنجش فاصله دقیق بین دو B-rep است.");
     const boxCoordinate=(box,axis,side)=>{
-      const cap=axis.toUpperCase(),camel=side+cap;
-      const value=box?.[side]?.[axis]??box?.[camel]??box?.[axis+(side==="min"?"Min":"Max")];
+      const cap=axis.toUpperCase(),camel=side+cap,range=box?.[axis];
+      const index="xyz".indexOf(axis)+(side==="max"?3:0);
+      const value=Array.isArray(box)?box[index]:
+        box?.[side]?.[axis]??box?.[side+"Point"]?.[axis]??box?.[camel]??box?.[axis+(side==="min"?"Min":"Max")]??
+        box?.[axis+(side==="min"?"min":"max")]??(Array.isArray(range)?range[side==="min"?0:1]:range?.[side]);
       return Number(value);
     };
     const placedShape=part=>{
@@ -80,7 +83,7 @@ self.addEventListener("message",async({data})=>{
       const min={x:boxCoordinate(box,"x","min"),y:boxCoordinate(box,"y","min"),z:boxCoordinate(box,"z","min")};
       const max={x:boxCoordinate(box,"x","max"),y:boxCoordinate(box,"y","max"),z:boxCoordinate(box,"z","max")};
       const base={x:max.x-min.x,y:max.y-min.y,z:max.z-min.z};
-      if(!Object.values({...min,...max,...base}).every(Number.isFinite)||Object.values(base).some(value=>value<=1e-8))throw Error("ابعاد B-rep برای اعمال موقعیت مونتاژ معتبر نیست.");
+      if(!Object.values({...min,...max,...base}).every(Number.isFinite)||Object.values(base).some(value=>value<=1e-8))throw Error("ابعاد B-rep برای اعمال موقعیت مونتاژ معتبر نیست: "+JSON.stringify(box));
       const desired={x:Number(part.width??base.x),y:Number(part.depth??base.y),z:Number(part.height??base.z)};
       const factors=[desired.x/base.x,desired.y/base.y,desired.z/base.z];
       if(factors.some(value=>!Number.isFinite(value)||value<=0))throw Error("مقیاس قطعه در مدل مهندسی معتبر نیست.");
