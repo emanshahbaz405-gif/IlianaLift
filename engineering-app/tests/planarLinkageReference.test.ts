@@ -26,6 +26,7 @@ function appendFourBar(
   inputAngle: number,
   drive = false,
   sharedGroundId?: string,
+  branchSign = 1,
 ) {
   const groundEnd = { x: anchor.x + groundLength, y: anchor.y };
   const crankEnd = { x: anchor.x + crankLength * Math.cos(inputAngle), y: anchor.y + crankLength * Math.sin(inputAngle) };
@@ -35,7 +36,7 @@ function appendFourBar(
   const along = (couplerLength ** 2 - rockerLength ** 2 + centerDistance ** 2) / (2 * centerDistance);
   const height = Math.sqrt(Math.max(0, couplerLength ** 2 - along ** 2));
   const ux = dx / centerDistance, uy = dy / centerDistance;
-  const couplerEnd = { x: crankEnd.x + along * ux - height * uy, y: crankEnd.y + along * uy + height * ux };
+  const couplerEnd = { x: crankEnd.x + along * ux - branchSign * height * uy, y: crankEnd.y + along * uy + branchSign * height * ux };
   const couplerAngle = Math.atan2(couplerEnd.y - crankEnd.y, couplerEnd.x - crankEnd.x);
   const rockerAngle = Math.atan2(groundEnd.y - couplerEnd.y, groundEnd.x - couplerEnd.x);
   const groundId = sharedGroundId || prefix + "ground";
@@ -116,6 +117,53 @@ describe("Planar linkage reference mechanisms", () => {
     expect(result.status.constraintState).toBe("inconsistent");
     expect(result.status.residual).toBeGreaterThan(0.05);
     expect(result.status.jointDiagnostics?.some(item => item.state === "violated")).toBe(true);
+  });
+
+
+  it("preserves either valid four-bar assembly branch from its own initial configuration", () => {
+    const upperParts: EngineeringPart[] = [], upperJoints: CadJoint[] = [];
+    const lowerParts: EngineeringPart[] = [], lowerJoints: CadJoint[] = [];
+    appendFourBar(upperParts, upperJoints, "upper-branch-", { x: 0, y: 0 }, 100, 30, 80, 50, 0.8, false, undefined, 1);
+    appendFourBar(lowerParts, lowerJoints, "lower-branch-", { x: 0, y: 0 }, 100, 30, 80, 50, 0.8, false, undefined, -1);
+    const upper = solveAssemblyKinematics(upperParts, upperJoints, "upper-branch-ground", { mode: "planar" });
+    const lower = solveAssemblyKinematics(lowerParts, lowerJoints, "lower-branch-ground", { mode: "planar" });
+    const branchSide = (solvedParts: EngineeringPart[], prefix: string) => {
+      const crank = solvedParts.find(item => item.id === prefix + "crank")!;
+      const coupler = solvedParts.find(item => item.id === prefix + "coupler")!;
+      const dx = 100 - crank.x, dy = -crank.y;
+      return dx * (coupler.y - crank.y) - dy * (coupler.x - crank.x);
+    };
+    expect(upper.status.solved).toBe(true);
+    expect(lower.status.solved).toBe(true);
+    expect(branchSide(upper.parts, "upper-branch-")).toBeGreaterThan(1);
+    expect(branchSide(lower.parts, "lower-branch-")).toBeLessThan(-1);
+    expect(upper.status.mechanismDiagnostics?.loops[0].state).toBe("satisfied");
+    expect(lower.status.mechanismDiagnostics?.loops[0].state).toBe("satisfied");
+  });
+
+  it("continues the driven four-bar through its outer toggle without a branch-sized pose jump", () => {
+    const source = fourBar(3.0, true);
+    const frames = simulateAssemblyMotion(source.parts, source.joints, "fb-A", 3.0, 3.28, 9, { mode: "planar" });
+    expect(frames).toHaveLength(9);
+    expect(frames.every(frame => frame.status.solved)).toBe(true);
+    expect(frames[0].driverValue).toBeCloseTo(3.0);
+    expect(frames[8].driverValue).toBeCloseTo(3.28);
+    expect(Math.max(...frames.slice(1).map(frame => frame.status.motionContinuityDelta || 0))).toBeLessThan(12);
+    expect(frames.every(frame => frame.status.mechanismDiagnostics?.loops.every(loop => loop.state === "satisfied"))).toBe(true);
+  });
+
+  it("solves three four-bar loops in one connected grounded multi-loop assembly", () => {
+    const parts: EngineeringPart[] = [], joints: CadJoint[] = [];
+    appendFourBar(parts, joints, "lower-", { x: 0, y:: 0 }, 100, 30, 80, 50, 0.8);
+    appendFourBar(parts, joints, "middle-", { x: 0, y: 100 }, 100, 30, 80, 50, -0.6, false, "lower-ground");
+    appendFourBar(parts, joints, "upper-", { x: 0, y: 200 }, 100, 30, 80, 50, 1.1, false, "lower-ground");
+    const result = solveAssemblyKinematics(parts, joints, "lower-ground", { mode: "planar" });
+    expect(result.status.solved).toBe(true);
+    expect(result.status.degreesOfFreedom).toBe(3);
+    expect(result.status.mechanismDiagnostics?.componentCount).toBe(1);
+    expect(result.status.mechanismDiagnostics?.independentLoopCount).toBe(3);
+    expect(result.status.mechanismDiagnostics?.loops).toHaveLength(3);
+    expect(result.status.mechanismDiagnostics?.loops.every(loop => loop.state === "satisfied")).toBe(true);
   });
 
   it("solves two four-bar loops sharing one grounded frame and reports two independent mobilities", () => {
