@@ -1,9 +1,26 @@
 import { handleEngineeringProjectRoute } from "./engineering-project-store.js";
 import { previewSignupPage } from "./preview-signup-page.js";
+import { scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+
+const scryptAsync = promisify(scryptCallback);
 
 const SESSION_SECONDS = 60 * 60 * 24 * 14;
 const PASSWORD_ITERATIONS = 100000;
 const PASSWORD_KDF_ROUNDS = 6;
+const SCRYPT_N = 16384;
+const SCRYPT_R = 8;
+const SCRYPT_P = 5;
+const SCRYPT_MAXMEM = 32 * 1024 * 1024;
+const SCRYPT_PREFIX = `scrypt${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}import { handleEngineeringProjectRoute } from "./engineering-project-store.js";
+import { previewSignupPage } from "./preview-signup-page.js";
+import { scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+
+const scryptAsync = promisify(scryptCallback);
+
+const SESSION_SECONDS = 60 * 60 * 24 * 14;
+;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CATEGORIES = new Set(["passenger","freight","hospital","home","car_lift","industrial","escalator"]);
 const json = (data, status=200, headers={}) => new Response(JSON.stringify(data), {status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...headers}});
@@ -20,12 +37,16 @@ const normalizePhone = value => {
   return phone;
 };
 export async function passwordHash(password,salt) {
-  const versioned = String(salt).startsWith("p2c6$");
-  if (!versioned) {
-    const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);
-    return hex(await crypto.subtle.deriveBits({name:"PBKDF2",salt:fromHex(salt),iterations:310000,hash:"SHA-256"},key,256));
+  const encodedSalt=String(salt);
+  if (encodedSalt.startsWith(SCRYPT_PREFIX)) {
+    const saltHex=encodedSalt.slice(SCRYPT_PREFIX.length);
+    if (!/^[a-f0-9]{32}$/i.test(saltHex)) throw new Error("invalid_password_salt");
+    const derived=await scryptAsync(String(password),fromHex(saltHex),32,{N:SCRYPT_N,r:SCRYPT_R,p:SCRYPT_P,maxmem:SCRYPT_MAXMEM});
+    return derived.toString("hex");
   }
-  const baseSalt=fromHex(String(salt).slice(5));
+  if (!encodedSalt.startsWith("p2c6$")) throw new Error("password_reset_required");
+  const baseSalt=fromHex(encodedSalt.slice(5));
+  if (baseSalt.length!==16) throw new Error("invalid_password_salt");
   let material=enc.encode(password);
   for (let round=0; round<PASSWORD_KDF_ROUNDS; round++) {
     const key=await crypto.subtle.importKey("raw",material,"PBKDF2",false,["deriveBits"]);
@@ -141,7 +162,7 @@ export async function handle(request,env) {
     const ipKey=await digest(ip);
     if (!await rateLimit(env,"signup:"+ipKey)) return json({error:"rate_limited"},429);
     if (await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE").bind(email).first()) return json({error:"email_in_use"},409);
-    const id=crypto.randomUUID(), salt="p2c6$"+randomHex(16);
+    const id=crypto.randomUUID(), salt=SCRYPT_PREFIX+randomHex(16);
     let hash;
     try { hash=await passwordHash(password,salt); }
     catch (error) {
@@ -174,15 +195,20 @@ export async function handle(request,env) {
     const user=await env.DB.prepare("SELECT id,email,password_hash,password_salt,full_name,phone,is_admin FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
     let candidate;
     try {
-      candidate=user ? await passwordHash(password,user.password_salt) : await passwordHash(password,"p2c6$00112233445566778899aabbccddeeff");
+      candidate=user ? await passwordHash(password,user.password_salt) : await passwordHash(password,SCRYPT_PREFIX+"00112233445566778899aabbccddeeff");
     } catch (error) {
       console.error("login_password_hash_failed",{name:String(error?.name||"Error"),message:String(error?.message||"").slice(0,200)});
       return json({error:"password_reset_required"},503);
     }
     const expected=user ? user.password_hash : "0".repeat(64);
     const candidateBytes=fromHex(candidate), expectedBytes=fromHex(expected);
-    const matches=crypto.subtle.timingSafeEqual(candidateBytes,expectedBytes);
+    const matches=candidateBytes.length===expectedBytes.length && timingSafeEqual(candidateBytes,expectedBytes);
     if (!user || !matches) return json({error:"invalid_credentials"},401);
+    if (String(user.password_salt).startsWith("p2c6$")) {
+      const upgradedSalt=SCRYPT_PREFIX+randomHex(16);
+      const upgradedHash=await passwordHash(password,upgradedSalt);
+      await env.DB.prepare("UPDATE users SET password_hash=?,password_salt=? WHERE id=? AND password_salt=?").bind(upgradedHash,upgradedSalt,user.id,user.password_salt).run();
+    }
     const token=await createSession(env,user.id);
     return json({user:{id:user.id,email:user.email,full_name:user.full_name,phone:user.phone,is_admin:Boolean(user.is_admin)},profile:profile({...user,is_admin:Boolean(user.is_admin)})},200,{"set-cookie":cookie(token)});
   }
