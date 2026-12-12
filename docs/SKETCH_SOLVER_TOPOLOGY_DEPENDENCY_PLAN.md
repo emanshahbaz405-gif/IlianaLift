@@ -76,7 +76,7 @@ The pinned OCCT WebAssembly browser suite already creates real B-reps and checks
 - Replaced Gram-matrix conditioning/rank estimation with a one-sided Jacobi SVD on the rectangular finite-difference Jacobian; the selected method is reported in solver status.
 - Added a near-singular recovery test that changes a line length while preserving its X span, in addition to the fixed rank/DOF reference matrix.
 - Added a five-Feature dependency-graph regression. It checks deterministic dependency order, propagation of an upstream parameter edit through all five downstream operations, and full rollback if a downstream executor fails.
-- Extended the real OCCT browser fixture with a three-operation Fillet → Boolean fuse → Shell chain and composed source history from both original solids.
+- Extended the real OCCT browser fixture with a three-operation Loft → Fillet → Boolean fuse chain and composed source history from both original solids.
 - Added manufacturer-published reference-data checks for elevator T70/A rail section properties and Donghua C-13T-14.29 escalator step-chain dimensions. These are source-data/unit-consistency checks only; vendor-native CAD import and load-case engineering validation remain outstanding.
 - The next gate is to review final CI/OCCT artifacts and inspect any failed cases before claiming acceptance.
 
