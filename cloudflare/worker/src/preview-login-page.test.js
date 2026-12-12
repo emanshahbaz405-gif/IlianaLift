@@ -12,8 +12,12 @@ describe("preview-only login page", () => {
     expect(enabled.headers.get("cache-control")).toBe("no-store");
     expect(enabled.headers.get("x-robots-tag")).toContain("noindex");
     expect(html).toContain("ورود به حساب کاربری");
-    expect(html).toContain("/api/auth/login");
-    expect(html).toContain("credentials:'same-origin'");
+    expect(html).toContain("fetch('/api/auth/login'");
+    expect(html).toContain("credentials: 'same-origin'");
+    expect(html).toContain('<button id="submit" type="button">');
+    expect(html).toContain("button.addEventListener('click', login)");
+    expect(html).toContain("event.preventDefault()");
+    expect(html).not.toContain('type="submit"');
   });
 
   it("does not expose the login form on non-GET requests", async () => {
