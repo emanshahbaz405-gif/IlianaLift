@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import type { EngineeringPart } from "./engineeringProjectModel";
 import { detectMeshInterferences, solveSketchNumerically, type CadKernelSketch, type CadJoint } from "./cadKernel";
 
@@ -88,3 +89,88 @@ export function solveSketchConstraints<T extends CadSketch>(sketch:T,maxIteratio
   return solveSketchNumerically(sketch,maxIterations,tolerance);
 }
 export function createCadId():string{return crypto.randomUUID();}
+
+
+export type CadGroupTransformSnapshot = {
+  pivot: { x: number; y: number; z: number };
+  position: { x: number; y: number; z: number };
+  quaternion: { x: number; y: number; z: number; w: number };
+  scale: { x: number; y: number; z: number };
+  unit: number;
+  localRotations?: Record<string, { x: number; y: number; z: number; w: number }>;
+};
+
+export function getUniformGroupScaleFactor(scale: { x: number; y: number; z: number }): number {
+  const candidates = [scale.x, scale.y, scale.z].filter(value => Number.isFinite(value) && value > 0);
+  if (!candidates.length) return 1;
+  const factor = candidates.reduce((current, value) =>
+    Math.abs(value - 1) > Math.abs(current - 1) ? value : current, 1);
+  return Math.max(0.001, factor);
+}
+
+export function buildGroupTransformPatches(
+  parts: EngineeringPart[],
+  transformedPartIds: string[],
+  transform: CadGroupTransformSnapshot,
+): Array<{ id: string; patch: Partial<EngineeringPart> }> {
+  if (!Number.isFinite(transform.unit) || transform.unit <= 0) return [];
+  const selected = new Set(transformedPartIds);
+  const pivot = new THREE.Vector3(transform.pivot.x, transform.pivot.y, transform.pivot.z);
+  const position = new THREE.Vector3(transform.position.x, transform.position.y, transform.position.z);
+  const sceneQuaternion = new THREE.Quaternion(
+    transform.quaternion.x, transform.quaternion.y, transform.quaternion.z, transform.quaternion.w,
+  ).normalize();
+  const uniformScale = getUniformGroupScaleFactor(transform.scale);
+
+  // The viewport maps model (x,y,z) to scene (x,z,y). Conjugating by this
+  // axis-swap matrix converts scene-space rotations back to model-space rotations.
+  const axisSwap = new THREE.Matrix4().set(
+    1, 0, 0, 0,
+    0, 0, 1, 0,
+    0, 1, 0, 0,
+    0, 0, 0, 1,
+  );
+  const modelRotationMatrix = axisSwap.clone()
+    .multiply(new THREE.Matrix4().makeRotationFromQuaternion(sceneQuaternion))
+    .multiply(axisSwap);
+  const modelGroupQuaternion = new THREE.Quaternion().setFromRotationMatrix(modelRotationMatrix).normalize();
+
+  return parts.filter(part => selected.has(part.id)).map(part => {
+    const centerScene = new THREE.Vector3(
+      (part.x + part.width / 2) * transform.unit,
+      (part.z + part.height / 2) * transform.unit,
+      (part.y + part.depth / 2) * transform.unit,
+    );
+    const nextCenterScene = centerScene.sub(pivot).multiplyScalar(uniformScale)
+      .applyQuaternion(sceneQuaternion).add(position);
+    const originalSceneQuaternion = transform.localRotations?.[part.id]
+      ? new THREE.Quaternion(
+          transform.localRotations[part.id].x,
+          transform.localRotations[part.id].y,
+          transform.localRotations[part.id].z,
+          transform.localRotations[part.id].w,
+        ).normalize()
+      : new THREE.Quaternion().setFromEuler(new THREE.Euler(
+          part.rotationX || 0, part.rotationY || 0, part.rotationZ || 0, "XYZ",
+        ));
+    const originalModelMatrix = axisSwap.clone()
+      .multiply(new THREE.Matrix4().makeRotationFromQuaternion(originalSceneQuaternion))
+      .multiply(axisSwap);
+    const originalModelQuaternion = new THREE.Quaternion().setFromRotationMatrix(originalModelMatrix).normalize();
+    const nextModelQuaternion = modelGroupQuaternion.clone().multiply(originalModelQuaternion).normalize();
+    const euler = new THREE.Euler().setFromQuaternion(nextModelQuaternion, "XYZ");
+    const width = Math.max(0.001, part.width * uniformScale);
+    const depth = Math.max(0.001, part.depth * uniformScale);
+    const height = Math.max(0.001, part.height * uniformScale);
+    return {
+      id: part.id,
+      patch: {
+        x: nextCenterScene.x / transform.unit - width / 2,
+        y: nextCenterScene.z / transform.unit - depth / 2,
+        z: nextCenterScene.y / transform.unit - height / 2,
+        width, depth, height,
+        rotationX: euler.x, rotationY: euler.y, rotationZ: euler.z,
+      },
+    };
+  });
+}

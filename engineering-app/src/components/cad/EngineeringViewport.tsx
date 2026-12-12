@@ -4,7 +4,7 @@ import { TransformControls } from "three/addons/controls/TransformControls.js";
 import styles from "./EngineeringViewport.module.css";
 import type { EngineeringPart, EngineeringEquipmentType } from "../helpers/engineeringProjectModel";
 import { createExtrudedProfile, createRevolvedProfile } from "../helpers/cadKernel";
-import { getRigidAssemblyPartIds, type CadAssembly, type CadJoint } from "../helpers/cadAdvanced";
+import { buildGroupTransformPatches, getRigidAssemblyPartIds, getUniformGroupScaleFactor, type CadAssembly, type CadJoint } from "../helpers/cadAdvanced";
 
 type Props = {
   parts: EngineeringPart[];
@@ -98,7 +98,23 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
       });
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(x, y, z);
-      mesh.rotation.set(part.rotationX || 0, part.rotationY || 0, part.rotationZ ?? rotationZ);
+      if (part.rotationX !== undefined || part.rotationY !== undefined || part.rotationZ !== undefined) {
+        const modelQuaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+          part.rotationX || 0, part.rotationY || 0, part.rotationZ || 0, "XYZ",
+        ));
+        const axisSwap = new THREE.Matrix4().set(
+          1, 0, 0, 0,
+          0, 0, 1, 0,
+          0, 1, 0, 0,
+          0, 0, 0, 1,
+        );
+        const sceneMatrix = axisSwap.clone()
+          .multiply(new THREE.Matrix4().makeRotationFromQuaternion(modelQuaternion))
+          .multiply(axisSwap);
+        mesh.quaternion.setFromRotationMatrix(sceneMatrix).normalize();
+      } else {
+        mesh.rotation.set(0, 0, rotationZ);
+      }
       mesh.userData.partId = part.id;
       scene.add(mesh);
       selectable.push(mesh);
@@ -197,24 +213,24 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
     transformControls.setTranslationSnap(snapEnabled ? Math.max(0.1, snapStepMm) * unit : null);
     transformControls.setRotationSnap(snapEnabled ? THREE.MathUtils.degToRad(15) : null);
     transformControls.setScaleSnap(snapEnabled ? 0.05 : null);
+    const synchronizeUniformScale = () => {
+      if (transformMode !== "scale" || !transformableParts.length) return;
+      transformGroup.scale.setScalar(getUniformGroupScaleFactor(transformGroup.scale));
+    };
+    transformControls.addEventListener("objectChange", synchronizeUniformScale);
     transformControls.addEventListener("dragging-changed", event => {
       if (event.value || !transformableParts.length) return;
-      const patches = transformableParts.map(part => {
-        const originalCenter = new THREE.Vector3((part.x + part.width / 2) * unit, (part.z + part.height / 2) * unit, (part.y + part.depth / 2) * unit);
-        const nextCenter = transformGroup.localToWorld(originalCenter.sub(pivot.clone()));
-        const width = Math.max(0.001, part.width * transformGroup.scale.x);
-        const height = Math.max(0.001, part.height * transformGroup.scale.y);
-        const depth = Math.max(0.001, part.depth * transformGroup.scale.z);
-        const originalRotation = (partMeshes.get(part.id)?.[0]?.quaternion || new THREE.Quaternion()).clone();
-        const nextRotation = transformGroup.quaternion.clone().multiply(originalRotation);
-        const euler = new THREE.Euler().setFromQuaternion(nextRotation, "XYZ");
-        return { id: part.id, patch: {
-          x: nextCenter.x / unit - width / 2,
-          y: nextCenter.z / unit - depth / 2,
-          z: nextCenter.y / unit - height / 2,
-          width, depth, height,
-          rotationX: euler.x, rotationY: euler.y, rotationZ: euler.z,
-        } };
+      const localRotations = Object.fromEntries(transformableParts.map(part => {
+        const quaternion = partMeshes.get(part.id)?.[0]?.quaternion || new THREE.Quaternion();
+        return [part.id, { x: quaternion.x, y: quaternion.y, z: quaternion.z, w: quaternion.w }];
+      }));
+      const patches = buildGroupTransformPatches(transformableParts, transformableParts.map(part => part.id), {
+        pivot: { x: pivot.x, y: pivot.y, z: pivot.z },
+        position: { x: transformGroup.position.x, y: transformGroup.position.y, z: transformGroup.position.z },
+        quaternion: { x: transformGroup.quaternion.x, y: transformGroup.quaternion.y, z: transformGroup.quaternion.z, w: transformGroup.quaternion.w },
+        scale: { x: transformGroup.scale.x, y: transformGroup.scale.y, z: transformGroup.scale.z },
+        unit,
+        localRotations,
       });
       if (transformPartsRef.current) transformPartsRef.current(patches);
       else if (patches.length === 1) transformRef.current?.(patches[0].id, patches[0].patch);
