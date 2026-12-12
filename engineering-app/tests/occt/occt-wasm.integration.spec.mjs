@@ -306,6 +306,16 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   ) : undefined;
   if (filletThenBoolean?.brep) brepArtifacts["fillet-then-boolean-fuse.brep"] = filletThenBoolean.brep;
 
+  const filletBooleanShell = filletThenBoolean?.brep ? await execute(
+    "fillet-boolean-shell-three-feature-chain",
+    { type: "shell-solid", source: "fillet-boolean-fuse", faceIndex: 0, thickness: 0.5 },
+    { valid: true, positiveVolume: true, topologyHistory: "composed through Fillet → Boolean fuse → Shell" },
+    () => runWorker({ type: "shell-solid", brep: filletThenBoolean.brep, faceIndex: 0, thickness: 0.5 }),
+    result => isSolidResult(result, "occt-modifier-result") &&
+      Array.isArray(result.topologyEvolution) && result.topologyEvolution.length > 0,
+  ) : undefined;
+  if (filletBooleanShell?.brep) brepArtifacts["fillet-boolean-shell-three-feature-chain.brep"] = filletBooleanShell.brep;
+
   const parameterBox = await execute(
     "primitive-parameter-change-rebuild-width-12",
     { type: "primitive-solid", primitive: "box", parameters: { width: 12, depth: 10, height: 10 } },
@@ -353,6 +363,15 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   }
 
   if (fillet) await reconcile("fillet", fillet, [{ partId: "box-origin", identity: baseIdentity }]);
+  if (filletBooleanShell?.brep && filletThenBoolean?.brep && fillet) await reconcile(
+    "fillet-boolean-shell-three-feature-chain",
+    filletBooleanShell,
+    [
+      { partId: "box-origin", identity: baseIdentity },
+      { partId: "box-shifted", identity: shiftedIdentity },
+    ],
+    [...fillet.topologyEvolution, ...filletThenBoolean.topologyEvolution, ...filletBooleanShell.topologyEvolution],
+  );
   if (filletThenBoolean?.brep && fillet) await reconcile(
     "fillet-then-boolean-fuse-chain",
     filletThenBoolean,
