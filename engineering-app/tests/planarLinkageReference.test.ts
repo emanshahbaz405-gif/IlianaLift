@@ -25,6 +25,7 @@ function appendFourBar(
   rockerLength: number,
   inputAngle: number,
   drive = false,
+  sharedGroundId?: string,
 ) {
   const groundEnd = { x: anchor.x + groundLength, y: anchor.y };
   const crankEnd = { x: anchor.x + crankLength * Math.cos(inputAngle), y: anchor.y + crankLength * Math.sin(inputAngle) };
@@ -37,7 +38,7 @@ function appendFourBar(
   const couplerEnd = { x: crankEnd.x + along * ux - height * uy, y: crankEnd.y + along * uy + height * ux };
   const couplerAngle = Math.atan2(couplerEnd.y - crankEnd.y, couplerEnd.x - crankEnd.x);
   const rockerAngle = Math.atan2(groundEnd.y - couplerEnd.y, groundEnd.x - couplerEnd.x);
-  const groundId = prefix + "ground";
+  const groundId = sharedGroundId || prefix + "ground";
   const crankId = prefix + "crank";
   const couplerId = prefix + "coupler";
   const rockerId = prefix + "rocker";
@@ -87,7 +88,7 @@ describe("Planar linkage reference mechanisms", () => {
   it("solves two four-bar loops sharing one grounded frame and reports two independent mobilities", () => {
     const parts: EngineeringPart[] = [], joints: CadJoint[] = [];
     appendFourBar(parts, joints, "left-", { x: 0, y: 0 }, 100, 30, 80, 50, 0.8);
-    appendFourBar(parts, joints, "upper-", { x: 0, y: 100 }, 100, 30, 80, 50, -0.6);
+    appendFourBar(parts, joints, "upper-", { x: 0, y: 100 }, 100, 30, 80, 50, -0.6, false, "left-ground");
     const result = solveAssemblyKinematics(parts, joints, "left-ground", { mode: "planar" });
     expect(result.status.solved).toBe(true);
     expect(result.status.degreesOfFreedom).toBe(2);
