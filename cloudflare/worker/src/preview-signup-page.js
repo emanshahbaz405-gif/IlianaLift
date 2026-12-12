@@ -90,7 +90,7 @@ export function previewSignupPage() {
         const response=await fetch('/api/auth/signup',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(payload)});
         const data=await response.json().catch(()=>({}));
         if(!response.ok){
-          const messages={email_in_use:'این ایمیل قبلاً ثبت شده است.',rate_limited:'تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کنید.',invalid_input:'اطلاعات واردشده معتبر نیست؛ نام، ایمیل، شماره و رمز را بررسی کنید.',signup_storage_failed:'ذخیره حساب در پایگاه داده موقتاً با مشکل روبه‌رو شده است. لطفاً بعداً دوباره تلاش کنید.',signup_unavailable:'سامانه ثبت‌نام موقتاً قادر به پردازش رمز عبور نیست.',account_created_session_failed:'حساب ایجاد شده است، اما ورود خودکار انجام نشد. از صفحه ورود استفاده کنید.',internal_error:'سرور هنگام ثبت‌نام با خطای داخلی روبه‌رو شد.'};
+          const messages={email_in_use:'این ایمیل قبلاً ثبت شده است.',rate_limited:'تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کنید.',invalid_input:'اطلاعات واردشده معتبر نیست؛ نام، ایمیل، شماره و رمز را بررسی کنید.',signup_storage_failed:'ذخیره حساب در پایگاه داده موقتاً با مشکل روبه‌رو شده است. لطفاً بعداً دوباره تلاش کنید.',signup_unavailable:'سامانه ثبت‌نام موقتاً قادر به پردازش رمز عبور نیست.',account_created_session_failed:'حساب ایجاد شده است، اما ورود خودکار انجام نشد. از صفحه ورود استفاده کنید.',password_reset_required:'روش رمز عبور این حساب قدیمی است و نیاز به بازیابی رمز دارد.',internal_error:'سرور هنگام ثبت‌نام با خطای داخلی روبه‌رو شد.'};
           show(messages[data.error]||'ثبت‌نام انجام نشد. لطفاً دوباره تلاش کنید.','error');
           return;
         }
