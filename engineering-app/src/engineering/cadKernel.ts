@@ -776,7 +776,7 @@ export type CadMotionFrame = {
   status: CadKinematicStatus & { residual: number; iterations: number; jacobianRank: number; degreesOfFreedom: number; motionContinuityDelta?: number; collisionPairs?: Array<{ firstId: string; secondId: string; method: "mesh-bvh" | "mesh-containment" }>; collisionCount?: number; sweptCollisionPairs?: Array<{ firstId: string; secondId: string; method: "mesh-bvh" | "mesh-containment" }>; degreesOfFreedomDelta?: number };
 };
 
-export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoint[], driverJointId: string, fromValue: number, toValue: number, frameCount = 24): CadMotionFrame[] {
+export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoint[], driverJointId: string, fromValue: number, toValue: number, frameCount = 24, options: { mode?: "spatial" | "planar" } = {}): CadMotionFrame[] {
   const driver = joints.find(joint => joint.id === driverJointId);
   if (!driver) throw new Error("اتصال محرک برای شبیه‌سازی پیدا نشد.");
   if (!["revolute", "slider", "screw"].includes(driver.kind)) throw new Error("برای محرک حرکت فقط اتصال لولایی، کشویی یا پیچی پشتیبانی می‌شود.");
@@ -791,7 +791,7 @@ export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoin
     const frameJoints = joints.map(joint => joint.id === driverJointId
       ? { ...joint, value: driverValue, motionDriven: true }
       : joint);
-    const solved = solveAssemblyKinematics(seed, frameJoints, driver.parentPartId);
+    const solved = solveAssemblyKinematics(seed, frameJoints, driver.parentPartId, options);
     const continuity = index === 0 ? 0 : Math.sqrt(solved.parts.reduce((sum, part, partIndex) => {
       const previous = seed[partIndex];
       if (!previous || previous.id !== part.id) return sum;
