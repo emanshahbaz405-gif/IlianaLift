@@ -13,7 +13,7 @@ This is the portable engineering core hosted by the standalone React/Vite applic
 - Persistent topology identity and OCCT topology evolution reconciliation.
 - OCCT worker operations, including sketch solids, Boolean, Hole, Loft, Sweep, Fillet/Chamfer, Shell, Pattern, Offset, transforms, STEP/B-rep/STL operations, inspection, sectioning, and drawing export where supported by the worker.
 - CAD interchange and engineering project archives, DXF, IFC4, OBJ, BOM, Modelica, and URDF export/import pathways.
-- Assembly, sketch, feature-tree, analysis, design-review, manufacturer-evidence, sheet-metal, equipment-group, and shaft configuration panels.
+- Assembly, sketch, feature-tree, analysis, design-review, manufacturer-evidence, sheet-metal, equipment-group, and a validated multi-step elevator design wizard.
 
 ## React application entry points
 
@@ -30,5 +30,5 @@ The legacy source paths under `floot-app/` are intentionally retained as migrati
 - OCCT worker code is served locally, but its current `occt-wasm` JavaScript/WASM runtime is still loaded from jsDelivr. A fully self-hosted runtime requires bundling and pinning the matching JS/WASM artifacts.
 - Sketch curve sampling and numerical constraint solving do not imply a complete commercial-grade sketch solver.
 - The engineering calculations and geometric checks are preliminary aids. They do not certify compliance or replace manufacturer data, installation-specific engineering, structural verification, or review by a qualified engineer.
-- The current React authentication and project persistence layer still uses the previous Supabase adapter. It has not yet been replaced by Cloudflare services; do not remove its configuration or data until the Cloudflare identity and persistence migration is implemented and verified.
-- No build, test, browser validation, CI run, merge to `main`, or deployment was performed as part of this source transfer.
+- The active React application uses the Cloudflare Worker API for email authentication and owner-scoped engineering project snapshots in D1. Session cookies are sent with credentialed requests; project persistence includes version history, optimistic concurrency, and local draft recovery. Legacy source under `floot-app/` is retained only as migration reference and is not the active runtime.
+- Validation and deployment status are scoped to the individual pull request; do not infer production readiness from a successful preview login or unit test.

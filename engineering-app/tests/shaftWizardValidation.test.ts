@@ -1,0 +1,43 @@
+/* global describe, expect, it */
+import { validateShaftWizard } from "../src/engineering/shaftWizardValidation";
+import type { LiftDesignInput } from "../src/engineering/liftDesignEngine";
+
+const validInput: LiftDesignInput = {
+  system:"passenger", drive:"traction", floors:6, travelMm:18000, ratedPersons:8,
+  carWidthMm:1100, carDepthMm:1400, shaftWidthMm:1800, shaftDepthMm:1900,
+  doorWidthMm:800, pitMm:1400, overheadMm:4200, speedMs:1, carMassKg:900,
+  balanceFactor:.45, efficiency:.8
+};
+
+describe("elevator design wizard validation",()=>{
+  it("accepts a coherent baseline and returns the shared calculation result",()=>{
+    const result=validateShaftWizard(validInput);
+    expect(result.errors).toEqual([]);
+    expect(result.calculation.ratedLoadKg).toBe(600);
+    expect(result.calculation.averageFloorRiseMm).toBe(3600);
+    expect(result.calculation.calculationModelVersion).toBe("preliminary-1");
+    expect(result.calculation.assumptions.some(item=>item.id==="rated-load-per-person")).toBe(true);
+  });
+
+  it("blocks invalid geometry and assigns errors to the geometry step",()=>{
+    const result=validateShaftWizard({...validInput,shaftWidthMm:1000,carWidthMm:1100,doorWidthMm:1200});
+    expect(result.errors.length).toBeGreaterThan(0);
+    expect(result.stepErrors[1].length).toBeGreaterThan(0);
+  });
+
+  it("blocks invalid travel and terminal spaces in the final step",()=>{
+    const result=validateShaftWizard({...validInput,travelMm:0,pitMm:0,overheadMm:-1});
+    expect(result.stepErrors[2]).toHaveLength(3);
+  });
+
+  it("keeps preliminary clearance screening as a warning, not a standards claim",()=>{
+    const result=validateShaftWizard({...validInput,shaftWidthMm:1180});
+    expect(result.errors).toEqual([]);
+    expect(result.warnings.some(item=>item.includes("هشدار غربالگری"))).toBe(true);
+  });
+
+  it("rejects fractional floor counts and out-of-range efficiency",()=>{
+    const result=validateShaftWizard({...validInput,floors:5.5,efficiency:1.2});
+    expect(result.stepErrors[0].length).toBeGreaterThan(0);
+  });
+});
