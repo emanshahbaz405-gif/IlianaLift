@@ -306,15 +306,15 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   ) : undefined;
   if (filletThenBoolean?.brep) brepArtifacts["fillet-then-boolean-fuse.brep"] = filletThenBoolean.brep;
 
-  const filletBooleanShell = filletThenBoolean?.brep ? await execute(
-    "fillet-boolean-shell-three-feature-chain",
-    { type: "shell-solid", source: "fillet-boolean-fuse", faceIndex: 0, thickness: 0.5 },
-    { valid: true, positiveVolume: true, topologyHistory: "composed through Fillet → Boolean fuse → Shell" },
-    () => runWorker({ type: "shell-solid", brep: filletThenBoolean.brep, faceIndex: 0, thickness: 0.5 }),
-    result => isSolidResult(result, "occt-modifier-result") &&
+  const loftFilletBoolean = loftThenFillet?.brep && shifted?.brep ? await execute(
+    "loft-fillet-boolean-three-feature-chain",
+    { type: "boolean-op", operation: "fuse", first: "loft-then-fillet", second: "translated-reference-box" },
+    { valid: true, positiveVolume: true, topologyHistory: "composed through Loft → Fillet → Boolean fuse" },
+    () => runWorker({ type: "boolean-op", operation: "fuse", firstBrep: loftThenFillet.brep, secondBrep: shifted.brep }),
+    result => isSolidResult(result, "occt-boolean-result") &&
       Array.isArray(result.topologyEvolution) && result.topologyEvolution.length > 0,
   ) : undefined;
-  if (filletBooleanShell?.brep) brepArtifacts["fillet-boolean-shell-three-feature-chain.brep"] = filletBooleanShell.brep;
+  if (loftFilletBoolean?.brep) brepArtifacts["loft-fillet-boolean-three-feature-chain.brep"] = loftFilletBoolean.brep;
 
   const parameterBox = await execute(
     "primitive-parameter-change-rebuild-width-12",
@@ -363,14 +363,14 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   }
 
   if (fillet) await reconcile("fillet", fillet, [{ partId: "box-origin", identity: baseIdentity }]);
-  if (filletBooleanShell?.brep && filletThenBoolean?.brep && fillet) await reconcile(
-    "fillet-boolean-shell-three-feature-chain",
-    filletBooleanShell,
+  if (loftFilletBoolean?.brep && loftThenFillet?.brep && loftIdentity && shiftedIdentity) await reconcile(
+    "loft-fillet-boolean-three-feature-chain",
+    loftFilletBoolean,
     [
-      { partId: "box-origin", identity: baseIdentity },
+      { partId: "loft-frustum", identity: loftIdentity },
       { partId: "box-shifted", identity: shiftedIdentity },
     ],
-    [...fillet.topologyEvolution, ...filletThenBoolean.topologyEvolution, ...filletBooleanShell.topologyEvolution],
+    [...loftThenFillet.topologyEvolution, ...loftFilletBoolean.topologyEvolution],
   );
   if (filletThenBoolean?.brep && fillet) await reconcile(
     "fillet-then-boolean-fuse-chain",
