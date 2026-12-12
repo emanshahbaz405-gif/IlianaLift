@@ -488,17 +488,18 @@ export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIt
     ...sketch.constraints.map(constraint=>({id:constraint.id,kind:constraint.kind,dimension:false,rows:constraintResiduals({...sketch,constraints:[constraint],dimensions:[]})})),
     ...(sketch.dimensions||[]).filter(dimension=>dimension.driving).map(dimension=>({id:dimension.id,kind:dimension.kind,dimension:true,rows:constraintResiduals({...sketch,constraints:[],dimensions:[dimension]})}))
   ];
-  let rowOffset=0;
+  let rowOffset=0,acceptedRows:number[][]=[],acceptedRank=0;
   const diagnostics=groups.map(group=>{
     const start=rowOffset,end=rowOffset+group.rows.length;rowOffset=end;
     const local=group.rows;
     const localResidual=local.reduce((maximum,value)=>Math.max(maximum,Math.abs(value)),0);
     const invalid=local.length===0||local.some(value=>!Number.isFinite(value)||Math.abs(value)>=500);
-    const without=finalJacobian.filter((_,index)=>index<start||index>=end);
-    const rankWithout=matrixRank(without);
-    const rankContribution=rank-rankWithout;
+    const candidateRows=[...acceptedRows,...finalJacobian.slice(start,end)];
+    const nextRank=matrixRank(candidateRows);
+    const rankContribution=nextRank-acceptedRank;
     const diagnosticState:"satisfied"|"violated"|"invalid"|"redundant"=invalid?"invalid":localResidual>tolerance?"violated":rankContribution===0?"redundant":"satisfied";
     const diagnosticMessages={satisfied:"قید با تلرانس فعلی برقرار است.",violated:"باقیمانده قید از تلرانس مجاز بیشتر است.",invalid:"مرجع هندسی یا نوع داده قید نامعتبر است.",redundant:"این قید در رتبه ژاکوبین مستقل نیست و افزونه تشخیص داده شده است."};
+    if(!invalid){acceptedRows=candidateRows;acceptedRank=nextRank;}
     return {id:group.id,kind:group.kind,dimension:group.dimension,residual:localResidual,equationCount:local.length,state:diagnosticState,message:diagnosticMessages[diagnosticState]};
   });
   const constraintDiagnostics=diagnostics.filter(item=>!item.dimension).map(({id,kind,residual,equationCount,state,message})=>({constraintId:id,kind,residual,equationCount,state,message}));
