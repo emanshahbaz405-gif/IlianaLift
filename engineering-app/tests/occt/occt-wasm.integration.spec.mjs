@@ -297,13 +297,13 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
 
   const filletThenShell = fillet?.brep ? await execute(
     "fillet-then-shell-chained-rebuild",
-    { type: "shell-solid", source: "fillet-edge-0-r1", faceIndex: 0, thickness: 0.5 },
+    { type: "shell-solid", source: "fillet-edge-0-r1", faceIndex: 5, thickness: 0.5 },
     { valid: true, positiveVolume: true, topologyHistory: "present after Fillet → Shell" },
-    () => runWorker({ type: "shell-solid", brep: fillet.brep, faceIndex: 0, thickness: 0.5 }),
+    () => runWorker({ type: "shell-solid", brep: fillet.brep, faceIndex: 5, thickness: 0.5 }),
     result => isSolidResult(result, "occt-modifier-result") &&
       Array.isArray(result.topologyEvolution) && result.topologyEvolution.length > 0,
   ) : undefined;
-  if (filletThenShell?.brep) brepArtifacts["fillet-then-shell-t0-5.brep"] = filletThenShell.brep;
+  if (filletThenShell?.brep) brepArtifacts["fillet-then-shell-face-5-t0-5.brep"] = filletThenShell.brep;
 
   const parameterBox = await execute(
     "primitive-parameter-change-rebuild-width-12",
