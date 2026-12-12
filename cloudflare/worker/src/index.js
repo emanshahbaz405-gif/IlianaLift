@@ -12,15 +12,7 @@ const SCRYPT_N = 16384;
 const SCRYPT_R = 8;
 const SCRYPT_P = 5;
 const SCRYPT_MAXMEM = 32 * 1024 * 1024;
-const SCRYPT_PREFIX = `scrypt${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}import { handleEngineeringProjectRoute } from "./engineering-project-store.js";
-import { previewSignupPage } from "./preview-signup-page.js";
-import { scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
-
-const scryptAsync = promisify(scryptCallback);
-
-const SESSION_SECONDS = 60 * 60 * 24 * 14;
-;
+const SCRYPT_PREFIX = "scrypt$16384$8$5$";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CATEGORIES = new Set(["passenger","freight","hospital","home","car_lift","industrial","escalator"]);
 const json = (data, status=200, headers={}) => new Response(JSON.stringify(data), {status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...headers}});
