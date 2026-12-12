@@ -3,7 +3,8 @@ import { useEngineeringProjectHistory } from "../engineering/engineeringHistory"
 import { createEngineeringProject, deriveEngineeringProject, addEngineeringPart, updateEngineeringParts, updateEngineeringPart, updateEngineeringAssemblies, updateEngineeringSketches, updateEngineeringJoints, updateEngineeringConstraints, updateEngineeringFeatureOutputs, updateEngineeringReview, toggleEngineeringFeature, updateEngineeringFeatureLabel, removeEngineeringPart, updateEngineeringParameters, updateLegacyDesignProfile, type EngineeringPart } from "../engineering/engineeringProjectModel";
 import { recomputeEngineeringFeatureGraph } from "../engineering/cadFeatureGraph";
 import { createOcctFeatureExecutor } from "../engineering/occtFeatureExecutor";
-import { solveAssemblyKinematics, type CadGeometryDefinition, type CadJoint } from "../engineering/cadKernel";
+import { solveAssemblyKinematics, validateCadJoints, type CadGeometryDefinition, type CadJoint } from "../engineering/cadKernel";
+import { inspectOcctAssemblyInterferences, type OcctInterferenceReport } from "../engineering/occtInterference";
 import { getGroupTransformAnchorPartId, type CadAssembly, type CadSketch } from "../engineering/cadAdvanced";
 import EngineeringViewport from "../components/cad/EngineeringViewport";
 import CadAdvancedTools from "../components/cad/CadAdvancedTools";
@@ -44,6 +45,9 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator"}:{onBack:(
  const [selectedPartId,setSelectedPartId]=useState<string>();
  const [selectedPartIds,setSelectedPartIds]=useState<string[]>([]);
  const [transformError,setTransformError]=useState("");
+ const [occtInterferenceReport,setOcctInterferenceReport]=useState<OcctInterferenceReport>();
+ const [occtInterferenceBusy,setOcctInterferenceBusy]=useState(false);
+ const [occtInterferenceError,setOcctInterferenceError]=useState("");
  const selectPart=useCallback((id:string,additive=false)=>{if(!additive){setSelectedPartId(id);setSelectedPartIds([id]);return;}setSelectedPartIds(current=>{const next=current.includes(id)?current.filter(item=>item!==id):[...current,id];setSelectedPartId(next[next.length-1]);return next;});},[]);
 
  const [selectedCloudVersion,setSelectedCloudVersion]=useState("");
@@ -57,10 +61,18 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator"}:{onBack:(
   const joints=(project.joints||[]) as CadJoint[];
   let resolvedParts=updatedParts;
   if(joints.length){
+   const jointIssues=validateCadJoints(updatedParts,joints);
+   if(jointIssues.length){
+    setTransformError("ویرایش رد شد؛ اتصال‌های مونتاژ نامعتبرند: "+jointIssues.map(issue=>issue.message).join(" "));
+    return;
+   }
    const anchorId=getGroupTransformAnchorPartId(parts,joints,patches.map(item=>item.id),patches[0]?.id);
    const solved=solveAssemblyKinematics(updatedParts,joints,anchorId);
-   if(!solved.status.solved){
-    setTransformError(solved.status.message||"تبدیل گروهی با قیود مونتاژ سازگار نیست؛ تغییر ذخیره نشد.");
+   const violated=solved.status.jointDiagnostics?.filter(item=>item.state!=="satisfied")||[];
+   const brokenLoops=solved.status.mechanismDiagnostics?.loops.filter(item=>item.state!=="satisfied")||[];
+   if(!solved.status.solved||violated.length||brokenLoops.length){
+    const details=[solved.status.message,...violated.map(item=>"اتصال "+item.jointId+" باقیمانده "+item.residual.toFixed(4)),...brokenLoops.map(item=>"حلقه اتصال ناسازگار: "+item.jointIds.join("، "))].filter(Boolean);
+    setTransformError("تبدیل ذخیره نشد؛ قیود مونتاژ پس از ویرایش برقرار نماندند. "+details.join(" "));
     return;
    }
    resolvedParts=solved.parts;
@@ -70,6 +82,15 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator"}:{onBack:(
  },[parts,project.joints,setProject]);
  const addPart=(part:EngineeringPart)=>history.setProject(current=>addEngineeringPart(current,part));
  const createMeshPart=(name:string,result:NonNullable<EngineeringPart["occtMesh"]>,sourceIds:string[]=[],feature?:{workerType:string;parameters:Record<string,unknown>;sourceSketchId?:string})=>addPart(partFromMesh(name,result,sourceIds,feature));
+ const runExactOcctInterference=async()=>{
+  setOcctInterferenceBusy(true);setOcctInterferenceError("");
+  try{
+   const report=await inspectOcctAssemblyInterferences(parts,{volumeToleranceMm3:0.001,distanceToleranceMm:0.001});
+   setOcctInterferenceReport(report);
+  }catch(error){
+   setOcctInterferenceError(error instanceof Error?error.message:"بررسی دقیق تداخل OCCT ناموفق بود.");
+  }finally{setOcctInterferenceBusy(false);}
+ };
  const recompute=async()=>{const result=await recomputeEngineeringFeatureGraph(project,createOcctFeatureExecutor(project));if(result.rolledBack||result.failed.length)throw new Error(result.failed.map(x=>x.message).join("; ")||"Recompute rolled back");history.setProject(current=>updateEngineeringFeatureOutputs(current,result.parts));};
  return <div className="min-h-screen bg-slate-100 px-3 py-5 text-slate-800 sm:px-6" dir="auto">
   <div className="mx-auto max-w-[1600px] space-y-4">
@@ -77,6 +98,13 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator"}:{onBack:(
    {project.equipmentType==="elevator"&&<><LegacyLiftDesignerPanel profile={project.legacyDesign} onChange={(category,specs)=>history.setProject(current=>updateEngineeringParameters(updateLegacyDesignProfile(current,category,specs),legacySpecsToParams(category,specs)))}/><ShaftWizard value={project.parameters as LiftDesignInput} onApply={patch=>history.setProject(current=>updateEngineeringParameters(current,patch))}/></>}
    {project.equipmentType==="escalator"&&<EscalatorWizard value={project.parameters as import("../engineering/escalatorDesignEngine").EscalatorInput} onApply={patch=>history.setProject(current=>updateEngineeringParameters(current,patch))}/>}
    {transformError&&<p role="alert" className="rounded border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-800">{transformError}</p>}
+   <section className="space-y-2 rounded-lg border bg-white p-3">
+    <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold">اعتبارسنجی مونتاژ و تداخل دقیق OCCT</h2><p className="text-xs text-slate-500">قیود اتصال قبل از ذخیره تبدیل گروهی بررسی می‌شوند؛ تداخل B-rep با موقعیت، اندازه و چرخش فعلی قطعات محاسبه می‌شود.</p></div><button type="button" className="min-h-10 rounded bg-amber-700 px-3 text-sm text-white disabled:opacity-50" disabled={occtInterferenceBusy||parts.filter(part=>part.occtMesh?.brep).length<2} onClick={()=>void runExactOcctInterference()}>{occtInterferenceBusy?"در حال بررسی هندسه دقیق…":"اجرای بررسی دقیق OCCT"}</button></div>
+    <p className="text-xs text-slate-600">{parts.filter(part=>part.occtMesh?.brep).length} قطعه دارای B-rep از {parts.length} قطعه؛ جفت‌های بررسی‌شده: {occtInterferenceReport?.checkedPairs??"—"} · تلرانس فاصله: 0.001 mm · تلرانس حجم: 0.001 mm³</p>
+    {occtInterferenceError&&<p role="alert" className="rounded border border-rose-300 bg-rose-50 p-2 text-sm text-rose-800">{occtInterferenceError}</p>}
+    {occtInterferenceReport&&<div role="status" className="space-y-2"><p className="text-sm font-semibold">{occtInterferenceReport.results.filter(item=>item.kind==="volume-interference").length} تداخل حجمی · {occtInterferenceReport.results.filter(item=>item.kind==="geometric-contact").length} تماس هندسی · {occtInterferenceReport.results.filter(item=>item.kind==="calculation-error").length} خطای محاسبه</p>{occtInterferenceReport.results.length===0?<p className="text-sm text-emerald-700">در جفت‌های B-rep بررسی‌شده، تداخل یا تماس هندسی گزارش نشد.</p>:<div className="max-h-52 space-y-1 overflow-auto">{occtInterferenceReport.results.map((item,index)=><div key={item.firstId+"-"+item.secondId} className="rounded border p-2 text-xs"><b>{index+1}. {parts.find(part=>part.id===item.firstId)?.name||item.firstId} ↔ {parts.find(part=>part.id===item.secondId)?.name||item.secondId}</b><p>{item.kind==="volume-interference"?"تداخل حجمی":item.kind==="geometric-contact"?"تماس هندسی":"خطای محاسبه"}</p>{item.overlapVolumeMm3!==undefined&&<p>حجم اشتراک: {item.overlapVolumeMm3.toLocaleString("fa-IR")} mm³</p>}{item.minimumDistanceMm!==undefined&&<p>کمترین فاصله: {item.minimumDistanceMm.toLocaleString("fa-IR")} mm</p>}{item.message&&<p className="text-rose-700">{item.message}</p>}</div>)}</div>}</div>}
+    <p className="text-xs leading-5 text-amber-800">این بررسی فقط قطعات دارای B-rep را پوشش می‌دهد. قطعات فاقد B-rep در نتیجه دقیق شرکت نمی‌کنند؛ خطای محاسبه نیز جداگانه گزارش می‌شود و به‌عنوان عدم تداخل تفسیر نمی‌شود.</p>
+   </section>
    <EngineeringViewport parts={parts} equipmentType={project.equipmentType} bounds={derived.bounds} selectedPartId={selectedPartId} selectedPartIds={selectedPartIds} assemblies={(project.assemblies||[]) as CadAssembly[]} joints={(project.joints||[]) as CadJoint[]} onSelectPart={selectPart} onTransformPart={(id,patch)=>history.setProject(current=>updateEngineeringPart(current,id,patch))} onTransformParts={transformParts}/>
    <CadFeatureTree project={project} parts={parts} canUndo={history.canUndo} canRedo={history.canRedo} onUndo={history.undo} onRedo={history.redo} onRemovePart={id=>history.setProject(current=>removeEngineeringPart(current,id))} onToggleFeature={id=>history.setProject(current=>toggleEngineeringFeature(current,id))} onRenameFeature={(id,label)=>history.setProject(current=>updateEngineeringFeatureLabel(current,id,label))} onRecompute={recompute}/>
    <CadAdvancedTools parts={parts} assemblies={(project.assemblies||[]) as CadAssembly[]} sketches={(project.sketches||[]) as CadSketch[]} joints={(project.joints||[]) as CadJoint[]} onPartsChange={next=>history.setProject(current=>updateEngineeringParts(current,next))} onAssembliesChange={next=>history.setProject(current=>updateEngineeringAssemblies(current,next))} onSketchesChange={next=>history.setProject(current=>updateEngineeringSketches(current,next))} onJointsChange={next=>history.setProject(current=>updateEngineeringJoints(current,next))} onCreateSolid={(definition,name)=>addPart(partFromGeometry(name,definition))} onCreateOcctSolid={(definition,name,result)=>addPart({...partFromMesh(name,result),cadGeometry:definition})} onCreateOcctPart={createMeshPart}/>
