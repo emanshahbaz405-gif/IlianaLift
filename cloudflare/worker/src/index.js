@@ -1,4 +1,5 @@
 import { handleEngineeringProjectRoute } from "./engineering-project-store.js";
+import { previewSignupPage } from "./preview-signup-page.js";
 
 const SESSION_SECONDS = 60 * 60 * 24 * 14;
 const PASSWORD_ITERATIONS = 310000;
@@ -32,7 +33,8 @@ function getCookie(request) {
 function corsHeaders(request, env) {
   const origin=request.headers.get("Origin");
   const allowed=new Set([env.APP_ORIGIN,"http://localhost:5173","http://127.0.0.1:5173"].filter(Boolean));
-  if (origin && allowed.has(origin)) return {"access-control-allow-origin":origin,"access-control-allow-credentials":"true","vary":"Origin"};
+  const sameOrigin = origin === new URL(request.url).origin;
+  if (origin && (sameOrigin || allowed.has(origin))) return {"access-control-allow-origin":origin,"access-control-allow-credentials":"true","vary":"Origin"};
   return {};
 }
 async function bodyJson(request) {
@@ -108,10 +110,15 @@ function profile(user) {
 export async function handle(request,env) {
   const url=new URL(request.url), path=url.pathname;
   if (request.method==="OPTIONS") return new Response(null,{status:204,headers:{...corsHeaders(request,env),"access-control-allow-methods":"GET,POST,PUT,DELETE,OPTIONS","access-control-allow-headers":"Content-Type","access-control-max-age":"86400"}});
+  if (path === "/register") {
+    if (request.method === "GET" && env.PREVIEW_SIGNUP_ENABLED === "true") return previewSignupPage();
+    return json({error:"not_found"},404);
+  }
   if (!path.startsWith("/api/")) return json({error:"Not found"},404);
   const requestOrigin=request.headers.get("Origin");
   const allowedOrigins=new Set([env.APP_ORIGIN,"http://localhost:5173","http://127.0.0.1:5173"].filter(Boolean));
-  if (requestOrigin && !allowedOrigins.has(requestOrigin)) return json({error:"origin_not_allowed"},403);
+  const sameOrigin = requestOrigin === new URL(request.url).origin;
+  if (requestOrigin && !sameOrigin && !allowedOrigins.has(requestOrigin)) return json({error:"origin_not_allowed"},403);
   if (request.method==="POST" && path==="/api/auth/signup") {
     const data=await bodyJson(request);
     const email=normalizeEmail(data?.email), fullName=String(data?.fullName||"").trim(), phone=normalizePhone(data?.phone), password=String(data?.password||"");
