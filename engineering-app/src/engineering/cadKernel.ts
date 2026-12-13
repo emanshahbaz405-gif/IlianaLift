@@ -240,15 +240,15 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         if(s1&&target){const dx=s1[1].x-s1[0].x,dy=s1[1].y-s1[0].y;values.push((dx*(target.y-s1[0].y)-dy*(target.x-s1[0].x))/Math.max(1e-9,Math.hypot(dx,dy)));}else invalid();break;
       }
       case "point-distance":{
-        const a=constraintPointAt(first,constraint.pointIndex),b=second?constraintPointAt(second,constraint.secondPointIndex):undefined;
+        const a=constraintPointAt(first,constraint.pointIndex),b=constraintPointAt(second||first,constraint.secondPointIndex);
         if(a&&b)values.push(distance(a,b)-(constraint.value||0));else invalid();break;
       }
       case "x-distance":{
-        const a=constraintPointAt(first,constraint.pointIndex),b=second?constraintPointAt(second,constraint.secondPointIndex):undefined;
+        const a=constraintPointAt(first,constraint.pointIndex),b=constraintPointAt(second||first,constraint.secondPointIndex);
         if(a&&b)values.push((b.x-a.x)-(constraint.value||0));else invalid();break;
       }
       case "y-distance":{
-        const a=constraintPointAt(first,constraint.pointIndex),b=second?constraintPointAt(second,constraint.secondPointIndex):undefined;
+        const a=constraintPointAt(first,constraint.pointIndex),b=constraintPointAt(second||first,constraint.secondPointIndex);
         if(a&&b)values.push((b.y-a.y)-(constraint.value||0));else invalid();break;
       }
       case "distance": values.push(s1?((first.kind==="arc"||first.kind==="spline")&&constraint.segmentIndex===undefined?sampledLength(first):distance(s1[0],s1[1]))-(constraint.value||0):1e3);break;

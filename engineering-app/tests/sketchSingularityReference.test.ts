@@ -6,7 +6,7 @@ type ReferenceCase = {
   points: Array<{ x: number; y: number }>;
   constraints: CadKernelSketch["constraints"];
   expected: {
-    rank: number;
+    jacobianRank: number;
     degreesOfFreedom: number;
     equationCount: number;
     redundantEquations: number;
@@ -22,7 +22,7 @@ const referenceCases: ReferenceCase[] = [
       { id: "length", kind: "point-distance", entityIds: ["line"], pointIndex: 0, secondPointIndex: 1, value: Math.hypot(10, 0.1) },
       { id: "horizontal-span", kind: "x-distance", entityIds: ["line"], pointIndex: 0, secondPointIndex: 1, value: 10 },
     ],
-    expected: { rank: 2, degreesOfFreedom: 2, equationCount: 2, redundantEquations: 0, singularity: "regular" },
+    expected: { jacobianRank: 2, degreesOfFreedom: 2, equationCount: 2, redundantEquations: 0, singularity: "regular" },
   },
   {
     id: "near-singular-nearly-parallel-distance-gradients",
