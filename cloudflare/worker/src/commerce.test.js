@@ -9,7 +9,7 @@ function makeEnv(){
   ["admin-id",{id:"admin-id",email:"admin@example.test",full_name:"Admin",phone:"09120000002",role:"admin",is_admin:1}],
   ["partner-id",{id:"partner-id",email:"partner@example.test",full_name:"Partner",phone:"09120000003",role:"partner",is_admin:0}],
  ]);
- const sessions=new Map(),projects=new Map([["project-customer",{id:"project-customer",user_id:"customer-id"}]]);
+ const sessions=new Map(),projects=new Map([["22222222-2222-4222-8222-222222222222",{id:"22222222-2222-4222-8222-222222222222",user_id:"customer-id"}]]);
  const inquiries=new Map(),quotations=new Map(),orders=new Map(),afterSales=new Map(),audit=[];
  const DB={users,sessions,projects,inquiries,quotations,orders,afterSales,audit,prepare(sql){
   let args=[];
@@ -60,7 +60,7 @@ describe("commercial workflow API",()=>{
  it("lets an admin issue a quote and the owning customer accept it once",async()=>{
   const env=makeEnv();env.DB.inquiries.set("11111111-1111-4111-8111-111111111111",{id:"11111111-1111-4111-8111-111111111111",user_id:"customer-id",status:"new"});
   const quoteBody={currency:"IRR",items:[{description:"Passenger lift package",quantity:1,unitPrice:1250000000}],notes:"Valid for 14 days."};
-  const quoteResponse=await handle(await authedRequest(env,"admin-id","/api/admin/price-inquiries/inquiry-id/quotation",quoteBody),env);
+  const quoteResponse=await handle(await authedRequest(env,"admin-id","/api/admin/price-inquiries/11111111-1111-4111-8111-111111111111/quotation",quoteBody),env);
   const quoteData=await quoteResponse.json();expect(quoteResponse.status).toBe(201);expect(quoteData.revision).toBe(1);
   const acceptPath="/api/quotations/"+quoteData.id+"/accept";
   const accepted=await handle(await authedRequest(env,"customer-id",acceptPath,{}),env);
@@ -69,7 +69,7 @@ describe("commercial workflow API",()=>{
   expect(replay.status).toBe(409);
  });
  it("only allows customers to request after-sales service for their own project",async()=>{
-  const env=makeEnv(),body={projectId:"project-customer",serviceType:"maintenance",description:"Please schedule annual maintenance."};
+  const env=makeEnv(),body={projectId:"22222222-2222-4222-8222-222222222222",serviceType:"maintenance",description:"Please schedule annual maintenance."};
   const created=await handle(await authedRequest(env,"customer-id","/api/after-sales-services",body),env);
   expect(created.status).toBe(201);expect(env.DB.afterSales.size).toBe(1);
   const blocked=await handle(await authedRequest(env,"partner-id","/api/after-sales-services",body),env);

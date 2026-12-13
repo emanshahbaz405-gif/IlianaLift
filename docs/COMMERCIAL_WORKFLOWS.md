@@ -1,0 +1,51 @@
+# Commercial workflows — API and data model
+
+The commercial backend uses Cloudflare Worker + D1. These endpoints are source changes only until the ordered D1 migrations are applied and the Worker is deployed.
+
+## Roles
+
+- `customer`: create price inquiries, view own inquiries/quotes/orders/service requests, accept or reject own quotes, and request after-sales service for owned projects.
+- `partner`: currently cannot create customer inquiries or after-sales requests. Project assignment and partner-scoped access are not implemented yet.
+- `admin`: view all commercial records, issue quotations, and update order/service statuses.
+
+All role checks are performed in the Worker. Hiding a control in React is not an authorization boundary.
+
+## Public consultation
+
+1. `POST /send-otp` sends a six-digit MeliPayamak SMS code.
+2. `POST /verify-otp` verifies the code and returns a short-lived `verificationToken`.
+3. `POST /api/consultations` consumes that token exactly once, binds it to the same normalized phone number, and stores the request.
+4. Admin queue: `GET /api/admin/consultations`; status update: `POST /api/admin/consultations/{id}/status`.
+
+Consultations do not require an account. The D1 record stores the callback phone, name, optional email, service type, message, status, and timestamps.
+
+## Registered-customer workflow
+
+- `POST /api/price-inquiries`: customer creates an inquiry using a supported category and validated project specs.
+- `GET /api/price-inquiries`: list own records; administrators receive the full queue.
+- `POST /api/admin/price-inquiries/{id}/quotation`: administrator issues a revisioned quote with line items, currency, optional validity, and notes.
+- `GET /api/quotations`: customer sees own quotes; administrators see all.
+- `POST /api/quotations/{id}/accept` or `/reject`: only the quote's owning customer may respond. Acceptance creates one order per quotation.
+- `GET /api/orders`: customer sees own orders; administrators see all.
+- `POST /api/admin/orders/{id}/status`: administrator updates order status.
+- `POST /api/after-sales-services`: customer requests maintenance, repair, inspection, modernization, or other service for a project they own.
+- `GET /api/after-sales-services`: customer sees own requests; administrators see all.
+- `POST /api/admin/after-sales-services/{id}/status`: administrator updates service status.
+
+## Migrations
+
+Apply only after backing up and confirming the correct production D1 database, in this order:
+
+1. `0004_role_based_access_control.sql`
+2. `0005_contact_otp.sql`
+3. `0006_consultation_requests.sql`
+4. `0007_commercial_workflows.sql`
+
+The migrations are not applied by a GitHub commit. No D1 mutation, secret configuration, Worker deployment, or public-site deployment has been performed by this repository work.
+
+## Remaining work
+
+- Build customer-facing React screens for price inquiries, quotes, order tracking, and after-sales requests.
+- Complete admin screens for price-inquiry review, quotation authoring/revisions, orders, and after-sales queues.
+- Add partner project assignment and least-privilege project sharing.
+- Verify currency rounding, quote approval/revision policy, legal terms, retention, privacy notice, and real end-to-end flows before production use.

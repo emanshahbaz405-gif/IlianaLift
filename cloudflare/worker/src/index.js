@@ -274,6 +274,7 @@ async function createQuotation(request,env,user,inquiryId) {
   if(!/^[a-f0-9-]{16,64}$/i.test(inquiryId))return json({error:"invalid_input"},400);
   const inquiry=await env.DB.prepare("SELECT id,user_id,status FROM price_inquiries WHERE id=?").bind(inquiryId).first();
   if(!inquiry)return json({error:"not_found"},404);
+  if(inquiry.status==="closed")return json({error:"inquiry_closed"},409);
   const data=await bodyJson(request),items=Array.isArray(data?.items)?data.items:[];
   if(items.length<1||items.length>100)return json({error:"invalid_items"},400);
   const normalized=[];
@@ -553,6 +554,12 @@ export async function handle(request,env) {
     if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
     return json({inquiries:await listPriceInquiries(env,{...user,role:"admin",is_admin:true})});
   }
+  const inquiryStatusPrefix="/api/admin/price-inquiries/";
+  if(request.method==="POST"&&path.startsWith(inquiryStatusPrefix)&&path.endsWith("/status")){
+    if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
+    const data=await bodyJson(request),id=path.slice(inquiryStatusPrefix.length,-"/status".length);
+    return updateBusinessStatus(env,user,"price_inquiries",id,String(data?.status||""),["new","quoted","closed"],"price_inquiry");
+  }
   const quoteCreatePrefix="/api/admin/price-inquiries/";
   if(request.method==="POST"&&path.startsWith(quoteCreatePrefix)&&path.endsWith("/quotation")){
     if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
@@ -603,6 +610,7 @@ export async function handle(request,env) {
     const role=String(data?.role||"");
     if (!["customer","partner","admin"].includes(role)) return json({error:"invalid_role"},400);
     const targetId=roleMatch;
+    if(targetId===user.id)return json({error:"self_role_change_forbidden"},409);
     const target=await env.DB.prepare("SELECT id,role FROM users WHERE id=?").bind(targetId).first();
     if (!target) return json({error:"not_found"},404);
     const changed=await env.DB.prepare("UPDATE users SET role=?,is_admin=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND (?='admin' OR role!='admin' OR (SELECT COUNT(*) FROM users WHERE role='admin')>1)").bind(role,role==="admin"?1:0,targetId,role).run();

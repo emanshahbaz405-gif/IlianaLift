@@ -66,6 +66,10 @@ describe("Worker role-based access control",()=>{
     const env=makeEnv();const req=await makeRequest(env,"/api/admin/users/admin-id/role","admin-token","POST",{role:"customer"});
     const res=await handle(req,env);expect(res.status).toBe(409);expect(env.DB.users.get("admin-id").role).toBe("admin");
   });
+  it("prevents an administrator from changing their own role",async()=>{
+    const env=makeEnv();const req=await makeRequest(env,"/api/admin/users/admin-id/role","admin-token","POST",{role:"customer"});
+    const response=await handle(req,env);expect(response.status).toBe(409);expect(env.DB.users.get("admin@example.test").role).toBe("admin");
+  });
   it("rejects unknown roles and prevents customer role escalation",async()=>{
     const env=makeEnv();
     const invalid=await handle(await makeRequest(env,"/api/admin/users/customer-id/role","admin-token","POST",{role:"owner"}),env);
