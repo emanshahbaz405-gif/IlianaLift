@@ -45,7 +45,7 @@ The migrations are not applied by a GitHub commit. No D1 mutation, secret config
 
 ## Remaining work
 
-- Build customer-facing React screens for price inquiries, quotes, order tracking, and after-sales requests.
-- Complete admin screens for price-inquiry review, quotation authoring/revisions, orders, and after-sales queues.
-- Add partner project assignment and least-privilege project sharing.
+- The active React dashboard now includes customer price-inquiry and after-sales forms, customer quotation acceptance/rejection, order tracking, and administrator queues for inquiries, quotations, orders, and after-sales statuses.
+- Add partner project assignment and least-privilege project sharing; partner access is intentionally not granted by role alone.
 - Verify currency rounding, quote approval/revision policy, legal terms, retention, privacy notice, and real end-to-end flows before production use.
+- Apply migrations only to the confirmed D1 database, configure the MeliPayamak and OTP secrets, and deploy only after backup and owner approval.

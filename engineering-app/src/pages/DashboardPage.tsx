@@ -8,6 +8,7 @@ import type { TranslationKey } from '@/i18n/translations';
 import type { View } from '@/lib/view';
 import { ProjectCard } from '@/components/dashboard/ProjectCard';
 import { listConsultations, updateConsultationStatus, type ConsultationRequest, type ConsultationStatus } from '@/lib/consultations';
+import { CommercialDashboard } from '@/components/dashboard/CommercialDashboard';
 
 interface DashboardPageProps {
   onNavigate: (view: View) => void;
@@ -262,6 +263,8 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
           </div>
         </section>
       )}
+
+      {loadState === 'ready' && <CommercialDashboard isAdmin={isAdmin} isCustomer={user?.role === 'customer'} projects={projects} />}
 
       {actionError && (
         <p role="alert" className="mb-6 rounded-xl bg-error-50 px-4 py-3 text-sm text-error-700">
