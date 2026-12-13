@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { useLanguage } from '@/i18n/useLanguage';
 import { createProject, deleteProject, listProjects, type ElevatorProject } from '@/lib/projects';
-import { listProfilesForUsers, type Profile } from '@/lib/profiles';
+import { listProfiles, updateProfileRole, type Profile } from '@/lib/profiles';
 import { useAuth } from '@/auth/useAuth';
 import type { TranslationKey } from '@/i18n/translations';
 import type { View } from '@/lib/view';
@@ -16,7 +16,8 @@ type LoadState = 'loading' | 'ready' | 'error';
 
 export function DashboardPage({ onNavigate }: DashboardPageProps) {
   const { t, formatNumber } = useLanguage();
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
+  const { lang } = useLanguage();
   const [projects, setProjects] = useState<ElevatorProject[]>([]);
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [reloadKey, setReloadKey] = useState(0);
@@ -25,6 +26,9 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
   const [actionError, setActionError] = useState<TranslationKey | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [ownerMap, setOwnerMap] = useState<Map<string, Profile>>(new Map());
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [savingRoleUserId, setSavingRoleUserId] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -33,12 +37,14 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         if (!active) return;
         setProjects(rows);
         if (isAdmin) {
-          const userIds = [...new Set(rows.map((r) => r.user_id))];
           try {
-            const owners = await listProfilesForUsers(userIds);
-            if (active) setOwnerMap(owners);
+            const users = await listProfiles();
+            if (active) {
+              setProfiles(users);
+              setOwnerMap(new Map(users.map((item) => [item.user_id, item])));
+            }
           } catch {
-            // non-critical: owner names just won't show
+            // Project access remains available even if the admin user list cannot be loaded.
           }
         }
         setLoadState('ready');
@@ -74,6 +80,31 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
     }
   };
 
+  const handleRoleChange = async (profile: Profile, role: Profile["role"]) => {
+    if (profile.user_id === user?.id || profile.role === role) return;
+    setSavingRoleUserId(profile.user_id);
+    setProfileError(null);
+    try {
+      await updateProfileRole(profile.user_id, role);
+      setProfiles((current) => current.map((item) => item.user_id === profile.user_id ? { ...item, role, is_admin: role === 'admin' } : item));
+      setOwnerMap((current) => {
+        const next = new Map(current);
+        const existing = next.get(profile.user_id);
+        if (existing) next.set(profile.user_id, { ...existing, role, is_admin: role === 'admin' });
+        return next;
+      });
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : 'Role could not be updated');
+    } finally {
+      setSavingRoleUserId(null);
+    }
+  };
+
+  const roleLabel = (role: Profile["role"]) => {
+    if (lang === 'fa') return role === 'admin' ? 'مدیر' : role === 'partner' ? 'همکار' : 'مشتری';
+    return role === 'admin' ? 'Administrator' : role === 'partner' ? 'Partner' : 'Customer';
+  };
+
   const confirmDelete = async () => {
     if (!pendingDelete) return;
     setIsDeleting(true);
@@ -101,6 +132,61 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
           {t('common.newProject')}
         </button>
       </div>
+
+      {isAdmin && (
+        <section className="card mb-10 overflow-hidden">
+          <div className="flex flex-col gap-2 border-b border-slate-200 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-lg font-bold text-primary-950">{lang === 'fa' ? 'مدیریت کاربران و نقش‌ها' : 'User and role management'}</h2>
+              <p className="mt-1 text-sm text-slate-500">{lang === 'fa' ? 'تغییر نقش فقط از طریق سرور و با ثبت سابقه انجام می‌شود.' : 'Role changes are enforced by the Worker and recorded in the audit log.'}</p>
+            </div>
+            <span className="text-sm text-slate-500">{formatNumber(profiles.length)} {lang === 'fa' ? 'حساب' : 'accounts'}</span>
+          </div>
+          {profileError && <p role="alert" className="px-6 pt-4 text-sm text-error-700">{profileError}</p>}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[680px] text-left text-sm">
+              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-6 py-3">{lang === 'fa' ? 'کاربر' : 'User'}</th>
+                  <th className="px-6 py-3">{lang === 'fa' ? 'موبایل' : 'Mobile'}</th>
+                  <th className="px-6 py-3">{lang === 'fa' ? 'نقش' : 'Role'}</th>
+                  <th className="px-6 py-3">{lang === 'fa' ? 'وضعیت' : 'Status'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {profiles.map((profile) => (
+                  <tr key={profile.user_id}>
+                    <td className="px-6 py-4">
+                      <div className="font-medium text-primary-950">{profile.full_name}</div>
+                      <div className="text-xs text-slate-500">{profile.email || profile.user_id}</div>
+                    </td>
+                    <td className="px-6 py-4 text-slate-600" dir="ltr">{profile.phone}</td>
+                    <td className="px-6 py-4">
+                      <select
+                        value={profile.role}
+                        disabled={savingRoleUserId === profile.user_id || profile.user_id === user?.id}
+                        onChange={(event) => void handleRoleChange(profile, event.target.value as Profile["role"])}
+                        aria-label={lang === 'fa' ? `نقش ${profile.full_name}` : `Role for ${profile.full_name}`}
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <option value="customer">{roleLabel('customer')}</option>
+                        <option value="partner">{roleLabel('partner')}</option>
+                        <option value="admin">{roleLabel('admin')}</option>
+                      </select>
+                    </td>
+                    <td className="px-6 py-4 text-xs text-slate-500">
+                      {profile.user_id === user?.id ? (lang === 'fa' ? 'حساب فعلی' : 'Current account') : savingRoleUserId === profile.user_id ? (lang === 'fa' ? 'در حال ذخیره…' : 'Saving…') : (lang === 'fa' ? 'فعال' : 'Active')}
+                    </td>
+                  </tr>
+                ))}
+                {profiles.length === 0 && (
+                  <tr><td colSpan={4} className="px-6 py-8 text-center text-slate-500">{lang === 'fa' ? 'کاربری ثبت نشده است.' : 'No accounts found.'}</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {actionError && (
         <p role="alert" className="mb-6 rounded-xl bg-error-50 px-4 py-3 text-sm text-error-700">
