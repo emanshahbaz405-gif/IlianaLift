@@ -24,7 +24,7 @@ function makeAuthEnv() {
             const user = users.get(String(args[0]).toLowerCase());
             return user ? { id: user.id } : null;
           }
-          if (sql.includes("SELECT id,email,password_hash,password_salt,full_name,phone,is_admin FROM users WHERE email=?")) {
+          if (sql.includes("SELECT id,email,password_hash,password_salt,full_name,phone,is_admin,role FROM users WHERE email=?")) {
             return users.get(String(args[0]).toLowerCase()) || null;
           }
           if (sql.includes("SELECT attempt_count FROM auth_attempts WHERE key=?")) {

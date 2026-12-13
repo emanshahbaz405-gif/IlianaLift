@@ -251,7 +251,8 @@ export async function handle(request,env) {
   if (request.method==="POST" && path==="/api/admin/bootstrap") {
     const expected=String(env.ADMIN_BOOTSTRAP_TOKEN||"");
     if (expected.length<32) return json({error:"not_found"},404);
-    const supplied=String(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+    const authorization=String(request.headers.get("Authorization")||"");
+    const supplied=authorization.toLowerCase().startsWith("bearer ") ? authorization.slice(7).trim() : "";
     const suppliedBytes=enc.encode(supplied),expectedBytes=enc.encode(expected);
     if (suppliedBytes.length!==expectedBytes.length || !timingSafeEqual(suppliedBytes,expectedBytes)) return json({error:"forbidden"},403);
     const data=await bodyJson(request),email=normalizeEmail(data?.email);
@@ -317,13 +318,13 @@ export async function handle(request,env) {
     const rows=await env.DB.prepare("SELECT id AS user_id,email,full_name,phone,role,is_admin,created_at FROM users ORDER BY created_at DESC").all();
     return json({users:rows.results||[]});
   }
-  const roleMatch=path.match(/^\\/api\\/admin\\/users\\/([\\w-]+)\\/role$/);
+  const roleMatch=path.startsWith("/api/admin/users/") && path.endsWith("/role") ? path.slice("/api/admin/users/".length,-"/role".length) : "";
   if (request.method==="POST" && roleMatch) {
     if (user.role!=="admin" && !user.is_admin) return json({error:"forbidden"},403);
     const data=await bodyJson(request);
     const role=String(data?.role||"");
     if (!["customer","partner","admin"].includes(role)) return json({error:"invalid_role"},400);
-    const targetId=roleMatch[1];
+    const targetId=roleMatch;
     const target=await env.DB.prepare("SELECT id,role FROM users WHERE id=?").bind(targetId).first();
     if (!target) return json({error:"not_found"},404);
     const changed=await env.DB.prepare("UPDATE users SET role=?,is_admin=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND (?='admin' OR role!='admin' OR (SELECT COUNT(*) FROM users WHERE role='admin')>1)").bind(role,role==="admin"?1:0,targetId,role).run();
