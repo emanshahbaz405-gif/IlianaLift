@@ -141,8 +141,10 @@ function normalizeContactPhone(value){
   let phone=String(value||"")
     .replace(/[۰-۹]/g,d=>String(fa.indexOf(d)))
     .replace(/[٠-٩]/g,d=>String(ar.indexOf(d)))
-    .replace(/[\\s()-]/g,"");
-  phone=phone.replace(/^(?:\\+98|0098|98)/,"0");
+    .replace(/[ ()-]/g,"");
+  if(phone.startsWith("+98"))phone="0"+phone.slice(3);
+  else if(phone.startsWith("0098"))phone="0"+phone.slice(4);
+  else if(phone.startsWith("98"))phone="0"+phone.slice(2);
   if(/^9[0-9]{9}$/.test(phone))phone="0"+phone;
   return /^09[0-9]{9}$/.test(phone)?phone:"";
 }
@@ -184,14 +186,14 @@ function otpErrorMessage(code,retryAfter){
   const messages=isEnglish?en:fa;
   return messages[code]|| (isEnglish?"Something went wrong. Please try again.":"خطایی رخ داد؛ دوباره تلاش کنید.");
 }
+let lastNormalizedPhone=normalizeContactPhone(phoneInput?.value);
 if(phoneInput){
   phoneInput.addEventListener("input",function(){
-    const previous=normalizeContactPhone(this.value);
     const fa="۰۱۲۳۴۵۶۷۸۹",ar="٠١٢٣٤٥٦٧٨٩";
     this.value=this.value.replace(/[۰-۹]/g,d=>String(fa.indexOf(d))).replace(/[٠-٩]/g,d=>String(ar.indexOf(d))).replace(/[^0-9+]/g,"");
     const next=normalizeContactPhone(this.value);
-    if(verifiedPhone && next!==verifiedPhone)invalidatePhoneVerification();
-    else if(previous!==next && verifyGroup && !verifyGroup.hidden){verifyGroup.hidden=true;if(otpCodeInput)otpCodeInput.value="";showOtpStatus("");}
+    if(next!==lastNormalizedPhone)invalidatePhoneVerification();
+    lastNormalizedPhone=next;
   });
 }
 if(sendOtpBtn && phoneInput){
@@ -228,10 +230,10 @@ if(verifyOtpBtn && phoneInput && otpCodeInput){
       if(!response.ok||!data.ok)throw Object.assign(new Error("otp_verify_failed"),{code:data.error});
       verifiedPhone=phone;
       if(submitBtn)submitBtn.disabled=false;
-      if(sendOtpBtn)sendOtpBtn.disabled=true;
-      showOtpStatus(isEnglish?"✓ Your phone number has been verified.":"✓ شمارهٔ شما تأیید شد");
       if(verifyGroup)verifyGroup.hidden=true;
       stopResendTimer();
+      if(sendOtpBtn){sendOtpBtn.disabled=true;sendOtpBtn.textContent=isEnglish?"Phone verified":"شماره تأیید شد";}
+      showOtpStatus(isEnglish?"✓ Your phone number has been verified.":"✓ شمارهٔ شما تأیید شد");
     }catch(error){showOtpStatus(otpErrorMessage(error.code),true);}
     finally{verifyOtpBtn.disabled=false;}
   });
