@@ -253,6 +253,116 @@ async function updateConsultationStatus(request,env,user,id) {
   return json({ok:true,id,status});
 }
 
+async function createPriceInquiry(request,env,user) {
+  if(user.role!=="customer")return json({error:"customer_account_required"},403);
+  const data=await bodyJson(request),category=String(data?.category||""),message=String(data?.message||"").trim();
+  const validated=validateProjectPayload({name:"Price inquiry",category,specs:data?.specs});
+  if(!validated||message.length>2000)return json({error:"invalid_input"},400);
+  const id=crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO price_inquiries(id,user_id,category,specs_json,message,status) VALUES(?,?,?,?,?,'new')").bind(id,user.id,category,JSON.stringify(validated.specs),message).run();
+  return json({ok:true,id,status:"new"},201);
+}
+async function listPriceInquiries(env,user) {
+  const admin=user.role==="admin"||user.is_admin;
+  const rows=admin
+    ? await env.DB.prepare("SELECT p.id,p.user_id,u.full_name,u.email,p.category,p.specs_json,p.message,p.status,p.created_at,p.updated_at FROM price_inquiries p JOIN users u ON u.id=p.user_id ORDER BY p.created_at DESC LIMIT 200").all()
+    : await env.DB.prepare("SELECT id,user_id,category,specs_json,message,status,created_at,updated_at FROM price_inquiries WHERE user_id=? ORDER BY created_at DESC LIMIT 200").bind(user.id).all();
+  return (rows.results||[]).map(row=>({...row,specs:typeof row.specs_json==="string"?JSON.parse(row.specs_json):row.specs_json}));
+}
+async function createQuotation(request,env,user,inquiryId) {
+  if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
+  if(!/^[a-f0-9-]{16,64}$/i.test(inquiryId))return json({error:"invalid_input"},400);
+  const inquiry=await env.DB.prepare("SELECT id,user_id,status FROM price_inquiries WHERE id=?").bind(inquiryId).first();
+  if(!inquiry)return json({error:"not_found"},404);
+  const data=await bodyJson(request),items=Array.isArray(data?.items)?data.items:[];
+  if(items.length<1||items.length>100)return json({error:"invalid_items"},400);
+  const normalized=[];
+  for(const item of items){
+    const description=String(item?.description||"").trim(),quantity=Number(item?.quantity),unitPrice=Number(item?.unitPrice);
+    if(!description||description.length>200||!Number.isFinite(quantity)||quantity<=0||quantity>100000||!Number.isFinite(unitPrice)||unitPrice<0||unitPrice>1e12)return json({error:"invalid_items"},400);
+    normalized.push({description,quantity,unitPrice,lineTotal:Number((quantity*unitPrice).toFixed(2))});
+  }
+  const currency=String(data?.currency||"IRR").toUpperCase();
+  if(!["IRR","USD","EUR"].includes(currency))return json({error:"invalid_currency"},400);
+  const notes=String(data?.notes||"").trim();
+  if(notes.length>2000)return json({error:"invalid_input"},400);
+  let validUntil=null;
+  if(data?.validUntil){
+    const timestamp=Date.parse(String(data.validUntil));
+    if(!Number.isFinite(timestamp)||timestamp<=Date.now()||timestamp>Date.now()+365*86400000)return json({error:"invalid_validity"},400);
+    validUntil=new Date(timestamp).toISOString();
+  }
+  const revisionRow=await env.DB.prepare("SELECT COALESCE(MAX(revision),0) AS revision FROM quotations WHERE inquiry_id=?").bind(inquiryId).first();
+  const revision=Number(revisionRow?.revision||0)+1;
+  const id=crypto.randomUUID(),quoteNumber="ILQ-"+new Date().getUTCFullYear()+"-"+randomHex(4).toUpperCase();
+  const totalAmount=Number(normalized.reduce((sum,item)=>sum+item.lineTotal,0).toFixed(2));
+  await env.DB.prepare("INSERT INTO quotations(id,inquiry_id,customer_id,quote_number,revision,items_json,total_amount,currency,valid_until,notes,status,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,'sent',?)").bind(id,inquiryId,inquiry.user_id,quoteNumber,revision,JSON.stringify(normalized),totalAmount,currency,validUntil,notes,user.id).run();
+  await env.DB.prepare("UPDATE price_inquiries SET status='quoted',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(inquiryId).run();
+  await env.DB.prepare("INSERT INTO business_audit_log(actor_id,entity_type,entity_id,action,old_value,new_value) VALUES(?,?,?,?,?,?)").bind(user.id,"quotation",id,"created",null,"sent").run();
+  return json({ok:true,id,quoteNumber,revision,totalAmount,currency,status:"sent"},201);
+}
+async function listQuotations(env,user) {
+  const rows=(user.role==="admin"||user.is_admin)
+    ? await env.DB.prepare("SELECT id,inquiry_id,customer_id,quote_number,revision,items_json,total_amount,currency,valid_until,notes,status,created_at FROM quotations ORDER BY created_at DESC LIMIT 200").all()
+    : await env.DB.prepare("SELECT id,inquiry_id,customer_id,quote_number,revision,items_json,total_amount,currency,valid_until,notes,status,created_at FROM quotations WHERE customer_id=? ORDER BY created_at DESC LIMIT 200").bind(user.id).all();
+  return (rows.results||[]).map(row=>({...row,items:JSON.parse(row.items_json||"[]")}));
+}
+async function respondToQuotation(request,env,user,quoteId,accept) {
+  if(user.role!=="customer")return json({error:"customer_account_required"},403);
+  const quote=await env.DB.prepare("SELECT id,customer_id,quote_number,total_amount,currency,valid_until,status FROM quotations WHERE id=? AND customer_id=?").bind(quoteId,user.id).first();
+  if(!quote)return json({error:"not_found"},404);
+  if(quote.status!=="sent")return json({error:"quotation_not_available"},409);
+  if(quote.valid_until&&Date.parse(quote.valid_until)<=Date.now())return json({error:"quotation_expired"},410);
+  const nextStatus=accept?"accepted":"rejected";
+  const changed=await env.DB.prepare("UPDATE quotations SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND customer_id=? AND status='sent'").bind(nextStatus,quoteId,user.id).run();
+  if(!changed.meta.changes)return json({error:"quotation_not_available"},409);
+  if(!accept){
+    await env.DB.prepare("INSERT INTO business_audit_log(actor_id,entity_type,entity_id,action,old_value,new_value) VALUES(?,?,?,?,?,?)").bind(user.id,"quotation",quoteId,"status_changed","sent","rejected").run();
+    return json({ok:true,status:"rejected"});
+  }
+  const orderId=crypto.randomUUID(),orderNumber="ILO-"+new Date().getUTCFullYear()+"-"+randomHex(4).toUpperCase();
+  try{
+    await env.DB.prepare("INSERT INTO orders(id,quotation_id,customer_id,order_number,total_amount,currency,status) VALUES(?,?,?,?,?,?,'pending')").bind(orderId,quoteId,user.id,orderNumber,quote.total_amount,quote.currency).run();
+  }catch{
+    await env.DB.prepare("UPDATE quotations SET status='sent' WHERE id=? AND status='accepted'").bind(quoteId).run();
+    return json({error:"order_creation_failed"},409);
+  }
+  await env.DB.prepare("INSERT INTO business_audit_log(actor_id,entity_type,entity_id,action,old_value,new_value) VALUES(?,?,?,?,?,?)").bind(user.id,"quotation",quoteId,"status_changed","sent","accepted").run();
+  await env.DB.prepare("INSERT INTO business_audit_log(actor_id,entity_type,entity_id,action,old_value,new_value) VALUES(?,?,?,?,?,?)").bind(user.id,"order",orderId,"created",null,"pending").run();
+  return json({ok:true,order:{id:orderId,orderNumber,status:"pending",totalAmount:quote.total_amount,currency:quote.currency}},201);
+}
+async function listOrders(env,user) {
+  const rows=(user.role==="admin"||user.is_admin)
+    ? await env.DB.prepare("SELECT id,quotation_id,customer_id,order_number,total_amount,currency,status,created_at,updated_at FROM orders ORDER BY created_at DESC LIMIT 200").all()
+    : await env.DB.prepare("SELECT id,quotation_id,customer_id,order_number,total_amount,currency,status,created_at,updated_at FROM orders WHERE customer_id=? ORDER BY created_at DESC LIMIT 200").bind(user.id).all();
+  return rows.results||[];
+}
+async function createAfterSalesService(request,env,user) {
+  if(user.role!=="customer")return json({error:"customer_account_required"},403);
+  const data=await bodyJson(request),projectId=String(data?.projectId||""),serviceType=String(data?.serviceType||""),description=String(data?.description||"").trim();
+  if(!/^[a-f0-9-]{16,64}$/i.test(projectId)||!["maintenance","repair","inspection","modernization","other"].includes(serviceType)||description.length<5||description.length>3000)return json({error:"invalid_input"},400);
+  const project=await env.DB.prepare("SELECT id FROM elevator_projects WHERE id=? AND user_id=?").bind(projectId,user.id).first();
+  if(!project)return json({error:"project_not_found"},404);
+  const id=crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO after_sales_services(id,project_id,customer_id,service_type,description,status) VALUES(?,?,?,?,?,'new')").bind(id,projectId,user.id,serviceType,description).run();
+  return json({ok:true,id,status:"new"},201);
+}
+async function listAfterSalesServices(env,user) {
+  const rows=(user.role==="admin"||user.is_admin)
+    ? await env.DB.prepare("SELECT s.id,s.project_id,s.customer_id,u.full_name,s.service_type,s.description,s.status,s.scheduled_at,s.created_at,s.updated_at FROM after_sales_services s JOIN users u ON u.id=s.customer_id ORDER BY s.created_at DESC LIMIT 200").all()
+    : await env.DB.prepare("SELECT id,project_id,customer_id,service_type,description,status,scheduled_at,created_at,updated_at FROM after_sales_services WHERE customer_id=? ORDER BY created_at DESC LIMIT 200").bind(user.id).all();
+  return rows.results||[];
+}
+async function updateBusinessStatus(env,user,table,id,status,allowed,entityType) {
+  if(!/^[a-f0-9-]{16,64}$/i.test(id)||!allowed.includes(status))return json({error:"invalid_input"},400);
+  const current=await env.DB.prepare("SELECT status FROM "+table+" WHERE id=?").bind(id).first();
+  if(!current)return json({error:"not_found"},404);
+  const changed=await env.DB.prepare("UPDATE "+table+" SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(status,id).run();
+  if(!changed.meta.changes)return json({error:"status_not_updated"},409);
+  await env.DB.prepare("INSERT INTO business_audit_log(actor_id,entity_type,entity_id,action,old_value,new_value) VALUES(?,?,?,?,?,?)").bind(user.id,entityType,id,"status_changed",current.status,status).run();
+  return json({ok:true,id,status});
+}
+
 export async function handle(request,env) {
   const url=new URL(request.url), path=url.pathname;
   if (request.method==="OPTIONS") return new Response(null,{status:204,headers:{...corsHeaders(request,env),"access-control-allow-methods":"GET,POST,PUT,DELETE,OPTIONS","access-control-allow-headers":"Content-Type","access-control-max-age":"86400"}});
@@ -432,6 +542,44 @@ export async function handle(request,env) {
       const result=await env.DB.prepare("DELETE FROM elevator_projects WHERE id=? AND user_id=?").bind(id,user.id).run();
       return result.meta.changes ? json({ok:true}) : json({error:"not_found"},404);
     }
+  }
+  if (request.method==="POST" && path==="/api/price-inquiries") return createPriceInquiry(request,env,user);
+  if (request.method==="GET" && path==="/api/price-inquiries") return json({inquiries:await listPriceInquiries(env,user)});
+  if (request.method==="GET" && path==="/api/quotations") return json({quotations:await listQuotations(env,user)});
+  if (request.method==="GET" && path==="/api/orders") return json({orders:await listOrders(env,user)});
+  if (request.method==="POST" && path==="/api/after-sales-services") return createAfterSalesService(request,env,user);
+  if (request.method==="GET" && path==="/api/after-sales-services") return json({services:await listAfterSalesServices(env,user)});
+  if (request.method==="GET" && path==="/api/admin/price-inquiries") {
+    if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
+    return json({inquiries:await listPriceInquiries(env,{...user,role:"admin",is_admin:true})});
+  }
+  const quoteCreatePrefix="/api/admin/price-inquiries/";
+  if(request.method==="POST"&&path.startsWith(quoteCreatePrefix)&&path.endsWith("/quotation")){
+    if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
+    const id=path.slice(quoteCreatePrefix.length,-"/quotation".length);
+    return createQuotation(request,env,user,id);
+  }
+  const quotationActionParts=path.startsWith("/api/quotations/")?path.slice("/api/quotations/".length).split("/") : [];
+  if(request.method==="POST"&&quotationActionParts.length===2&&/^[a-f0-9-]{16,64}$/i.test(quotationActionParts[0])&&["accept","reject"].includes(quotationActionParts[1]))return respondToQuotation(request,env,user,quotationActionParts[0],quotationActionParts[1]==="accept");
+  if(request.method==="GET"&&path==="/api/admin/orders"){
+    if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
+    return json({orders:await listOrders(env,{...user,role:"admin",is_admin:true})});
+  }
+  const orderStatusPrefix="/api/admin/orders/";
+  if(request.method==="POST"&&path.startsWith(orderStatusPrefix)&&path.endsWith("/status")){
+    if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
+    const data=await bodyJson(request),id=path.slice(orderStatusPrefix.length,-"/status".length);
+    return updateBusinessStatus(env,user,"orders",id,String(data?.status||""),["pending","confirmed","in_progress","completed","cancelled"],"order");
+  }
+  if(request.method==="GET"&&path==="/api/admin/after-sales-services"){
+    if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
+    return json({services:await listAfterSalesServices(env,{...user,role:"admin",is_admin:true})});
+  }
+  const serviceStatusPrefix="/api/admin/after-sales-services/";
+  if(request.method==="POST"&&path.startsWith(serviceStatusPrefix)&&path.endsWith("/status")){
+    if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
+    const data=await bodyJson(request),id=path.slice(serviceStatusPrefix.length,-"/status".length);
+    return updateBusinessStatus(env,user,"after_sales_services",id,String(data?.status||""),["new","scheduled","in_progress","completed","closed"],"after_sales_service");
   }
   if (request.method==="GET" && path==="/api/admin/consultations") {
     if (user.role!=="admin" && !user.is_admin) return json({error:"forbidden"},403);
