@@ -134,6 +134,7 @@ const WHATSAPP_NUMBER="989126030734";
 const API_BASE=document.documentElement.dataset.apiBase || "https://ilianalift-api.ilia-ghasemipor.workers.dev";
 const isEnglish=document.documentElement.lang==="en";
 let verifiedPhone="";
+let verificationToken="";
 let resendTimer=null;
 
 function normalizeContactPhone(value){
@@ -174,6 +175,7 @@ function startResendTimer(seconds){
 }
 function invalidatePhoneVerification(){
   verifiedPhone="";
+  verificationToken="";
   if(submitBtn)submitBtn.disabled=true;
   if(verifyGroup)verifyGroup.hidden=true;
   if(otpCodeInput)otpCodeInput.value="";
@@ -229,6 +231,7 @@ if(verifyOtpBtn && phoneInput && otpCodeInput){
       const data=await response.json().catch(()=>({}));
       if(!response.ok||!data.ok)throw Object.assign(new Error("otp_verify_failed"),{code:data.error});
       verifiedPhone=phone;
+      verificationToken=data.verificationToken||"";
       if(submitBtn)submitBtn.disabled=false;
       if(verifyGroup)verifyGroup.hidden=true;
       stopResendTimer();
@@ -243,32 +246,47 @@ if(otpCodeInput){
 }
 if(form && statusBox){
   if(submitBtn)submitBtn.disabled=true;
-  form.addEventListener("submit",function(e){
+  form.addEventListener("submit",async function(e){
     e.preventDefault();
     const name=document.getElementById("name").value.trim();
     const phone=normalizeContactPhone(phoneInput?.value);
     const email=document.getElementById("email").value.trim();
     const service=document.getElementById("service").value;
     const message=document.getElementById("message").value.trim();
-    if(!name||!phone||!service||!message||verifiedPhone!==phone){
+    if(!name||!phone||!service||!message||verifiedPhone!==phone||!verificationToken){
       statusBox.style.display="block";statusBox.style.background="#fff0f0";statusBox.style.color="#b42318";
       statusBox.textContent=isEnglish?"Complete the required fields and verify your phone number before submitting.":"فیلدهای ضروری را تکمیل و پیش از ارسال، شماره موبایل خود را تأیید کنید.";
       return;
     }
-    const lines=isEnglish?[
-      "New project inquiry — IlianaLift","","Name: "+name,"Verified phone: "+phone,email?"Email: "+email:"","Service: "+service,"Project details: "+message
-    ]:[
-      "درخواست جدید از سایت ایلیانا لیفت","","نام: "+name,"شماره تأییدشده: "+phone,email?"ایمیل: "+email:"","خدمت: "+service,"توضیحات: "+message
-    ];
-    const text=lines.filter(Boolean).join("\n");
-    statusBox.style.display="block";statusBox.style.background="#e9f9ef";statusBox.style.color="#16794c";
-    if(isEnglish){
-      statusBox.textContent="Your phone is verified. Your email application will open with the inquiry prepared.";
-      window.location.href="mailto:info@IlianaLift.ir?subject="+encodeURIComponent("IlianaLift project inquiry")+"&body="+encodeURIComponent(text);
-    }else{
-      statusBox.textContent="شماره شما تأیید شد؛ درخواست در واتساپ آماده ارسال است.";
-      const url="https://wa.me/"+WHATSAPP_NUMBER+"?text="+encodeURIComponent(text);
-      const win=window.open(url,"_blank");if(win)win.opener=null;else window.location.href=url;
+    if(submitBtn)submitBtn.disabled=true;
+    statusBox.style.display="block";statusBox.style.background="#f1f5f9";statusBox.style.color="#334155";
+    statusBox.textContent=isEnglish?"Saving your consultation request…":"در حال ثبت درخواست مشاوره…";
+    try{
+      const response=await fetch(API_BASE+"/api/consultations",{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify({name,phone,email,serviceType:service,message,verificationToken})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok||!data.ok)throw Object.assign(new Error("consultation_save_failed"),{code:data.error});
+      const lines=isEnglish?[
+        "New project inquiry — IlianaLift","Request reference: "+data.id,"","Name: "+name,"Verified phone: "+phone,email?"Email: "+email:"","Service: "+service,"Project details: "+message
+      ]:[
+        "درخواست جدید از سایت ایلیانا لیفت","شناسه درخواست: "+data.id,"","نام: "+name,"شماره تأییدشده: "+phone,email?"ایمیل: "+email:"","خدمت: "+service,"توضیحات: "+message
+      ];
+      const messageText=lines.filter(Boolean).join("\n");
+      verifiedPhone="";verificationToken="";
+      showOtpStatus(isEnglish?"✓ Phone verified and consultation request saved.":"✓ شماره تأیید و درخواست مشاوره ثبت شد.");
+      if(isEnglish){
+        statusBox.style.background="#e9f9ef";statusBox.style.color="#16794c";
+        statusBox.textContent="Your consultation request has been saved. Your email application will open with a copy.";
+        window.location.href="mailto:info@IlianaLift.ir?subject="+encodeURIComponent("IlianaLift project inquiry")+"&body="+encodeURIComponent(messageText);
+      }else{
+        statusBox.style.background="#e9f9ef";statusBox.style.color="#16794c";
+        statusBox.textContent="درخواست شما ثبت شد؛ نسخه‌ای از پیام در واتساپ آماده ارسال است.";
+        const url="https://wa.me/"+WHATSAPP_NUMBER+"?text="+encodeURIComponent(messageText);
+        const win=window.open(url,"_blank");if(win)win.opener=null;else window.location.href=url;
+      }
+    }catch(error){
+      statusBox.style.background="#fff0f0";statusBox.style.color="#b42318";
+      statusBox.textContent=error.code==="verification_expired"||error.code==="verification_phone_mismatch"?(isEnglish?"Verification expired. Please verify your phone again.":"اعتبار تأیید شماره پایان یافته؛ دوباره شماره را تأیید کنید."):(isEnglish?"We could not save your request. Please try again.":"ثبت درخواست انجام نشد؛ لطفاً دوباره تلاش کنید.");
+      if(submitBtn)submitBtn.disabled=false;
     }
   });
 }

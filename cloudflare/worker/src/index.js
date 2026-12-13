@@ -206,7 +206,51 @@ async function verifyContactOtp(request,env) {
   }
   const consumed=await env.DB.prepare("DELETE FROM otp_challenges WHERE phone_hash=? AND code_hash=? AND expires_at>?").bind(phoneHash,challenge.code_hash,now).run();
   if(!consumed.meta.changes)return json({ok:false,error:"otp_expired"},410);
-  return json({ok:true});
+  const verificationToken=randomHex(32),tokenHash=await digest(verificationToken);
+  await env.DB.prepare("INSERT INTO otp_verifications(token_hash,phone_hash,expires_at,created_at) VALUES(?,?,?,?)").bind(tokenHash,phoneHash,now+300,now).run();
+  return json({ok:true,verificationToken,expiresIn:300});
+}
+
+async function createConsultation(request,env) {
+  const data=await bodyJson(request);
+  const name=String(data?.name||"").trim();
+  const phone=normalizeOtpPhone(data?.phone);
+  const email=normalizeEmail(data?.email);
+  const serviceType=String(data?.serviceType||"").trim();
+  const message=String(data?.message||"").trim();
+  const verificationToken=String(data?.verificationToken||"");
+  if(name.length<2||name.length>120||!phone||(email&&!EMAIL_RE.test(email))||serviceType.length<2||serviceType.length>100||message.length<5||message.length>5000||! /^[a-f0-9]{64}$/i.test(verificationToken)) {
+    return json({ok:false,error:"invalid_input"},400);
+  }
+  const tokenHash=await digest(verificationToken),phoneHash=await digest(phone),now=Math.floor(Date.now()/1000);
+  const ticket=await env.DB.prepare("SELECT phone_hash,expires_at FROM otp_verifications WHERE token_hash=?").bind(tokenHash).first();
+  if(!ticket||Number(ticket.expires_at)<=now)return json({ok:false,error:"verification_expired"},410);
+  if(ticket.phone_hash!==phoneHash)return json({ok:false,error:"verification_phone_mismatch"},403);
+  const consumed=await env.DB.prepare("DELETE FROM otp_verifications WHERE token_hash=? AND phone_hash=? AND expires_at>?").bind(tokenHash,phoneHash,now).run();
+  if(!consumed.meta.changes)return json({ok:false,error:"verification_expired"},410);
+  const id=crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO consultation_requests(id,name,phone,phone_hash,email,service_type,message,status) VALUES(?,?,?,?,?,?,?,'new')").bind(id,name,phone,phoneHash,email||null,serviceType,message).run();
+  return json({ok:true,id},201);
+}
+async function listAdminConsultations(request,env) {
+  const url=new URL(request.url),status=url.searchParams.get("status");
+  const allowed=["new","contacted","quoted","closed","spam"];
+  if(status&&!allowed.includes(status))return json({error:"invalid_status"},400);
+  const rows=status
+    ? await env.DB.prepare("SELECT id,name,phone,email,service_type,message,status,created_at,updated_at FROM consultation_requests WHERE status=? ORDER BY created_at DESC LIMIT 200").bind(status).all()
+    : await env.DB.prepare("SELECT id,name,phone,email,service_type,message,status,created_at,updated_at FROM consultation_requests ORDER BY created_at DESC LIMIT 200").all();
+  return json({consultations:rows.results||[]});
+}
+async function updateConsultationStatus(request,env,user,id) {
+  if(!/^[a-f0-9-]{16,64}$/i.test(id))return json({error:"invalid_input"},400);
+  const data=await bodyJson(request),status=String(data?.status||"");
+  if(!["new","contacted","quoted","closed","spam"].includes(status))return json({error:"invalid_status"},400);
+  const current=await env.DB.prepare("SELECT status FROM consultation_requests WHERE id=?").bind(id).first();
+  if(!current)return json({error:"not_found"},404);
+  const changed=await env.DB.prepare("UPDATE consultation_requests SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(status,id).run();
+  if(!changed.meta.changes)return json({error:"status_not_updated"},409);
+  await env.DB.prepare("INSERT INTO consultation_status_history(consultation_id,actor_id,old_status,new_status) VALUES(?,?,?,?)").bind(id,user.id,current.status,status).run();
+  return json({ok:true,id,status});
 }
 
 export async function handle(request,env) {
@@ -255,6 +299,7 @@ export async function handle(request,env) {
   if (requestOrigin && !sameOrigin && !allowedOrigins.has(requestOrigin)) return json({error:"origin_not_allowed"},403);
   if (path==="/send-otp") return request.method==="POST" ? sendContactOtp(request,env) : json({ok:false,error:"method_not_allowed"},405);
   if (path==="/verify-otp") return request.method==="POST" ? verifyContactOtp(request,env) : json({ok:false,error:"method_not_allowed"},405);
+  if (path==="/api/consultations") return request.method==="POST" ? createConsultation(request,env) : json({ok:false,error:"method_not_allowed"},405);
   if (request.method==="POST" && path==="/api/auth/signup") {
     const data=await bodyJson(request);
     const email=normalizeEmail(data?.email), fullName=String(data?.fullName||"").trim(), phone=normalizePhone(data?.phone), password=String(data?.password||"");
@@ -387,6 +432,16 @@ export async function handle(request,env) {
       const result=await env.DB.prepare("DELETE FROM elevator_projects WHERE id=? AND user_id=?").bind(id,user.id).run();
       return result.meta.changes ? json({ok:true}) : json({error:"not_found"},404);
     }
+  }
+  if (request.method==="GET" && path==="/api/admin/consultations") {
+    if (user.role!=="admin" && !user.is_admin) return json({error:"forbidden"},403);
+    return listAdminConsultations(request,env);
+  }
+  const consultationStatusPrefix="/api/admin/consultations/";
+  if (request.method==="POST" && path.startsWith(consultationStatusPrefix) && path.endsWith("/status")) {
+    if (user.role!=="admin" && !user.is_admin) return json({error:"forbidden"},403);
+    const id=path.slice(consultationStatusPrefix.length,-"/status".length);
+    return updateConsultationStatus(request,env,user,id);
   }
   if (request.method==="GET" && path==="/api/admin/users") {
     if (user.role!=="admin" && !user.is_admin) return json({error:"forbidden"},403);
