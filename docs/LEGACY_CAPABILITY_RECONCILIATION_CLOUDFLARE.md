@@ -33,7 +33,7 @@ Recover useful capabilities from the legacy migration branch without merging its
 
 The initial table below described intended porting before the current application paths had been fully checked. Direct source inspection on `main` changes the disposition substantially:
 
-- The active React application is `engineering-app/`, not `floot-app/`. The repository README still describes Floot as active, so README is stale and must be reconciled separately after the application map is complete.
+- The active React application is `engineering-app/`, not `floot-app/`. The legacy archive was later removed from `main`; this document preserves the historical comparison.
 - The Cloudflare Worker is `cloudflare/worker/src/index.js`; its README documents auth/session endpoints and full project CRUD routes (`GET/POST /api/projects`, `GET/PUT/DELETE /api/projects/:id`).
 - The React API client is `engineering-app/src/lib/api.ts`; project CRUD client functions are in `engineering-app/src/lib/projects.ts`.
 - `engineering-app/src/pages/DashboardPage.tsx` already lists projects, opens them, duplicates them through `createProject`, and deletes them through the Cloudflare API client. Thus the legacy Floot dashboard's primary user capabilities already have a Cloudflare-era counterpart; the Floot page itself should not be ported.

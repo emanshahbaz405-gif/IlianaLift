@@ -6,7 +6,7 @@
 - Frontend source: `engineering-app/`
 - Backend source: `cloudflare/worker/`
 - Architecture: React + TypeScript/Vite, Cloudflare Worker, Cloudflare D1
-- `floot-app/` is a historical/source-comparison snapshot, not the current active application/backend.
+- The Floot source archive was removed from `main` after its capability inventory; use the disposition and migration audit documents for historical context.
 
 GitHub is authoritative for source code and documentation. Do not create parallel repositories or long-lived branches unless the owner explicitly authorizes them.
 
@@ -44,5 +44,4 @@ Floot is not the active app source of truth. If a legacy Floot feature is being 
 - `engineering-app/`: active React/TypeScript app source.
 - `cloudflare/worker/`: API Worker and Wrangler configuration.
 - `docs/`: architecture, migration, CAD and operational design records.
-- `floot-app/`: historical Floot source snapshot retained for comparison.
-- `engineering-app/supabase/`: old imported migration artifacts, not active infrastructure.
+- No Floot or Supabase source folders remain in `main`; their historical decisions are documented under `docs/LEGACY_*`.

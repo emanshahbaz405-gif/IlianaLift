@@ -17,7 +17,7 @@
 Worker در مسیر `cloudflare/worker/` و پایگاه داده آن Cloudflare D1 است. قرارداد endpointها و محدودیت‌های فعلی در `cloudflare/worker/README.md` ثبت شده‌اند.
 
 ## Supabase قدیمی
-پوشه `supabase/migrations/` و هر فایل مرتبط با Supabase فقط آثار واردشده از مخزن قبلی هستند. این migrationها در D1 اجراشدنی نیستند و به پایگاه داده فعلی اعمال نشده‌اند. برای IlianaLift پروژه Supabase جدیدی نسازید، پروژه دیگری را وصل نکنید و این migrationها را اجرا نکنید. حذف این فایل‌های تاریخی نیز تا زمان تکمیل inventory و اطمینان از نبود وابستگی/نیاز مهاجرت انجام نشود.
+آرشیو migrationهای Supabase پس از ثبت تاریخچه و طراحی معادل‌های D1 از مخزن حذف شده است. هیچ‌یک از migrationهای تاریخی اجرا نشده‌اند و نباید روی D1 یا پروژه Supabase دیگری اجرا شوند. تاریخچه و دلایل عدم انتقال در `docs/LEGACY_ARCHIVE_DISPOSITION.md` ثبت شده است.
 
 ## محیط‌های local و preview
 

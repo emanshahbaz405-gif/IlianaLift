@@ -565,7 +565,7 @@ P0-02 role model، مشتریان، درخواست‌ها، quoteها، سفار
 - شاخه مبنا: `main`، commit `529a76c3297ceeec8c029cfec99c178405cb81bb`.
 - PR شماره 20 همچنان باز و ادغام‌نشده است؛ head برابر `94e7cca6128403ccf9909f907714afcb716d9a89` و base گزارش‌شده برابر `7403fdf964dc817fe28a82d201e16bc1df76700d` است. مقدار فعلی `mergeable` از API برابر `null` برگشت؛ بنابراین وضعیت تعارض/قابلیت ادغام را نباید قطعی اعلام کرد و باید diff و وضعیت تازه PR بررسی شود.
 - چهار Workflow اصلی روی commit فعلی main در آخرین snapshot با نتیجه success ثبت شده‌اند: IlianaLift CI، Project core quality، OCCT WebAssembly integration و OCCT exact contact smoke test. این نتایج فقط به همان commit و اجرای Workflow مربوط‌اند و جایگزین آزمون میدانی یا پذیرش مهندسی نیستند.
-- مسیرهای آرشیوی `floot-app/` و `engineering-app/supabase/` هنوز در درخت `main` وجود دارند؛ حذف آن‌ها انجام نشده است. این مسیرها منبع runtime فعال محسوب نمی‌شوند، اما تا حذف صریح از مخزن باقی خواهند ماند.
+- مسیرهای آرشیوی `floot-app/` و `engineering-app/supabase/` پس از ممیزی از درخت `main` حذف شدند. migrationها اجرا نشده‌اند و سورس فعال به آن‌ها وابستگی ندارد. مستندات تعیین تکلیف برای سابقه حفظ شده‌اند.
 
 ### محدودیت اجرای این مرحله
 
