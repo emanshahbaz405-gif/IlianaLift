@@ -42,6 +42,12 @@ export type CadSolveStatus = {
   iterations: number;
   message: string;
   redundantEquations?: number;
+  singularity?: "regular" | "near-singular" | "singular" | "not-applicable";
+  conditionRatio?: number;
+  linearSolver?: "householder-qr-pivoted";
+  rankMethod?: "one-sided-jacobi-svd";
+  constraintDiagnostics?: Array<{ constraintId: string; kind: string; state: "satisfied" | "violated" | "invalid" | "redundant"; residual: number; equationCount: number; message: string }>;
+  dimensionDiagnostics?: Array<{ dimensionId: string; state: "satisfied" | "violated" | "invalid" | "redundant"; residual: number; message: string }>;
 };
 export type CadKernelSketch = {
   id: string; name: string; plane: "XY" | "XZ" | "YZ"; offsetMm?: number;
