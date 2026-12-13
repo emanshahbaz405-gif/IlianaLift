@@ -3,6 +3,7 @@ import { previewSignupPage } from "./preview-signup-page.js";
 import { previewLoginPage } from "./preview-login-page.js";
 import { scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
+import { handleProjectAssignmentRoute, projectAccess } from "./project-assignments.js";
 
 const scryptAsync = promisify(scryptCallback);
 
@@ -501,8 +502,11 @@ export async function handle(request,env) {
   if (!user) return json({error:"unauthorized"},401);
   const engineeringResponse=await handleEngineeringProjectRoute(request,env,user,path);
   if (engineeringResponse) return engineeringResponse;
+  const assignmentResponse=await handleProjectAssignmentRoute(request,env,user,path);
+  if (assignmentResponse) return assignmentResponse;
+  const access=projectAccess(user);
   if (request.method==="GET" && path==="/api/projects") {
-    const rows=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects WHERE user_id=? ORDER BY updated_at DESC").bind(user.id).all();
+    const rows=await env.DB.prepare(`SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects WHERE ${access.sql} ORDER BY updated_at DESC`).bind(...access.args).all();
     return json({projects:(rows.results||[]).map(projectRecord)});
   }
   if (request.method==="POST" && path==="/api/projects") {
@@ -519,7 +523,7 @@ export async function handle(request,env) {
   if (projectMatch) {
     const id=projectMatch[1];
     if (request.method==="GET") {
-      const row=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
+      const row=await env.DB.prepare(`SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects WHERE id=? AND ${access.sql}`).bind(id,...access.args).first();
       return row ? json(projectRecord(row)) : json({error:"not_found"},404);
     }
     if (request.method==="PUT") {
@@ -530,13 +534,13 @@ export async function handle(request,env) {
       const expectedRevision=parsed.data.expectedRevision;
       if (expectedRevision!==undefined && (!Number.isInteger(expectedRevision) || expectedRevision<1)) return json({error:"invalid_revision"},400);
       const expected=expectedRevision===undefined ? null : expectedRevision;
-      const result=await env.DB.prepare("UPDATE elevator_projects SET name=?,category=?,specs=?,schema_version=?,revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND user_id=? AND (? IS NULL OR revision=?)").bind(data.name,data.category,JSON.stringify(data.specs),data.schemaVersion,id,user.id,expected,expected).run();
+      const result=await env.DB.prepare("UPDATE elevator_projects SET name=?,category=?,specs=?,schema_version=?,revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND "+access.sql+" AND (? IS NULL OR revision=?)").bind(data.name,data.category,JSON.stringify(data.specs),data.schemaVersion,id,...access.args,expected,expected).run();
       if (!result.meta.changes) {
-        const owned=await env.DB.prepare("SELECT id,revision FROM elevator_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
+        const owned=await env.DB.prepare(`SELECT id,revision FROM elevator_projects WHERE id=? AND ${access.sql}`).bind(id,...access.args).first();
         if (!owned) return json({error:"not_found"},404);
         return json({error:"revision_conflict",currentRevision:Number(owned.revision||1)},409);
       }
-      const row=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
+      const row=await env.DB.prepare(`SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects WHERE id=? AND ${access.sql}`).bind(id,...access.args).first();
       return json(projectRecord(row));
     }
     if (request.method==="DELETE") {

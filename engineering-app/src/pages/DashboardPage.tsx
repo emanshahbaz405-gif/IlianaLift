@@ -9,6 +9,7 @@ import type { View } from '@/lib/view';
 import { ProjectCard } from '@/components/dashboard/ProjectCard';
 import { listConsultations, updateConsultationStatus, type ConsultationRequest, type ConsultationStatus } from '@/lib/consultations';
 import { CommercialDashboard } from '@/components/dashboard/CommercialDashboard';
+import { ProjectAssignments } from '@/components/dashboard/ProjectAssignments';
 
 interface DashboardPageProps {
   onNavigate: (view: View) => void;
@@ -264,6 +265,8 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         </section>
       )}
 
+      {isAdmin && <ProjectAssignments profiles={profiles} />}
+
       {loadState === 'ready' && <CommercialDashboard isAdmin={isAdmin} isCustomer={user?.role === 'customer'} projects={projects} />}
 
       {actionError && (
@@ -315,6 +318,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                 ownerName={isAdmin ? ownerMap.get(project.user_id)?.full_name : undefined}
                 onOpen={() => onNavigate({ name: 'designer', target: { mode: 'edit', projectId: project.id } })}
                 onDuplicate={() => handleDuplicate(project)}
+                shared={project.user_id !== user?.id}
                 onDelete={() => setPendingDelete(project)}
               />
             ))}
