@@ -13,7 +13,7 @@ function makeEnv(){
       return {
         bind(...values){args=values;return this;},
         async first(){
-          if(sql.includes("SELECT code_hash,expires_at,attempts FROM otp_challenges"))return challenges.get(args[0])||null;
+          if(sql.includes("SELECT code_hash,expires_at,attempts FROM otp_challenges")){const row=challenges.get(args[0]);return row?{...row}:null;}
           if(sql.includes("SELECT attempt_count,last_sent_at FROM otp_send_limits"))return limits.get(args[0])||null;
           if(sql.includes("RETURNING attempt_count")){
             const [key,now,lastSent,limit,cooldownAt]=args;const current=limits.get(key);
