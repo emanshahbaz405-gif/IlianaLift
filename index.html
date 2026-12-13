@@ -967,6 +967,7 @@ placeholder="نام شما">
 
 <label for="phone">شماره تماس *</label>
 
+<div class="phone-otp-row">
 <input
 type="tel"
 id="phone"
@@ -974,6 +975,17 @@ inputmode="tel"
 autocomplete="tel"
 required
 placeholder="09xxxxxxxxx">
+<button type="button" id="sendOtpBtn" class="btn btn-primary otp-send">ارسال کد تأیید</button>
+</div>
+<div class="otp-verify-group" id="otpVerifyGroup" hidden>
+<label for="otpCode">کد تأیید پیامکی</label>
+<div class="otp-code-row">
+<input type="tel" id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="کد ۶ رقمی">
+<button type="button" id="verifyOtpBtn" class="btn btn-primary">تأیید کد</button>
+</div>
+<p class="otp-countdown" id="otpCountdown" aria-live="polite"></p>
+</div>
+<p class="otp-status" id="otpStatus" role="status" aria-live="polite"></p>
 
 </div>
 
@@ -1029,7 +1041,7 @@ placeholder="تعداد طبقات، نوع ساختمان یا توضیحات �
 </div>
 
 
-<button type="submit" class="btn btn-whatsapp" style="width:100%">
+<button type="submit" id="contactSubmitBtn" class="btn btn-whatsapp" style="width:100%" disabled>
 
 <i class="fa-brands fa-whatsapp"></i>
 

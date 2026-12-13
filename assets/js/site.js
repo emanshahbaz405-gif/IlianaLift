@@ -118,63 +118,158 @@ q.setAttribute("aria-expanded",q.parentElement.classList.contains("open")?"true"
 
 
 /* =========================
-   CONTACT FORM — WHATSAPP
+   CONTACT FORM — OTP VERIFIED
 ========================= */
 const form=document.getElementById("contactForm");
 const statusBox=document.getElementById("formStatus");
 const phoneInput=document.getElementById("phone");
+const sendOtpBtn=document.getElementById("sendOtpBtn");
+const verifyGroup=document.getElementById("otpVerifyGroup");
+const otpCodeInput=document.getElementById("otpCode");
+const verifyOtpBtn=document.getElementById("verifyOtpBtn");
+const otpStatus=document.getElementById("otpStatus");
+const otpCountdown=document.getElementById("otpCountdown");
+const submitBtn=document.getElementById("contactSubmitBtn");
 const WHATSAPP_NUMBER="989126030734";
+const API_BASE=document.documentElement.dataset.apiBase || "https://ilianalift-api.ilia-ghasemipor.workers.dev";
+const isEnglish=document.documentElement.lang==="en";
+let verifiedPhone="";
+let resendTimer=null;
 
+function normalizeContactPhone(value){
+  const fa="۰۱۲۳۴۵۶۷۸۹",ar="٠١٢٣٤٥٦٧٨٩";
+  let phone=String(value||"")
+    .replace(/[۰-۹]/g,d=>String(fa.indexOf(d)))
+    .replace(/[٠-٩]/g,d=>String(ar.indexOf(d)))
+    .replace(/[\\s()-]/g,"");
+  phone=phone.replace(/^(?:\\+98|0098|98)/,"0");
+  if(/^9[0-9]{9}$/.test(phone))phone="0"+phone;
+  return /^09[0-9]{9}$/.test(phone)?phone:"";
+}
+function showOtpStatus(message,isError=false){
+  if(!otpStatus)return;
+  otpStatus.textContent=message;
+  otpStatus.classList.toggle("is-error",isError);
+  otpStatus.classList.toggle("is-success",!isError && Boolean(message));
+}
+function stopResendTimer(){
+  if(resendTimer)window.clearInterval(resendTimer);
+  resendTimer=null;
+  if(otpCountdown)otpCountdown.textContent="";
+  if(sendOtpBtn){sendOtpBtn.disabled=false;sendOtpBtn.textContent=isEnglish?"Send verification code":"ارسال کد تأیید";}
+}
+function startResendTimer(seconds){
+  stopResendTimer();
+  let remaining=Math.max(0,Number(seconds)||60);
+  const update=()=>{
+    if(sendOtpBtn){sendOtpBtn.disabled=remaining>0;sendOtpBtn.textContent=remaining>0?(isEnglish?"Resend in ":"ارسال مجدد پس از ")+remaining+"s":(isEnglish?"Resend code":"ارسال مجدد کد");}
+    if(otpCountdown)otpCountdown.textContent=remaining>0?(isEnglish?"You can request a new code in ":"امکان ارسال مجدد کد تا ")+remaining+(isEnglish?" seconds":" ثانیه"):"";
+    if(remaining<=0){window.clearInterval(resendTimer);resendTimer=null;}
+    remaining--;
+  };
+  update();
+  resendTimer=window.setInterval(update,1000);
+}
+function invalidatePhoneVerification(){
+  verifiedPhone="";
+  if(submitBtn)submitBtn.disabled=true;
+  if(verifyGroup)verifyGroup.hidden=true;
+  if(otpCodeInput)otpCodeInput.value="";
+  showOtpStatus("");
+  stopResendTimer();
+}
+function otpErrorMessage(code,retryAfter){
+  const fa={invalid_phone:"شماره موبایل معتبر وارد کنید.",rate_limited:"محدودیت درخواست فعال است؛ کمی بعد دوباره تلاش کنید.",resend_cooldown:"برای ارسال مجدد "+(retryAfter||60)+" ثانیه صبر کنید.",sms_delivery_failed:"ارسال پیامک ناموفق بود. بعداً دوباره تلاش کنید.",sms_not_configured:"سرویس پیامک هنوز پیکربندی نشده است.",otp_not_configured:"سرویس تأیید شماره هنوز پیکربندی نشده است.",otp_expired:"کد منقضی شده است؛ کد تازه درخواست کنید.",invalid_code:"کد تأیید صحیح نیست.",invalid_input:"اطلاعات واردشده معتبر نیست."};
+  const en={invalid_phone:"Enter a valid mobile number.",rate_limited:"Too many requests. Please try again later.",resend_cooldown:"Wait "+(retryAfter||60)+" seconds before requesting another code.",sms_delivery_failed:"The SMS could not be sent. Please try again later.",sms_not_configured:"The SMS service has not been configured yet.",otp_not_configured:"Phone verification is not configured yet.",otp_expired:"The code has expired. Request a new code.",invalid_code:"The verification code is incorrect.",invalid_input:"The submitted information is invalid."};
+  const messages=isEnglish?en:fa;
+  return messages[code]|| (isEnglish?"Something went wrong. Please try again.":"خطایی رخ داد؛ دوباره تلاش کنید.");
+}
 if(phoneInput){
   phoneInput.addEventListener("input",function(){
-    const fa="۰۱۲۳۴۵۶۷۸۹", ar="٠١٢٣٤٥٦٧٨٩";
-    this.value=this.value
-      .replace(/[۰-۹]/g,d=>String(fa.indexOf(d)))
-      .replace(/[٠-٩]/g,d=>String(ar.indexOf(d)))
-      .replace(/[^0-9+]/g,"");
+    const previous=normalizeContactPhone(this.value);
+    const fa="۰۱۲۳۴۵۶۷۸۹",ar="٠١٢٣٤٥٦٧٨٩";
+    this.value=this.value.replace(/[۰-۹]/g,d=>String(fa.indexOf(d))).replace(/[٠-٩]/g,d=>String(ar.indexOf(d))).replace(/[^0-9+]/g,"");
+    const next=normalizeContactPhone(this.value);
+    if(verifiedPhone && next!==verifiedPhone)invalidatePhoneVerification();
+    else if(previous!==next && verifyGroup && !verifyGroup.hidden){verifyGroup.hidden=true;if(otpCodeInput)otpCodeInput.value="";showOtpStatus("");}
   });
 }
-
+if(sendOtpBtn && phoneInput){
+  sendOtpBtn.addEventListener("click",async()=>{
+    const phone=normalizeContactPhone(phoneInput.value);
+    if(!phone){showOtpStatus(otpErrorMessage("invalid_phone"),true);phoneInput.focus();return;}
+    sendOtpBtn.disabled=true;
+    showOtpStatus(isEnglish?"Sending verification code…":"در حال ارسال کد تأیید…");
+    try{
+      const response=await fetch(API_BASE+"/send-otp",{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify({phone})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok||!data.ok)throw Object.assign(new Error("otp_send_failed"),{code:data.error,retryAfter:data.retryAfter});
+      verifiedPhone="";
+      if(submitBtn)submitBtn.disabled=true;
+      if(verifyGroup)verifyGroup.hidden=false;
+      if(otpCodeInput){otpCodeInput.value="";otpCodeInput.focus();}
+      showOtpStatus(isEnglish?"A verification code was sent to your phone.":"کد تأیید به شماره شما ارسال شد.");
+      startResendTimer(data.resendIn||60);
+    }catch(error){
+      showOtpStatus(otpErrorMessage(error.code,error.retryAfter),true);
+      if(error.code==="resend_cooldown")startResendTimer(error.retryAfter||60);
+      else sendOtpBtn.disabled=false;
+    }
+  });
+}
+if(verifyOtpBtn && phoneInput && otpCodeInput){
+  verifyOtpBtn.addEventListener("click",async()=>{
+    const phone=normalizeContactPhone(phoneInput.value),code=otpCodeInput.value.replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+    if(!phone||!/^[0-9]{6}$/.test(code)){showOtpStatus(isEnglish?"Enter the 6-digit code.":"کد شش‌رقمی را وارد کنید.",true);return;}
+    verifyOtpBtn.disabled=true;
+    try{
+      const response=await fetch(API_BASE+"/verify-otp",{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify({phone,code})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok||!data.ok)throw Object.assign(new Error("otp_verify_failed"),{code:data.error});
+      verifiedPhone=phone;
+      if(submitBtn)submitBtn.disabled=false;
+      if(sendOtpBtn)sendOtpBtn.disabled=true;
+      showOtpStatus(isEnglish?"✓ Your phone number has been verified.":"✓ شمارهٔ شما تأیید شد");
+      if(verifyGroup)verifyGroup.hidden=true;
+      stopResendTimer();
+    }catch(error){showOtpStatus(otpErrorMessage(error.code),true);}
+    finally{verifyOtpBtn.disabled=false;}
+  });
+}
+if(otpCodeInput){
+  otpCodeInput.addEventListener("input",function(){this.value=this.value.replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^0-9]/g,"").slice(0,6);});
+}
 if(form && statusBox){
+  if(submitBtn)submitBtn.disabled=true;
   form.addEventListener("submit",function(e){
     e.preventDefault();
     const name=document.getElementById("name").value.trim();
-    const phone=document.getElementById("phone").value.trim().replace(/[\s-]/g,"");
+    const phone=normalizeContactPhone(phoneInput?.value);
     const email=document.getElementById("email").value.trim();
     const service=document.getElementById("service").value;
     const message=document.getElementById("message").value.trim();
-    const validPhone=/^(?:\+98|0098|0)?9\d{9}$|^0\d{10}$/.test(phone);
-
-    if(!name || !phone || !service || !message || !validPhone){
-      statusBox.style.display="block";
-      statusBox.style.background="#fff0f0";
-      statusBox.style.color="#b42318";
-      statusBox.textContent="لطفاً فیلدهای ضروری را تکمیل و شماره تماس معتبر وارد کنید.";
+    if(!name||!phone||!service||!message||verifiedPhone!==phone){
+      statusBox.style.display="block";statusBox.style.background="#fff0f0";statusBox.style.color="#b42318";
+      statusBox.textContent=isEnglish?"Complete the required fields and verify your phone number before submitting.":"فیلدهای ضروری را تکمیل و پیش از ارسال، شماره موبایل خود را تأیید کنید.";
       return;
     }
-
-    const text=[
-      "درخواست جدید از سایت ایلیانا لیفت",
-      "",
-      "نام: "+name,
-      "شماره تماس: "+phone,
-      email ? "ایمیل: "+email : "",
-      "خدمت: "+service,
-      "توضیحات: "+message
-    ].filter(Boolean).join("\n");
-    const url="https://wa.me/"+WHATSAPP_NUMBER+"?text="+encodeURIComponent(text);
-
-    statusBox.style.display="block";
-    statusBox.style.background="#e9f9ef";
-    statusBox.style.color="#16794c";
-    statusBox.textContent="پیام درخواست آماده شد؛ در واتساپ دکمه ارسال را بزنید.";
-
-    const win=window.open(url,"_blank");
-    if(win){ win.opener=null; }
-    else { window.location.href=url; }
+    const lines=isEnglish?[
+      "New project inquiry — IlianaLift","","Name: "+name,"Verified phone: "+phone,email?"Email: "+email:"","Service: "+service,"Project details: "+message
+    ]:[
+      "درخواست جدید از سایت ایلیانا لیفت","","نام: "+name,"شماره تأییدشده: "+phone,email?"ایمیل: "+email:"","خدمت: "+service,"توضیحات: "+message
+    ];
+    const text=lines.filter(Boolean).join("\n");
+    statusBox.style.display="block";statusBox.style.background="#e9f9ef";statusBox.style.color="#16794c";
+    if(isEnglish){
+      statusBox.textContent="Your phone is verified. Your email application will open with the inquiry prepared.";
+      window.location.href="mailto:info@IlianaLift.ir?subject="+encodeURIComponent("IlianaLift project inquiry")+"&body="+encodeURIComponent(text);
+    }else{
+      statusBox.textContent="شماره شما تأیید شد؛ درخواست در واتساپ آماده ارسال است.";
+      const url="https://wa.me/"+WHATSAPP_NUMBER+"?text="+encodeURIComponent(text);
+      const win=window.open(url,"_blank");if(win)win.opener=null;else window.location.href=url;
+    }
   });
 }
-
 
 
 /* =========================

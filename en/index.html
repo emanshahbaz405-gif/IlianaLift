@@ -100,11 +100,12 @@
 <div class="contact-line"><i class="fas fa-clock"></i><div><strong>Business hours (Tehran time)</strong><span>Saturday–Wednesday: 08:00–18:00<br>Thursday: 09:00–14:00</span></div></div>
 </div>
 <div class="contact-form reveal"><form id="contactForm" novalidate>
-<div class="form-row"><div class="form-group"><label for="name">Full name *</label><input type="text" id="name" name="name" autocomplete="name" required placeholder="Your full name"></div><div class="form-group"><label for="phone">Phone number *</label><input type="tel" id="phone" name="phone" autocomplete="tel" required placeholder="+98 912 000 0000"></div></div>
+<div class="form-row"><div class="form-group"><label for="name">Full name *</label><input type="text" id="name" name="name" autocomplete="name" required placeholder="Your full name"></div><div class="form-group"><label for="phone">Phone number *</label><div class="phone-otp-row"><input type="tel" id="phone" name="phone" autocomplete="tel" required placeholder="+98 912 000 0000"><button type="button" id="sendOtpBtn" class="btn btn-primary otp-send">Send verification code</button></div>
+<div class="otp-verify-group" id="otpVerifyGroup" hidden><label for="otpCode">SMS verification code</label><div class="otp-code-row"><input type="tel" id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code"><button type="button" id="verifyOtpBtn" class="btn btn-primary">Verify code</button></div><p class="otp-countdown" id="otpCountdown" aria-live="polite"></p></div><p class="otp-status" id="otpStatus" role="status" aria-live="polite"></p></div></div>
 <div class="form-row"><div class="form-group"><label for="email">Email address</label><input type="email" id="email" name="email" autocomplete="email" placeholder="name@example.com"></div><div class="form-group"><label for="service">Service required *</label><select id="service" name="service" required><option value="">Select a service</option><option value="Design and consultation">Design and consultation</option><option value="Equipment supply">Equipment supply</option><option value="Elevator installation">Elevator installation</option><option value="Service and maintenance">Service and maintenance</option><option value="Elevator repair">Elevator repair</option><option value="Elevator modernization">Elevator modernization</option><option value="Hydraulic elevator">Hydraulic elevator</option></select></div></div>
 <div class="form-group"><label for="message">Project details *</label><textarea id="message" name="message" required placeholder="Tell us about the building, number of floors, elevator type or other project details..."></textarea></div>
-<button type="submit" class="btn btn-primary submit-button"><i class="fas fa-paper-plane"></i> Prepare inquiry email</button><div class="form-status" id="formStatus" role="status" aria-live="polite"></div>
-<p class="form-note">This form opens your email application. It does not submit or store requests on this website yet.</p>
+<button type="submit" id="contactSubmitBtn" class="btn btn-primary submit-button" disabled><i class="fas fa-paper-plane"></i> Prepare inquiry email</button><div class="form-status" id="formStatus" role="status" aria-live="polite"></div>
+<p class="form-note">Verify your phone number before preparing your inquiry email. This form opens your email application and does not store requests on this website yet.</p>
 </form></div></div></div></section>
 
 <section class="cta"><div class="container reveal"><h2>Ready to discuss your project?</h2><p>Contact us for an initial consultation and project review.</p><a href="tel:+989126030734" class="btn btn-primary"><i class="fas fa-phone"></i> Call IlianaLift</a></div></section>
@@ -116,4 +117,5 @@
 </div><div class="footer-bottom">© 2026 IlianaLift — Asan-Sazan Azar Barzin<br>All rights reserved.</div></div></footer>
 
 <div class="floating"><a href="tel:+989126030734" class="float-btn call" title="Call IlianaLift" aria-label="Call IlianaLift"><i class="fas fa-phone"></i></a><button class="float-btn top" id="topBtn" title="Back to top" aria-label="Back to top"><i class="fas fa-arrow-up"></i></button></div>
+<script src="../assets/js/site.js" defer></script>
 </body></html>

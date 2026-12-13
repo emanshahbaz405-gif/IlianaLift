@@ -1371,3 +1371,17 @@ nav ul a { min-height:40px; }
 .btn-whatsapp { background:#25d366; color:#fff; }
 .btn-whatsapp:hover { background:#1fb95a; transform:translateY(-2px); }
 .float-btn:focus-visible { outline:3px solid var(--blue); outline-offset:3px; }
+
+
+/* Phone verification */
+.phone-otp-row,.otp-code-row{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
+.phone-otp-row input,.otp-code-row input{flex:1;min-width:150px}
+.otp-send,.otp-code-row .btn{white-space:nowrap;min-height:46px}
+.otp-verify-group{margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
+.otp-verify-group[hidden]{display:none}
+.otp-verify-group label{display:block;margin-bottom:6px;font-size:.9rem;font-weight:600}
+.otp-countdown,.otp-status{font-size:.85rem;margin-top:8px;color:var(--text)}
+.otp-status.is-error{color:#b42318}
+.otp-status.is-success{color:#16794c}
+#contactSubmitBtn:disabled{opacity:.5;cursor:not-allowed;filter:grayscale(.2)}
+@media(max-width:520px){.phone-otp-row,.otp-code-row{flex-direction:column}.phone-otp-row .btn,.otp-code-row .btn{width:100%}}
