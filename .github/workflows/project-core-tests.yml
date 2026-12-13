@@ -45,6 +45,8 @@ jobs:
           cloudflare/worker/src/rbac.test.js
           cloudflare/worker/src/otp.test.js
           cloudflare/worker/src/commerce.test.js
+          engineering-app/tests/cadFeatureGraphRebuild.test.ts
+          engineering-app/tests/sketchSingularityReference.test.ts
           cloudflare/worker/src/preview-login-page.test.js
           cloudflare/worker/src/engineering-project-store.test.js
       - name: Production build validation
