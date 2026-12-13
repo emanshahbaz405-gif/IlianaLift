@@ -195,7 +195,7 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
         </div>
       </section>
       {loading&&<p className="text-sm text-slate-500">{fa?'در حال دریافت اطلاعات تجاری…':'Loading commercial records…'}</p>}
-      {!isAdmin&&!isCustomer&&<p className="text-sm text-slate-500">{fa?'دسترسی همکاران به پروژه‌های تخصیص‌یافته در مرحله بعد تکمیل می‌شود.':'Partner project assignment and access will be completed in the next stage.'}</p>}
+      {!isAdmin&&!isCustomer&&<p className="text-sm text-slate-500">{fa?'پروژه‌هایی که مدیر به شما سپرده، در فهرست پروژه‌ها دیده می‌شوند.':'Projects assigned to you appear in your project list.'}</p>}
     </div>
   );
 }
