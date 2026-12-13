@@ -7,6 +7,7 @@ import { useAuth } from '@/auth/useAuth';
 import type { TranslationKey } from '@/i18n/translations';
 import type { View } from '@/lib/view';
 import { ProjectCard } from '@/components/dashboard/ProjectCard';
+import { listConsultations, updateConsultationStatus, type ConsultationRequest, type ConsultationStatus } from '@/lib/consultations';
 
 interface DashboardPageProps {
   onNavigate: (view: View) => void;
@@ -17,7 +18,7 @@ type LoadState = 'loading' | 'ready' | 'error';
 export function DashboardPage({ onNavigate }: DashboardPageProps) {
   const { t, formatNumber } = useLanguage();
   const { isAdmin, user } = useAuth();
-  const { lang } = useLanguage();
+  const { lang, formatDate } = useLanguage();
   const [projects, setProjects] = useState<ElevatorProject[]>([]);
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [reloadKey, setReloadKey] = useState(0);
@@ -29,6 +30,8 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [savingRoleUserId, setSavingRoleUserId] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [consultations, setConsultations] = useState<ConsultationRequest[]>([]);
+  const [savingConsultationId, setSavingConsultationId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -38,10 +41,11 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         setProjects(rows);
         if (isAdmin) {
           try {
-            const users = await listProfiles();
+            const [users, requests] = await Promise.all([listProfiles(), listConsultations()]);
             if (active) {
               setProfiles(users);
               setOwnerMap(new Map(users.map((item) => [item.user_id, item])));
+              setConsultations(requests);
             }
           } catch {
             // Project access remains available even if the admin user list cannot be loaded.
@@ -98,6 +102,26 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
     } finally {
       setSavingRoleUserId(null);
     }
+  };
+
+  const handleConsultationStatusChange = async (request: ConsultationRequest, status: ConsultationStatus) => {
+    if (request.status === status) return;
+    setSavingConsultationId(request.id);
+    setProfileError(null);
+    try {
+      await updateConsultationStatus(request.id, status);
+      setConsultations((current) => current.map((item) => item.id === request.id ? { ...item, status } : item));
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : 'Request status could not be updated');
+    } finally {
+      setSavingConsultationId(null);
+    }
+  };
+
+  const consultationStatusLabel = (status: ConsultationStatus) => {
+    const fa: Record<ConsultationStatus, string> = { new: 'جدید', contacted: 'تماس گرفته شد', quoted: 'پیش‌فاکتور صادر شد', closed: 'بسته‌شده', spam: 'نامعتبر' };
+    const en: Record<ConsultationStatus, string> = { new: 'New', contacted: 'Contacted', quoted: 'Quoted', closed: 'Closed', spam: 'Spam' };
+    return (lang === 'fa' ? fa : en)[status];
   };
 
   const roleLabel = (role: Profile["role"]) => {
@@ -182,6 +206,57 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                 {profiles.length === 0 && (
                   <tr><td colSpan={4} className="px-6 py-8 text-center text-slate-500">{lang === 'fa' ? 'کاربری ثبت نشده است.' : 'No accounts found.'}</td></tr>
                 )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {isAdmin && (
+        <section className="card mb-10 overflow-hidden">
+          <div className="flex flex-col gap-2 border-b border-slate-200 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-lg font-bold text-primary-950">{lang === 'fa' ? 'درخواست‌های مشاوره' : 'Consultation requests'}</h2>
+              <p className="mt-1 text-sm text-slate-500">{lang === 'fa' ? 'درخواست‌های ثبت‌شده پس از تأیید پیامکی شماره موبایل.' : 'Requests saved after SMS phone verification.'}</p>
+            </div>
+            <span className="text-sm text-slate-500">{formatNumber(consultations.length)} {lang === 'fa' ? 'درخواست' : 'requests'}</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[900px] text-left text-sm">
+              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-5 py-3">{lang === 'fa' ? 'مشتری و تماس' : 'Customer'}</th>
+                  <th className="px-5 py-3">{lang === 'fa' ? 'خدمت' : 'Service'}</th>
+                  <th className="px-5 py-3">{lang === 'fa' ? 'شرح درخواست' : 'Request details'}</th>
+                  <th className="px-5 py-3">{lang === 'fa' ? 'تاریخ' : 'Created'}</th>
+                  <th className="px-5 py-3">{lang === 'fa' ? 'وضعیت' : 'Status'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {consultations.map((request) => (
+                  <tr key={request.id} className="align-top">
+                    <td className="px-5 py-4">
+                      <div className="font-medium text-primary-950">{request.name}</div>
+                      <div dir="ltr" className="mt-1 text-xs text-slate-500">{request.phone}</div>
+                      {request.email && <div className="mt-1 text-xs text-slate-500">{request.email}</div>}
+                    </td>
+                    <td className="px-5 py-4 text-slate-700">{request.service_type}</td>
+                    <td className="max-w-sm whitespace-pre-wrap px-5 py-4 text-slate-600">{request.message}</td>
+                    <td className="whitespace-nowrap px-5 py-4 text-xs text-slate-500">{formatDate(request.created_at)}</td>
+                    <td className="px-5 py-4">
+                      <select
+                        value={request.status}
+                        disabled={savingConsultationId === request.id}
+                        onChange={(event) => void handleConsultationStatusChange(request, event.target.value as ConsultationStatus)}
+                        aria-label={lang === 'fa' ? `وضعیت درخواست ${request.name}` : `Status for request by ${request.name}`}
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 disabled:opacity-60"
+                      >
+                        {(['new', 'contacted', 'quoted', 'closed', 'spam'] as ConsultationStatus[]).map((status) => <option key={status} value={status}>{consultationStatusLabel(status)}</option>)}
+                      </select>
+                    </td>
+                  </tr>
+                ))}
+                {consultations.length === 0 && <tr><td colSpan={5} className="px-5 py-8 text-center text-slate-500">{lang === 'fa' ? 'هنوز درخواستی ثبت نشده است.' : 'No consultation requests yet.'}</td></tr>}
               </tbody>
             </table>
           </div>
