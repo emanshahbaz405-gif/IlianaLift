@@ -120,12 +120,13 @@ async function currentUser(request,env) {
   const token=getCookie(request);
   if (!token) return null;
   const tokenHash=await digest(token);
-  const row=await env.DB.prepare("SELECT u.id,u.email,u.full_name,u.phone,u.is_admin,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?").bind(tokenHash).first();
+  const row=await env.DB.prepare("SELECT u.id,u.email,u.full_name,u.phone,u.is_admin,u.role,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?").bind(tokenHash).first();
   if (!row || Number(row.expires_at)<=Math.floor(Date.now()/1000)) {
     if (row) await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(tokenHash).run();
     return null;
   }
-  return {id:row.id,email:row.email,full_name:row.full_name,phone:row.phone,is_admin:Boolean(row.is_admin)};
+  const role=row.role || (row.is_admin ? "admin" : "customer");
+  return {id:row.id,email:row.email,full_name:row.full_name,phone:row.phone,role,is_admin:Boolean(row.is_admin || role==="admin")};
 }
 async function createSession(env,userId) {
   const token=randomHex(32), tokenHash=await digest(token), expires=Math.floor(Date.now()/1000)+SESSION_SECONDS;
@@ -133,7 +134,7 @@ async function createSession(env,userId) {
   return token;
 }
 function profile(user) {
-  return {user_id:user.id,full_name:user.full_name,phone:user.phone,is_admin:user.is_admin};
+  return {user_id:user.id,full_name:user.full_name,phone:user.phone,role:user.role || (user.is_admin ? "admin" : "customer"),is_admin:Boolean(user.is_admin || user.role==="admin")};
 }
 export async function handle(request,env) {
   const url=new URL(request.url), path=url.pathname;
@@ -208,7 +209,7 @@ export async function handle(request,env) {
       console.error("signup_session_create_failed",{name:String(error?.name||"Error"),message:String(error?.message||"").slice(0,240)});
       return json({error:"account_created_session_failed"},503);
     }
-    return json({user:{id,email,full_name:fullName,phone,is_admin:false},profile:{user_id:id,full_name:fullName,phone,is_admin:false}},201,{"set-cookie":cookie(token)});
+    return json({user:{id,email,full_name:fullName,phone,role:"customer",is_admin:false},profile:{user_id:id,full_name:fullName,phone,role:"customer",is_admin:false}},201,{"set-cookie":cookie(token)});
   }
   if (request.method==="POST" && path==="/api/auth/login") {
     const data=await bodyJson(request), email=normalizeEmail(data?.email), password=String(data?.password||"");
@@ -217,7 +218,7 @@ export async function handle(request,env) {
     const [emailKey,ipKey]=await Promise.all([digest(email),digest(ip)]);
     const [emailAllowed,ipAllowed]=await Promise.all([rateLimit(env,"login-email:"+emailKey),rateLimit(env,"login-ip:"+ipKey)]);
     if (!emailAllowed||!ipAllowed) return json({error:"rate_limited"},429);
-    const user=await env.DB.prepare("SELECT id,email,password_hash,password_salt,full_name,phone,is_admin FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
+    const user=await env.DB.prepare("SELECT id,email,password_hash,password_salt,full_name,phone,is_admin,role FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
     let candidate;
     try {
       candidate=user ? await passwordHash(password,user.password_salt) : await passwordHash(password,SCRYPT_PREFIX+"00112233445566778899aabbccddeeff");
@@ -235,7 +236,8 @@ export async function handle(request,env) {
       await env.DB.prepare("UPDATE users SET password_hash=?,password_salt=? WHERE id=? AND password_salt=?").bind(upgradedHash,upgradedSalt,user.id,user.password_salt).run();
     }
     const token=await createSession(env,user.id);
-    return json({user:{id:user.id,email:user.email,full_name:user.full_name,phone:user.phone,is_admin:Boolean(user.is_admin)},profile:profile({...user,is_admin:Boolean(user.is_admin)})},200,{"set-cookie":cookie(token)});
+    const role=user.role || (user.is_admin ? "admin" : "customer");
+    return json({user:{id:user.id,email:user.email,full_name:user.full_name,phone:user.phone,role,is_admin:Boolean(user.is_admin || role==="admin")},profile:profile({...user,role,is_admin:Boolean(user.is_admin || role==="admin")})},200,{"set-cookie":cookie(token)});
   }
   if (request.method==="POST" && path==="/api/auth/logout") {
     const token=getCookie(request);
@@ -245,6 +247,23 @@ export async function handle(request,env) {
   if (request.method==="GET" && path==="/api/auth/me") {
     const user=await currentUser(request,env);
     return user ? json({user,profile:profile(user)}) : json({user:null,profile:null},401);
+  }
+  if (request.method==="POST" && path==="/api/admin/bootstrap") {
+    const expected=String(env.ADMIN_BOOTSTRAP_TOKEN||"");
+    if (expected.length<32) return json({error:"not_found"},404);
+    const supplied=String(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+    const suppliedBytes=enc.encode(supplied),expectedBytes=enc.encode(expected);
+    if (suppliedBytes.length!==expectedBytes.length || !timingSafeEqual(suppliedBytes,expectedBytes)) return json({error:"forbidden"},403);
+    const data=await bodyJson(request),email=normalizeEmail(data?.email);
+    if (!EMAIL_RE.test(email)) return json({error:"invalid_input"},400);
+    const existingAdmin=await env.DB.prepare("SELECT id FROM users WHERE role='admin' LIMIT 1").first();
+    if (existingAdmin) return json({error:"bootstrap_already_completed"},409);
+    const target=await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
+    if (!target) return json({error:"not_found"},404);
+    const promoted=await env.DB.prepare("UPDATE users SET role='admin',is_admin=1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND NOT EXISTS (SELECT 1 FROM users WHERE role='admin')").bind(target.id).run();
+    if (!promoted.meta.changes) return json({error:"bootstrap_already_completed"},409);
+    await env.DB.prepare("INSERT INTO admin_audit_log(actor_id,target_user_id,action,old_value,new_value) VALUES(NULL,?,'initial_admin_bootstrap','customer','admin')").bind(target.id).run();
+    return json({ok:true,user_id:target.id,role:"admin"});
   }
   const user=await currentUser(request,env);
   if (!user) return json({error:"unauthorized"},401);
@@ -294,9 +313,23 @@ export async function handle(request,env) {
     }
   }
   if (request.method==="GET" && path==="/api/admin/users") {
-    if (!user.is_admin) return json({error:"forbidden"},403);
-    const rows=await env.DB.prepare("SELECT id AS user_id,full_name,phone,is_admin,created_at FROM users ORDER BY created_at DESC").all();
+    if (user.role!=="admin" && !user.is_admin) return json({error:"forbidden"},403);
+    const rows=await env.DB.prepare("SELECT id AS user_id,email,full_name,phone,role,is_admin,created_at FROM users ORDER BY created_at DESC").all();
     return json({users:rows.results||[]});
+  }
+  const roleMatch=path.match(/^\\/api\\/admin\\/users\\/([\\w-]+)\\/role$/);
+  if (request.method==="POST" && roleMatch) {
+    if (user.role!=="admin" && !user.is_admin) return json({error:"forbidden"},403);
+    const data=await bodyJson(request);
+    const role=String(data?.role||"");
+    if (!["customer","partner","admin"].includes(role)) return json({error:"invalid_role"},400);
+    const targetId=roleMatch[1];
+    const target=await env.DB.prepare("SELECT id,role FROM users WHERE id=?").bind(targetId).first();
+    if (!target) return json({error:"not_found"},404);
+    const changed=await env.DB.prepare("UPDATE users SET role=?,is_admin=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND (?='admin' OR role!='admin' OR (SELECT COUNT(*) FROM users WHERE role='admin')>1)").bind(role,role==="admin"?1:0,targetId,role).run();
+    if (!changed.meta.changes) return json({error:"last_admin_required"},409);
+    await env.DB.prepare("INSERT INTO admin_audit_log(actor_id,target_user_id,action,old_value,new_value) VALUES(?,?,?,?,?)").bind(user.id,targetId,"role_changed",target.role||"customer",role).run();
+    return json({ok:true,user_id:targetId,role,is_admin:role==="admin"});
   }
   return json({error:"not_found"},404);
 }

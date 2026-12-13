@@ -33,6 +33,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { active = false; window.removeEventListener('iliana:auth-changed', onAuthChange); };
   }, []);
 
-  const value: AuthContextValue = { user, profile, isAdmin: profile?.is_admin ?? false, isLoading, profileError };
+  const value: AuthContextValue = { user, profile, isAdmin: profile?.role === "admin" || profile?.is_admin === true, isLoading, profileError };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

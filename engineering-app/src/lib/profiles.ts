@@ -5,6 +5,7 @@ export interface Profile {
   full_name: string;
   phone: string;
   is_admin: boolean;
+  role: "customer" | "partner" | "admin";
 }
 
 export async function loadCurrentProfile(): Promise<Profile | null> {

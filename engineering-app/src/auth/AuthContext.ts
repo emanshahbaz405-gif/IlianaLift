@@ -7,6 +7,7 @@ export interface AuthUser {
   full_name: string;
   phone: string;
   is_admin: boolean;
+  role: "customer" | "partner" | "admin";
 }
 
 export interface AuthContextValue {
