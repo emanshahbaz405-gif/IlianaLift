@@ -139,7 +139,7 @@ function profile(user) {
 
 const normalizeOtpPhone = value => {
   const phone=normalizePhone(value);
-  return /^09\\d{9}$/.test(phone) ? phone : "";
+  return /^09[0-9]{9}$/.test(phone) ? phone : "";
 };
 async function reserveOtpLimit(env,key,limit,now,cooldownSeconds=0) {
   const result=await env.DB.prepare("INSERT INTO otp_send_limits(limit_key,window_started_at,attempt_count,last_sent_at) VALUES(?,?,1,?) ON CONFLICT(limit_key) DO UPDATE SET attempt_count=otp_send_limits.attempt_count+1,last_sent_at=excluded.last_sent_at WHERE otp_send_limits.attempt_count<? AND (otp_send_limits.last_sent_at IS NULL OR otp_send_limits.last_sent_at<=?) RETURNING attempt_count").bind(key,now,now,limit,now-cooldownSeconds).first();
@@ -183,7 +183,7 @@ async function sendContactOtp(request,env) {
 async function verifyContactOtp(request,env) {
   const data=await bodyJson(request);
   const phone=normalizeOtpPhone(data?.phone),code=String(data?.code||"").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
-  if(!phone || !/^\\d{6}$/.test(code))return json({ok:false,error:"invalid_input"},400);
+  if(!phone || !/^[0-9]{6}$/.test(code))return json({ok:false,error:"invalid_input"},400);
   const secret=String(env.OTP_SECRET||"");
   if(secret.length<32)return json({ok:false,error:"otp_not_configured"},503);
   const phoneHash=await digest(phone),now=Math.floor(Date.now()/1000);
