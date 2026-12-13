@@ -31,7 +31,7 @@ const referenceCases: ReferenceCase[] = [
       { id: "length", kind: "point-distance", entityIds: ["line"], pointIndex: 0, secondPointIndex: 1, value: Math.hypot(10, 0.0001) },
       { id: "horizontal-span", kind: "x-distance", entityIds: ["line"], pointIndex: 0, secondPointIndex: 1, value: 10 },
     ],
-    expected: { rank: 2, degreesOfFreedom: 2, equationCount: 2, redundantEquations: 0, singularity: "near-singular" },
+    expected: { jacobianRank: 2, degreesOfFreedom: 2, equationCount: 2, redundantEquations: 0, singularity: "near-singular" },
   },
   {
     id: "singular-zero-length-distance-derivative",
@@ -39,7 +39,7 @@ const referenceCases: ReferenceCase[] = [
     constraints: [
       { id: "zero-length", kind: "point-distance", entityIds: ["line"], pointIndex: 0, secondPointIndex: 1, value: 0 },
     ],
-    expected: { rank: 0, degreesOfFreedom: 4, equationCount: 1, redundantEquations: 1, singularity: "singular" },
+    expected: { jacobianRank: 0, degreesOfFreedom: 4, equationCount: 1, redundantEquations: 1, singularity: "singular" },
   },
   {
     id: "redundant-but-nondegenerate-duplicate-horizontal",
@@ -48,7 +48,7 @@ const referenceCases: ReferenceCase[] = [
       { id: "horizontal-primary", kind: "horizontal", entityIds: ["line"] },
       { id: "horizontal-duplicate", kind: "horizontal", entityIds: ["line"] },
     ],
-    expected: { rank: 1, degreesOfFreedom: 3, equationCount: 2, redundantEquations: 1, singularity: "not-applicable" },
+    expected: { jacobianRank: 1, degreesOfFreedom: 3, equationCount: 2, redundantEquations: 1, singularity: "not-applicable" },
   },
 ];
 
@@ -96,7 +96,7 @@ describe("Sketch singularity and Jacobian reference fixtures", () => {
     expect(result.solverStatus?.rankMethod).toBe("one-sided-jacobi-svd");
     expect(result.solverStatus?.converged).toBe(true);
     expect(result.solverStatus?.residual).toBeLessThan(1e-6);
-    expect(result.entities[0].points[1].y).toBeGreaterThan(0.1);
+    expect(Math.abs(result.entities[0].points[1].y-result.entities[0].points[0].y)).toBeGreaterThan(0.1);
   });
 
   it("keeps the reported rank and DOF deterministic across repeated evaluations", () => {
