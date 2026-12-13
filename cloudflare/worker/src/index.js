@@ -136,6 +136,79 @@ async function createSession(env,userId) {
 function profile(user) {
   return {user_id:user.id,full_name:user.full_name,phone:user.phone,role:user.role || (user.is_admin ? "admin" : "customer"),is_admin:Boolean(user.is_admin || user.role==="admin")};
 }
+
+const normalizeOtpPhone = value => {
+  const phone=normalizePhone(value);
+  return /^09\\d{9}$/.test(phone) ? phone : "";
+};
+async function reserveOtpLimit(env,key,limit,now,cooldownSeconds=0) {
+  const result=await env.DB.prepare("INSERT INTO otp_send_limits(limit_key,window_started_at,attempt_count,last_sent_at) VALUES(?,?,1,?) ON CONFLICT(limit_key) DO UPDATE SET attempt_count=otp_send_limits.attempt_count+1,last_sent_at=excluded.last_sent_at WHERE otp_send_limits.attempt_count<? AND (otp_send_limits.last_sent_at IS NULL OR otp_send_limits.last_sent_at<=?) RETURNING attempt_count").bind(key,now,now,limit,now-cooldownSeconds).first();
+  if(result)return {ok:true};
+  const current=await env.DB.prepare("SELECT attempt_count,last_sent_at FROM otp_send_limits WHERE limit_key=?").bind(key).first();
+  if(cooldownSeconds>0 && current?.last_sent_at && now-Number(current.last_sent_at)<cooldownSeconds) {
+    return {ok:false,error:"resend_cooldown",retryAfter:cooldownSeconds-(now-Number(current.last_sent_at))};
+  }
+  return {ok:false,error:"rate_limited"};
+}
+async function sendContactOtp(request,env) {
+  const data=await bodyJson(request);
+  const phone=normalizeOtpPhone(data?.phone);
+  if(!phone)return json({ok:false,error:"invalid_phone"},400);
+  const username=String(env.MELI_USERNAME||""),password=String(env.MELI_PASSWORD||""),bodyId=String(env.MELI_BODY_ID||""),secret=String(env.OTP_SECRET||"");
+  if(!username||!password||!bodyId||secret.length<32)return json({ok:false,error:"sms_not_configured"},503);
+  const now=Math.floor(Date.now()/1000),phoneHash=await digest(phone);
+  const ip=request.headers.get("CF-Connecting-IP")||"unknown",ipHash=await digest(ip);
+  const dayKey=new Date(now*1000).toISOString().slice(0,10);
+  const hourKey=new Date(now*1000).toISOString().slice(0,13);
+  const ipLimit=await reserveOtpLimit(env,"ip:"+ipHash+":"+hourKey,8,now);
+  if(!ipLimit.ok)return json({ok:false,error:"rate_limited"},429);
+  const phoneLimit=await reserveOtpLimit(env,"phone:"+phoneHash+":"+dayKey,5,now,60);
+  if(!phoneLimit.ok)return json({ok:false,error:phoneLimit.error,retryAfter:phoneLimit.retryAfter},429);
+  const random=crypto.getRandomValues(new Uint8Array(4));
+  const randomValue=new DataView(random.buffer).getUint32(0);
+  const code=String(randomValue%1000000).padStart(6,"0");
+  const codeHash=await digest(code+phone+secret);
+  const smsBody=new URLSearchParams({username,password,text:code,to:phone,bodyId});
+  try {
+    const smsFetch=typeof env.__SMS_FETCH==="function" ? env.__SMS_FETCH : fetch;
+    const smsResponse=await smsFetch("https://rest.payamak-panel.com/api/SendSMS/BaseServiceNumber",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:smsBody.toString()});
+    const result=await smsResponse.json();
+    if(!smsResponse.ok || String(result?.RetStatus)!=="1")return json({ok:false,error:"sms_delivery_failed"},502);
+  } catch {
+    return json({ok:false,error:"sms_delivery_failed"},502);
+  }
+  await env.DB.prepare("INSERT INTO otp_challenges(phone_hash,code_hash,expires_at,attempts,created_at) VALUES(?,?,?,?,?) ON CONFLICT(phone_hash) DO UPDATE SET code_hash=excluded.code_hash,expires_at=excluded.expires_at,attempts=0,created_at=excluded.created_at").bind(phoneHash,codeHash,now+120,0,now).run();
+  return json({ok:true,expiresIn:120,resendIn:60});
+}
+async function verifyContactOtp(request,env) {
+  const data=await bodyJson(request);
+  const phone=normalizeOtpPhone(data?.phone),code=String(data?.code||"").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+  if(!phone || !/^\\d{6}$/.test(code))return json({ok:false,error:"invalid_input"},400);
+  const secret=String(env.OTP_SECRET||"");
+  if(secret.length<32)return json({ok:false,error:"otp_not_configured"},503);
+  const phoneHash=await digest(phone),now=Math.floor(Date.now()/1000);
+  const challenge=await env.DB.prepare("SELECT code_hash,expires_at,attempts FROM otp_challenges WHERE phone_hash=?").bind(phoneHash).first();
+  if(!challenge)return json({ok:false,error:"otp_expired"},410);
+  if(Number(challenge.expires_at)<=now) {
+    await env.DB.prepare("DELETE FROM otp_challenges WHERE phone_hash=?").bind(phoneHash).run();
+    return json({ok:false,error:"otp_expired"},410);
+  }
+  const attempt=await env.DB.prepare("UPDATE otp_challenges SET attempts=attempts+1 WHERE phone_hash=? AND expires_at>? AND attempts<3").bind(phoneHash,now).run();
+  if(!attempt.meta.changes)return json({ok:false,error:"rate_limited"},429);
+  const candidate=fromHex(await digest(code+phone+secret)),expected=fromHex(String(challenge.code_hash||""));
+  const matches=candidate.length===expected.length && timingSafeEqual(candidate,expected);
+  if(!matches) {
+    if(Number(challenge.attempts)+1>=3) {
+      await env.DB.prepare("DELETE FROM otp_challenges WHERE phone_hash=?").bind(phoneHash).run();
+      return json({ok:false,error:"rate_limited"},429);
+    }
+    return json({ok:false,error:"invalid_code"},400);
+  }
+  const consumed=await env.DB.prepare("DELETE FROM otp_challenges WHERE phone_hash=? AND code_hash=? AND expires_at>?").bind(phoneHash,challenge.code_hash,now).run();
+  if(!consumed.meta.changes)return json({ok:false,error:"otp_expired"},410);
+  return json({ok:true});
+}
+
 export async function handle(request,env) {
   const url=new URL(request.url), path=url.pathname;
   if (request.method==="OPTIONS") return new Response(null,{status:204,headers:{...corsHeaders(request,env),"access-control-allow-methods":"GET,POST,PUT,DELETE,OPTIONS","access-control-allow-headers":"Content-Type","access-control-max-age":"86400"}});
@@ -175,11 +248,13 @@ export async function handle(request,env) {
     }
     return json({error:"not_found"},404);
   }
-  if (!path.startsWith("/api/")) return json({error:"Not found"},404);
+  if (!path.startsWith("/api/") && path!=="/send-otp" && path!=="/verify-otp") return json({error:"Not found"},404);
   const requestOrigin=request.headers.get("Origin");
   const allowedOrigins=new Set([env.APP_ORIGIN,"http://localhost:5173","http://127.0.0.1:5173"].filter(Boolean));
   const sameOrigin = requestOrigin === new URL(request.url).origin;
   if (requestOrigin && !sameOrigin && !allowedOrigins.has(requestOrigin)) return json({error:"origin_not_allowed"},403);
+  if (path==="/send-otp") return request.method==="POST" ? sendContactOtp(request,env) : json({ok:false,error:"method_not_allowed"},405);
+  if (path==="/verify-otp") return request.method==="POST" ? verifyContactOtp(request,env) : json({ok:false,error:"method_not_allowed"},405);
   if (request.method==="POST" && path==="/api/auth/signup") {
     const data=await bodyJson(request);
     const email=normalizeEmail(data?.email), fullName=String(data?.fullName||"").trim(), phone=normalizePhone(data?.phone), password=String(data?.password||"");
