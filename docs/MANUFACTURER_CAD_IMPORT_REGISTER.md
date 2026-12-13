@@ -119,3 +119,174 @@ Blain به‌عنوان سازنده دوم در حوزه هیدرولیک ثب�
 - ساختار سند و محل جداول قطعات و نقشه‌ها از نسخه نمایه‌شده استخراج و ثبت شد.
 - گام بعدی همین سند: استخراج کامل جداول EV (صفحه 12) و KV (صفحه 18)، سپس بررسی دسترسی به نقشه‌های CAD صفحات 21–30.
 - پیش از شروع منبع جدید، ابتدا همین ثبت تکمیلی Blain بررسی شود تا استخراج دوباره انجام نشود.
+
+
+### استخراج جدول قطعات یدکی EV — صفحه 12 سند
+
+منبع: EV / KV Service Manual، صفحه چاپی 12، جدول EV Spare Parts List.
+لینک مستقیم صفحه سند: https://blain.de/wp-content/uploads/dlm_uploads/2015/12/blain-service-manual_gb.pdf#page=12
+
+#### قطعات مکانیکی و مسیر جریان EV
+
+| موقعیت/کد | نام قطعه در سند | ترجمه/توضیح |
+|---|---|---|
+| FS | Lock Screw - Flange | پیچ قفل فلنج |
+| FO | O-Ring - Flange | اورینگ فلنج |
+| 1F | Flange - By Pass | فلنج بای‌پس |
+| EO | O-Ring - Adjustment | اورینگ پیچ تنظیم |
+| 1E | Adjustment - By Pass | تنظیم‌کننده بای‌پس |
+| UO | O-Ring - By Pass Valve | اورینگ شیر بای‌پس |
+| U | By Pass Valve | شیر بای‌پس |
+| UD | Noise Suppressor | صداگیر |
+| UF | Spring - By Pass | فنر بای‌پس |
+| 2 | Adjustment - Up Acceleration | تنظیم شتاب حرکت رو به بالا |
+| 3 | Adjustment - Up Deceleration | تنظیم کاهش سرعت رو به بالا |
+| 4E | Adjustment - Up Levelling | تنظیم سرعت تراز رو به بالا |
+| 4F | Flange - Check Valve | فلنج شیر یک‌طرفه |
+| VF | Spring - Check Valve | فنر شیر یک‌طرفه |
+| W | Up-Levelling Valve | شیر تراز رو به بالا |
+| WO | O-Ring - Up Levelling Valve | اورینگ شیر تراز بالا |
+| VO | Seal - Check Valve | آب‌بند شیر یک‌طرفه |
+| V | Check Valve | شیر یک‌طرفه |
+| W6 | Screw - Check Valve | پیچ شیر یک‌طرفه |
+| 3 (در گروه توقف بالا) | Adjustment - Up Stop | تنظیم توقف بالا |
+| 7F | Flange - Down Valve | فلنج شیر پایین‌رو |
+| 7O | O-Ring - Adjustment | اورینگ تنظیم‌کننده |
+| 7E | Adjustment - Down Valve | تنظیم‌کننده شیر پایین‌رو |
+| UO | O-Ring - Down Valve | اورینگ شیر پایین‌رو |
+| XO | Seal - Down Valve | آب‌بند شیر پایین‌رو |
+| X | Down Valve | شیر پایین‌رو |
+| XD | Noise Suppressor | صداگیر شیر پایین‌رو |
+| F | Main Filter | فیلتر اصلی |
+| 8 | Adjustment - Down Deceleration | تنظیم کاهش سرعت پایین‌آمدن |
+| 9E | Adjustment - Down Levelling | تنظیم تراز پایین‌آمدن |
+| 9F | Spring - Down Valve | فنر شیر پایین‌رو |
+| Y | Down Levelling Valve | شیر تراز پایین‌آمدن |
+| H | Manual Lowering - Self Closing | شیر تخلیه دستی خودبسته‌شونده |
+| HO | Seal - Manual Lowering | آب‌بند تخلیه دستی |
+
+#### مجموعه شیر اطمینان و سلونوئید EV
+
+| کد | نام قطعه در سند | ترجمه/توضیح |
+|---|---|---|
+| SE | Adjustment - Screw | پیچ تنظیم شیر اطمینان |
+| SM | Hexagonal | قطعه شش‌گوش شیر اطمینان |
+| MS | Grub Screw | پیچ مغزی/قفل |
+| SO | O-Ring - Nipple | اورینگ نیپل |
+| SZ | Nipple | نیپل شیر اطمینان |
+| SF | Spring | فنر شیر اطمینان |
+| SK | Piston | پیستون شیر اطمینان |
+| MM | Nut - Solenoid | مهره سلونوئید |
+| AD | Collar - Solenoid | حلقه/طوقه سلونوئید |
+| M | Coil - Solenoid (indicate voltage) | بوبین سلونوئید؛ ولتاژ باید هنگام سفارش مشخص شود |
+| AR | Tube - Solenoid 'Up' | لوله سلونوئید بالا |
+| MO | O-Ring - Solenoid | اورینگ سلونوئید |
+| AN | Needle - 'Up' | سوزن سلونوئید بالا |
+| AF | Spring - Solenoid 'Up' | فنر سلونوئید بالا |
+| AH | Seat Housing - 'Up' | محفظه نشیمن سلونوئید بالا |
+| AS | Seat - Solenoid 'Up' | نشیمن سلونوئید بالا |
+| DR | Tube - Solenoid 'Down' | لوله سلونوئید پایین |
+| DF | Spring - Solenoid 'Down' | فنر سلونوئید پایین |
+| DN | Needle - 'Down' | سوزن سلونوئید پایین |
+| DK | Core - Solenoid | هسته سلونوئید |
+| DG | Seat Housing with Screen - 'Down' | محفظه نشیمن دارای توری، سلونوئید پایین |
+| FD | Filter Solenoid | فیلتر سلونوئید |
+| DS | Seat - Solenoid 'Down' | نشیمن سلونوئید پایین |
+
+#### اندازه اورینگ‌های EV طبق جدول سند
+
+| کد اورینگ | EV ¾" | EV 1½" | EV 2½" |
+|---|---:|---:|---:|
+| FO | 26×2 P | 47×2.5 P | 58×3 P* |
+| EO | 9×2 P | 9×2 P | 9×2 P |
+| UO | 26×2 V | 39.34×2.62 V | 58×3 V |
+| WO | 5.28×1.78 V | 5.28×1.78 V | 5.28×1.78 V |
+| VO | 23×2.5 V | 42×3 V | 60×3 V** |
+| 7O | 5.28×1.78 P | 9×2 P | 9×2 P |
+| XO | 13×2 V | 30×3 V | 47×3 V |
+| HO | 5.28×1.78 V | 5.28×1.78 V | 5.28×1.78 V |
+| SO | 5.28×1.78 P | 5.28×1.78 P | 5.28×1.78 P |
+| MO | 26×2 P | 26×2 P | 26×2 P |
+
+یادداشت سازنده: * اورینگ FO در فلنج 4F برای EV 2½" برابر 67×2.5 P است. ** سختی VO برابر 90 Shore ذکر شده است. V=FKM/Viton و P=NBR/Perbunan. در جدول چاپی، برای FO/EO/UO/WO/VO/7O/XO/HO/SO/MO اندازه‌ها آمده اما شماره موقعیت بعضی قطعات در چیدمان OCR به‌صورت مجزا تکرار نشده است؛ کدها عیناً مطابق سند نگه داشته شده‌اند.
+
+#### دستور سفارش EV ثبت‌شده در سند
+برای سفارش باید اندازه شیر (اینچ)، نوع شیر، دبی پمپ، فشار خودرو در حالت خالی (یا اندازه flow guide) و ولتاژ سلونوئید اعلام شود. مثال خود سند: 2" EV100، دبی 380 L/min، فشار خالی 18 bar، بوبین 110 AC؛ یا کد کوتاه 2"EV100/4/110AC.
+
+### استخراج جدول قطعات یدکی KV — صفحه 18 سند
+
+منبع: EV / KV Service Manual، صفحه چاپی 18، جدول KV Spare Parts List.
+لینک مستقیم صفحه سند: https://blain.de/wp-content/uploads/dlm_uploads/2015/12/blain-service-manual_gb.pdf#page=18
+
+| موقعیت/کد | نام قطعه در سند | ترجمه/توضیح |
+|---|---|---|
+| 1F | Flange - Bypass | فلنج بای‌پس |
+| 1E | Adjustment - Bypass | تنظیم‌کننده بای‌پس |
+| EO | O-Ring - Adjustment (3.5×1.5 - P) | اورینگ تنظیم بای‌پس |
+| U | Flow Guide - Bypass | راهنمای جریان بای‌پس |
+| UO | O-Ring - Bypass (17×1 - V) | اورینگ بای‌پس |
+| UF | Spring - Bypass | فنر بای‌پس |
+| 5 | Adjustment - Up Stop | تنظیم توقف بالا |
+| 6 | Adjustment - Down Acceleration | تنظیم شتاب پایین‌آمدن |
+| 7E | Adjustment - Down Valve | تنظیم‌کننده شیر پایین‌رو |
+| 9F | Spring - Down Valve | فنر شیر پایین‌رو |
+| YO | O-Ring - Flow Guide (10×1 - V) | اورینگ راهنمای جریان |
+| XO | Seal - Flow Guide (5.28×1.78 - V) | آب‌بند راهنمای جریان |
+| XT | O-Ring Disc | دیسک اورینگ‌دار |
+| FI | Filter - Down Valve | فیلتر شیر پایین‌رو |
+| X | Down Flow Guide (Brass) | راهنمای جریان پایین‌رو، برنجی |
+| Y (KV2) | Down Levelling Flow Guide (Steel) | راهنمای جریان تراز پایین‌رو، فولادی؛ KV2 |
+| Y (KV1) | Down Flow Guide (Steel) | راهنمای جریان پایین‌رو، فولادی؛ KV1 |
+| SE | Adjustment Screw - Relief Valve | پیچ تنظیم شیر اطمینان |
+| SM | Hexagonal - Relief Valve | قطعه شش‌گوش شیر اطمینان |
+| MS | Locking Screw | پیچ قفل |
+| SO | O-Ring - Nipple | اورینگ نیپل |
+| SZ | Nipple - Relief Valve | نیپل شیر اطمینان |
+| SF | Spring - Relief Valve | فنر شیر اطمینان |
+| SK | Piston - Relief Valve | پیستون شیر اطمینان |
+| H | Manual Lowering - Self Closing | شیر تخلیه دستی خودبسته‌شونده |
+| HO | Seal - Manual Lowering (5.28×1.78 - V) | آب‌بند تخلیه دستی |
+| HA | Adjustable Manual Lowering | شیر تخلیه دستی قابل تنظیم |
+| KS | Slack Rope Valve | شیر طناب شل |
+| MM | Nut Solenoid | مهره سلونوئید |
+| AD | Collar Solenoid | حلقه/طوقه سلونوئید |
+| M | Coil Solenoid (indicate voltage) | بوبین سلونوئید؛ ولتاژ باید مشخص شود |
+| AR | Tube Solenoid 'Up' | لوله سلونوئید بالا |
+| MO | O-Ring Solenoid | اورینگ سلونوئید |
+| AN | Needle Solenoid 'Up' | سوزن سلونوئید بالا |
+| AF | Spring Solenoid 'Up' | فنر سلونوئید بالا |
+| AH | Seat Housing 'Up' | محفظه نشیمن بالا |
+| AS | Seat Solenoid 'Up' | نشیمن سلونوئید بالا |
+| DR | Tube - Solenoid 'Down', without adjustment 6 | لوله سلونوئید پایین، بدون تنظیم 6 |
+| DR6 | Tube Solenoid 'Down', with adjustment 6 | لوله سلونوئید پایین، همراه تنظیم 6 |
+| DF | Spring Solenoid 'Down' | فنر سلونوئید پایین |
+| DN | Needle Solenoid 'Down' | سوزن سلونوئید پایین |
+| N6 | Needle Solenoid 'Down' (Nipple) | سوزن سلونوئید پایین مخصوص نیپل |
+| HN | Needle Solenoid 'Down' | سوزن سلونوئید پایین؛ کد HN همان‌طور که در متن جدول آمده ثبت شد |
+| DK | Core Solenoid 'Down' | هسته سلونوئید پایین |
+| DG | Seat Housing 'Down' (Solenoid with screen) | محفظه نشیمن پایین با توری |
+| S6 | Seat Solenoid 'Down' | نشیمن سلونوئید پایین |
+| CO | O-Ring Seat Housing | اورینگ محفظه نشیمن |
+| ZA | Cylinder Thread Connection | اتصال رزوه‌ای سیلندر |
+| V | Check Valve | شیر یک‌طرفه |
+| VO | O-Ring Check Valve (5.28×1.78 - V) | اورینگ شیر یک‌طرفه |
+| F | Main Filter | فیلتر اصلی |
+| L | Gauge Shut Off Cock | شیر قطع گیج فشار |
+
+#### یادداشت‌های تنوع مدل KV
+- جدول و نقشه قطعات تفاوت‌هایی میان KV1P، KV1S، KV2P و KV2S نشان می‌دهند.
+- در مجموعه پایین‌رو، KV1 از راهنمای جریان پایین‌رو فولادی Y استفاده می‌کند؛ KV2 راهنمای جریان تراز پایین‌رو فولادی Y دارد و در نقشه، آرایش X/Y نیز دیده می‌شود.
+- لوله سلونوئید پایین DR و DR6 با وجود/عدم وجود تنظیم 6 از هم تفکیک شده‌اند؛ قطعات سوزن DN، N6 و HN نیز در جدول با کاربردهای متمایز درج شده‌اند. قبل از سفارش باید مدل دقیق و نقشه همان نسخه کنترل شود.
+- اورینگ‌های مشخص‌شده در صفحه KV: EO برابر 3.5×1.5 P، UO برابر 17×1 V، YO برابر 10×1 V، XO برابر 5.28×1.78 V، HO برابر 5.28×1.78 V و VO برابر 5.28×1.78 V. سند همچنین برای برخی اتصالات/زیرمجموعه‌های ترسیمی مقادیر 21×2 P و 9×2 P را نشان می‌دهد؛ محل دقیق آن‌ها باید با تصویر صفحه و مدل شیر تطبیق داده شود.
+- V=FKM/Viton و P=NBR/Perbunan.
+
+### وضعیت مرحله استخراج EV/KV
+| مرحله | وضعیت | توضیح |
+|---|---|---|
+| استخراج فهرست قطعات EV صفحه 12 | انجام شد | کدها، نام‌ها، اجزای سلونوئید و اندازه اورینگ‌ها ثبت شدند. |
+| استخراج فهرست قطعات KV صفحه 18 | انجام شد | کدها، نام‌ها، تفاوت‌های قابل مشاهده مدل‌ها و اورینگ‌های مشخص ثبت شدند. |
+| دریافت PDF باینری | همچنان انجام نشده | محتوای نمایه‌شده/قابل خواندن استخراج شد؛ فایل PDF در محیط توسعه دانلود نشده است. |
+| دریافت/اعتبارسنجی نقشه‌های CAD صفحات 21–30 | باز | مرحله بعدی همین منبع است. |
+| ورود هندسه واقعی به کتابخانه CAD | انجام نشده | این ثبت، کاتالوگ قطعات و داده مرجع است و به معنی وجود فایل STEP/IGES یا مدل سه‌بعدی نیست. |
+
+منبع استخراج و کنترل متن: صفحات 12 و 18 سند رسمی Blain؛ نسخه آنلاین سند همچنین فهرست صفحات نقشه CAD را 21 تا 30 مشخص می‌کند.
