@@ -24,6 +24,12 @@ function makeAuthEnv() {
             const user = users.get(String(args[0]).toLowerCase());
             return user ? { id: user.id } : null;
           }
+          if (sql.includes("WHERE u.email=? COLLATE NOCASE")) {
+            return users.get(String(args[0]).toLowerCase()) || null;
+          }
+          if (sql.includes("WHERE u.phone=?")) {
+            return [...users.values()].find((user) => user.phone === String(args[0])) || null;
+          }
           if (sql.includes("SELECT id,email,password_hash,password_salt,full_name,phone,is_admin,role FROM users WHERE email=?")) {
             return users.get(String(args[0]).toLowerCase()) || null;
           }
@@ -143,6 +149,18 @@ describe("authentication security and session lifecycle", () => {
     }), env);
     expect(wrong.status).toBe(401);
     expect(env.DB.sessions.size).toBe(beforeWrongPassword);
+  });
+
+  it("authenticates with a normalized Iranian mobile number", async () => {
+    const env = makeAuthEnv();
+    await handle(authRequest("/api/auth/signup", signupPayload), env);
+
+    const login = await handle(authRequest("/api/auth/login", {
+      identifier: "۰۹۱۲۱۲۳۴۵۶۷",
+      password: signupPayload.password,
+    }), env);
+    expect(login.status).toBe(200);
+    expect(login.headers.get("set-cookie")).toContain("HttpOnly");
   });
 
   it("upgrades the previous Preview p2c6 hash after a successful login", async () => {

@@ -30,8 +30,8 @@ export function signUpWithEmail(params: { fullName: string; email: string; phone
   return request('/api/auth/signup', { fullName: params.fullName, email: params.email, phone: params.phone, password: params.password });
 }
 
-export function signInWithEmail(email: string, password: string): Promise<TranslationKey | null> {
-  return request('/api/auth/login', { email, password });
+export function signInWithIdentifier(identifier: string, password: string): Promise<TranslationKey | null> {
+  return request('/api/auth/login', { identifier, password });
 }
 
 export async function signOutUser(): Promise<void> {

@@ -461,13 +461,20 @@ export async function handle(request,env) {
     return json({user:{id,email,full_name:fullName,phone,role:"customer",is_admin:false},profile:{user_id:id,full_name:fullName,phone,role:"customer",is_admin:false}},201,{"set-cookie":cookie(token)});
   }
   if (request.method==="POST" && path==="/api/auth/login") {
-    const data=await bodyJson(request), email=normalizeEmail(data?.email), password=String(data?.password||"");
-    if (!EMAIL_RE.test(email)||!password) return json({error:"invalid_credentials"},401);
+    const data=await bodyJson(request), rawIdentifier=String(data?.identifier ?? data?.email ?? "").trim(), password=String(data?.password||"");
+    const email=normalizeEmail(rawIdentifier);
+    const phone=normalizePhone(rawIdentifier);
+    const isEmail=EMAIL_RE.test(email);
+    const isPhone=/^09\d{9}$/.test(phone);
+    if ((!isEmail&&!isPhone)||!password) return json({error:"invalid_credentials"},401);
+    const identifier=isEmail ? email : phone;
     const ip=request.headers.get("CF-Connecting-IP")||"unknown";
-    const [emailKey,ipKey]=await Promise.all([digest(email),digest(ip)]);
-    const [emailAllowed,ipAllowed]=await Promise.all([rateLimit(env,"login-email:"+emailKey),rateLimit(env,"login-ip:"+ipKey)]);
-    if (!emailAllowed||!ipAllowed) return json({error:"rate_limited"},429);
-    const user=await env.DB.prepare("SELECT u.id,u.email,u.password_hash,u.password_salt,u.full_name,u.phone,u.is_admin,u.role,pa.status AS partner_status FROM users u LEFT JOIN partner_applications pa ON pa.user_id=u.id WHERE u.email=? COLLATE NOCASE").bind(email).first();
+    const [identifierKey,ipKey]=await Promise.all([digest(identifier),digest(ip)]);
+    const [identifierAllowed,ipAllowed]=await Promise.all([rateLimit(env,"login-identifier:"+identifierKey),rateLimit(env,"login-ip:"+ipKey)]);
+    if (!identifierAllowed||!ipAllowed) return json({error:"rate_limited"},429);
+    const user=isEmail
+      ? await env.DB.prepare("SELECT u.id,u.email,u.password_hash,u.password_salt,u.full_name,u.phone,u.is_admin,u.role,pa.status AS partner_status FROM users u LEFT JOIN partner_applications pa ON pa.user_id=u.id WHERE u.email=? COLLATE NOCASE").bind(email).first()
+      : await env.DB.prepare("SELECT u.id,u.email,u.password_hash,u.password_salt,u.full_name,u.phone,u.is_admin,u.role,pa.status AS partner_status FROM users u LEFT JOIN partner_applications pa ON pa.user_id=u.id WHERE u.phone=?").bind(phone).first();
     let candidate;
     try {
       candidate=user ? await passwordHash(password,user.password_salt) : await passwordHash(password,SCRYPT_PREFIX+"00112233445566778899aabbccddeeff");
