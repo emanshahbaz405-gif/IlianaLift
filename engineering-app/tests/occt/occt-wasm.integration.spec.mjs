@@ -501,7 +501,7 @@ test("Feature Graph replays a dependent chain through the real OCCT worker execu
     if (seed?.type !== "occt-primitive-result" || seed.valid !== true || !seed.brep) {
       throw new Error("Could not create a valid OCCT seed solid for Feature Graph integration.");
     }
-    const { createEngineeringProject } = await import("/src/engineering/engineeringProjectModel.ts");
+    const { createEngineeringProject } = await import("/src/engineering/engineeringProjectModel.tsx");
     const { recomputeEngineeringFeatureGraph } = await import("/src/engineering/cadFeatureGraph.ts");
     const { createOcctFeatureExecutor } = await import("/src/engineering/occtFeatureExecutor.ts");
     const snapshot = {
