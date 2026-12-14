@@ -50,7 +50,7 @@ export function buildEngineeringFeatureGraph(project:EngineeringProjectModel,kno
     const id=queue[cursor],feature=byId.get(id);if(feature)ordered.push(feature);
     for(const next of downstream[id]||[]){
       const degree=(indegree.get(next)||0)-1;indegree.set(next,degree);
-      if(degree===0){queue.push(next);queue.sort((a,b)=>orderKey(a).localeCompare(orderKey(b)));}
+      if(degree===0){queue.push(next);const pending=queue.slice(cursor+1).sort((a,b)=>orderKey(a).localeCompare(orderKey(b)));queue.splice(cursor+1,queue.length-cursor-1,...pending);}
     }
   }
   const remaining=new Set(features.filter(feature=>!ordered.some(item=>item.id===feature.id)).map(feature=>feature.id));
