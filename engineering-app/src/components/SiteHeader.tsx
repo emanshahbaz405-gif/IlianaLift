@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DraftingCompass, Languages, LogIn, LogOut, Menu, MessageSquareText, X } from 'lucide-react';
+import { Languages, LogIn, LogOut, Menu, MessageSquareText, X } from 'lucide-react';
 import { useAuth } from '@/auth/useAuth';
 import { useLanguage } from '@/i18n/useLanguage';
 import { signOutUser } from '@/lib/authService';
