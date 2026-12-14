@@ -140,6 +140,15 @@ self.addEventListener("message",async({data})=>{
           }finally{
             for(const face of [...firstFaces,...secondFaces])try{kernel.release(face)}catch{}
           }
+          if(contactCounts.face===0&&contactCounts.edge===0&&contactCounts.vertex===0&&typeof kernel.section==="function"){
+            let section;
+            try{
+              section=kernel.section(first,second);
+              const sectionCounts=counts(section);
+              contactCounts.edge=Number(sectionCounts.edge||0);
+              contactCounts.vertex=Number(sectionCounts.vertex||0);
+            }finally{if(section!==undefined)try{kernel.release(section)}catch{}}
+          }
           topology=contactCounts;
           contactDimension=contactCounts.face>0?"face":contactCounts.edge>0?"edge":contactCounts.vertex>0?"vertex":complete?"proximity":"unresolved";
         }
