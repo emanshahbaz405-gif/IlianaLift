@@ -1,9 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Loader2, ShieldCheck, Lock, Sparkles } from 'lucide-react';
+import { Loader2, ShieldCheck, Lock, Sparkles, Eye, EyeOff } from 'lucide-react';
 import { useLanguage } from '@/i18n/useLanguage';
 import type { TranslationKey } from '@/i18n/translations';
 import { normalizeIranianMobile } from '@/lib/phone';
-import { signInWithEmail, signUpWithEmail } from '@/lib/authService';
+import { signInWithIdentifier, signUpWithEmail } from '@/lib/authService';
 import type { View } from '@/lib/view';
 import { Logo } from '@/components/Logo';
 
@@ -22,6 +22,8 @@ export function AuthPage({ next, onDone }: AuthPageProps) {
   const [mode, setMode] = useState<AuthMode>('signup');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [phoneInput, setPhoneInput] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -62,11 +64,14 @@ export function AuthPage({ next, onDone }: AuthPageProps) {
   const handleLogin = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (!EMAIL_PATTERN.test(email.trim())) return fail('auth.invalidEmail');
+    const identifier = loginIdentifier.trim();
+    const isEmail = EMAIL_PATTERN.test(identifier);
+    const phone = isEmail ? null : normalizeIranianMobile(identifier);
+    if (!isEmail && !phone) return fail('auth.invalidEmail');
     if (!password) return fail('auth.weakPassword');
 
     setBusy(true);
-    const errorKey = await signInWithEmail(email.trim(), password);
+    const errorKey = await signInWithIdentifier(isEmail ? identifier : phone!, password);
     setBusy(false);
     if (errorKey) return fail(errorKey);
 
@@ -155,14 +160,19 @@ export function AuthPage({ next, onDone }: AuthPageProps) {
                 </div>
               </Field>
               <Field label={t('auth.password')} hint={t('auth.passwordHint')}>
-                <input
-                  className="input-field"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="new-password"
-                  dir="ltr"
-                />
+                <div className="relative">
+                  <input
+                    className="input-field pe-12"
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    autoComplete="new-password"
+                    dir="ltr"
+                  />
+                  <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute inset-y-0 end-3 flex items-center text-slate-500 hover:text-primary-800" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>
+                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  </button>
+                </div>
               </Field>
               {error && <Feedback error={error} />}
               <SubmitButton busy={busy} label={t('auth.submitSignUp')} />
@@ -176,26 +186,32 @@ export function AuthPage({ next, onDone }: AuthPageProps) {
 
           {mode === 'login' && (
             <form onSubmit={handleLogin} className="space-y-5" noValidate>
-              <Field label={t('auth.email')}>
+              <Field label={t('auth.emailOrPhone')}>
                 <input
                   className="input-field"
-                  type="email"
+                  type="text"
                   inputMode="email"
                   dir="ltr"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="username"
+                  placeholder="name@example.com / 09123456789"
+                  value={loginIdentifier}
+                  onChange={(e) => setLoginIdentifier(e.target.value)}
                 />
               </Field>
               <Field label={t('auth.password')}>
-                <input
-                  className="input-field"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="current-password"
-                  dir="ltr"
-                />
+                <div className="relative">
+                  <input
+                    className="input-field pe-12"
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    autoComplete="current-password"
+                    dir="ltr"
+                  />
+                  <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute inset-y-0 end-3 flex items-center text-slate-500 hover:text-primary-800" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>
+                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  </button>
+                </div>
               </Field>
               {error && <Feedback error={error} />}
               <SubmitButton busy={busy} label={t('auth.submitLogin')} />
