@@ -367,6 +367,14 @@ async function updateBusinessStatus(env,user,table,id,status,allowed,entityType)
 
 export async function handle(request,env) {
   const url=new URL(request.url), path=url.pathname;
+  if (request.method==="GET" && path==="/health") {
+    try {
+      await env.DB.prepare("SELECT 1 AS ok").first();
+      return json({status:"ok",service:"ilianalift-api",database:"ok"});
+    } catch {
+      return json({status:"degraded",service:"ilianalift-api",database:"unavailable"},503);
+    }
+  }
   if (request.method==="OPTIONS") return new Response(null,{status:204,headers:{...corsHeaders(request,env),"access-control-allow-methods":"GET,POST,PUT,DELETE,OPTIONS","access-control-allow-headers":"Content-Type","access-control-max-age":"86400"}});
   if (path === "/register") {
     if (request.method === "GET" && env.PREVIEW_SIGNUP_ENABLED === "true") return previewSignupPage();
