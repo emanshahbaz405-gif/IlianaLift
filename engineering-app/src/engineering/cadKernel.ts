@@ -860,12 +860,11 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
   });
   for (; iterations < maxIterations && residual > tolerance && variables.length && residuals.length; iterations++) {
     jacobian = buildJacobian();
-    const gradient = variables.map((_, i) => residuals.reduce((sum, value, j) => sum + jacobian[i][j] * value, 0));
-    const normal = variables.map((_, i) => variables.map((_, k) =>
-      residuals.reduce((sum, _value, j) => sum + jacobian[i][j] * jacobian[k][j], 0) +
-      (i === k ? damping * Math.max(1, residuals.reduce((sum, _value, j) => sum + jacobian[i][j] ** 2, 0)) : 0)
-    ));
-    const delta = solveLinear(normal, gradient.map(value => -value));
+    // Keep the rectangular Jacobian intact. Solving JᵀJ squares its condition
+    // number and is fragile near linkage toggle positions; the pivoted QR path
+    // used by Sketch applies damping without forming normal equations.
+    const jacobianRows = residuals.map((_, row) => variables.map((_, column) => jacobian[column]?.[row] || 0));
+    const delta = solveLeastSquaresQr(jacobianRows, residuals, damping);
     if (!delta || delta.some(value => !Number.isFinite(value))) break;
     const before = variables.map(get);
     const limits = variables.map(variable => variable.axis === "x" || variable.axis === "y" || variable.axis === "z" ? 250 : 0.2);
