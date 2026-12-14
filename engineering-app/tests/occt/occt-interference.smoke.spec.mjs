@@ -32,8 +32,8 @@ test("OCCT reports volume overlap, separation and distance-only contact without 
     { name: "volume-overlap", offset: [9, 0, 0], kind: "volume-interference", volume: 100 },
     { name: "separated-0.01mm", offset: [10.01, 0, 0], kind: "separated", distance: 0.01 },
     { name: "face-aligned-contact", offset: [10, 0, 0], kind: "geometric-contact", dimension: "proximity" },
-    { name: "edge-aligned-contact", offset: [10, 10, 0], kind: "geometric-contact", dimension: "proximity" },
-    { name: "vertex-aligned-contact", offset: [10, 10, 10], kind: "geometric-contact", dimension: "proximity" },
+    { name: "edge-aligned-contact", offset: [10, 10, 0], kind: "geometric-contact", dimension: "edge" },
+    { name: "vertex-aligned-contact", offset: [10, 10, 10], kind: "geometric-contact", dimension: "vertex" },
     { name: "sub-volume-tolerance-overlap", offset: [9.9999, 0, 0], kind: "geometric-contact", volume: 0.01 },
   ];
 
