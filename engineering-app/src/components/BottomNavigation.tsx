@@ -9,7 +9,7 @@ export function BottomNavigation({ onNavigate }: { onNavigate: (view: View) => v
   const fa = lang === 'fa';
   const items = [
     { key: 'home', label: fa ? 'خانه' : 'Home', icon: House, action: () => onNavigate({ name: 'home' }) },
-    { key: 'commercial', label: fa ? 'خدمات و فروش' : 'Services', icon: Building2, action: () => { onNavigate({ name: 'home' }); window.location.hash = 'commercial'; } },
+    { key: 'commercial', label: fa ? 'خدمات و فروش' : 'Services', icon: Building2, action: () => { onNavigate({ name: 'home' }); requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('commercial')?.scrollIntoView({ behavior: 'smooth' }))); } },
     { key: 'design', label: fa ? 'طراحی' : 'Design', icon: DraftingCompass, action: () => onNavigate(user ? { name: 'cadWorkspace' } : { name: 'auth', next: { name: 'cadWorkspace' } }) },
     { key: 'partners', label: fa ? 'ورود همکاران' : 'Partner login', icon: Handshake, action: () => onNavigate(user ? { name: 'dashboard' } : { name: 'auth', next: { name: 'dashboard' } }) },
     { key: 'customers', label: fa ? 'ورود کارفرما' : 'Client login', icon: UserRound, action: () => onNavigate(user ? { name: 'dashboard' } : { name: 'auth', next: { name: 'dashboard' } }) },
