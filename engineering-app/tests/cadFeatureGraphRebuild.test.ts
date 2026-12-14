@@ -6,6 +6,19 @@ const basePart = (): EngineeringPart => ({
   id: "feature-chain-seed", kind: "test-solid", name: "Feature chain seed",
   x: 0, y: 0, z: 0, width: 10, depth: 10, height: 10,
   material: "test fixture", editable: true,
+  it("keeps the processed prefix stable when a dependent id sorts before its producer", async () => {
+    const project = createEngineeringProject("elevator", "Feature graph stable queue regression");
+    project.additionalParts = [basePart()];
+    project.featureHistory = [
+      feature("z-upstream", "feature-chain-seed", "output-z", 2),
+      feature("a-downstream", "output-z", "output-a", 3),
+    ];
+    const result = await recomputeEngineeringFeatureGraph(project, executeParametricStep);
+    expect(result.rolledBack).toBe(false);
+    expect(result.completed).toEqual(["z-upstream", "a-downstream"]);
+    expect(result.parts.find(part => part.id === "output-a")?.width).toBe(15);
+  });
+
 });
 
 const feature = (id: string, inputPartId: string, outputPartId: string, deltaMm: number): EngineeringFeatureRecord => ({
