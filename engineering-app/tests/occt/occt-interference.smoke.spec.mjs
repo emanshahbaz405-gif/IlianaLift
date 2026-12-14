@@ -2,7 +2,7 @@ import { test, expect } from "./node_modules/@playwright/test/index.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-test("OCCT reports volume overlap, separation and distance-only contact without overclaiming topology", async ({ page }, testInfo) => {
+test("OCCT classifies volume overlap, separation and face/edge/vertex contact", async ({ page }, testInfo) => {
   test.setTimeout(180_000);
   await page.goto("/");
   const run = async payload => page.evaluate(request => new Promise(resolve => {
@@ -31,7 +31,7 @@ test("OCCT reports volume overlap, separation and distance-only contact without 
   const scenarios = [
     { name: "volume-overlap", offset: [9, 0, 0], kind: "volume-interference", volume: 100 },
     { name: "separated-0.01mm", offset: [10.01, 0, 0], kind: "separated", distance: 0.01 },
-    { name: "face-aligned-contact", offset: [10, 0, 0], kind: "geometric-contact", dimension: "proximity" },
+    { name: "face-aligned-contact", offset: [10, 0, 0], kind: "geometric-contact", dimension: "face" },
     { name: "edge-aligned-contact", offset: [10, 10, 0], kind: "geometric-contact", dimension: "edge" },
     { name: "vertex-aligned-contact", offset: [10, 10, 10], kind: "geometric-contact", dimension: "vertex" },
     { name: "sub-volume-tolerance-overlap", offset: [9.9999, 0, 0], kind: "geometric-contact", volume: 0.01 },
