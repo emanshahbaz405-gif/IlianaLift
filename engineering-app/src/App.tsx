@@ -5,6 +5,7 @@ import { useLanguage } from '@/i18n/useLanguage';
 import { PROTECTED_VIEWS, type View } from '@/lib/view';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
+import { BottomNavigation } from '@/components/BottomNavigation';
 import { HomePage } from '@/pages/HomePage';
 import { AuthPage } from '@/pages/AuthPage';
 import { PartnerRegisterPage } from '@/pages/PartnerRegisterPage';
@@ -36,6 +37,6 @@ function App() {
       case 'cadWorkspace': return <CadWorkspacePage onNavigate={navigate} />;
     }
   };
-  return <div className="flex min-h-screen flex-col"><SiteHeader onNavigate={navigate} /><main className="flex-1">{renderPage()}</main><SiteFooter /></div>;
+  return <div className="flex min-h-screen flex-col"><SiteHeader onNavigate={navigate} /><main className="flex-1 pb-24">{renderPage()}</main><SiteFooter onNavigate={navigate} /><BottomNavigation onNavigate={navigate} /></div>;
 }
 export default App;
