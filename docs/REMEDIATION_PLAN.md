@@ -24,7 +24,7 @@
 | P0 | هویت و مجوز | فقط `is_admin` وجود دارد؛ نقش‌های customer/partner/admin و تغییر نقش کامل نیست | Worker + D1 + AuthContext |
 | P0 | OTP تماس | جریان OTP پیامکی در Worker و UI فعال اثبات نشده | Worker + فرم تماس + ذخیره چالش OTP |
 | P0 | تجارت | استعلام، مشاوره، پیش‌فاکتور، سفارش و خدمات پس از فروش وجود کامل ندارند | صفحات React + API + D1 |
-| P0 | انتشار | CI با deployment یکی نیست؛ استقرار Frontend و دامنه اثبات نشده | hosting + workflow انتشار + دامنه |
+| P0 | انتشار | Worker در workers.dev مستقر است اما با main جاری همگام‌بودن آن اثبات نشده؛ DNS دامنه رکوردی نداشت و Frontend hosting اثبات نشده است | hosting + workflow انتشار + دامنه |
 | P1 | CAD | ادغام کامل Feature Graph با OCCT و پوشش عملی همه عملیات ناقص است | مدل مرکزی + executor + worker |
 | P1 | Sketch | Jacobian تحلیلی و qualification کامل حل‌گر اثبات نشده | solver + آزمون مرجع |
 | P1 | توپولوژی | lineage در تمام Boolean/Fillet/Shell/Loftها و rebuildهای پیچیده تضمین نشده | persistentTopology + OCCT history |
@@ -641,3 +641,16 @@ P0-02 role model، مشتریان، درخواست‌ها، quoteها، سفار
 
 ### Workflowهای GitHub
 چهار Workflow روی commit بالا با event از نوع push و نتیجه success ثبت شده‌اند. این نتایج فقط همان اجراها را پوشش می‌دهند و جایگزین اجرای migration روی D1، SMS واقعی، Deploy، آزمون میدانی یا تأیید مهندسی نیستند.
+
+
+## ۱۲. ممیزی زنده Cloudflare و وضعیت واقعی Production — 2026-12-14
+
+- حساب Cloudflare متصل، Worker `ilianalift-api` و D1 متصل به آن به‌صورت read-only بررسی شدند.
+- D1 Production با نام `ilianalift-app` فقط جدول‌های `users`, `sessions`, `elevator_projects`, `auth_attempts` را دارد؛ شمار ردیف هر چهار جدول در لحظه ممیزی صفر بود.
+- جدول `d1_migrations` در Production وجود ندارد. ستون‌های `users.role`, `elevator_projects.schema_version`, `elevator_projects.revision` و جداول Snapshot، OTP، Consultation و Commercial نیز وجود ندارند.
+- D1 Preview دارای جدول‌های Snapshot و ledger با نسخه‌های 0001 تا 0003 است؛ migrationهای 0004 تا 0007 در Preview هم در این ممیزی دیده نشدند.
+- Worker Production دارای deployment فعال مورخ 2026-12-11 است؛ آخرین سورس main بعد از آن به‌روزرسانی شده و انتشار آن اثبات نشده است.
+- Zone دامنه `ilianalift.ir` فعال است، اما فهرست DNS recordهای ذخیره‌شده خالی برگشت. Worker فقط روی hostname مربوط به workers.dev مشاهده شد؛ custom domain و route اختصاصی دیده نشد.
+- راهنمای دقیق و ترتیب کنترل‌شده migration، backup، secrets، bootstrap مدیر، انتشار و آزمون پذیرش در `docs/PRODUCTION_DEPLOYMENT_READINESS.md` ثبت شده است.
+
+**محدودیت اجرا:** این بررسی فقط خواندنی بود. هیچ D1 migration، SQL write، تغییر secret، deploy، تغییر DNS یا SMS واقعی انجام نشد. Production تا انجام مراحل راهنمای بالا آماده بهره‌برداری کامل نیست.
