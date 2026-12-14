@@ -20,8 +20,10 @@ export function SiteHeader({ onNavigate }: SiteHeaderProps) {
   };
   const scrollTo = (id: string) => {
     setMenuOpen(false);
-    if (window.location.hash !== '#') window.history.replaceState(null, '', window.location.pathname);
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    onNavigate({ name: 'home' });
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
   };
   const navClass = 'rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-600 transition hover:bg-[#f4f1ea] hover:text-[#17384a]';
   const navLinks = (
