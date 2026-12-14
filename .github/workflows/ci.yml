@@ -34,21 +34,34 @@ jobs:
           cache-dependency-path: engineering-app/package-lock.json
       - name: Install locked dependencies
         run: npm ci
-      - name: Capture full dependency audit
+      - name: Capture baseline dependency audit
         run: |
-          npm audit --json > npm-audit.json || audit_status=$?
-          node -e "const a=require('./npm-audit.json'); console.log(JSON.stringify({metadata:a.metadata?.vulnerabilities, advisories:Object.entries(a.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,range:v.range,via:v.via.map(x=>typeof x==='string'?x:{name:x.name,title:x.title,url:x.url,range:x.range}),fixAvailable:v.fixAvailable,dependents:v.nodes}))},null,2))"
-          echo "Full npm audit exit status: ${audit_status:-0}"
-      - name: Upload full npm audit report
+          npm audit --json > npm-audit-before.json || audit_status=$?
+          node -e "const a=require('./npm-audit-before.json'); console.log(JSON.stringify({metadata:a.metadata?.vulnerabilities, packages:Object.entries(a.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,nodes:v.nodes,fixAvailable:v.fixAvailable}))},null,2))"
+          echo "Baseline npm audit exit status: ${audit_status:-0}"
+      - name: Apply compatible security fixes only
+        run: |
+          npm audit fix --no-fund || fix_status=$?
+          echo "npm audit fix exit status: ${fix_status:-0}"
+          npm ci
+      - name: Capture post-fix dependency audit
+        run: |
+          npm audit --json > npm-audit-after.json || audit_status=$?
+          node -e "const a=require('./npm-audit-after.json'); console.log(JSON.stringify({metadata:a.metadata?.vulnerabilities, packages:Object.entries(a.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,nodes:v.nodes,fixAvailable:v.fixAvailable}))},null,2))"
+          echo "Post-fix npm audit exit status: ${audit_status:-0}"
+      - name: Upload audit reports and repaired lockfile
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: npm-audit-report
-          path: engineering-app/npm-audit.json
+          name: npm-audit-and-lockfile
+          path: |
+            engineering-app/npm-audit-before.json
+            engineering-app/npm-audit-after.json
+            engineering-app/package-lock.json
           if-no-files-found: warn
           retention-days: 7
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
+      - name: Enforce clean full dependency audit
+        run: npm audit --audit-level=low
       - name: ESLint
         run: npm run lint
       - name: TypeScript
