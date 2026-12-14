@@ -113,13 +113,49 @@ self.addEventListener("message",async({data})=>{
         const first=placedShape(source[i]),second=placedShape(source[j]);
         const common=keep(kernel.common(first,second));
         const overlapVolumeMm3=Math.max(0,Number(kernel.getVolume(common)||0));
-        const topology=counts(common);
+        const volumeTopology=counts(common);
         const minimumDistanceMm=Number(kernel.distanceBetween(first,second));
         if(!Number.isFinite(minimumDistanceMm)||minimumDistanceMm<0)throw Error("فاصله کمینه OCCT برای این جفت مقدار معتبر برنگرداند.");
+        let topology=volumeTopology;
+        let contactDimension;
+        if(overlapVolumeMm3>1e-9){
+          contactDimension=overlapVolumeMm3<=volumeTolerance?"overlap-below-tolerance":undefined;
+        }else if(minimumDistanceMm<=distanceTolerance){
+          const firstFaces=kernel.getSubShapes(first,"face"),secondFaces=kernel.getSubShapes(second,"face");
+          const contactCounts={solid:0,shell:0,face:0,wire:0,edge:0,vertex:0};
+          let comparisons=0,complete=true;
+          try{
+            outer: for(const firstFace of firstFaces)for(const secondFace of secondFaces){
+              if(++comparisons>10000){complete=false;break outer;}
+              const faceDistance=Number(kernel.distanceBetween(firstFace,secondFace));
+              if(!Number.isFinite(faceDistance)||faceDistance>distanceTolerance)continue;
+              let intersection;
+              try{
+                intersection=kernel.common(firstFace,secondFace);
+                const found=counts(intersection);
+                for(const key of ["face","edge","vertex"])contactCounts[key]=Math.max(contactCounts[key],Number(found[key]||0));
+              }finally{if(intersection!==undefined)try{kernel.release(intersection)}catch{}}
+              if(contactCounts.face>0)break outer;
+            }
+          }finally{
+            for(const face of [...firstFaces,...secondFaces])try{kernel.release(face)}catch{}
+          }
+          if(contactCounts.face===0&&contactCounts.edge===0&&contactCounts.vertex===0&&typeof kernel.section==="function"){
+            let section;
+            try{
+              section=kernel.section(first,second);
+              const sectionCounts=counts(section);
+              contactCounts.edge=Number(sectionCounts.edge||0);
+              contactCounts.vertex=Number(sectionCounts.vertex||0);
+            }finally{if(section!==undefined)try{kernel.release(section)}catch{}}
+          }
+          topology=contactCounts;
+          contactDimension=contactCounts.face>0?"face":contactCounts.edge>0?"edge":contactCounts.vertex>0?"vertex":complete?"proximity":"unresolved";
+        }
         const volumeInterference=overlapVolumeMm3>volumeTolerance;
-        const geometricContact=topology.face>0||topology.edge>0||topology.vertex>0||minimumDistanceMm<=distanceTolerance;
+        const geometricContact=!volumeInterference&&(overlapVolumeMm3>1e-9||minimumDistanceMm<=distanceTolerance);
         const kind=volumeInterference?"volume-interference":geometricContact?"geometric-contact":"separated";
-        const diagnostic={firstId:String(source[i].id),secondId:String(source[j].id),overlapVolumeMm3,minimumDistanceMm,distanceToleranceMm:distanceTolerance,topology,valid:kernel.isValid(common),kind};
+        const diagnostic={firstId:String(source[i].id),secondId:String(source[j].id),overlapVolumeMm3,minimumDistanceMm,distanceToleranceMm:distanceTolerance,topology,contactDimension,valid:kernel.isValid(common),kind};
         pairDiagnostics.push(diagnostic);
         if(kind!=="separated")results.push(diagnostic);
       }catch(error){
