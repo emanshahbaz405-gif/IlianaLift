@@ -66,7 +66,29 @@ const cloneSketch = <T extends CadKernelSketch>(sketch: T): T => ({
   dimensions: (sketch.dimensions || []).map(d => ({ ...d })),
 });
 const distance = (a: CadPoint, b: CadPoint) => Math.hypot(b.x-a.x,b.y-a.y);
-const sampledLength = (entity:SketchEntity,segments=128) => {const points=sampleSketchEntity(entity,segments);return points.slice(1).reduce((sum,point,index)=>sum+distance(points[index],point),0);};
+const sampledLength = (entity:SketchEntity,segments=128):number => {
+  if(entity.kind==="arc")return Math.abs((entity.endAngleRad??Math.PI)-(entity.startAngleRad||0))*Math.max(0,entity.radius||0);
+  if(entity.kind==="circle")return 2*Math.PI*Math.max(0,entity.radius||0);
+  if(entity.kind==="ellipse"){
+    const a=Math.max(0,entity.radius||0),b=Math.max(0,entity.minorRadius||a);
+    // Ramanujan's second approximation is stable for circles and highly eccentric ellipses.
+    return Math.PI*(3*(a+b)-Math.sqrt(Math.max(0,(3*a+b)*(a+3*b))));
+  }
+  if(entity.kind==="polyline"){
+    const points=entity.points;
+    let length=points.slice(1).reduce((sum,point,index)=>sum+distance(points[index],point),0);
+    if(entity.closed&&points.length>2)length+=distance(points[points.length-1],points[0]);
+    return length;
+  }
+  let previous=0,current=0;
+  for(const count of [Math.max(32,segments/4),Math.max(64,segments/2),Math.max(128,segments),256,512]){
+    const points=sampleSketchEntity(entity,count);
+    current=points.slice(1).reduce((sum,point,index)=>sum+distance(points[index],point),0);
+    if(previous>0&&Math.abs(current-previous)<=Math.max(1e-8,current*1e-7))break;
+    previous=current;
+  }
+  return current;
+};
 function sketchEntityMidpoint(entity: SketchEntity, segmentIndex?: number): CadPoint | null {
   if ((entity.kind === "arc" || entity.kind === "spline") && segmentIndex === undefined) {
     const points = sampleSketchEntity(entity, 128);
@@ -156,6 +178,55 @@ function segmentIntersection(a: CadPoint, b: CadPoint, c: CadPoint, d: CadPoint)
   if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return null;
   return { x: a.x + Math.max(0, Math.min(1, t)) * rx, y: a.y + Math.max(0, Math.min(1, t)) * ry };
 }
+function distanceToSketchCurve(curve:SketchEntity,point:CadPoint):number|null {
+  if(curve.kind==="circle"||curve.kind==="arc"){
+    const center=curve.points[0]||{x:0,y:0},dx=point.x-center.x,dy=point.y-center.y;
+    const angle=Math.atan2(dy,dx);
+    if(curve.kind==="arc"&&!angleOnArc(curve,angle))return Math.min(
+      distance(point,{x:center.x+Math.cos(curve.startAngleRad||0)*(curve.radius||0),y:center.y+Math.sin(curve.startAngleRad||0)*(curve.radius||0)}),
+      distance(point,{x:center.x+Math.cos(curve.endAngleRad??Math.PI)*(curve.radius||0),y:center.y+Math.sin(curve.endAngleRad??Math.PI)*(curve.radius||0)})
+    );
+    return Math.abs(Math.hypot(dx,dy)-(curve.radius||0));
+  }
+  const segments=sketchSegments(curve,512);
+  if(!segments.length)return null;
+  return Math.min(...segments.map(segment=>distance(point,closestPointOnSegment(point,segment))));
+}
+
+function arcAnglePenalty(curve:SketchEntity,angle:number):number {
+  if(curve.kind!=="arc"||angleOnArc(curve,angle))return 0;
+  const start=curve.startAngleRad||0,end=curve.endAngleRad??Math.PI;
+  return Math.min(Math.abs(wrapAngle(angle-start)),Math.abs(wrapAngle(angle-end)))*Math.max(0,curve.radius||0);
+}
+function exactLineCircleTangency(line:SketchEntity,circle:SketchEntity,lineSegmentIndex?:number):number[]|null {
+  if(line.kind!=="polyline"||(circle.kind!=="circle"&&circle.kind!=="arc"))return null;
+  const segment=segmentAt(line,lineSegmentIndex);
+  if(!segment)return null;
+  const [a,b]=segment,dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
+  if(length<1e-10)return [1e3];
+  const center=circle.points[0]||{x:0,y:0},lengthSquared=length*length;
+  const parameter=((center.x-a.x)*dx+(center.y-a.y)*dy)/lengthSquared;
+  const projected={x:a.x+parameter*dx,y:a.y+parameter*dy};
+  const signedDistance=Math.abs(dx*(center.y-a.y)-dy*(center.x-a.x))/length-(circle.radius||0);
+  const outside=Math.max(0,-parameter,parameter-1)*length;
+  const contactAngle=Math.atan2(projected.y-center.y,projected.x-center.x);
+  return [signedDistance,outside,arcAnglePenalty(circle,contactAngle)];
+}
+function exactCircleCircleTangency(first:SketchEntity,second:SketchEntity):number[]|null {
+  if(!["circle","arc"].includes(first.kind)||!["circle","arc"].includes(second.kind))return null;
+  const a=first.points[0]||{x:0,y:0},b=second.points[0]||{x:0,y:0};
+  const dx=b.x-a.x,dy=b.y-a.y,centerDistance=Math.hypot(dx,dy);
+  if(centerDistance<1e-10)return [1e3];
+  const firstRadius=Math.max(0,first.radius||0),secondRadius=Math.max(0,second.radius||0);
+  const external=firstRadius+secondRadius,internal=Math.abs(firstRadius-secondRadius);
+  const target=Math.abs(centerDistance-external)<=Math.abs(centerDistance-internal)?external:internal;
+  const direction=Math.atan2(dy,dx);
+  const anglePenalty=target===external
+    ?arcAnglePenalty(first,direction)+arcAnglePenalty(second,wrapAngle(direction+Math.PI))
+    :arcAnglePenalty(first,firstRadius>=secondRadius?direction:wrapAngle(direction+Math.PI))+arcAnglePenalty(second,firstRadius>=secondRadius?direction:wrapAngle(direction+Math.PI));
+  return [centerDistance-target,anglePenalty];
+}
+
 function closestCurveContact(first: SketchEntity, second: SketchEntity, firstSegmentIndex?: number, secondSegmentIndex?: number): { gap: number; tangentCross: number } | null {
   const firstSegments = sketchSegments(first, 64, firstSegmentIndex), secondSegments = sketchSegments(second, 64, secondSegmentIndex);
   let best: { gap: number; tangentCross: number } | null = null;
@@ -221,9 +292,15 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         if(second&&["circle","ellipse","arc"].includes(first.kind)&&["circle","ellipse","arc"].includes(second.kind))values.push((first.radius||0)-(second.radius||0));else invalid();break;
       case "tangent":{
         if(!second){invalid();break;}
-        const contact=closestCurveContact(first,second,constraint.segmentIndex,constraint.secondSegmentIndex);
-        if(contact)values.push(contact.gap,contact.tangentCross);
-        else invalid();
+        const exactLineCircle=exactLineCircleTangency(first,second,constraint.segmentIndex)||exactLineCircleTangency(second,first,constraint.secondSegmentIndex);
+        const exactCircleCircle=exactCircleCircleTangency(first,second);
+        if(exactLineCircle)values.push(...exactLineCircle);
+        else if(exactCircleCircle)values.push(...exactCircleCircle);
+        else {
+          const contact=closestCurveContact(first,second,constraint.segmentIndex,constraint.secondSegmentIndex);
+          if(contact)values.push(contact.gap,contact.tangentCross);
+          else invalid();
+        }
         break;
       }
       case "horizontal-distance": values.push(s1?(s1[1].x-s1[0].x)-(constraint.value||0):1e3);break;
@@ -234,6 +311,12 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
         const midpoint=sketchEntityMidpoint(first,constraint.segmentIndex);
         const target=second?constraintPointAt(second,constraint.secondPointIndex):undefined;
         if(midpoint&&target)values.push(midpoint.x-target.x,midpoint.y-target.y);else invalid();break;
+      }
+      case "point-on-curve":{
+        const target=second?constraintPointAt(second,constraint.secondPointIndex):undefined;
+        const gap=target?distanceToSketchCurve(first,target):null;
+        if(gap!==null&&Number.isFinite(gap))values.push(gap);else invalid();
+        break;
       }
       case "point-on-line":{
         const target=second?constraintPointAt(second,constraint.secondPointIndex):undefined;
@@ -296,8 +379,7 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
       values.push((dimension.kind==="diameter"?radius*2:radius)-dimension.value);
     }else{
       const segment=dimension.segmentIndex===undefined&&(entity.kind==="arc"||entity.kind==="spline")?null:segmentAt(entity,dimension.segmentIndex);
-      const points=sampleSketchEntity(entity,128);
-      const measured=segment?distance(segment[0],segment[1]):points.slice(1).reduce((sum,point,index)=>sum+distance(points[index],point),0);
+      const measured=segment?distance(segment[0],segment[1]):sampledLength(entity);
       values.push(Number.isFinite(measured)&&measured>0?measured-dimension.value:1e3);
     }
   }
