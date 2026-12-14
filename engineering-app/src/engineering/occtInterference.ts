@@ -14,7 +14,8 @@ export type OcctInterferencePair = {
   overlapVolumeMm3?: number;
   minimumDistanceMm?: number;
   distanceToleranceMm?: number;
-  topology?: { solid?: number; shell?: number; face?: number; edge?: number; vertex?: number };
+  topology?: { solid?: number; shell?: number; face?: number; wire?: number; edge?: number; vertex?: number };
+  contactDimension?: "face" | "edge" | "vertex" | "proximity" | "overlap-below-tolerance" | "unresolved";
   valid?: boolean;
   message?: string;
 };
