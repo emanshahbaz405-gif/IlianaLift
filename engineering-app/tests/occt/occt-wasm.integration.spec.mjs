@@ -534,7 +534,7 @@ test("Feature Graph replays a dependent chain through the real OCCT worker execu
         { operation: "fillet", edgeIndices: [0], value: 0.5 })
     ];
     const graph = buildEngineeringFeatureGraph(project);
-    if (graph.cycles.length || graph.missingInputs.length || graph.duplicateOutputs.length) throw new Error("Feature Graph preflight: " + JSON.stringify({ features: project.featureHistory.map(item => ({ id: item.id, inputPartIds: item.inputPartIds, outputPartId: item.outputPartId, dependencies: item.dependencies })), graph }));
+    if (graph.cycles.length || graph.missingInputs.length || graph.missingDependencies.length || graph.duplicateOutputs.length) throw new Error("Feature Graph preflight: " + JSON.stringify({ ordered: graph.ordered.map(item => item.id), cycles: graph.cycles, missingInputs: graph.missingInputs, missingDependencies: graph.missingDependencies, duplicateOutputs: graph.duplicateOutputs, dependencies: graph.dependencies }));
     const rebuilt = await recomputeEngineeringFeatureGraph(project, createOcctFeatureExecutor(project));
     const finalPart = rebuilt.parts.find(part => part.id === "feature-graph-filleted");
     return {
