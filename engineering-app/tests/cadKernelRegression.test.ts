@@ -62,6 +62,93 @@ describe("CAD kernel deterministic regression cases", () => {
     expect(Math.abs(result.entities[0].points[1].y - result.entities[0].points[0].y)).toBeLessThanOrEqual(1e-5);
   });
 
+  it("reports redundant constraints by their own stable IDs", () => {
+    const source = lineSketch([
+      { id: "horizontal-primary", kind: "horizontal", entityIds: ["line-1"] },
+      { id: "horizontal-duplicate", kind: "horizontal", entityIds: ["line-1"] },
+    ]);
+    const result = solveSketchNumerically(source);
+    const diagnostics = result.solverStatus?.constraintDiagnostics || [];
+    expect(diagnostics).toHaveLength(2);
+    expect(diagnostics.find(item => item.constraintId === "horizontal-primary")?.state).toBe("satisfied");
+    expect(diagnostics.find(item => item.constraintId === "horizontal-duplicate")?.state).toBe("redundant");
+  });
+
+  it("reports each contradictory constraint independently instead of only a sketch-wide failure", () => {
+    const source = lineSketch([
+      { id: "horizontal-conflict", kind: "horizontal", entityIds: ["line-1"] },
+      { id: "vertical-conflict", kind: "vertical-distance", entityIds: ["line-1"], value: 10 },
+    ]);
+    const result = solveSketchNumerically(source);
+    expect(result.solverStatus?.state).toBe("inconsistent");
+    expect(result.solverStatus?.constraintDiagnostics?.map(item => item.constraintId)).toEqual(["horizontal-conflict", "vertical-conflict"]);
+    expect(result.solverStatus?.constraintDiagnostics?.every(item => item.state === "violated")).toBe(true);
+  });
+
+  it("reports invalid constraint references explicitly", () => {
+    const source = lineSketch([{ id: "missing-entity", kind: "horizontal", entityIds: ["missing-line"] }]);
+    const result = solveSketchNumerically(source);
+    expect(result.solverStatus?.constraintDiagnostics?.[0]).toMatchObject({ constraintId: "missing-entity", state: "invalid" });
+  });
+
+  it("uses analytic line-to-arc tangency and reports a violated contact independently", () => {
+    const source: CadKernelSketch = {
+      id: "line-arc-tangent", name: "Line arc tangent", plane: "XY",
+      entities: [
+        { id: "line", kind: "polyline", points: [{ x: -10, y: 6 }, { x: 10, y: 6 }] },
+        { id: "arc", kind: "arc", points: [{ x: 0, y: 0 }], radius: 5, startAngleRad: 0, endAngleRad: Math.PI },
+      ],
+      constraints: [
+        { id: "fix-line", kind: "fixed", entityIds: ["line"], reference: { points: [{ x: -10, y: 6 }, { x: 10, y: 6 }] } },
+        { id: "fix-arc", kind: "fixed", entityIds: ["arc"], reference: { points: [{ x: 0, y: 0 }], radius: 5, startAngleRad: 0, endAngleRad: Math.PI } },
+        { id: "line-arc-tangent", kind: "tangent", entityIds: ["line", "arc"] },
+      ],
+    };
+    const result = solveSketchNumerically(source, 0);
+    const diagnostic = result.solverStatus?.constraintDiagnostics?.find(item => item.constraintId === "line-arc-tangent");
+    expect(diagnostic?.state).toBe("violated");
+    expect(diagnostic?.residual).toBeCloseTo(1, 3);
+  });
+
+  it("recognizes an exact line-to-arc tangency on the supported arc span", () => {
+    const source: CadKernelSketch = {
+      id: "exact-line-arc-tangent", name: "Exact line arc tangent", plane: "XY",
+      entities: [
+        { id: "line", kind: "polyline", points: [{ x: -10, y: 5 }, { x: 10, y: 5 }] },
+        { id: "arc", kind: "arc", points: [{ x: 0, y: 0 }], radius: 5, startAngleRad: 0, endAngleRad: Math.PI },
+      ],
+      constraints: [
+        { id: "fix-line", kind: "fixed", entityIds: ["line"], reference: { points: [{ x: -10, y: 5 }, { x: 10, y: 5 }] } },
+        { id: "fix-arc", kind: "fixed", entityIds: ["arc"], reference: { points: [{ x: 0, y: 0 }], radius: 5, startAngleRad: 0, endAngleRad: Math.PI } },
+        { id: "line-arc-tangent", kind: "tangent", entityIds: ["line", "arc"] },
+      ],
+    };
+    const result = solveSketchNumerically(source, 0);
+    expect(result.solverStatus?.constraintDiagnostics?.find(item => item.constraintId === "line-arc-tangent")?.residual).toBeLessThanOrEqual(1e-5);
+  });
+
+  it("checks spline-to-line tangency with refined curve sampling without altering spline controls", () => {
+    const spline = {
+      id: "spline", kind: "spline" as const,
+      points: [{ x: -5, y: 0 }, { x: 0, y: 5 }, { x: 5, y: 0 }],
+      degree: 2, weights: [1, 1, 1], knots: [0, 0, 0, 1, 1, 1],
+    };
+    const line = { id: "line", kind: "polyline" as const, points: [{ x: -6, y: 2.5 }, { x: 6, y: 2.5 }] };
+    const source: CadKernelSketch = {
+      id: "spline-line-tangent", name: "Spline line tangent", plane: "XY",
+      entities: [spline, line],
+      constraints: [
+        { id: "fix-spline", kind: "fixed", entityIds: ["spline"], reference: { points: spline.points.map(point => ({ ...point })) } },
+        { id: "fix-line", kind: "fixed", entityIds: ["line"], reference: { points: line.points.map(point => ({ ...point })) } },
+        { id: "spline-line-tangent", kind: "tangent", entityIds: ["spline", "line"] },
+      ],
+    };
+    const result = solveSketchNumerically(source, 0);
+    const diagnostic = result.solverStatus?.constraintDiagnostics?.find(item => item.constraintId === "spline-line-tangent");
+    expect(diagnostic?.residual).toBeLessThan(0.02);
+    expect(result.entities.find(entity => entity.id === "spline")!.points).toEqual(spline.points);
+  });
+
   it("rejects mutually contradictory horizontal and vertical-distance constraints", () => {
     const source = lineSketch([
       { id: "horizontal", kind: "horizontal", entityIds: ["line-1"] },
@@ -213,4 +300,71 @@ describe("CAD kernel deterministic regression cases", () => {
     expect(joints[1].offset).toEqual({ x: 10, y: 0, z: 0 });
   });
 
+
+  it("constrains a point to the analytic endpoint of a fixed circular arc", () => {
+    const arc = {
+      id: "arc-1", kind: "arc" as const, points: [{ x: 0, y: 0 }],
+      radius: 10, startAngleRad: 0, endAngleRad: Math.PI / 2,
+    };
+    const source: CadKernelSketch = {
+      id: "arc-point", name: "Arc point relation", plane: "XY",
+      entities: [arc, { id: "point-1", kind: "polyline", points: [{ x: 0, y: 14 }] }],
+      constraints: [
+        { id: "fix-arc", kind: "fixed", entityIds: ["arc-1"], reference: {
+          points: [{ x: 0, y: 0 }], radius: 10, startAngleRad: 0, endAngleRad: Math.PI / 2,
+        } },
+        { id: "point-on-arc", kind: "point-on-curve", entityIds: ["arc-1", "point-1"], secondPointIndex: 0 },
+      ],
+    };
+    const result = solveSketchNumerically(source);
+    const point = result.entities.find(entity => entity.id === "point-1")!.points[0];
+    expect(result.solverStatus?.converged).toBe(true);
+    expect(point.x).toBeCloseTo(0, 3);
+    expect(point.y).toBeCloseTo(10, 3);
+  });
+
+  it("constrains a point to a fixed rational spline without replacing the spline control points", () => {
+    const spline = {
+      id: "spline-1", kind: "spline" as const,
+      points: [{ x: 0, y: 0 }, { x: 5, y: 10 }, { x: 10, y: 0 }],
+      degree: 2, weights: [1, 1, 1], knots: [0, 0, 0, 1, 1, 1],
+    };
+    const source: CadKernelSketch = {
+      id: "spline-point", name: "Spline point relation", plane: "XY",
+      entities: [spline, { id: "point-2", kind: "polyline", points: [{ x: 5, y: 14 }] }],
+      constraints: [
+        { id: "fix-spline", kind: "fixed", entityIds: ["spline-1"], reference: {
+          points: spline.points.map(point => ({ ...point })),
+        } },
+        { id: "point-on-spline", kind: "point-on-curve", entityIds: ["spline-1", "point-2"], secondPointIndex: 0 },
+      ],
+    };
+    const result = solveSketchNumerically(source);
+    const point = result.entities.find(entity => entity.id === "point-2")!.points[0];
+    expect(result.solverStatus?.converged).toBe(true);
+    expect(Math.abs(point.y)).toBeLessThan(11);
+    const solvedControlPoints = result.entities.find(entity => entity.id === "spline-1")!.points;
+    solvedControlPoints.forEach((controlPoint, index) => {
+      expect(controlPoint.x).toBeCloseTo(spline.points[index].x, 5);
+      expect(controlPoint.y).toBeCloseTo(spline.points[index].y, 5);
+    });
+  });
+
+  it("uses analytic arc length and closed-curve perimeter for driving dimensions", () => {
+    const source: CadKernelSketch = {
+      id: "curve-dimensions", name: "Curve dimensions", plane: "XY",
+      entities: [
+        { id: "arc-length", kind: "arc", points: [{ x: 0, y: 0 }], radius: 10, startAngleRad: 0, endAngleRad: Math.PI / 2 },
+        { id: "circle-length", kind: "circle", points: [{ x: 30, y: 0 }], radius: 5 },
+      ],
+      constraints: [],
+      dimensions: [
+        { id: "arc-dimension", entityId: "arc-length", kind: "length", value: 5 * Math.PI, driving: true },
+        { id: "circle-dimension", entityId: "circle-length", kind: "length", value: 10 * Math.PI, driving: true },
+      ],
+    };
+    const result = solveSketchNumerically(source);
+    expect(result.solverStatus?.converged).toBe(true);
+    expect(result.solverStatus?.residual).toBeLessThanOrEqual(1e-5);
+  });
 });
