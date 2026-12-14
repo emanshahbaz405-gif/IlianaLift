@@ -126,6 +126,7 @@ async function currentUser(request,env) {
     return null;
   }
   const role=row.role || (row.is_admin ? "admin" : "customer");
+  if(role==="partner" && row.partner_status!=="approved") { await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(tokenHash).run(); return null; }
   return {id:row.id,email:row.email,full_name:row.full_name,phone:row.phone,role,partner_status:role==="partner" ? (row.partner_status||"pending") : null,is_admin:Boolean(row.is_admin || role==="admin")};
 }
 async function createSession(env,userId) {
