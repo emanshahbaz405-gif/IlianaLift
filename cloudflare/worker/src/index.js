@@ -62,7 +62,7 @@ function corsHeaders(request, env) {
   const origin=request.headers.get("Origin");
   const allowed=new Set([env.APP_ORIGIN,"https://ilianalift.ir","https://www.ilianalift.ir","http://localhost:5173","http://127.0.0.1:5173"].filter(Boolean));
   const sameOrigin = origin === new URL(request.url).origin;
-  const trustedPreview = /^https:\/\/[a-f0-9]+-ilianalift-site\\.ilia-ghasemipor\\.workers\.dev$/i.test(origin || "");
+  const trustedPreview = /^https:\/\/[a-f0-9]+-ilianalift-site\.ilia-ghasemipor\.workers\.dev$/i.test(origin || "");
   if (origin && (sameOrigin || allowed.has(origin) || trustedPreview)) return {"access-control-allow-origin":origin,"access-control-allow-credentials":"true","vary":"Origin"};
   return {};
 }
