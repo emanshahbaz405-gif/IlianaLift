@@ -13,6 +13,7 @@ Read-only checks against the connected Cloudflare account confirmed:
 - Production does not contain the engineering snapshot, OTP, consultation, or commercial workflow tables.
 - D1 Preview contains the engineering snapshot tables and a migration ledger recording only `0001`, `0002`, and `0003`. It does not contain the P0 tables from `0004`–`0007`.
 - Worker `ilianalift-api` is deployed, but the active deployment observed was created on 2026-12-11. It is not evidence that the current `main` source (updated after that date) is deployed.
+- The read-only Worker Secrets API returned an empty list for `ilianalift-api`; none of the required production secrets (`OTP_SECRET`, `MELI_USERNAME`, `MELI_PASSWORD`, `MELI_BODY_ID`, `ADMIN_BOOTSTRAP_TOKEN`) is currently bound to this Worker.
 - The deployed Worker is reachable on its `workers.dev` hostname. No custom domain or route was observed for it.
 - The Cloudflare zone for `ilianalift.ir` is active, but the DNS records query returned no stored records. Frontend hosting and public-domain routing are therefore not verified.
 
