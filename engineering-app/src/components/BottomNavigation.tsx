@@ -21,7 +21,7 @@ export function BottomNavigation({ onNavigate }: { onNavigate: (view: View) => v
     { key: 'customers', label: fa ? 'کارفرمایان' : 'Clients', icon: UserRound, action: () => onNavigate(user ? { name: 'dashboard' } : { name: 'auth', next: { name: 'dashboard' } }) },
   ];
   return (
-    <nav aria-label={fa ? 'دسترسی سریع' : 'Quick navigation'} className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200/90 bg-white/96 px-2 pt-2 shadow-[0_-8px_30px_rgba(15,35,50,.09)] backdrop-blur-xl supports-[padding:max(0px)]:pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden">
+    <nav aria-label={fa ? 'دسترسی سریع' : 'Quick navigation'} className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200/90 bg-white/95 px-2 pt-2 shadow-[0_-8px_30px_rgba(15,35,50,.09)] backdrop-blur-xl supports-[padding:max(0px)]:pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden">
       <div className="mx-auto grid max-w-xl grid-cols-5 gap-1">
         {items.map(({ key, label, icon: Icon, action }) => (
           <button key={key} type="button" onClick={action} className="flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-bold text-slate-500 transition hover:bg-[#f5f2eb] hover:text-[#806038] active:scale-[.97]">
