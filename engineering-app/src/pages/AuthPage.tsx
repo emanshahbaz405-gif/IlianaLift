@@ -160,16 +160,16 @@ export function AuthPage({ next, onDone }: AuthPageProps) {
                 </div>
               </Field>
               <Field label={t('auth.password')} hint={t('auth.passwordHint')}>
-                <div className="relative">
+                <div className="relative" dir="ltr">
                   <input
-                    className="input-field pe-12"
+                    className="input-field pr-12"
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     autoComplete="new-password"
                     dir="ltr"
                   />
-                  <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute inset-y-0 end-3 flex items-center text-slate-500 hover:text-primary-800" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>
+                  <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-3 inset-y-0 flex items-center justify-center text-slate-500 hover:text-primary-800" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>
                     {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                   </button>
                 </div>
@@ -199,16 +199,16 @@ export function AuthPage({ next, onDone }: AuthPageProps) {
                 />
               </Field>
               <Field label={t('auth.password')}>
-                <div className="relative">
+                <div className="relative" dir="ltr">
                   <input
-                    className="input-field pe-12"
+                    className="input-field pr-12"
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     autoComplete="current-password"
                     dir="ltr"
                   />
-                  <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute inset-y-0 end-3 flex items-center text-slate-500 hover:text-primary-800" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>
+                  <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-3 inset-y-0 flex items-center justify-center text-slate-500 hover:text-primary-800" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>
                     {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                   </button>
                 </div>
