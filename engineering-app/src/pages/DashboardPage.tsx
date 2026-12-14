@@ -266,7 +266,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
       )}
 
       {isAdmin && loadState === 'ready' && <PartnerWorkflowPanel projects={projects} />}
-      {loadState === 'ready' && <CommercialDashboard isAdmin={isAdmin} isCustomer={user?.role === 'customer'} projects={projects} />}
+      {loadState === 'ready' && user?.role !== 'partner' && <CommercialDashboard isAdmin={isAdmin} isCustomer={user?.role === 'customer'} projects={projects} />}
 
       {actionError && (
         <p role="alert" className="mb-6 rounded-xl bg-error-50 px-4 py-3 text-sm text-error-700">
@@ -289,6 +289,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         </div>
       )}
 
+      {loadState === 'ready' && projects.length === 0 && user?.role === 'partner' && <div className="card mx-auto max-w-lg p-8 text-center text-sm text-slate-600">{lang==='fa'?'هنوز پروژه‌ای به حساب همکار شما تخصیص داده نشده است.':'No projects have been assigned to your partner account yet.'}</div>}
       {loadState === 'ready' && projects.length === 0 && user?.role !== 'partner' && (
         <div className="card mx-auto flex max-w-lg animate-fade-up flex-col items-center gap-4 p-10 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-100 text-accent-700">
