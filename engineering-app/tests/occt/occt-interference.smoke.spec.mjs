@@ -66,9 +66,8 @@ test("OCCT classifies volume overlap, separation and face/edge/vertex contact", 
     if (scenario.kind === "geometric-contact") passed = passed &&
       actual.results[0]?.kind === "geometric-contact" &&
       pair.minimumDistanceMm <= 0.001;
-    if (scenario.dimension === "face") passed = passed && pair.minimumDistanceMm <= 1e-7;
-    if (scenario.dimension === "edge") passed = passed && pair.minimumDistanceMm <= 1e-7;
-    if (scenario.dimension === "vertex") passed = passed && pair.minimumDistanceMm <= 1e-7;
+    if (scenario.dimension) passed = passed && pair.contactDimension === scenario.dimension;
+    if (scenario.name === "sub-volume-tolerance-overlap") passed = passed && pair.contactDimension === "overlap-below-tolerance";
     const record = {
       name: scenario.name,
       input: { translationMm: { x, y, z }, volumeToleranceMm3: 0.1, distanceToleranceMm: 0.001 },
