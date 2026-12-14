@@ -3,6 +3,7 @@ import { useLanguage } from '@/i18n/useLanguage';
 import { useAuth } from '@/auth/useAuth';
 import { CATEGORIES, type ElevatorCategory } from '@/lib/elevatorCatalog';
 import type { View } from '@/lib/view';
+import { ConsultationForm } from '@/components/ConsultationForm';
 
 interface HomePageProps {
   onNavigate: (view: View) => void;
@@ -229,6 +230,8 @@ export function HomePage({ onNavigate }: HomePageProps) {
           </button>
         </div>
       </section>
+      <ConsultationForm />
+      <section className="bg-white py-12"><div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6"><div><h2 className="text-xl font-bold text-[#122b3a]">{isFa?'به شبکه همکاران ایلیانا لیفت بپیوندید':'Join the Iliana Lift partner network'}</h2><p className="mt-1 text-sm text-slate-600">{isFa?'درخواست همکاری ثبت کنید و پس از تأیید به پروژه‌های تخصیص‌یافته دسترسی داشته باشید.':'Apply for partner access to projects assigned by our team.'}</p></div><button type="button" onClick={()=>onNavigate({name:'partnerRegister'})} className="btn-primary">{isFa?'ثبت‌نام همکاران':'Partner registration'}</button></div></section>
     </div>
   );
 }

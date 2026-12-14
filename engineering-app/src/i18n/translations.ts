@@ -55,6 +55,8 @@ const en = {
   'auth.nameRequired': 'Please enter your full name.',
   'auth.emailInUse': 'This email is already registered.',
   'auth.invalidCredentials': 'Email or password is incorrect.',
+  'auth.partnerPending': 'Your partner application is awaiting administrator approval.',
+  'auth.partnerRejected': 'Your partner application was not approved. Contact Iliana Lift for details.',
 
   'home.heroTitle': 'Design elevators and escalators with confidence',
   'home.heroSubtitle': 'Professional concept design tools for passenger, freight, hospital, home, car and industrial lifts plus escalators.',
@@ -273,6 +275,8 @@ const fa: Record<keyof typeof en, string> = {
   'auth.nameRequired': 'لطفا نام کامل خود را وارد کنید.',
   'auth.emailInUse': 'این ایمیل قبلاً ثبت شده است.',
   'auth.invalidCredentials': 'ایمیل یا رمز عبور نادرست است.',
+  'auth.partnerPending': 'درخواست همکاری شما در انتظار تأیید مدیر است.',
+  'auth.partnerRejected': 'درخواست همکاری شما تأیید نشده است. برای اطلاعات بیشتر با ایلیانا لیفت تماس بگیرید.',
 
   'home.heroTitle': 'طراحی آسانسور و پله‌برقی با اطمینان',
   'home.heroSubtitle': 'ابزارهای حرفه‌ای طراحی مفهومی برای آسانسور مسافری، باری، بیمارستانی، خانگی، خودروبر و صنعتی به‌همراه پله‌برقی.',

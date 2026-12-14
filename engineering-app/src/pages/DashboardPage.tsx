@@ -9,6 +9,7 @@ import type { View } from '@/lib/view';
 import { ProjectCard } from '@/components/dashboard/ProjectCard';
 import { listConsultations, updateConsultationStatus, type ConsultationRequest, type ConsultationStatus } from '@/lib/consultations';
 import { CommercialDashboard } from '@/components/dashboard/CommercialDashboard';
+import { PartnerWorkflowPanel } from '@/components/dashboard/PartnerWorkflowPanel';
 
 interface DashboardPageProps {
   onNavigate: (view: View) => void;
@@ -150,12 +151,12 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
       <div className="mb-10 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
           <h1 className="text-3xl font-bold text-primary-950">{t('dashboard.title')}</h1>
-          <p className="max-w-2xl text-slate-600 leading-relaxed">{isAdmin ? t('dashboard.adminSubtitle') : t('dashboard.subtitle')}</p>
+          <p className="max-w-2xl text-slate-600 leading-relaxed">{isAdmin ? t('dashboard.adminSubtitle') : user?.role === 'partner' ? (lang==='fa'?'پروژه‌هایی که مدیر به شما تخصیص داده است.':'Projects assigned to you by an administrator.') : t('dashboard.subtitle')}</p>
         </div>
-        <button type="button" onClick={() => onNavigate({ name: 'newProject' })} className="btn-accent self-start sm:self-auto">
+        {user?.role !== 'partner' && <button type="button" onClick={() => onNavigate({ name: 'newProject' })} className="btn-accent self-start sm:self-auto">
           <Plus className="h-4 w-4" />
           {t('common.newProject')}
-        </button>
+        </button>}
       </div>
 
       {isAdmin && (
@@ -264,6 +265,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         </section>
       )}
 
+      {isAdmin && loadState === 'ready' && <PartnerWorkflowPanel projects={projects} />}
       {loadState === 'ready' && <CommercialDashboard isAdmin={isAdmin} isCustomer={user?.role === 'customer'} projects={projects} />}
 
       {actionError && (
@@ -287,7 +289,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         </div>
       )}
 
-      {loadState === 'ready' && projects.length === 0 && (
+      {loadState === 'ready' && projects.length === 0 && user?.role !== 'partner' && (
         <div className="card mx-auto flex max-w-lg animate-fade-up flex-col items-center gap-4 p-10 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-100 text-accent-700">
             <Plus className="h-7 w-7" />
@@ -316,6 +318,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                 onOpen={() => onNavigate({ name: 'designer', target: { mode: 'edit', projectId: project.id } })}
                 onDuplicate={() => handleDuplicate(project)}
                 onDelete={() => setPendingDelete(project)}
+                canManage={user?.role !== 'partner'}
               />
             ))}
           </div>

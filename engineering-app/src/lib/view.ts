@@ -7,6 +7,7 @@ export type DesignerTarget =
 export type View =
   | { name: 'home' }
   | { name: 'auth'; next: View }
+  | { name: 'partnerRegister' }
   | { name: 'dashboard' }
   | { name: 'newProject' }
   | { name: 'designer'; target: DesignerTarget }

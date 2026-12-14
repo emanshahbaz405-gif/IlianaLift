@@ -12,9 +12,10 @@ interface ProjectCardProps {
   onOpen: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  canManage?: boolean;
 }
 
-export function ProjectCard({ project, index, busy, ownerName, onOpen, onDuplicate, onDelete }: ProjectCardProps) {
+export function ProjectCard({ project, index, busy, ownerName, onOpen, onDuplicate, onDelete, canManage = true }: ProjectCardProps) {
   const { t, formatNumber, formatDate } = useLanguage();
   const estimates = computeEstimates(project.category, project.specs);
   const headline = project.category === 'escalator'
@@ -55,12 +56,12 @@ export function ProjectCard({ project, index, busy, ownerName, onOpen, onDuplica
           <Pencil className="h-4 w-4" />
           {t('common.open')}
         </button>
-        <button type="button" onClick={onDuplicate} disabled={busy} className="btn-ghost px-3" aria-label={t('common.duplicate')} title={t('common.duplicate')}>
+        {canManage && <button type="button" onClick={onDuplicate} disabled={busy} className="btn-ghost px-3" aria-label={t('common.duplicate')} title={t('common.duplicate')}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />}
-        </button>
-        <button type="button" onClick={onDelete} disabled={busy} className="btn-ghost px-3 text-error-700 hover:border-error-200 hover:bg-error-50" aria-label={t('common.delete')} title={t('common.delete')}>
+        </button>}
+        {canManage && <button type="button" onClick={onDelete} disabled={busy} className="btn-ghost px-3 text-error-700 hover:border-error-200 hover:bg-error-50" aria-label={t('common.delete')} title={t('common.delete')}>
           <Trash2 className="h-4 w-4" />
-        </button>
+        </button>}
       </div>
     </article>
   );
