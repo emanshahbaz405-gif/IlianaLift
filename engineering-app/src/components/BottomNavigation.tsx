@@ -11,8 +11,8 @@ export function BottomNavigation({ onNavigate }: { onNavigate: (view: View) => v
     { key: 'home', label: fa ? 'خانه' : 'Home', icon: House, action: () => onNavigate({ name: 'home' }) },
     { key: 'commercial', label: fa ? 'خدمات و فروش' : 'Services', icon: Building2, action: () => { onNavigate({ name: 'home' }); window.location.hash = 'commercial'; } },
     { key: 'design', label: fa ? 'طراحی' : 'Design', icon: DraftingCompass, action: () => onNavigate(user ? { name: 'cadWorkspace' } : { name: 'auth', next: { name: 'cadWorkspace' } }) },
-    { key: 'partners', label: fa ? 'همکاران' : 'Partners', icon: Handshake, action: () => onNavigate(user?.role === 'partner' ? { name: 'dashboard' } : user ? { name: 'dashboard' } : { name: 'partnerRegister' }) },
-    { key: 'customers', label: fa ? 'کارفرمایان' : 'Clients', icon: UserRound, action: () => onNavigate(user ? { name: 'dashboard' } : { name: 'auth', next: { name: 'dashboard' } }) },
+    { key: 'partners', label: fa ? 'ورود همکاران' : 'Partner login', icon: Handshake, action: () => onNavigate(user ? { name: 'dashboard' } : { name: 'auth', next: { name: 'dashboard' } }) },
+    { key: 'customers', label: fa ? 'ورود کارفرما' : 'Client login', icon: UserRound, action: () => onNavigate(user ? { name: 'dashboard' } : { name: 'auth', next: { name: 'dashboard' } }) },
   ];
   return <nav aria-label={fa ? 'دسترسی سریع' : 'Quick navigation'} className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200/90 bg-white/95 px-2 pt-2 shadow-[0_-8px_30px_rgba(15,35,50,.08)] backdrop-blur supports-[padding:max(0px)]:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
     <div className="mx-auto grid max-w-4xl grid-cols-5 gap-1">
