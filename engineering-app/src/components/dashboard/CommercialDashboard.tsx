@@ -88,6 +88,18 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
   const inquiryStatusLabel = (status: InquiryStatus) => (fa ? ({ new: 'جدید', quoted: 'قیمت‌گذاری شد', closed: 'بسته‌شده' } as const) : ({ new: 'New', quoted: 'Quoted', closed: 'Closed' } as const))[status];
   const orderStatusLabel = (status: OrderStatus) => (fa ? ({ pending: 'در انتظار', confirmed: 'تأییدشده', in_progress: 'در حال اجرا', completed: 'تکمیل‌شده', cancelled: 'لغوشده' } as const) : ({ pending: 'Pending', confirmed: 'Confirmed', in_progress: 'In progress', completed: 'Completed', cancelled: 'Cancelled' } as const))[status];
   const serviceStatusLabel = (status: AfterSalesStatus) => (fa ? ({ new: 'جدید', scheduled: 'زمان‌بندی‌شده', in_progress: 'در حال انجام', completed: 'تکمیل‌شده', closed: 'بسته‌شده' } as const) : ({ new: 'New', scheduled: 'Scheduled', in_progress: 'In progress', completed: 'Completed', closed: 'Closed' } as const))[status];
+  const categoryLabel = (value: string) => {
+    const labels: Record<string, [string, string]> = { passenger: ['مسافربر', 'Passenger'], freight: ['باربر', 'Freight'], hospital: ['بیمارستانی', 'Hospital'], home: ['خانگی', 'Home'], car_lift: ['خودروبر', 'Car lift'], industrial: ['صنعتی', 'Industrial'], escalator: ['پله‌برقی', 'Escalator'] };
+    return labels[value]?.[fa ? 0 : 1] || value;
+  };
+  const specsText = (specs: Record<string, string | number>) => {
+    const labels: Record<string, [string, string]> = { capacity: ['ظرفیت', 'Capacity'], floors: ['توقف', 'Floors'], speed: ['سرعت (m/s)', 'Speed (m/s)'], travelHeight: ['ارتفاع (m)', 'Travel (m)'] };
+    return Object.entries(specs).map(([key, value]) => `${labels[key]?.[fa ? 0 : 1] || key}: ${value}`).join(' · ');
+  };
+  const quoteStatusLabel = (value: string) => {
+    const labels: Record<string, [string, string]> = { sent: ['ارسال‌شده', 'Sent'], accepted: ['پذیرفته‌شده', 'Accepted'], rejected: ['ردشده', 'Rejected'], expired: ['منقضی', 'Expired'], cancelled: ['لغوشده', 'Cancelled'] };
+    return labels[value]?.[fa ? 0 : 1] || value;
+  };
   const serviceTypeLabel = (value: string) => {
     const faLabels: Record<string, string> = { maintenance: 'نگهداری', repair: 'تعمیر', inspection: 'بازرسی', modernization: 'نوسازی', other: 'سایر' };
     const enLabels: Record<string, string> = { maintenance: 'Maintenance', repair: 'Repair', inspection: 'Inspection', modernization: 'Modernization', other: 'Other' };
@@ -144,7 +156,7 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
               const draft = draftFor(inquiry.id);
               return <div key={inquiry.id} className="space-y-4 p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div><div className="font-semibold text-primary-950">{inquiry.full_name || inquiry.email || inquiry.user_id}</div><div className="text-xs text-slate-500">{inquiry.category} · {formatDate(inquiry.created_at)}</div><pre className="mt-2 whitespace-pre-wrap text-xs text-slate-500">{JSON.stringify(inquiry.specs,null,2)}</pre>{inquiry.message && <p className="mt-2 text-sm text-slate-600">{inquiry.message}</p>}</div>
+                  <div><div className="font-semibold text-primary-950">{inquiry.full_name || inquiry.email || inquiry.user_id}</div><div className="text-xs text-slate-500">{categoryLabel(inquiry.category)} · {formatDate(inquiry.created_at)}</div><p className="mt-2 text-xs text-slate-500">{specsText(inquiry.specs)}</p>{inquiry.message && <p className="mt-2 text-sm text-slate-600">{inquiry.message}</p>}</div>
                   <select value={inquiry.status} disabled={busy === 'inquiry-status:'+inquiry.id} onChange={(e) => void runAction('inquiry-status:'+inquiry.id,()=>updatePriceInquiryStatus(inquiry.id,e.target.value as InquiryStatus))} className="rounded-lg border border-slate-200 px-3 py-2 text-sm">
                     <option value="new">{inquiryStatusLabel('new')}</option><option value="quoted">{inquiryStatusLabel('quoted')}</option><option value="closed">{inquiryStatusLabel('closed')}</option>
                   </select>
@@ -164,11 +176,23 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
           </div>
         </section>
       )}
+      {isCustomer && (
+        <section className="card overflow-hidden">
+          <div className="border-b border-slate-200 px-6 py-5"><h2 className="text-lg font-bold text-primary-950">{fa ? 'استعلام‌های من' : 'My inquiries'}</h2></div>
+          <div className="divide-y divide-slate-100">
+            {inquiries.map((inquiry) => <div key={inquiry.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+              <div><div className="font-semibold text-primary-950">{categoryLabel(inquiry.category)}</div><div className="text-xs text-slate-500">{specsText(inquiry.specs)} · {formatDate(inquiry.created_at)}</div></div>
+              <span className="rounded-full bg-primary-50 px-3 py-1 text-xs text-primary-800">{inquiryStatusLabel(inquiry.status)}</span>
+            </div>)}
+            {inquiries.length === 0 && <p className="px-6 py-8 text-center text-sm text-slate-500">{fa ? 'هنوز استعلامی ثبت نکرده‌اید.' : 'No inquiries yet.'}</p>}
+          </div>
+        </section>
+      )}
       <section className="card overflow-hidden">
         <div className="border-b border-slate-200 px-6 py-5"><h2 className="text-lg font-bold text-primary-950">{fa?'پیش‌فاکتورها':'Quotations'}</h2></div>
         <div className="divide-y divide-slate-100">
           {quotations.map((quote) => <div key={quote.id} className="flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
-            <div><div className="font-semibold text-primary-950">{quote.quote_number} · Rev {quote.revision}</div><div className="text-sm text-slate-600">{formatNumber(quote.total_amount)} {quote.currency} · {quote.status}</div>{quote.valid_until&&<div className="text-xs text-slate-500">{fa?'اعتبار تا':'Valid until'}: {formatDate(quote.valid_until)}</div>}{quote.items.map((item,i)=><div key={i} className="text-xs text-slate-500">{item.description} × {item.quantity}</div>)}</div>
+            <div><div className="font-semibold text-primary-950">{quote.quote_number} · Rev {quote.revision}</div><div className="text-sm text-slate-600">{formatNumber(quote.total_amount)} {quote.currency} · {quoteStatusLabel(quote.status)}</div>{quote.valid_until&&<div className="text-xs text-slate-500">{fa?'اعتبار تا':'Valid until'}: {formatDate(quote.valid_until)}</div>}{quote.items.map((item,i)=><div key={i} className="text-xs text-slate-500">{item.description} × {item.quantity}</div>)}</div>
             {isCustomer&&quote.status==='sent'&&<div className="flex gap-2"><button type="button" disabled={busy==='quote-response:'+quote.id} onClick={()=>void runAction('quote-response:'+quote.id,()=>respondToQuotation(quote.id,'accept'))} className="btn-primary">{fa?'پذیرش':'Accept'}</button><button type="button" disabled={busy==='quote-response:'+quote.id} onClick={()=>void runAction('quote-response:'+quote.id,()=>respondToQuotation(quote.id,'reject'))} className="btn-ghost">{fa?'رد':'Reject'}</button></div>}
           </div>)}
           {quotations.length===0&&<p className="px-6 py-8 text-center text-sm text-slate-500">{fa?'پیش‌فاکتوری وجود ندارد.':'No quotations yet.'}</p>}

@@ -81,6 +81,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
                 {isFa ? 'ورود به محیط مهندسی' : 'Open engineering workspace'}
               </button>
             </div>
+            <p className="text-sm text-[#f0d7a6]">{isFa ? 'ابزار طراحی ایلیانا لیفت برای همکاران ایجاد شده است.' : 'The design tools are built for our partners and colleagues.'}</p>
             <div className="flex flex-wrap gap-x-7 gap-y-3 border-t border-white/10 pt-6 text-sm text-slate-300">
               <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#d7b16d]" />{isFa ? 'طراحی مهندسی' : 'Engineering design'}</span>
               <span className="inline-flex items-center gap-2"><Building2 className="h-4 w-4 text-[#d7b16d]" />{isFa ? 'نصب و اجرا' : 'Installation'}</span>
