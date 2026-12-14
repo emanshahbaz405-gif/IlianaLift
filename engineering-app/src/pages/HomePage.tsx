@@ -1,6 +1,6 @@
 import {
-  ArrowLeft, ArrowUpRight, ArrowUpDown, Box, Building2, CheckCircle2,
-  ChevronLeft, Compass, DraftingCompass, Layers3, Ruler, ShieldCheck,
+  ArrowLeft, ArrowUpRight, Box, Building2, CheckCircle2,
+  ChevronLeft, DraftingCompass, Layers3, Ruler, ShieldCheck,
   Sparkles, Wrench, Workflow, FileText, Cuboid, Settings2,
 } from 'lucide-react';
 import { useLanguage } from '@/i18n/useLanguage';
@@ -71,7 +71,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <button type="button" onClick={() => startDesign('passenger')} className="inline-flex min-h-13 items-center justify-center gap-3 rounded-xl bg-[#d7b77e] px-6 py-3.5 text-sm font-extrabold text-[#142a37] shadow-[0_14px_40px_rgba(215,183,126,.16)] transition hover:-translate-y-0.5 hover:bg-[#e8cca0]">
+              <button type="button" onClick={() => startDesign('passenger')} className="inline-flex min-h-12 items-center justify-center gap-3 rounded-xl bg-[#d7b77e] px-6 py-3.5 text-sm font-extrabold text-[#142a37] shadow-[0_14px_40px_rgba(215,183,126,.16)] transition hover:-translate-y-0.5 hover:bg-[#e8cca0]">
                 {isFa ? 'شروع طراحی آسانسور' : 'Start a lift design'}
                 <DirectionArrow className="h-4 w-4" />
               </button>
@@ -146,7 +146,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {CATEGORIES.map((category,index)=>(
             <button key={category} type="button" onClick={()=>startDesign(category)} className="group relative min-h-[190px] overflow-hidden rounded-2xl border border-[#e1e6e9] bg-white p-6 text-start shadow-[0_8px_24px_rgba(18,43,58,.035)] transition duration-300 hover:-translate-y-1 hover:border-[#c5a16b] hover:shadow-[0_18px_42px_rgba(18,43,58,.09)]">
-              <span className="absolute -end-10 -top-12 h-36 w-36 rounded-full bg-[#f5f1e9] transition duration-500 group-hover:scale-125"/><span className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-[#102c3d] text-[#e2c48f]"><Ruler className="h-5 w-5"/></span><span className="relative mt-6 block text-base font-extrabold text-[#142b39]">{t('category.'+category)}</span><span className="relative mt-2 block text-sm leading-6 text-slate-500">{t('category.'+category+'.desc')}</span><span className="absolute bottom-5 end-5 text-[10px] font-black tracking-[.15em] text-[#b18a51]">{String(index+1).padStart(2,'0')}</span><ChevronLeft className="absolute bottom-5 start-6 h-4 w-4 text-slate-300 transition group-hover:-translate-x-1 group-hover:text-[#9b7541]"/>
+              <span className="absolute -end-10 -top-12 h-36 w-36 rounded-full bg-[#f5f1e9] transition duration-500 group-hover:scale-125"/><span className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-[#102c3d] text-[#e2c48f]"><Ruler className="h-5 w-5"/></span><span className="relative mt-6 block text-base font-extrabold text-[#142b39]">{t(`category.${category}`)}</span><span className="relative mt-2 block text-sm leading-6 text-slate-500">{t(`category.${category}.desc`)}</span><span className="absolute bottom-5 end-5 text-[10px] font-black tracking-[.15em] text-[#b18a51]">{String(index+1).padStart(2,'0')}</span><ChevronLeft className="absolute bottom-5 start-6 h-4 w-4 text-slate-300 transition group-hover:-translate-x-1 group-hover:text-[#9b7541]"/>
             </button>
           ))}
         </div>
@@ -168,7 +168,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="mb-11 max-w-2xl"><p className="text-[11px] font-extrabold tracking-[.2em] text-[#a17a43]">{isFa?'فرآیند همکاری':'OUR PROCESS'}</p><h2 className="mt-3 text-3xl font-black text-[#122b3a] sm:text-4xl">{isFa?'مسیر روشن از درخواست تا اجرا':'A clear path from brief to delivery'}</h2></div>
           <div className="grid gap-4 md:grid-cols-3">
-            {steps.map((step,index)=><article key={step.no} className="relative rounded-2xl border border-[#e5e9eb] bg-[#fafbfb] p-7"><div className="flex items-center justify-between"><span className="text-xs font-black tracking-[.2em] text-[#a17a43]">STEP / {step.no}</span><span className="h-px w-16 bg-[#d8c29e]"/></div><h3 className="mt-8 text-xl font-extrabold text-[#142b39]">{step.title}</h3><p className="mt-3 text-sm leading-7 text-slate-600">{step.body}</p></article>)}
+            {steps.map((step)=><article key={step.no} className="relative rounded-2xl border border-[#e5e9eb] bg-[#fafbfb] p-7"><div className="flex items-center justify-between"><span className="text-xs font-black tracking-[.2em] text-[#a17a43]">STEP / {step.no}</span><span className="h-px w-16 bg-[#d8c29e]"/></div><h3 className="mt-8 text-xl font-extrabold text-[#142b39]">{step.title}</h3><p className="mt-3 text-sm leading-7 text-slate-600">{step.body}</p></article>)}
           </div>
         </div>
       </section>
