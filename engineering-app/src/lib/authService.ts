@@ -15,6 +15,8 @@ async function request(path: string, payload?: Record<string, string>): Promise<
       if (data.error === 'email_in_use') return 'auth.emailInUse';
       if (data.error === 'rate_limited') return 'auth.rateLimited';
       if (data.error === 'invalid_credentials') return 'auth.invalidCredentials';
+      if (data.error === 'partner_pending_approval') return 'auth.partnerPending';
+      if (data.error === 'partner_application_rejected') return 'auth.partnerRejected';
       return 'common.genericError';
     }
     window.dispatchEvent(new Event('iliana:auth-changed'));

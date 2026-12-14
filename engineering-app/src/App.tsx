@@ -5,8 +5,10 @@ import { useLanguage } from '@/i18n/useLanguage';
 import { PROTECTED_VIEWS, type View } from '@/lib/view';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
+import { BottomNavigation } from '@/components/BottomNavigation';
 import { HomePage } from '@/pages/HomePage';
 import { AuthPage } from '@/pages/AuthPage';
+import { PartnerRegisterPage } from '@/pages/PartnerRegisterPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { NewProjectPage } from '@/pages/NewProjectPage';
 import { DesignerPage } from '@/pages/DesignerPage';
@@ -21,6 +23,7 @@ function App() {
   const renderPage = () => {
     if (isLoading) return <div className="flex min-h-[60vh] items-center justify-center text-slate-500"><Loader2 className="h-6 w-6 animate-spin" aria-label={t('common.loading')} /></div>;
     if (view.name === 'auth') return <AuthPage next={view.next} onDone={navigate} />;
+    if (view.name === 'partnerRegister') return <PartnerRegisterPage onBack={() => navigate({ name: 'home' })} />;
     if (PROTECTED_VIEWS.has(view.name) && !user) return <AuthPage next={view} onDone={navigate} />;
     if (PROTECTED_VIEWS.has(view.name) && user && !profile) {
       if (profileError) return <div className="mx-auto max-w-md px-6 py-24 text-center"><p className="text-error-700">{t('common.loadError')}</p></div>;
@@ -34,6 +37,6 @@ function App() {
       case 'cadWorkspace': return <CadWorkspacePage onNavigate={navigate} />;
     }
   };
-  return <div className="flex min-h-screen flex-col"><SiteHeader onNavigate={navigate} /><main className="flex-1">{renderPage()}</main><SiteFooter /></div>;
+  return <div className="flex min-h-screen flex-col"><SiteHeader onNavigate={navigate} /><main className="flex-1 pb-24">{renderPage()}</main><SiteFooter onNavigate={navigate} /><BottomNavigation onNavigate={navigate} /></div>;
 }
 export default App;

@@ -120,13 +120,14 @@ async function currentUser(request,env) {
   const token=getCookie(request);
   if (!token) return null;
   const tokenHash=await digest(token);
-  const row=await env.DB.prepare("SELECT u.id,u.email,u.full_name,u.phone,u.is_admin,u.role,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?").bind(tokenHash).first();
+  const row=await env.DB.prepare("SELECT u.id,u.email,u.full_name,u.phone,u.is_admin,u.role,s.expires_at,pa.status AS partner_status FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN partner_applications pa ON pa.user_id=u.id WHERE s.token_hash=?").bind(tokenHash).first();
   if (!row || Number(row.expires_at)<=Math.floor(Date.now()/1000)) {
     if (row) await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(tokenHash).run();
     return null;
   }
   const role=row.role || (row.is_admin ? "admin" : "customer");
-  return {id:row.id,email:row.email,full_name:row.full_name,phone:row.phone,role,is_admin:Boolean(row.is_admin || role==="admin")};
+  if(role==="partner" && row.partner_status!=="approved") { await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(tokenHash).run(); return null; }
+  return {id:row.id,email:row.email,full_name:row.full_name,phone:row.phone,role,partner_status:role==="partner" ? (row.partner_status||"pending") : null,is_admin:Boolean(row.is_admin || role==="admin")};
 }
 async function createSession(env,userId) {
   const token=randomHex(32), tokenHash=await digest(token), expires=Math.floor(Date.now()/1000)+SESSION_SECONDS;
@@ -134,7 +135,7 @@ async function createSession(env,userId) {
   return token;
 }
 function profile(user) {
-  return {user_id:user.id,full_name:user.full_name,phone:user.phone,role:user.role || (user.is_admin ? "admin" : "customer"),is_admin:Boolean(user.is_admin || user.role==="admin")};
+  return {user_id:user.id,email:user.email,full_name:user.full_name,phone:user.phone,role:user.role || (user.is_admin ? "admin" : "customer"),partner_status:user.role==="partner" ? (user.partner_status||"pending") : null,is_admin:Boolean(user.is_admin || user.role==="admin")};
 }
 
 const normalizeOtpPhone = value => {
@@ -411,6 +412,23 @@ export async function handle(request,env) {
   if (path==="/send-otp") return request.method==="POST" ? sendContactOtp(request,env) : json({ok:false,error:"method_not_allowed"},405);
   if (path==="/verify-otp") return request.method==="POST" ? verifyContactOtp(request,env) : json({ok:false,error:"method_not_allowed"},405);
   if (path==="/api/consultations") return request.method==="POST" ? createConsultation(request,env) : json({ok:false,error:"method_not_allowed"},405);
+  if (request.method==="POST" && path==="/api/partners/register") {
+    const data=await bodyJson(request);
+    const email=normalizeEmail(data?.email),fullName=String(data?.fullName||"").trim(),phone=normalizePhone(data?.phone),password=String(data?.password||"");
+    const companyName=String(data?.companyName||"").trim(),specialty=String(data?.specialty||"").trim(),experience=String(data?.experience||"").trim();
+    if(!EMAIL_RE.test(email)||fullName.length<2||fullName.length>120||!/^09\d{9}$/.test(phone)||password.length<8||password.length>128||companyName.length>160||specialty.length<2||specialty.length>120||experience.length>2000)return json({error:"invalid_input"},400);
+    const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+    if(!await rateLimit(env,"partner-signup:"+await digest(ip)))return json({error:"rate_limited"},429);
+    if(await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE").bind(email).first())return json({error:"email_in_use"},409);
+    const id=crypto.randomUUID(),salt=SCRYPT_PREFIX+randomHex(16);let hash;
+    try{hash=await passwordHash(password,salt);}catch(error){console.error("partner_signup_hash_failed",String(error?.name||"Error"));return json({error:"signup_unavailable"},503);}
+    try{await env.DB.batch([
+      env.DB.prepare("INSERT INTO users(id,email,password_hash,password_salt,full_name,phone,is_admin,role) VALUES(?,?,?,?,?,?,0,?)").bind(id,email,hash,salt,fullName,phone,"partner"),
+      env.DB.prepare("INSERT INTO partner_applications(user_id,company_name,specialty,experience,status) VALUES(?,?,?,?,?)").bind(id,companyName||null,specialty,experience||null,"pending")
+    ]);}
+    catch(error){const message=String(error?.message||"");if(message.includes("UNIQUE constraint failed: users.email"))return json({error:"email_in_use"},409);console.error("partner_signup_storage_failed",message.slice(0,180));return json({error:"signup_storage_failed"},503);}
+    return json({ok:true,status:"pending_approval"},201);
+  }
   if (request.method==="POST" && path==="/api/auth/signup") {
     const data=await bodyJson(request);
     const email=normalizeEmail(data?.email), fullName=String(data?.fullName||"").trim(), phone=normalizePhone(data?.phone), password=String(data?.password||"");
@@ -449,7 +467,7 @@ export async function handle(request,env) {
     const [emailKey,ipKey]=await Promise.all([digest(email),digest(ip)]);
     const [emailAllowed,ipAllowed]=await Promise.all([rateLimit(env,"login-email:"+emailKey),rateLimit(env,"login-ip:"+ipKey)]);
     if (!emailAllowed||!ipAllowed) return json({error:"rate_limited"},429);
-    const user=await env.DB.prepare("SELECT id,email,password_hash,password_salt,full_name,phone,is_admin,role FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
+    const user=await env.DB.prepare("SELECT u.id,u.email,u.password_hash,u.password_salt,u.full_name,u.phone,u.is_admin,u.role,pa.status AS partner_status FROM users u LEFT JOIN partner_applications pa ON pa.user_id=u.id WHERE u.email=? COLLATE NOCASE").bind(email).first();
     let candidate;
     try {
       candidate=user ? await passwordHash(password,user.password_salt) : await passwordHash(password,SCRYPT_PREFIX+"00112233445566778899aabbccddeeff");
@@ -461,6 +479,8 @@ export async function handle(request,env) {
     const candidateBytes=fromHex(candidate), expectedBytes=fromHex(expected);
     const matches=candidateBytes.length===expectedBytes.length && timingSafeEqual(candidateBytes,expectedBytes);
     if (!user || !matches) return json({error:"invalid_credentials"},401);
+    const loginRole=user.role || (user.is_admin ? "admin" : "customer");
+    if (loginRole==="partner" && user.partner_status!=="approved") return json({error:user.partner_status==="rejected" ? "partner_application_rejected" : "partner_pending_approval"},403);
     if (String(user.password_salt).startsWith("p2c6$")) {
       const upgradedSalt=SCRYPT_PREFIX+randomHex(16);
       const upgradedHash=await passwordHash(password,upgradedSalt);
@@ -468,7 +488,7 @@ export async function handle(request,env) {
     }
     const token=await createSession(env,user.id);
     const role=user.role || (user.is_admin ? "admin" : "customer");
-    return json({user:{id:user.id,email:user.email,full_name:user.full_name,phone:user.phone,role,is_admin:Boolean(user.is_admin || role==="admin")},profile:profile({...user,role,is_admin:Boolean(user.is_admin || role==="admin")})},200,{"set-cookie":cookie(token)});
+    return json({user:{id:user.id,email:user.email,full_name:user.full_name,phone:user.phone,role,partner_status:user.partner_status||null,is_admin:Boolean(user.is_admin || role==="admin")},profile:profile({...user,role,is_admin:Boolean(user.is_admin || role==="admin")})},200,{"set-cookie":cookie(token)});
   }
   if (request.method==="POST" && path==="/api/auth/logout") {
     const token=getCookie(request);
@@ -502,10 +522,15 @@ export async function handle(request,env) {
   const engineeringResponse=await handleEngineeringProjectRoute(request,env,user,path);
   if (engineeringResponse) return engineeringResponse;
   if (request.method==="GET" && path==="/api/projects") {
-    const rows=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects WHERE user_id=? ORDER BY updated_at DESC").bind(user.id).all();
+    const rows=user.role==="admin"||user.is_admin
+      ? await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects ORDER BY updated_at DESC").all()
+      : user.role==="partner"
+        ? await env.DB.prepare("SELECT p.id,p.name,p.category,p.specs,p.user_id,p.created_at,p.updated_at,p.schema_version,p.revision FROM elevator_projects p JOIN project_partner_assignments a ON a.project_id=p.id WHERE a.partner_user_id=? ORDER BY p.updated_at DESC").bind(user.id).all()
+        : await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects WHERE user_id=? ORDER BY updated_at DESC").bind(user.id).all();
     return json({projects:(rows.results||[]).map(projectRecord)});
   }
   if (request.method==="POST" && path==="/api/projects") {
+    if(user.role==="partner")return json({error:"partner_project_creation_forbidden"},403);
     const parsed=await readProjectBody(request);
     if (parsed.error) return json({error:parsed.error},parsed.error==="payload_too_large" ? 413 : 400);
     const data=validateProjectPayload(parsed.data);
@@ -518,11 +543,11 @@ export async function handle(request,env) {
   const projectMatch=path.match(/^\/api\/projects\/([\w-]+)$/);
   if (projectMatch) {
     const id=projectMatch[1];
-    if (request.method==="GET") {
-      const row=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
-      return row ? json(projectRecord(row)) : json({error:"not_found"},404);
-    }
+    const access=await env.DB.prepare("SELECT p.id,p.name,p.category,p.specs,p.user_id,p.created_at,p.updated_at,p.schema_version,p.revision,CASE WHEN p.user_id=? THEN 'owner' WHEN ?='admin' THEN 'admin' ELSE a.access_level END AS access_level FROM elevator_projects p LEFT JOIN project_partner_assignments a ON a.project_id=p.id AND a.partner_user_id=? WHERE p.id=? AND (p.user_id=? OR ?='admin' OR a.partner_user_id=?)").bind(user.id,user.role,user.id,id,user.id,user.role,user.id).first();
+    if (request.method==="GET") return access ? json(projectRecord(access)) : json({error:"not_found"},404);
     if (request.method==="PUT") {
+      if(!access)return json({error:"not_found"},404);
+      if(access.access_level==="view")return json({error:"project_read_only"},403);
       const parsed=await readProjectBody(request);
       if (parsed.error) return json({error:parsed.error},parsed.error==="payload_too_large" ? 413 : 400);
       const data=validateProjectPayload(parsed.data);
@@ -530,17 +555,18 @@ export async function handle(request,env) {
       const expectedRevision=parsed.data.expectedRevision;
       if (expectedRevision!==undefined && (!Number.isInteger(expectedRevision) || expectedRevision<1)) return json({error:"invalid_revision"},400);
       const expected=expectedRevision===undefined ? null : expectedRevision;
-      const result=await env.DB.prepare("UPDATE elevator_projects SET name=?,category=?,specs=?,schema_version=?,revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND user_id=? AND (? IS NULL OR revision=?)").bind(data.name,data.category,JSON.stringify(data.specs),data.schemaVersion,id,user.id,expected,expected).run();
+      const result=await env.DB.prepare("UPDATE elevator_projects SET name=?,category=?,specs=?,schema_version=?,revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND (?='admin' OR user_id=? OR EXISTS(SELECT 1 FROM project_partner_assignments a WHERE a.project_id=elevator_projects.id AND a.partner_user_id=? AND a.access_level='edit')) AND (? IS NULL OR revision=?)").bind(data.name,data.category,JSON.stringify(data.specs),data.schemaVersion,id,user.role,user.id,user.id,expected,expected).run();
       if (!result.meta.changes) {
-        const owned=await env.DB.prepare("SELECT id,revision FROM elevator_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
-        if (!owned) return json({error:"not_found"},404);
-        return json({error:"revision_conflict",currentRevision:Number(owned.revision||1)},409);
+        const current=await env.DB.prepare("SELECT revision FROM elevator_projects WHERE id=?").bind(id).first();
+        return current ? json({error:"revision_conflict",currentRevision:Number(current.revision||1)},409) : json({error:"not_found"},404);
       }
-      const row=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
+      const row=await env.DB.prepare("SELECT id,name,category,specs,user_id,created_at,updated_at,schema_version,revision FROM elevator_projects WHERE id=?").bind(id).first();
       return json(projectRecord(row));
     }
     if (request.method==="DELETE") {
-      const result=await env.DB.prepare("DELETE FROM elevator_projects WHERE id=? AND user_id=?").bind(id,user.id).run();
+      if(!access)return json({error:"not_found"},404);
+      if(access.access_level!=="owner"&&access.access_level!=="admin")return json({error:"forbidden"},403);
+      const result=await env.DB.prepare("DELETE FROM elevator_projects WHERE id=? AND (user_id=? OR ?='admin')").bind(id,user.id,user.role).run();
       return result.meta.changes ? json({ok:true}) : json({error:"not_found"},404);
     }
   }
@@ -588,6 +614,46 @@ export async function handle(request,env) {
     const data=await bodyJson(request),id=path.slice(serviceStatusPrefix.length,-"/status".length);
     return updateBusinessStatus(env,user,"after_sales_services",id,String(data?.status||""),["new","scheduled","in_progress","completed","closed"],"after_sales_service");
   }
+  if (request.method==="GET" && path==="/api/admin/partners") {
+    if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
+    const rows=await env.DB.prepare("SELECT pa.user_id,u.email,u.full_name,u.phone,pa.company_name,pa.specialty,pa.experience,pa.status,pa.review_note,pa.created_at,pa.updated_at FROM partner_applications pa JOIN users u ON u.id=pa.user_id ORDER BY CASE pa.status WHEN 'pending' THEN 0 ELSE 1 END,pa.created_at DESC LIMIT 300").all();
+    return json({partners:rows.results||[]});
+  }
+  const partnerStatusMatch=path.match(/^\/api\/admin\/partners\/([a-f0-9-]{16,64})\/status$/i);
+  if(request.method==="POST"&&partnerStatusMatch){
+    if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
+    const targetId=partnerStatusMatch[1],data=await bodyJson(request),status=String(data?.status||""),reviewNote=String(data?.reviewNote||"").trim().slice(0,1000);
+    if(!["approved","rejected"].includes(status))return json({error:"invalid_status"},400);
+    const current=await env.DB.prepare("SELECT status FROM partner_applications WHERE user_id=?").bind(targetId).first();
+    if(!current)return json({error:"not_found"},404);
+    await env.DB.prepare("UPDATE partner_applications SET status=?,review_note=?,reviewed_by=?,reviewed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=?").bind(status,reviewNote||null,user.id,targetId).run();
+    await env.DB.prepare("INSERT INTO admin_audit_log(actor_id,target_user_id,action,old_value,new_value) VALUES(?,?,?,?,?)").bind(user.id,targetId,"partner_application_review",current.status,status).run();
+    return json({ok:true,user_id:targetId,status});
+  }
+  if(request.method==="GET"&&path==="/api/admin/project-assignments"){
+    if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
+    const rows=await env.DB.prepare("SELECT a.project_id,a.partner_user_id,a.access_level,a.created_at,u.full_name,u.email FROM project_partner_assignments a JOIN users u ON u.id=a.partner_user_id ORDER BY a.created_at DESC").all();
+    return json({assignments:rows.results||[]});
+  }
+  const projectAssignmentMatch=path.match(/^\/api\/admin\/projects\/([a-f0-9-]{16,64})\/assignments$/i);
+  if(request.method==="POST"&&projectAssignmentMatch){
+    if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
+    const projectId=projectAssignmentMatch[1],data=await bodyJson(request),partnerId=String(data?.partnerUserId||""),accessLevel=String(data?.accessLevel||"view");
+    if(!/^[a-f0-9-]{16,64}$/i.test(partnerId)||!["view","edit"].includes(accessLevel))return json({error:"invalid_input"},400);
+    const [project,partner]=await Promise.all([
+      env.DB.prepare("SELECT id FROM elevator_projects WHERE id=?").bind(projectId).first(),
+      env.DB.prepare("SELECT u.id FROM users u JOIN partner_applications pa ON pa.user_id=u.id WHERE u.id=? AND u.role='partner' AND pa.status='approved'").bind(partnerId).first()
+    ]);
+    if(!project||!partner)return json({error:"project_or_approved_partner_not_found"},404);
+    await env.DB.prepare("INSERT INTO project_partner_assignments(project_id,partner_user_id,assigned_by,access_level) VALUES(?,?,?,?) ON CONFLICT(project_id,partner_user_id) DO UPDATE SET assigned_by=excluded.assigned_by,access_level=excluded.access_level").bind(projectId,partnerId,user.id,accessLevel).run();
+    return json({ok:true,project_id:projectId,partner_user_id:partnerId,access_level:accessLevel});
+  }
+  const assignmentDeleteMatch=path.match(/^\/api\/admin\/projects\/([a-f0-9-]{16,64})\/assignments\/([a-f0-9-]{16,64})$/i);
+  if(request.method==="DELETE"&&assignmentDeleteMatch){
+    if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
+    const result=await env.DB.prepare("DELETE FROM project_partner_assignments WHERE project_id=? AND partner_user_id=?").bind(assignmentDeleteMatch[1],assignmentDeleteMatch[2]).run();
+    return json({ok:true,removed:Number(result.meta.changes||0)});
+  }
   if (request.method==="GET" && path==="/api/admin/consultations") {
     if (user.role!=="admin" && !user.is_admin) return json({error:"forbidden"},403);
     return listAdminConsultations(request,env);
@@ -600,7 +666,7 @@ export async function handle(request,env) {
   }
   if (request.method==="GET" && path==="/api/admin/users") {
     if (user.role!=="admin" && !user.is_admin) return json({error:"forbidden"},403);
-    const rows=await env.DB.prepare("SELECT id AS user_id,email,full_name,phone,role,is_admin,created_at FROM users ORDER BY created_at DESC").all();
+    const rows=await env.DB.prepare("SELECT u.id AS user_id,u.email,u.full_name,u.phone,u.role,u.is_admin,u.created_at,pa.status AS partner_status FROM users u LEFT JOIN partner_applications pa ON pa.user_id=u.id ORDER BY u.created_at DESC").all();
     return json({users:rows.results||[]});
   }
   const roleMatch=path.startsWith("/api/admin/users/") && path.endsWith("/role") ? path.slice("/api/admin/users/".length,-"/role".length) : "";
@@ -614,6 +680,7 @@ export async function handle(request,env) {
     const target=await env.DB.prepare("SELECT id,role FROM users WHERE id=?").bind(targetId).first();
     if (!target) return json({error:"not_found"},404);
     const changed=await env.DB.prepare("UPDATE users SET role=?,is_admin=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND (?='admin' OR role!='admin' OR (SELECT COUNT(*) FROM users WHERE role='admin')>1)").bind(role,role==="admin"?1:0,targetId,role).run();
+    if(role==="partner") await env.DB.prepare("INSERT INTO partner_applications(user_id,specialty,status) VALUES(?,?,?) ON CONFLICT(user_id) DO NOTHING").bind(targetId,"General elevator services","pending").run();
     if (!changed.meta.changes) return json({error:"last_admin_required"},409);
     await env.DB.prepare("INSERT INTO admin_audit_log(actor_id,target_user_id,action,old_value,new_value) VALUES(?,?,?,?,?)").bind(user.id,targetId,"role_changed",target.role||"customer",role).run();
     return json({ok:true,user_id:targetId,role,is_admin:role==="admin"});
