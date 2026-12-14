@@ -465,7 +465,7 @@ export async function handle(request,env) {
     const email=normalizeEmail(rawIdentifier);
     const phone=normalizePhone(rawIdentifier);
     const isEmail=EMAIL_RE.test(email);
-    const isPhone=/^09\\d{9}$/.test(phone);
+    const isPhone=/^09\d{9}$/.test(phone);
     if ((!isEmail&&!isPhone)||!password) return json({error:"invalid_credentials"},401);
     const identifier=isEmail ? email : phone;
     const ip=request.headers.get("CF-Connecting-IP")||"unknown";
