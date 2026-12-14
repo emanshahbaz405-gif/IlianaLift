@@ -1,7 +1,8 @@
 import { useLanguage } from '@/i18n/useLanguage';
 import { Logo } from '@/components/Logo';
+import type { View } from '@/lib/view';
 
-export function SiteFooter() {
+export function SiteFooter({ onNavigate }: { onNavigate: (view: View) => void }) {
   const { t } = useLanguage();
 
   return (
@@ -19,6 +20,7 @@ export function SiteFooter() {
             {t('brand.website')}
           </a>
           <p>{t('home.footer')}</p>
+          <button type="button" onClick={() => onNavigate({ name: 'home' })} className="text-xs text-slate-500 hover:text-primary-800">{t('common.home')}</button>
         </div>
       </div>
     </footer>
