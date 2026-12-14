@@ -58,12 +58,14 @@ function getCookie(request) {
   const item=raw.split(";").map(v=>v.trim()).find(v=>v.startsWith("iliana_session="));
   return item ? item.slice("iliana_session=".length) : "";
 }
+function isTrustedPreviewOrigin(origin) {
+  return /^https:\/\/[a-f0-9]+-ilianalift-site\.ilia-ghasemipor\.workers\.dev$/i.test(origin || "");
+}
 function corsHeaders(request, env) {
   const origin=request.headers.get("Origin");
   const allowed=new Set([env.APP_ORIGIN,"https://ilianalift.ir","https://www.ilianalift.ir","http://localhost:5173","http://127.0.0.1:5173"].filter(Boolean));
   const sameOrigin = origin === new URL(request.url).origin;
-  const trustedPreview = /^https:\/\/[a-f0-9]+-ilianalift-site\.ilia-ghasemipor\.workers\.dev$/i.test(origin || "");
-  if (origin && (sameOrigin || allowed.has(origin) || trustedPreview)) return {"access-control-allow-origin":origin,"access-control-allow-credentials":"true","vary":"Origin"};
+  if (origin && (sameOrigin || allowed.has(origin) || isTrustedPreviewOrigin(origin))) return {"access-control-allow-origin":origin,"access-control-allow-credentials":"true","vary":"Origin"};
   return {};
 }
 async function bodyJson(request) {
@@ -415,9 +417,9 @@ export async function handle(request,env) {
   }
   if (!path.startsWith("/api/") && path!=="/send-otp" && path!=="/verify-otp") return json({error:"Not found"},404);
   const requestOrigin=request.headers.get("Origin");
-  const allowedOrigins=new Set([env.APP_ORIGIN,"https://www.ilianalift.ir","http://localhost:5173","http://127.0.0.1:5173"].filter(Boolean));
+  const allowedOrigins=new Set([env.APP_ORIGIN,"https://ilianalift.ir","https://www.ilianalift.ir","http://localhost:5173","http://127.0.0.1:5173"].filter(Boolean));
   const sameOrigin = requestOrigin === new URL(request.url).origin;
-  if (requestOrigin && !sameOrigin && !allowedOrigins.has(requestOrigin)) return json({error:"origin_not_allowed"},403);
+  if (requestOrigin && !sameOrigin && !allowedOrigins.has(requestOrigin) && !isTrustedPreviewOrigin(requestOrigin)) return json({error:"origin_not_allowed"},403);
   if (path==="/send-otp") return request.method==="POST" ? sendContactOtp(request,env) : json({ok:false,error:"method_not_allowed"},405);
   if (path==="/verify-otp") return request.method==="POST" ? verifyContactOtp(request,env) : json({ok:false,error:"method_not_allowed"},405);
   if (path==="/api/consultations") return request.method==="POST" ? createConsultation(request,env) : json({ok:false,error:"method_not_allowed"},405);
