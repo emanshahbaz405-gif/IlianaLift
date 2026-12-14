@@ -1,4 +1,8 @@
-import { ArrowLeft, ArrowUpRight, Ruler, Settings2, Save, ShieldCheck, Wrench, Building2, DraftingCompass } from 'lucide-react';
+import {
+  ArrowLeft, ArrowUpRight, ArrowUpDown, Box, Building2, CheckCircle2,
+  ChevronLeft, Compass, DraftingCompass, Layers3, Ruler, ShieldCheck,
+  Sparkles, Wrench, Workflow, FileText, Cuboid, Settings2,
+} from 'lucide-react';
 import { useLanguage } from '@/i18n/useLanguage';
 import { useAuth } from '@/auth/useAuth';
 import { CATEGORIES, type ElevatorCategory } from '@/lib/elevatorCatalog';
@@ -13,7 +17,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
   const { t, lang } = useLanguage();
   const { user } = useAuth();
   const isFa = lang === 'fa';
-  const BackArrow = isFa ? ArrowLeft : ArrowUpRight;
+  const DirectionArrow = isFa ? ArrowLeft : ArrowUpRight;
 
   const startDesign = (category: ElevatorCategory) => {
     onNavigate({ name: 'designer', target: { mode: 'create', category } });
@@ -21,237 +25,168 @@ export function HomePage({ onNavigate }: HomePageProps) {
   const openWorkspace = () => {
     onNavigate(user ? { name: 'cadWorkspace' } : { name: 'auth', next: { name: 'cadWorkspace' } });
   };
+  const goTo = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const services = [
-    {
-      icon: DraftingCompass,
-      number: '01',
-      title: isFa ? 'طراحی و مهندسی' : 'Design & engineering',
-      body: isFa ? 'طراحی فنی آسانسور و پله‌برقی، بررسی مشخصات پروژه و آماده‌سازی مستندات مهندسی.' : 'Technical elevator and escalator design, project specification review and engineering documentation.',
-    },
-    {
-      icon: Building2,
-      number: '02',
-      title: isFa ? 'تأمین، نصب و راه‌اندازی' : 'Supply, installation & commissioning',
-      body: isFa ? 'همراهی پروژه از انتخاب تجهیزات تا نصب، مونتاژ و تحویل سیستم.' : 'Project support from equipment selection through installation, assembly and handover.',
-    },
-    {
-      icon: Wrench,
-      number: '03',
-      title: isFa ? 'سرویس و نگهداری' : 'Service & maintenance',
-      body: isFa ? 'رسیدگی دوره‌ای، عیب‌یابی و خدمات نگهداری برای عملکرد مطمئن تجهیزات.' : 'Periodic service, troubleshooting and maintenance for dependable equipment operation.',
-    },
+    { icon: DraftingCompass, no: '01', title: isFa ? 'طراحی و مهندسی' : 'Engineering & design', body: isFa ? 'بررسی نیاز پروژه، انتخاب سیستم و تدوین مشخصات فنی آسانسور و پله‌برقی.' : 'Project assessment, system selection and technical specification for elevators and escalators.' },
+    { icon: Building2, no: '02', title: isFa ? 'تأمین و اجرای پروژه' : 'Supply & installation', body: isFa ? 'تأمین تجهیزات، نصب، مونتاژ، راه‌اندازی و تحویل پروژه با رویکرد یکپارچه.' : 'Equipment supply, installation, assembly, commissioning and project handover.' },
+    { icon: Wrench, no: '03', title: isFa ? 'سرویس و پشتیبانی' : 'Service & support', body: isFa ? 'نگهداری دوره‌ای، عیب‌یابی و پشتیبانی برای حفظ ایمنی و پایداری عملکرد.' : 'Preventive maintenance, troubleshooting and support for safe, reliable operation.' },
+  ];
+
+  const platformPillars = [
+    { icon: Settings2, title: isFa ? 'تعریف پارامتریک پروژه' : 'Parametric project setup', body: isFa ? 'ثبت ظرفیت، سرعت، توقف‌ها، ابعاد چاه و مشخصات اصلی در یک مدل پروژه‌محور.' : 'Capture capacity, speed, stops, shaft dimensions and core project parameters.' },
+    { icon: Cuboid, title: isFa ? 'مدل و اجزای سه‌بعدی' : '3D model & components', body: isFa ? 'حرکت به‌سمت مدل یکپارچه‌ای که اجزای مکانیکی و روابط مونتاژ را به هم متصل می‌کند.' : 'A roadmap toward a unified model connecting mechanical components and assembly relationships.' },
+    { icon: FileText, title: isFa ? 'نقشه‌ها و مستندات' : 'Drawings & documentation', body: isFa ? 'توسعه نقشه‌های دوبعدی، گزارش‌های مهندسی و خروجی‌های قابل ارائه برای پروژه.' : 'A planned workflow for 2D drawings, engineering reports and project-ready deliverables.' },
+    { icon: Layers3, title: isFa ? 'کتابخانه قطعات و BIM' : 'Component library & BIM', body: isFa ? 'ایجاد کتابخانه استاندارد قطعات و آماده‌سازی مسیر تبادل داده با ابزارهای مهندسی.' : 'Building a structured component library and a path toward engineering-data exchange.' },
   ];
 
   const steps = [
-    { icon: Settings2, title: isFa ? 'تعریف مشخصات' : 'Define requirements', body: isFa ? 'نوع سیستم، ظرفیت، سرعت و شرایط پروژه را مشخص کنید.' : 'Set the system type, capacity, speed and project conditions.' },
-    { icon: Ruler, title: isFa ? 'طراحی و بررسی' : 'Design & review', body: isFa ? 'پارامترها را تنظیم کنید و نتیجه طراحی را مرحله‌به‌مرحله بررسی کنید.' : 'Configure parameters and review the design step by step.' },
-    { icon: Save, title: isFa ? 'ذخیره پروژه' : 'Save your project', body: isFa ? 'پروژه را ذخیره کنید و برای ادامه کار به آن بازگردید.' : 'Save the project and return to it whenever you need.' },
+    { no: '01', title: isFa ? 'نیاز پروژه را تعریف کنید' : 'Define the project brief', body: isFa ? 'نوع کاربری، ظرفیت، تعداد توقف و محدودیت‌های ساختمان را مشخص کنید.' : 'Set the application, rated load, stops and building constraints.' },
+    { no: '02', title: isFa ? 'طرح را بررسی کنید' : 'Review the design', body: isFa ? 'پارامترها و چیدمان اولیه را بررسی و اصلاحات لازم را ثبت کنید.' : 'Review the initial arrangement and refine the project parameters.' },
+    { no: '03', title: isFa ? 'با تیم اجرا هماهنگ شوید' : 'Coordinate delivery', body: isFa ? 'اطلاعات پروژه را برای بررسی فنی، پیشنهاد قیمت و ادامه اجرا در اختیار تیم قرار دهید.' : 'Share project information for engineering review, quotation and delivery planning.' },
   ];
 
   return (
-    <div className="overflow-hidden bg-[#f4f3ef] text-[#122330]">
-      <section className="relative isolate overflow-hidden bg-[#071b29] text-white">
-        <div className="pointer-events-none absolute inset-0 opacity-30" aria-hidden="true" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px)', backgroundSize: '56px 56px' }} />
-        <div className="pointer-events-none absolute -top-40 end-0 h-[34rem] w-[34rem] rounded-full bg-[#c99a4a]/20 blur-[100px]" aria-hidden="true" />
-        <div className="pointer-events-none absolute -bottom-48 start-0 h-[30rem] w-[30rem] rounded-full bg-cyan-700/20 blur-[100px]" aria-hidden="true" />
-
-        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 pb-20 pt-16 sm:px-6 md:pb-28 md:pt-24 lg:grid-cols-[1.05fr_.95fr] lg:gap-16">
-          <div className="animate-fade-up space-y-7">
-            <div className="inline-flex items-center gap-3 rounded-full border border-[#d7b16d]/40 bg-[#d7b16d]/10 px-4 py-2 text-xs font-semibold tracking-wide text-[#f0d7a6]">
-              <span className="h-2 w-2 rounded-full bg-[#d7b16d]" />
-              {isFa ? 'راهکارهای مهندسی و جابه‌جایی عمودی' : 'Engineering vertical transportation'}
+    <div className="overflow-hidden bg-[#f6f7f8] text-[#152b3a]">
+      <section className="relative isolate overflow-hidden bg-[#081d2a] text-white">
+        <div className="pointer-events-none absolute inset-0 opacity-[.14]" aria-hidden="true" style={{ backgroundImage: 'linear-gradient(rgba(185,205,216,.45) 1px, transparent 1px), linear-gradient(90deg, rgba(185,205,216,.45) 1px, transparent 1px)', backgroundSize: '48px 48px' }} />
+        <div className="pointer-events-none absolute -top-56 end-[-8rem] h-[42rem] w-[42rem] rounded-full bg-[#b58b51]/20 blur-[120px]" aria-hidden="true" />
+        <div className="pointer-events-none absolute -bottom-64 start-[-10rem] h-[38rem] w-[38rem] rounded-full bg-[#23627a]/25 blur-[120px]" aria-hidden="true" />
+        <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-4 pb-20 pt-16 sm:px-6 md:pb-28 md:pt-24 lg:grid-cols-[.94fr_1.06fr] lg:gap-16">
+          <div className="animate-fade-up space-y-8">
+            <div className="inline-flex items-center gap-3 rounded-full border border-[#d6b77e]/30 bg-white/[.04] px-4 py-2 text-[11px] font-bold tracking-[.12em] text-[#e4c995]">
+              <span className="h-2 w-2 rounded-full bg-[#d6b77e] shadow-[0_0_14px_rgba(214,183,126,.8)]" />
+              {isFa ? 'مهندسی حمل‌ونقل عمودی؛ از طراحی تا اجرا' : 'VERTICAL TRANSPORTATION · DESIGN TO DELIVERY'}
             </div>
-            <div className="space-y-5">
-              <h1 className="max-w-3xl text-4xl font-black leading-[1.35] tracking-tight sm:text-5xl lg:text-[3.55rem]">
-                {isFa ? <>مهندسی دقیق،<br /><span className="text-[#d7b16d]">حرکت مطمئن</span> در هر طبقه</> : <>Precision engineering.<br /><span className="text-[#d7b16d]">Reliable movement</span> on every floor.</>}
+            <div className="space-y-6">
+              <h1 className="max-w-2xl text-[2.55rem] font-black leading-[1.42] tracking-tight sm:text-5xl lg:text-[3.7rem]">
+                {isFa ? <>راهکار مهندسی برای<br /><span className="text-[#d9bd8c]">حرکتی مطمئن</span> در ساختمان</> : <>Engineering the<br /><span className="text-[#d9bd8c]">next level</span> of movement.</>}
               </h1>
               <p className="max-w-xl text-base leading-8 text-slate-300 sm:text-lg">
                 {isFa
-                  ? 'ایلیانا لیفت؛ همراه پروژه‌های آسانسور و پله‌برقی از طراحی و انتخاب تجهیزات تا نصب، راه‌اندازی و نگهداری.'
-                  : 'Iliana Lift supports elevator and escalator projects from engineering and equipment selection to installation, commissioning and maintenance.'}
+                  ? 'ایلیانا لیفت در طراحی، تأمین، نصب و نگهداری آسانسور و پله‌برقی همراه پروژه شماست؛ با نگاهی دقیق به مشخصات فنی، کیفیت اجرا و تجربه بهره‌برداری.'
+                  : 'Iliana Lift supports elevator and escalator projects through engineering, equipment supply, installation and maintenance—with attention to technical detail, delivery quality and long-term operation.'}
               </p>
             </div>
-            <div className="flex flex-wrap gap-3 pt-1">
-              <button type="button" onClick={() => startDesign('passenger')} className="inline-flex min-h-12 items-center justify-center gap-3 rounded-xl bg-[#d7b16d] px-6 py-3 text-sm font-bold text-[#13232e] shadow-[0_12px_35px_rgba(215,177,109,.18)] transition hover:-translate-y-0.5 hover:bg-[#e6c58c]">
-                {isFa ? 'شروع طراحی آسانسور' : 'Start elevator design'}
-                <BackArrow className="h-4 w-4" />
+            <div className="flex flex-wrap gap-3">
+              <button type="button" onClick={() => startDesign('passenger')} className="inline-flex min-h-13 items-center justify-center gap-3 rounded-xl bg-[#d7b77e] px-6 py-3.5 text-sm font-extrabold text-[#142a37] shadow-[0_14px_40px_rgba(215,183,126,.16)] transition hover:-translate-y-0.5 hover:bg-[#e8cca0]">
+                {isFa ? 'شروع طراحی آسانسور' : 'Start a lift design'}
+                <DirectionArrow className="h-4 w-4" />
               </button>
-              <button type="button" onClick={openWorkspace} className="inline-flex min-h-12 items-center justify-center gap-3 rounded-xl border border-white/20 bg-white/5 px-6 py-3 text-sm font-semibold text-white transition hover:border-[#d7b16d]/70 hover:bg-white/10">
-                <DraftingCompass className="h-4 w-4 text-[#e2c48e]" />
-                {isFa ? 'ورود به محیط مهندسی' : 'Open engineering workspace'}
+              <button type="button" onClick={openWorkspace} className="inline-flex min-h-13 items-center justify-center gap-3 rounded-xl border border-white/20 bg-white/[.05] px-6 py-3.5 text-sm font-bold text-white transition hover:border-[#d7b77e]/60 hover:bg-white/[.1]">
+                <DraftingCompass className="h-4 w-4 text-[#d7b77e]" />
+                {isFa ? 'ورود به محیط مهندسی' : 'Engineering workspace'}
               </button>
             </div>
-            <div className="flex flex-wrap gap-x-7 gap-y-3 border-t border-white/10 pt-6 text-sm text-slate-300">
-              <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#d7b16d]" />{isFa ? 'طراحی مهندسی' : 'Engineering design'}</span>
-              <span className="inline-flex items-center gap-2"><Building2 className="h-4 w-4 text-[#d7b16d]" />{isFa ? 'نصب و اجرا' : 'Installation'}</span>
-              <span className="inline-flex items-center gap-2"><Wrench className="h-4 w-4 text-[#d7b16d]" />{isFa ? 'خدمات پس از فروش' : 'After-sales service'}</span>
+            <div className="flex flex-wrap gap-x-7 gap-y-3 border-t border-white/10 pt-6 text-xs font-medium text-slate-300 sm:text-sm">
+              <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#d7b77e]" />{isFa ? 'نگاه مهندسی' : 'Engineering-led'}</span>
+              <span className="inline-flex items-center gap-2"><Workflow className="h-4 w-4 text-[#d7b77e]" />{isFa ? 'مدیریت پروژه' : 'Project-focused'}</span>
+              <span className="inline-flex items-center gap-2"><Wrench className="h-4 w-4 text-[#d7b77e]" />{isFa ? 'پشتیبانی مستمر' : 'Ongoing support'}</span>
             </div>
           </div>
 
-          <div className="relative mx-auto w-full max-w-[570px] animate-fade-up" style={{ animationDelay: '120ms' }}>
-            <div className="absolute -inset-5 rounded-[2.5rem] border border-[#d7b16d]/15" aria-hidden="true" />
-            <div className="relative overflow-hidden rounded-[2rem] border border-white/15 bg-gradient-to-br from-[#163448] via-[#0d2636] to-[#081722] p-4 shadow-[0_35px_90px_rgba(0,0,0,.35)] sm:p-6">
-              <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                <div>
-                  <p className="text-[10px] font-bold tracking-[.24em] text-[#d7b16d]">ILIANA LIFT / ENGINEERING</p>
-                  <p className="mt-1 text-sm font-semibold text-white">{isFa ? 'نمای مهندسی سیستم آسانسور' : 'Elevator system overview'}</p>
+          <div className="relative mx-auto w-full max-w-[650px] animate-fade-up" style={{ animationDelay: '100ms' }}>
+            <div className="absolute -inset-5 rounded-[2rem] border border-[#d7b77e]/15" aria-hidden="true" />
+            <div className="relative overflow-hidden rounded-[1.6rem] border border-white/15 bg-[#102c3d] shadow-[0_35px_100px_rgba(0,0,0,.4)]">
+              <div className="flex items-center justify-between border-b border-white/10 bg-[#0c2534] px-5 py-4">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#d7b77e]/25 bg-[#d7b77e]/10 text-[#d7b77e]"><DraftingCompass className="h-4 w-4" /></span>
+                  <div><p className="text-[10px] font-bold tracking-[.18em] text-[#d7b77e]">ILIANA / DESIGN DESK</p><p className="mt-1 text-xs font-semibold text-white">{isFa ? 'نمای مفهومی پروژه' : 'Project concept view'}</p></div>
                 </div>
-                <span className="rounded-lg border border-[#d7b16d]/30 bg-[#d7b16d]/10 px-3 py-1.5 text-[10px] font-semibold text-[#e8c98f]">CAD / 3D</span>
+                <span className="rounded-md border border-emerald-300/20 bg-emerald-300/10 px-2.5 py-1 text-[9px] font-bold tracking-wider text-emerald-200">PROJECT VIEW</span>
               </div>
-              <svg viewBox="0 0 560 430" className="mt-3 w-full" role="img" aria-label={isFa ? 'نمای شماتیک چاه و کابین آسانسور' : 'Schematic elevator shaft and car'}>
-                <defs>
-                  <linearGradient id="shaftFill" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" stopColor="#31566a" stopOpacity=".45" />
-                    <stop offset="1" stopColor="#0b1c28" stopOpacity=".12" />
-                  </linearGradient>
-                  <linearGradient id="carFill" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" stopColor="#e0c18a" stopOpacity=".42" />
-                    <stop offset="1" stopColor="#b58a4b" stopOpacity=".12" />
-                  </linearGradient>
-                </defs>
-                <g stroke="#8aa7b5" strokeOpacity=".24" strokeWidth="1">
-                  {Array.from({ length: 8 }, (_, i) => <line key={'h'+i} x1="32" y1={54+i*43} x2="528" y2={54+i*43} />)}
-                  {Array.from({ length: 10 }, (_, i) => <line key={'v'+i} x1={42+i*52} y1="28" x2={42+i*52} y2="388" />)}
-                </g>
-                <g fill="none" stroke="#9bb6c3" strokeWidth="2">
-                  <path d="M142 50 L362 18 L478 82 L478 354 L362 402 L142 370 Z" strokeOpacity=".75" />
-                  <path d="M142 50 L142 370 M362 18 L362 402 M478 82 L478 354" strokeOpacity=".65" />
-                  <path d="M142 50 L258 112 L478 82 M142 370 L258 308 L478 354" strokeOpacity=".45" />
-                  <path d="M258 112 L258 308 M258 112 L478 82 M258 308 L478 354" strokeOpacity=".35" />
-                </g>
-                <g stroke="#d7b16d" strokeWidth="3" fill="none">
-                  <path d="M185 60 L185 358 M345 36 L345 390" />
-                  <path d="M198 65 L198 354 M332 40 L332 385" strokeOpacity=".42" strokeWidth="1.5" />
-                </g>
-                <g>
-                  <path d="M222 182 L328 167 L393 204 L393 292 L328 315 L222 292 Z" fill="url(#carFill)" stroke="#e3c58f" strokeWidth="2.5" />
-                  <path d="M222 182 L328 167 L328 274 L222 292 Z" fill="#d7b16d" fillOpacity=".10" stroke="#e3c58f" strokeOpacity=".7" />
-                  <path d="M328 167 L393 204 L393 292 L328 274 Z" fill="#e7ca96" fillOpacity=".16" stroke="#e3c58f" strokeOpacity=".7" />
-                  <path d="M242 198 L311 188 L311 267 L242 278 Z" fill="#0c2534" fillOpacity=".75" stroke="#e3c58f" strokeOpacity=".7" />
-                  <path d="M318 188 L373 218 L373 277 L318 263 Z" fill="#0c2534" fillOpacity=".65" stroke="#e3c58f" strokeOpacity=".7" />
-                  <path d="M222 182 L288 220 L393 204" fill="none" stroke="#f1d8a8" strokeWidth="1.5" />
-                  <circle cx="288" cy="220" r="4" fill="#f1d8a8" />
-                </g>
-                <g fill="none" stroke="#7fc2d3" strokeWidth="1.5" strokeDasharray="5 6" opacity=".8">
-                  <path d="M288 40 L288 158" />
-                  <path d="M112 235 L210 235" />
-                  <path d="M404 240 L492 240" />
-                </g>
-                <g fill="#c5d6dd" fontSize="11" fontFamily="Arial, sans-serif">
-                  <text x="34" y="229">{isFa ? 'ریل راهنما' : 'GUIDE RAIL'}</text>
-                  <text x="414" y="230">{isFa ? 'کابین' : 'CAR'}</text>
-                  <text x="288" y="30" textAnchor="middle">{isFa ? 'سیستم تعلیق' : 'SUSPENSION'}</text>
-                  <text x="280" y="414" textAnchor="middle" fill="#d7b16d" letterSpacing="3">VERTICAL TRANSPORT SYSTEM</text>
-                </g>
-              </svg>
-              <div className="grid grid-cols-3 gap-2 border-t border-white/10 pt-4">
-                <div className="rounded-xl bg-white/[.04] p-3"><p className="text-[10px] text-slate-400">{isFa ? 'طراحی' : 'DESIGN'}</p><p className="mt-1 text-xs font-semibold text-white">{isFa ? 'پارامتریک' : 'Parametric'}</p></div>
-                <div className="rounded-xl bg-white/[.04] p-3"><p className="text-[10px] text-slate-400">{isFa ? 'محاسبات' : 'ANALYSIS'}</p><p className="mt-1 text-xs font-semibold text-white">{isFa ? 'مهندسی' : 'Engineering'}</p></div>
-                <div className="rounded-xl bg-white/[.04] p-3"><p className="text-[10px] text-slate-400">{isFa ? 'مستندات' : 'OUTPUT'}</p><p className="mt-1 text-xs font-semibold text-white">{isFa ? 'پروژه‌محور' : 'Project-based'}</p></div>
+              <div className="grid lg:grid-cols-[1fr_150px]">
+                <div className="relative min-h-[310px] overflow-hidden bg-[#0b2231] p-4 sm:min-h-[380px] sm:p-6">
+                  <div className="absolute inset-0 opacity-30" style={{ backgroundImage: 'linear-gradient(rgba(163,190,202,.22) 1px, transparent 1px), linear-gradient(90deg, rgba(163,190,202,.22) 1px, transparent 1px)', backgroundSize: '28px 28px' }} />
+                  <div className="relative flex items-center justify-between text-[9px] font-bold tracking-[.15em] text-slate-400"><span>3D / SHAFT ASSEMBLY</span><span>MM · ISO</span></div>
+                  <svg viewBox="0 0 560 390" className="relative mt-2 w-full" role="img" aria-label={isFa ? 'نمای شماتیک سه‌بعدی چاه آسانسور و کابین' : 'Schematic 3D elevator shaft and car'}>
+                    <defs>
+                      <linearGradient id="liftShaft" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#80a4b4" stopOpacity=".22"/><stop offset="1" stopColor="#183b4e" stopOpacity=".05"/></linearGradient>
+                      <linearGradient id="liftCar" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#e4c998" stopOpacity=".42"/><stop offset="1" stopColor="#a77c43" stopOpacity=".14"/></linearGradient>
+                    </defs>
+                    <g stroke="#86a8b8" strokeOpacity=".16" strokeWidth="1">{Array.from({length:9},(_,i)=><line key={'gh'+i} x1="18" y1={28+i*40} x2="540" y2={28+i*40}/>)}{Array.from({length:13},(_,i)=><line key={'gv'+i} x1={22+i*43} y1="15" x2={22+i*43} y2="370"/>)}</g>
+                    <g fill="url(#liftShaft)" stroke="#9bb7c4" strokeOpacity=".8" strokeWidth="2"><path d="M142 62 L324 26 L470 106 L470 322 L324 366 L142 284 Z"/><path d="M142 62 L142 284 L324 366 L324 145 Z" fillOpacity=".22"/><path d="M324 26 L324 145 L470 106 M324 145 L324 366" fill="none"/></g>
+                    <g fill="none" stroke="#d7b77e" strokeWidth="3"><path d="M181 72 L181 301 M310 43 L310 351"/><path d="M194 78 L194 306 M297 47 L297 345" strokeOpacity=".35" strokeWidth="1.5"/></g>
+                    <g fill="url(#liftCar)" stroke="#e4c998" strokeWidth="2"><path d="M221 171 L314 153 L385 192 L385 273 L314 299 L221 258 Z"/><path d="M221 171 L314 153 L314 242 L221 258 Z" fillOpacity=".75"/><path d="M314 153 L385 192 L385 273 L314 242 Z" fillOpacity=".45"/><path d="M239 185 L298 174 L298 239 L239 250 Z" fill="#0b2635" fillOpacity=".8" strokeOpacity=".65"/><path d="M325 174 L367 198 L367 256 L325 239 Z" fill="#0b2635" fillOpacity=".75" strokeOpacity=".65"/></g>
+                    <g fill="none" stroke="#83c2d0" strokeWidth="1.4" strokeDasharray="5 6" opacity=".8"><path d="M268 34 L268 143"/><path d="M92 218 L207 218"/><path d="M397 222 L506 222"/></g>
+                    <g fill="#c6d6dd" fontSize="11" fontFamily="Arial,sans-serif"><text x="268" y="24" textAnchor="middle">{isFa?'سیستم تعلیق':'SUSPENSION'}</text><text x="28" y="211">{isFa?'ریل راهنما':'GUIDE RAIL'}</text><text x="412" y="214">{isFa?'کابین':'CAR'}</text><text x="282" y="382" textAnchor="middle" fill="#d7b77e" letterSpacing="3">VERTICAL TRANSPORT SYSTEM</text></g>
+                  </svg>
+                  <div className="absolute bottom-4 start-4 flex gap-2"><span className="rounded-md border border-white/10 bg-[#081d2a]/80 px-2.5 py-1.5 text-[9px] text-slate-300">SHAFT</span><span className="rounded-md border border-white/10 bg-[#081d2a]/80 px-2.5 py-1.5 text-[9px] text-slate-300">CAR</span><span className="rounded-md border border-white/10 bg-[#081d2a]/80 px-2.5 py-1.5 text-[9px] text-slate-300">RAILS</span></div>
+                </div>
+                <aside className="grid grid-cols-2 gap-2 border-t border-white/10 bg-[#102c3d] p-3 lg:grid-cols-1 lg:border-s-0 lg:border-t-0 lg:border-s lg:p-4">
+                  <div className="col-span-2 mb-1 flex items-center gap-2 text-[10px] font-bold tracking-[.14em] text-slate-300 lg:col-span-1"><Settings2 className="h-3.5 w-3.5 text-[#d7b77e]"/>{isFa?'مشخصات پروژه':'PROJECT DATA'}</div>
+                  {[{k:isFa?'نوع سیستم':'SYSTEM',v:isFa?'مسافری':'PASSENGER'},{k:isFa?'ظرفیت':'CAPACITY',v:'630 kg'},{k:isFa?'سرعت':'SPEED',v:'1.0 m/s'},{k:isFa?'توقف':'STOPS',v:'10'},{k:isFa?'ساختار':'MODEL',v:'PARAMETRIC'}].map((item)=><div key={item.k} className="rounded-lg border border-white/[.07] bg-white/[.035] p-2.5"><p className="text-[8px] font-bold tracking-wider text-slate-500">{item.k}</p><p className="mt-1 text-[10px] font-bold text-slate-100">{item.v}</p></div>)}
+                  <div className="col-span-2 mt-1 flex items-center gap-2 rounded-lg border border-[#d7b77e]/20 bg-[#d7b77e]/[.07] p-2.5 text-[9px] leading-5 text-[#e4c995] lg:col-span-1"><Sparkles className="h-3.5 w-3.5 shrink-0"/>{isFa?'نمای مفهومی محیط طراحی ایلیانا لیفت':'Illustrative engineering workspace concept'}</div>
+                </aside>
               </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#0c2534] px-5 py-3 text-[9px] font-semibold tracking-wider text-slate-400"><span>MODEL / PARAMETERS / DOCUMENTS</span><span className="inline-flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-[#d7b77e]"/>{isFa?'نمایش مفهومی':'CONCEPT PREVIEW'}</span></div>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="border-b border-[#e4e0d7] bg-white">
-        <div className="mx-auto grid max-w-7xl gap-5 px-4 py-7 sm:px-6 md:grid-cols-3">
-          {services.map((service) => (
-            <div key={service.number} className="flex items-start gap-4 px-2 py-2">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f4efe5] text-[#9b7138]"><service.icon className="h-5 w-5" /></span>
-              <div>
-                <p className="text-[10px] font-bold tracking-[.18em] text-[#a17a43]">{service.number}</p>
-                <h2 className="mt-1 text-base font-bold text-[#142b39]">{service.title}</h2>
-                <p className="mt-1 text-sm leading-6 text-slate-600">{service.body}</p>
-              </div>
+      <section className="border-b border-[#e4e8eb] bg-white">
+        <div className="mx-auto grid max-w-7xl gap-0 px-4 py-6 sm:px-6 md:grid-cols-3">
+          {services.map((service, index) => (
+            <div key={service.no} className={'flex items-start gap-4 px-3 py-4 md:px-6 '+(index ? 'md:border-s md:border-slate-200' : '')}>
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#f3eee5] text-[#9b7541]"><service.icon className="h-5 w-5"/></span>
+              <div><p className="text-[10px] font-extrabold tracking-[.18em] text-[#a17a43]">{service.no} / ILIANA</p><h2 className="mt-1.5 text-base font-extrabold text-[#152e3d]">{service.title}</h2><p className="mt-1.5 text-sm leading-6 text-slate-600">{service.body}</p></div>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:py-24">
+      <section id="solutions" className="scroll-mt-24 mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:py-24">
         <div className="mb-10 flex flex-col justify-between gap-5 md:flex-row md:items-end">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold tracking-[.2em] text-[#a17a43]">{isFa ? 'راهکارهای ایلیانا لیفت' : 'ILIANA LIFT SOLUTIONS'}</p>
-            <h2 className="mt-3 text-3xl font-black leading-tight text-[#122b3a] sm:text-4xl">{isFa ? 'برای هر پروژه، راهکار متناسب' : 'A considered solution for every project'}</h2>
-            <p className="mt-4 leading-8 text-slate-600">{isFa ? 'نوع کاربری و نیاز پروژه را انتخاب کنید تا مسیر طراحی و بررسی مشخصات را آغاز کنید.' : 'Choose the application and project requirements to begin configuring and reviewing your system.'}</p>
-          </div>
-          <button type="button" onClick={() => startDesign('passenger')} className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl border border-[#c7a46b] px-5 py-3 text-sm font-bold text-[#76572d] transition hover:bg-[#f5eddf] md:self-auto">
-            {isFa ? 'ورود به طراحی' : 'Go to design'}
-            <BackArrow className="h-4 w-4" />
-          </button>
+          <div className="max-w-2xl"><p className="text-[11px] font-extrabold tracking-[.2em] text-[#a17a43]">{isFa?'راهکارها و سیستم‌ها':'SOLUTIONS & SYSTEMS'}</p><h2 className="mt-3 text-3xl font-black leading-tight text-[#122b3a] sm:text-4xl">{isFa?'برای هر ساختمان، انتخابی مهندسی‌شده':'The right system for every building'}</h2><p className="mt-4 leading-8 text-slate-600">{isFa?'نوع سیستم موردنیاز را انتخاب کنید و طراحی اولیه را با مشخصات پروژه آغاز کنید.':'Choose the system type and begin a preliminary design around your project requirements.'}</p></div>
+          <button type="button" onClick={()=>startDesign('passenger')} className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl border border-[#c7a46b] px-5 py-3 text-sm font-bold text-[#76572d] transition hover:bg-[#f5eddf] md:self-auto">{isFa?'شروع طراحی':'Start designing'}<DirectionArrow className="h-4 w-4"/></button>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {CATEGORIES.map((category, index) => (
-            <button key={category} type="button" onClick={() => startDesign(category)} className="group relative min-h-48 overflow-hidden rounded-2xl border border-[#e1ddd4] bg-white p-6 text-start shadow-[0_8px_24px_rgba(18,43,58,.04)] transition duration-300 hover:-translate-y-1 hover:border-[#c7a46b] hover:shadow-[0_18px_40px_rgba(18,43,58,.09)]">
-              <span className="absolute -end-8 -top-10 h-32 w-32 rounded-full bg-[#f5efe4] transition duration-300 group-hover:scale-125" />
-              <span className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-[#122b3a] text-[#e1c18b]"><Ruler className="h-5 w-5" /></span>
-              <p className="relative mt-6 text-base font-bold text-[#142b39]">{t(`category.${category}`)}</p>
-              <p className="relative mt-2 text-sm leading-6 text-slate-500">{t(`category.${category}.desc`)}</p>
-              <span className="absolute bottom-5 end-5 text-xs font-bold text-[#a17a43]">{String(index + 1).padStart(2, '0')}</span>
+          {CATEGORIES.map((category,index)=>(
+            <button key={category} type="button" onClick={()=>startDesign(category)} className="group relative min-h-[190px] overflow-hidden rounded-2xl border border-[#e1e6e9] bg-white p-6 text-start shadow-[0_8px_24px_rgba(18,43,58,.035)] transition duration-300 hover:-translate-y-1 hover:border-[#c5a16b] hover:shadow-[0_18px_42px_rgba(18,43,58,.09)]">
+              <span className="absolute -end-10 -top-12 h-36 w-36 rounded-full bg-[#f5f1e9] transition duration-500 group-hover:scale-125"/><span className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-[#102c3d] text-[#e2c48f]"><Ruler className="h-5 w-5"/></span><span className="relative mt-6 block text-base font-extrabold text-[#142b39]">{t('category.'+category)}</span><span className="relative mt-2 block text-sm leading-6 text-slate-500">{t('category.'+category+'.desc')}</span><span className="absolute bottom-5 end-5 text-[10px] font-black tracking-[.15em] text-[#b18a51]">{String(index+1).padStart(2,'0')}</span><ChevronLeft className="absolute bottom-5 start-6 h-4 w-4 text-slate-300 transition group-hover:-translate-x-1 group-hover:text-[#9b7541]"/>
             </button>
           ))}
         </div>
       </section>
 
+      <section id="engineering" className="scroll-mt-24 overflow-hidden bg-[#0b2332] py-20 text-white lg:py-24">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:items-end">
+            <div><p className="text-[11px] font-extrabold tracking-[.2em] text-[#d7b77e]">{isFa?'پلتفرم مهندسی ایلیانا':'ILIANA ENGINEERING PLATFORM'}</p><h2 className="mt-4 text-3xl font-black leading-[1.45] sm:text-4xl">{isFa?'از پارامترهای پروژه تا یک مدل مهندسی یکپارچه':'From project parameters to one connected engineering model'}</h2><p className="mt-5 max-w-xl text-sm leading-8 text-slate-300">{isFa?'جهت‌گیری پلتفرم، پیوند دادن اطلاعات پروژه، اجزای مکانیکی، مدل سه‌بعدی، نقشه‌ها و مستندات در یک جریان کاری واحد است. قابلیت‌ها به‌صورت مرحله‌ای توسعه می‌یابند؛ وضعیت هر ابزار در محیط مهندسی مشخص خواهد بود.':'The platform direction is to connect project data, mechanical components, 3D models, drawings and documentation in one workflow. Capabilities are being developed in stages, with availability clearly identified inside the workspace.'}</p><button type="button" onClick={openWorkspace} className="mt-7 inline-flex min-h-12 items-center gap-3 rounded-xl bg-[#d7b77e] px-5 py-3 text-sm font-extrabold text-[#142a37] transition hover:bg-[#e8cca0]">{isFa?'مشاهده محیط مهندسی':'Explore the workspace'}<DirectionArrow className="h-4 w-4"/></button></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {platformPillars.map((item,index)=><article key={item.title} className="rounded-2xl border border-white/10 bg-white/[.045] p-5 transition hover:border-[#d7b77e]/40 hover:bg-white/[.07]"><div className="flex items-center justify-between"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d7b77e]/10 text-[#d7b77e]"><item.icon className="h-5 w-5"/></span><span className="text-[10px] font-black tracking-[.18em] text-slate-500">0{index+1}</span></div><h3 className="mt-5 text-base font-extrabold text-white">{item.title}</h3><p className="mt-2 text-sm leading-7 text-slate-300">{item.body}</p></article>)}
+            </div>
+          </div>
+          <div className="mt-12 flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-white/10 pt-6 text-xs font-semibold text-slate-400"><span className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[#d7b77e]"/>{isFa?'مدیریت پروژه':'Project management'}</span><span className="inline-flex items-center gap-2"><Box className="h-4 w-4 text-[#d7b77e]"/>{isFa?'مدل‌سازی سه‌بعدی':'3D modelling'}</span><span className="inline-flex items-center gap-2"><FileText className="h-4 w-4 text-[#d7b77e]"/>{isFa?'مستندات فنی':'Technical documentation'}</span></div>
+        </div>
+      </section>
+
       <section className="bg-white py-20 lg:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="mb-12 max-w-2xl">
-            <p className="text-xs font-bold tracking-[.2em] text-[#a17a43]">{isFa ? 'فرآیند همکاری' : 'HOW WE WORK'}</p>
-            <h2 className="mt-3 text-3xl font-black text-[#122b3a] sm:text-4xl">{isFa ? 'از نیاز پروژه تا راه‌اندازی' : 'From project brief to commissioning'}</h2>
-          </div>
-          <div className="grid gap-5 md:grid-cols-3">
-            {steps.map((step, index) => (
-              <div key={step.title} className="relative rounded-2xl border border-[#e6e2d9] bg-[#faf9f6] p-7">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black tracking-[.18em] text-[#a17a43]">STEP / 0{index + 1}</span>
-                  <step.icon className="h-6 w-6 text-[#a17a43]" />
-                </div>
-                <h3 className="mt-8 text-xl font-bold text-[#142b39]">{step.title}</h3>
-                <p className="mt-3 leading-7 text-slate-600">{step.body}</p>
-              </div>
-            ))}
+          <div className="mb-11 max-w-2xl"><p className="text-[11px] font-extrabold tracking-[.2em] text-[#a17a43]">{isFa?'فرآیند همکاری':'OUR PROCESS'}</p><h2 className="mt-3 text-3xl font-black text-[#122b3a] sm:text-4xl">{isFa?'مسیر روشن از درخواست تا اجرا':'A clear path from brief to delivery'}</h2></div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {steps.map((step,index)=><article key={step.no} className="relative rounded-2xl border border-[#e5e9eb] bg-[#fafbfb] p-7"><div className="flex items-center justify-between"><span className="text-xs font-black tracking-[.2em] text-[#a17a43]">STEP / {step.no}</span><span className="h-px w-16 bg-[#d8c29e]"/></div><h3 className="mt-8 text-xl font-extrabold text-[#142b39]">{step.title}</h3><p className="mt-3 text-sm leading-7 text-slate-600">{step.body}</p></article>)}
           </div>
         </div>
       </section>
 
-      <section className="relative overflow-hidden bg-[#0b2332] py-16 text-white sm:py-20">
-        <div className="pointer-events-none absolute inset-y-0 end-0 w-1/2 opacity-20" aria-hidden="true" style={{ backgroundImage: 'linear-gradient(rgba(215,177,109,.4) 1px, transparent 1px), linear-gradient(90deg, rgba(215,177,109,.4) 1px, transparent 1px)', backgroundSize: '42px 42px', maskImage: 'linear-gradient(to left, black, transparent)' }} />
-        <div className="relative mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 px-4 sm:px-6 lg:flex-row lg:items-center">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold tracking-[.2em] text-[#d7b16d]">{isFa ? 'محیط مهندسی ایلیانا' : 'ILIANA ENGINEERING WORKSPACE'}</p>
-            <h2 className="mt-3 text-3xl font-black leading-tight sm:text-4xl">{isFa ? 'طراحی را از مشخصات تا مدل دنبال کنید' : 'Take your design from specifications to model'}</h2>
-            <p className="mt-4 leading-8 text-slate-300">{isFa ? 'در محیط مهندسی، پروژه‌های خود را ایجاد و مدیریت کنید و مسیر توسعه ابزارهای طراحی و محاسبات را دنبال کنید.' : 'Create and manage projects in the engineering workspace as the design and calculation tools continue to evolve.'}</p>
-          </div>
-          <button type="button" onClick={openWorkspace} className="inline-flex min-h-12 shrink-0 items-center gap-3 rounded-xl bg-[#d7b16d] px-6 py-3 text-sm font-bold text-[#13232e] transition hover:-translate-y-0.5 hover:bg-[#e6c58c]">
-            {isFa ? 'ورود به محیط مهندسی' : 'Enter engineering workspace'}
-            <BackArrow className="h-4 w-4" />
-          </button>
-        </div>
-      </section>
-      <section id="commercial" className="scroll-mt-24 bg-[#f4f3ef] py-16 sm:py-20">
+      <section id="commercial" className="scroll-mt-24 bg-[#f3f5f6] py-20 lg:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="mb-9 max-w-3xl">
-            <p className="text-xs font-bold tracking-[.2em] text-[#a17a43]">{isFa ? 'خدمات تجاری ایلیانا لیفت' : 'ILIANA LIFT COMMERCIAL SERVICES'}</p>
-            <h2 className="mt-3 text-3xl font-black text-[#122b3a] sm:text-4xl">{isFa ? 'از استعلام قیمت تا پشتیبانی پروژه' : 'From quotation to project support'}</h2>
-            <p className="mt-4 leading-8 text-slate-600">{isFa ? 'برای دریافت پیشنهاد فنی و مالی، سفارش خدمات یا پیگیری پروژه، مسیر مناسب را انتخاب کنید. درخواست مشاوره بدون ساخت حساب قابل ثبت است.' : 'Request a technical and commercial quotation, arrange a service, or follow up on a project. Consultation requests do not require an account.'}</p>
-          </div>
+          <div className="mb-10 flex flex-col justify-between gap-5 md:flex-row md:items-end"><div className="max-w-2xl"><p className="text-[11px] font-extrabold tracking-[.2em] text-[#a17a43]">{isFa?'خدمات و امور تجاری':'COMMERCIAL SERVICES'}</p><h2 className="mt-3 text-3xl font-black text-[#122b3a] sm:text-4xl">{isFa?'همراهی در تمام مراحل پروژه':'Support throughout the project lifecycle'}</h2><p className="mt-4 leading-8 text-slate-600">{isFa?'برای دریافت مشاوره، بررسی مشخصات یا درخواست خدمات با ما در ارتباط باشید. ثبت درخواست مشاوره به ساخت حساب کاربری نیاز ندارد.':'Contact our team for consultation, specification review or service requests. You do not need an account to submit a consultation request.'}</p></div><span className="inline-flex items-center gap-2 self-start rounded-full border border-[#d8e0e4] bg-white px-4 py-2 text-xs font-bold text-slate-600"><ShieldCheck className="h-4 w-4 text-[#9b7541]"/>{isFa?'پاسخ‌گویی به درخواست پروژه':'Project enquiries welcome'}</span></div>
           <div className="grid gap-4 md:grid-cols-3">
-            {[
-              {title: isFa ? 'استعلام قیمت و پیش‌فاکتور' : 'Price inquiry & quotation', body: isFa ? 'مشخصات پروژه را ارسال کنید تا برای بررسی و تهیه پیشنهاد با شما تماس بگیریم.' : 'Send your project requirements for review and a tailored quotation.', action: isFa ? 'ثبت درخواست مشاوره' : 'Request consultation', target: 'consultation'},
-              {title: isFa ? 'سفارش نصب و اجرا' : 'Installation & commissioning', body: isFa ? 'برای تأمین تجهیزات، نصب، مونتاژ و راه‌اندازی آسانسور یا پله‌برقی درخواست ثبت کنید.' : 'Enquire about equipment supply, installation, assembly and commissioning.', action: isFa ? 'دریافت مشاوره' : 'Get advice', target: 'consultation'},
-              {title: isFa ? 'سرویس و خدمات پس از فروش' : 'Maintenance & after-sales', body: isFa ? 'برای سرویس دوره‌ای، تعمیرات و پشتیبانی تجهیزات با واحد خدمات در ارتباط باشید.' : 'Contact our team for periodic maintenance, repairs and equipment support.', action: isFa ? 'ثبت درخواست خدمات' : 'Request service', target: 'consultation'},
-            ].map((item) => <article key={item.title} className="flex h-full flex-col rounded-2xl border border-[#e3ded3] bg-white p-6 shadow-[0_8px_24px_rgba(18,43,58,.04)]">
-              <h3 className="text-lg font-bold text-[#142b39]">{item.title}</h3>
-              <p className="mt-3 flex-1 text-sm leading-7 text-slate-600">{item.body}</p>
-              <a href="#consultation" className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#122b3a] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#1b4054]">{item.action}</a>
-            </article>)}
+            {[{icon:FileText,title:isFa?'استعلام قیمت و پیشنهاد فنی':'Quotation & technical proposal',body:isFa?'مشخصات پروژه را ارسال کنید تا برای بررسی فنی و تهیه پیشنهاد با شما تماس بگیریم.':'Share your project brief for engineering review and a tailored commercial proposal.',action:isFa?'درخواست استعلام':'Request a quotation'},{icon:Building2,title:isFa?'تأمین، نصب و راه‌اندازی':'Supply & commissioning',body:isFa?'برای تأمین تجهیزات، نصب و راه‌اندازی آسانسور یا پله‌برقی درخواست خود را ثبت کنید.':'Enquire about equipment supply, installation and commissioning for your lift or escalator.',action:isFa?'درخواست همکاری پروژه':'Discuss a project'},{icon:Wrench,title:isFa?'سرویس و خدمات پس از فروش':'Maintenance & after-sales',body:isFa?'برای سرویس دوره‌ای، تعمیرات و پشتیبانی تجهیزات با واحد خدمات در ارتباط باشید.':'Contact the service team for maintenance, repairs and ongoing equipment support.',action:isFa?'درخواست خدمات':'Request service'}].map(item=><article key={item.title} className="flex h-full flex-col rounded-2xl border border-[#e0e6e9] bg-white p-6 shadow-[0_8px_24px_rgba(18,43,58,.035)]"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f3eee5] text-[#987342]"><item.icon className="h-5 w-5"/></span><h3 className="mt-5 text-lg font-extrabold text-[#142b39]">{item.title}</h3><p className="mt-3 flex-1 text-sm leading-7 text-slate-600">{item.body}</p><button type="button" onClick={()=>goTo('consultation')} className="mt-6 inline-flex min-h-11 items-center justify-between rounded-xl bg-[#102c3d] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#1b4054]">{item.action}<DirectionArrow className="h-4 w-4"/></button></article>)}
           </div>
         </div>
       </section>
-      <ConsultationForm />
-      <section className="bg-white py-12"><div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6"><div><h2 className="text-xl font-bold text-[#122b3a]">{isFa?'به شبکه همکاران ایلیانا لیفت بپیوندید':'Join the Iliana Lift partner network'}</h2><p className="mt-1 text-sm text-slate-600">{isFa?'درخواست همکاری ثبت کنید و پس از تأیید به پروژه‌های تخصیص‌یافته دسترسی داشته باشید.':'Apply for partner access to projects assigned by our team.'}</p></div><button type="button" onClick={()=>onNavigate({name:'partnerRegister'})} className="btn-primary">{isFa?'ثبت‌نام همکاران':'Partner registration'}</button></div></section>
+
+      <div id="consultation" className="scroll-mt-24 bg-white"><ConsultationForm/></div>
+
+      <section id="partners" className="scroll-mt-24 bg-[#0b2332] py-14 text-white sm:py-16">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-4 sm:px-6 md:flex-row md:items-center"><div><p className="text-[10px] font-extrabold tracking-[.2em] text-[#d7b77e]">{isFa?'شبکه همکاران':'PARTNER NETWORK'}</p><h2 className="mt-2 text-2xl font-black">{isFa?'به شبکه همکاران ایلیانا لیفت بپیوندید':'Work with the Iliana Lift team'}</h2><p className="mt-2 text-sm leading-7 text-slate-300">{isFa?'درخواست همکاری ثبت کنید و پس از تأیید مدیر به پروژه‌های تخصیص‌یافته دسترسی داشته باشید.':'Apply for partner access and, once approved, collaborate on assigned projects.'}</p></div><button type="button" onClick={()=>onNavigate({name:'partnerRegister'})} className="inline-flex min-h-12 shrink-0 items-center gap-3 rounded-xl bg-[#d7b77e] px-5 py-3 text-sm font-extrabold text-[#142a37] transition hover:bg-[#e8cca0]">{isFa?'ثبت‌نام همکاران':'Partner registration'}<DirectionArrow className="h-4 w-4"/></button></div>
+      </section>
     </div>
   );
 }
