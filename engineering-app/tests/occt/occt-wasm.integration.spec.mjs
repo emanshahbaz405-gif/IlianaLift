@@ -502,7 +502,7 @@ test("Feature Graph replays a dependent chain through the real OCCT worker execu
       throw new Error("Could not create a valid OCCT seed solid for Feature Graph integration.");
     }
     const { createEngineeringProject } = await import("/src/engineering/engineeringProjectModel.tsx");
-    const { recomputeEngineeringFeatureGraph } = await import("/src/engineering/cadFeatureGraph.ts");
+    const { buildEngineeringFeatureGraph, recomputeEngineeringFeatureGraph } = await import("/src/engineering/cadFeatureGraph.ts");
     const { createOcctFeatureExecutor } = await import("/src/engineering/occtFeatureExecutor.ts");
     const snapshot = {
       id: "feature-graph-seed", kind: "occt-test-solid", name: "OCCT seed",
@@ -533,6 +533,8 @@ test("Feature Graph replays a dependent chain through the real OCCT worker execu
       record("occt-fillet-2", "edge-modifier", "feature-graph-translated", "feature-graph-filleted",
         { operation: "fillet", edgeIndices: [0], value: 0.5 })
     ];
+    const graph = buildEngineeringFeatureGraph(project);
+    if (graph.cycles.length || graph.missingInputs.length || graph.duplicateOutputs.length) throw new Error("Feature Graph preflight: " + JSON.stringify({ features: project.featureHistory.map(item => ({ id: item.id, inputPartIds: item.inputPartIds, outputPartId: item.outputPartId, dependencies: item.dependencies })), graph }));
     const rebuilt = await recomputeEngineeringFeatureGraph(project, createOcctFeatureExecutor(project));
     const finalPart = rebuilt.parts.find(part => part.id === "feature-graph-filleted");
     return {
