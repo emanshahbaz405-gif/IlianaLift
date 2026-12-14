@@ -51,8 +51,11 @@ The active production Worker settings currently expose only `APP_ORIGIN` and the
 
 ## Validation and rollout
 
-- The GitHub Actions check `Exact OCCT BREP contact classification` completed successfully for the current feature head; it is not a full application build.
-- Cloudflare Workers Builds failed before compilation because its trigger ran `npm run build` from repository root `/`, where no `package.json` exists. The Vite application package is in `engineering-app/`. This is a build-trigger configuration problem, not proof of an application source failure.
-- No full application build or test suite has completed for this PR.
+- TypeScript `npm run typecheck` completed successfully for the current feature head.
+- Vite production build completed successfully (1,716 modules transformed).
+- Wrangler dry-run completed successfully for both the frontend and API configurations; neither dry-run published a production version.
+- The initial feature validation trigger had the wrong repository root and was corrected to `/engineering-app`. It is attached to a separate legacy Worker named `ilianalift`, so Wrangler reports a Worker-name override warning. The actual production build configurations were separately verified against `ilianalift-site` and `ilianalift-api`, both tracking `main` with the correct roots.
+- The install step reports 13 dependency audit findings (1 low, 4 moderate, 7 high, 1 critical); the bundle also triggers Vite's large-chunk warning. Review these separately before a broader security/performance hardening release.
+- The full automated test suite has not been run.
 - Production D1 migration has not been applied, and neither Worker has been deployed with this feature.
 - Rollout order: correct/verify the build root and build result; configure SMS secrets; apply and verify migration 0009; merge; deploy API Worker; deploy frontend Worker; perform smoke tests for partner registration/approval/login, client login, project assignment permissions, consultation OTP and admin request management.
