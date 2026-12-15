@@ -11,6 +11,9 @@ export type View =
   | { name: 'dashboard' }
   | { name: 'newProject' }
   | { name: 'designer'; target: DesignerTarget }
-  | { name: 'cadWorkspace' };
+  | { name: 'cadWorkspace' }
+  | { name: 'services' }
+  | { name: 'about' }
+  | { name: 'contact' };
 
 export const PROTECTED_VIEWS: ReadonlySet<View['name']> = new Set(['dashboard', 'newProject', 'designer', 'cadWorkspace']);

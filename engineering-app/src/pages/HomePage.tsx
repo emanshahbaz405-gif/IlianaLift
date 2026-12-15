@@ -182,6 +182,22 @@ export function HomePage({ onNavigate }: HomePageProps) {
         </div>
       </section>
 
+
+      <section className="bg-white py-12">
+        <div className="mx-auto grid max-w-7xl gap-4 px-4 sm:px-6 md:grid-cols-3">
+          {([
+            ['services', isFa ? 'خدمات و محصولات' : 'Services & products', isFa ? 'صفحه مستقل خدمات، انواع آسانسور و مسیر اجرای پروژه.' : 'Explore services, lift systems and project delivery.'],
+            ['about', isFa ? 'درباره ایلیانا لیفت' : 'About Iliana Lift', isFa ? 'با شرکت و حوزه فعالیت ما بیشتر آشنا شوید.' : 'Learn about our company and capabilities.'],
+            ['contact', isFa ? 'تماس و امور تجاری' : 'Contact & commercial', isFa ? 'استعلام قیمت، درخواست خدمات و مشاوره.' : 'Price enquiries, service requests and consultation.'],
+          ] as const).map(([name, title, body]) => (
+            <button key={name} type="button" onClick={() => onNavigate({ name })} className="rounded-2xl border border-[#e1ddd4] bg-[#faf9f6] p-6 text-start transition hover:-translate-y-1 hover:border-[#c7a46b] hover:shadow-lg">
+              <span className="flex items-center justify-between gap-3 text-lg font-bold text-[#142b39]">{title}<DirectionArrow className="h-4 w-4 text-[#a17a43]"/></span>
+              <span className="mt-2 block text-sm leading-7 text-slate-600">{body}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
       <div id="consultation" className="scroll-mt-24 bg-white"><ConsultationForm/></div>
 
       <section id="partners" className="scroll-mt-24 bg-[#0b2332] py-14 text-white sm:py-16">
