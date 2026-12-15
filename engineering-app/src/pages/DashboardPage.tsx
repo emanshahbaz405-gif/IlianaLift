@@ -10,6 +10,7 @@ import { ProjectCard } from '@/components/dashboard/ProjectCard';
 import { listConsultations, updateConsultationStatus, type ConsultationRequest, type ConsultationStatus } from '@/lib/consultations';
 import { CommercialDashboard } from '@/components/dashboard/CommercialDashboard';
 import { PartnerWorkflowPanel } from '@/components/dashboard/PartnerWorkflowPanel';
+import { EquipmentPricingAdmin } from '@/components/dashboard/EquipmentPricingAdmin';
 
 interface DashboardPageProps {
   onNavigate: (view: View) => void;
@@ -265,6 +266,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         </section>
       )}
 
+      {isAdmin && loadState === 'ready' && <EquipmentPricingAdmin />}
       {isAdmin && loadState === 'ready' && <PartnerWorkflowPanel projects={projects} />}
       {loadState === 'ready' && user?.role !== 'partner' && <CommercialDashboard isAdmin={isAdmin} isCustomer={user?.role === 'customer'} projects={projects} />}
 
