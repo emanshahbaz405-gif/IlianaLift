@@ -26,8 +26,8 @@ async function request(path: string, payload?: Record<string, string>): Promise<
   }
 }
 
-export function signUpWithEmail(params: { fullName: string; email: string; phone: string; password: string }): Promise<TranslationKey | null> {
-  return request('/api/auth/signup', { fullName: params.fullName, email: params.email, phone: params.phone, password: params.password });
+export function signUpWithEmail(params: { fullName: string; email: string; phone: string; password: string; turnstileToken: string }): Promise<TranslationKey | null> {
+  return request('/api/auth/signup', { fullName: params.fullName, email: params.email, phone: params.phone, password: params.password, turnstileToken: params.turnstileToken });
 }
 
 export function signInWithIdentifier(identifier: string, password: string): Promise<TranslationKey | null> {
