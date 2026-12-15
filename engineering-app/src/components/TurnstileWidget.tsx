@@ -8,7 +8,7 @@ declare global {
     };
   }
 }
-const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
+const SITE_KEY = '0x4AAAAAAGxirTAgKTBmemxN';
 export function TurnstileWidget({action,onVerify}:{action:'signup'|'partner_signup';onVerify:(token:string)=>void}) {
  const host=useRef<HTMLDivElement>(null);
  const widget=useRef<string|null>(null);
