@@ -18,13 +18,6 @@ export function SiteHeader({ onNavigate }: SiteHeaderProps) {
     setMenuOpen(false);
     onNavigate(view);
   };
-  const scrollTo = (id: string) => {
-    setMenuOpen(false);
-    onNavigate({ name: 'home' });
-    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }));
-  };
   const navClass = 'rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-600 transition hover:bg-[#f4f1ea] hover:text-[#17384a]';
   const navLinks = (
     <>
@@ -32,10 +25,6 @@ export function SiteHeader({ onNavigate }: SiteHeaderProps) {
       <button type="button" onClick={() => go({ name: 'services' })} className={navClass}>{isFa ? 'خدمات' : 'Services'}</button>
       <button type="button" onClick={() => go({ name: 'about' })} className={navClass}>{isFa ? 'درباره ما' : 'About'}</button>
       <button type="button" onClick={() => go({ name: 'contact' })} className={navClass}>{isFa ? 'تماس' : 'Contact'}</button>
-      <button type="button" onClick={() => scrollTo('solutions')} className={navClass}>{isFa ? 'راهکارها' : 'Solutions'}</button>
-      <button type="button" onClick={() => scrollTo('engineering')} className={navClass}>{isFa ? 'محیط مهندسی' : 'Engineering'}</button>
-      <button type="button" onClick={() => scrollTo('commercial')} className={navClass}>{isFa ? 'خدمات و فروش' : 'Services'}</button>
-      <button type="button" onClick={() => scrollTo('partners')} className={navClass}>{isFa ? 'همکاران' : 'Partners'}</button>
       {user && <button type="button" onClick={() => go({ name: 'dashboard' })} className={navClass}>{t('common.dashboard')}</button>}
     </>
   );
@@ -50,13 +39,13 @@ export function SiteHeader({ onNavigate }: SiteHeaderProps) {
         <nav aria-label={isFa ? 'ناوبری اصلی' : 'Main navigation'} className="hidden items-center gap-0.5 xl:flex">{navLinks}</nav>
         <div className="hidden items-center gap-3 md:flex">
           {user && profile && <span className="max-w-36 truncate text-xs font-medium text-slate-500">{t('nav.welcome', { name: profile.full_name })}</span>}
-          <button type="button" onClick={() => scrollTo('consultation')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#d9c7a8] bg-[#fbf8f2] px-3.5 py-2 text-xs font-bold text-[#76572d] transition hover:bg-[#f5eddf]"><MessageSquareText className="h-4 w-4"/>{isFa ? 'درخواست مشاوره' : 'Consultation'}</button>
+          <button type="button" onClick={() => go({ name: 'contact' })} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#d9c7a8] bg-[#fbf8f2] px-3.5 py-2 text-xs font-bold text-[#76572d] transition hover:bg-[#f5eddf]"><MessageSquareText className="h-4 w-4"/>{isFa ? 'درخواست مشاوره' : 'Consultation'}</button>
           <button type="button" onClick={() => setLang(lang === 'fa' ? 'en' : 'fa')} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-100" aria-label={t('common.language')}><Languages className="h-4 w-4"/>{t('common.language')}</button>
           {authButton}
         </div>
         <button type="button" onClick={() => setMenuOpen(o => !o)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 md:flex xl:hidden" aria-label={t('common.menu')} aria-expanded={menuOpen}>{menuOpen ? <X className="h-5 w-5"/> : <Menu className="h-5 w-5"/>}</button>
       </div>
-      {menuOpen && <div className="border-t border-slate-200 bg-white px-4 py-4 shadow-lg md:px-6 xl:hidden"><div className="mx-auto flex max-w-7xl flex-col gap-1">{navLinks}<div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4"><button type="button" onClick={() => setLang(lang === 'fa' ? 'en' : 'fa')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700"><Languages className="h-4 w-4"/>{t('common.language')}</button><button type="button" onClick={() => scrollTo('consultation')} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#f5eddf] px-3 py-2 text-xs font-bold text-[#76572d]"><MessageSquareText className="h-4 w-4"/>{isFa?'درخواست مشاوره':'Consultation'}</button>{authButton}</div></div></div>}
+      {menuOpen && <div className="border-t border-slate-200 bg-white px-4 py-4 shadow-lg md:px-6 xl:hidden"><div className="mx-auto flex max-w-7xl flex-col gap-1">{navLinks}<div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4"><button type="button" onClick={() => setLang(lang === 'fa' ? 'en' : 'fa')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700"><Languages className="h-4 w-4"/>{t('common.language')}</button><button type="button" onClick={() => go({ name: 'contact' })} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#f5eddf] px-3 py-2 text-xs font-bold text-[#76572d]"><MessageSquareText className="h-4 w-4"/>{isFa?'درخواست مشاوره':'Consultation'}</button>{authButton}</div></div></div>}
     </header>
   );
 }

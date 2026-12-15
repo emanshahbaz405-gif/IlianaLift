@@ -1,5 +1,5 @@
 import { Loader2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/auth/useAuth';
 import { useLanguage } from '@/i18n/useLanguage';
 import { PROTECTED_VIEWS, type View } from '@/lib/view';
@@ -17,11 +17,27 @@ import { ServicesPage } from '@/pages/ServicesPage';
 import { AboutPage } from '@/pages/AboutPage';
 import { ContactPage } from '@/pages/ContactPage';
 
+const PAGE_PATHS = ['services', 'about', 'contact'] as const;
+const viewFromPath = (): View => {
+  const name = PAGE_PATHS.find((page) => window.location.pathname === `/${page}`);
+  return name ? { name } : { name: 'home' };
+};
+
 function App() {
-  const [view, setView] = useState<View>({ name: 'home' });
+  const [view, setView] = useState<View>(viewFromPath);
   const { user, profile, isLoading, profileError } = useAuth();
   const { t } = useLanguage();
-  const navigate = (next: View) => { window.scrollTo({ top: 0 }); setView(next); };
+  const navigate = (next: View) => {
+    const path = PAGE_PATHS.some((page) => page === next.name) ? `/${next.name}` : '/';
+    if (window.location.pathname !== path) window.history.pushState(null, '', path);
+    window.scrollTo({ top: 0 });
+    setView(next);
+  };
+  useEffect(() => {
+    const onPopState = () => setView(viewFromPath());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const renderPage = () => {
     if (isLoading) return <div className="flex min-h-[60vh] items-center justify-center text-slate-500"><Loader2 className="h-6 w-6 animate-spin" aria-label={t('common.loading')} /></div>;
