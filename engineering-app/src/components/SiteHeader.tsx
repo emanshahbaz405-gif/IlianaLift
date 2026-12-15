@@ -23,6 +23,7 @@ export function SiteHeader({ onNavigate }: SiteHeaderProps) {
     <>
       <button type="button" onClick={() => go({ name: 'home' })} className={navClass}>{t('common.home')}</button>
       <button type="button" onClick={() => go({ name: 'services' })} className={navClass}>{isFa ? 'خدمات' : 'Services'}</button>
+      <button type="button" onClick={() => go({ name: 'products' })} className={navClass}>{isFa ? 'قطعات آسانسور' : 'Equipment'}</button>
       <button type="button" onClick={() => go({ name: 'about' })} className={navClass}>{isFa ? 'درباره ما' : 'About'}</button>
       <button type="button" onClick={() => go({ name: 'contact' })} className={navClass}>{isFa ? 'تماس' : 'Contact'}</button>
       {user && <button type="button" onClick={() => go({ name: 'dashboard' })} className={navClass}>{t('common.dashboard')}</button>}
