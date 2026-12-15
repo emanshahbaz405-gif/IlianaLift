@@ -5,8 +5,13 @@
   "compatibility_date": "2026-12-10",
   "workers_dev": true,
   "preview_urls": false,
-  "observability": { "enabled": true },
-  "vars": { "APP_ORIGIN": "https://ilianalift.ir" },
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "APP_ORIGIN": "https://ilianalift.ir",
+    "TURNSTILE_HOSTNAMES": "ilianalift.ir,www.ilianalift.ir"
+  },
   "d1_databases": [
     {
       "binding": "DB",
