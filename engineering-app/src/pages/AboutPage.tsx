@@ -1,4 +1,4 @@
-import { Building2, DraftingCompass, Handshake, Phone, Wrench } from 'lucide-react';
+import { Building2, DraftingCompass, Handshake, Phone, Wrench, Mail, Instagram, Youtube } from 'lucide-react';
 import { useLanguage } from '@/i18n/useLanguage';
 import type { View } from '@/lib/view';
 
@@ -15,6 +15,12 @@ export function AboutPage({ onNavigate }: { onNavigate: (view: View) => void }) 
     [fa ? 'نام حقوقی' : 'Legal name', 'شرکت آسان‌سازان آذر برزین'],
     [fa ? 'وب‌سایت' : 'Website', 'IlianaLift.ir'],
     [fa ? 'حوزه فعالیت' : 'Industry', fa ? 'آسانسور و پله‌برقی' : 'Elevators & escalators'],
+  ];
+  const contacts = [
+    { label: fa ? 'ایمیل' : 'Email', value: 'info@ilianalift.ir', href: 'mailto:info@ilianalift.ir', icon: Mail },
+    { label: 'Instagram', value: '@iliana_lift', href: 'https://www.instagram.com/iliana_lift', icon: Instagram },
+    { label: 'X (Twitter)', value: 'x.com/IlianaLift', href: 'https://x.com/IlianaLift', icon: null },
+    { label: 'YouTube', value: '@iliana_lift', href: 'https://www.youtube.com/@iliana_lift', icon: Youtube },
   ];
   return (
     <div className="bg-[#f4f3ef] text-[#122330]">
@@ -38,6 +44,17 @@ export function AboutPage({ onNavigate }: { onNavigate: (view: View) => void }) 
               <dd className="mt-2 font-bold text-[#17384a]" dir={value === 'IlianaLift.ir' ? 'ltr' : undefined}>{value}</dd>
             </div>)}
           </dl>
+        </section>
+        <section aria-labelledby="company-contact-links" className="rounded-2xl border border-[#e3ded3] bg-white p-6 shadow-[0_8px_24px_rgba(18,43,58,.04)] sm:p-8">
+          <h2 id="company-contact-links" className="text-xl font-black text-[#142b39]">{fa ? 'راه‌های ارتباطی و شبکه‌های اجتماعی' : 'Contact & social media'}</h2>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {contacts.map(({ label, value, href, icon: Icon }) => (
+              <a key={label} href={href} target={href.startsWith('mailto:') ? undefined : '_blank'} rel={href.startsWith('mailto:') ? undefined : 'noopener noreferrer'} className="flex min-h-16 items-center gap-3 rounded-xl bg-[#f7f6f2] p-4 transition hover:bg-[#eee9df]">
+                {Icon ? <Icon className="h-5 w-5 shrink-0 text-[#9a7542]"/> : <span aria-hidden="true" className="w-5 shrink-0 text-center font-black text-[#9a7542]">X</span>}
+                <span className="min-w-0"><span className="block text-xs font-semibold text-slate-500">{label}</span><span className="mt-1 block break-all font-bold text-[#17384a]" dir="ltr">{value}</span></span>
+              </a>
+            ))}
+          </div>
         </section>
         <section className="grid gap-4 md:grid-cols-3">
           {items.map(({ icon: Icon, title, body }) => (
