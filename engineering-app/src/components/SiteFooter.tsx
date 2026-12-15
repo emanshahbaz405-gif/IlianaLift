@@ -1,4 +1,4 @@
-import { ArrowUpRight, DraftingCompass, Handshake } from 'lucide-react';
+import { ArrowUpRight, DraftingCompass, Handshake, MapPin } from 'lucide-react';
 import { useLanguage } from '@/i18n/useLanguage';
 import { Logo } from '@/components/Logo';
 import type { View } from '@/lib/view';
@@ -12,6 +12,7 @@ export function SiteFooter({ onNavigate }: { onNavigate: (view: View) => void })
         <div className="max-w-sm">
           <Logo tone="light"/>
           <p className="mt-5 text-sm leading-7 text-slate-300">{fa ? 'راهکارهای طراحی، تأمین، نصب و نگهداری آسانسور و پله‌برقی؛ با تمرکز بر مهندسی، کیفیت اجرا و پشتیبانی پروژه.' : 'Elevator and escalator design, supply, installation and maintenance—focused on engineering, delivery quality and project support.'}</p>
+          <div className="mt-4 flex items-start gap-2 text-xs leading-6 text-slate-300"><MapPin className="mt-1 h-4 w-4 shrink-0 text-[#dfc18d]"/><span>{fa ? 'تهران، شهرک اکباتان، میدان هگمتانه، خیابان هگمتانه، بلوک A2' : 'Block A2, Hegmataneh Street, Hegmataneh Square, Ekbatan Town, Tehran, Iran'}</span></div>
           <a href="https://ilianalift.ir" target="_blank" rel="noreferrer" dir="ltr" className="mt-5 inline-flex items-center gap-2 text-xs font-bold text-[#dfc18d] transition hover:text-white">IlianaLift.ir <ArrowUpRight className="h-3.5 w-3.5"/></a>
         </div>
         <div>
