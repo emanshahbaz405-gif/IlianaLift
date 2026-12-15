@@ -68,6 +68,23 @@ function corsHeaders(request, env) {
   if (origin && (sameOrigin || allowed.has(origin) || isTrustedPreviewOrigin(origin))) return {"access-control-allow-origin":origin,"access-control-allow-credentials":"true","vary":"Origin"};
   return {};
 }
+async function verifyTurnstile(request,env,token,expectedAction) {
+  const secret=String(env.TURNSTILE_SECRET||"");
+  const expectedHosts=new Set(String(env.TURNSTILE_HOSTNAMES||"").split(",").map(v=>v.trim().toLowerCase()).filter(Boolean));
+  const origin=request.headers.get("Origin")||"";
+  let originHost="";
+  try { originHost=new URL(origin).hostname.toLowerCase(); } catch { return false; }
+  if(!secret||!expectedHosts.size||!expectedHosts.has(originHost)||typeof token!=="string"||!token||token.length>2048) return false;
+  const form=new URLSearchParams({secret,response:token});
+  const ip=request.headers.get("CF-Connecting-IP");
+  if(ip) form.set("remoteip",ip);
+  try {
+    const response=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:form,signal:AbortSignal.timeout(8000)});
+    if(!response.ok) return false;
+    const result=await response.json();
+    return result?.success===true && result?.action===expectedAction && String(result?.hostname||"").toLowerCase()===originHost && expectedHosts.has(String(result.hostname||"").toLowerCase());
+  } catch { return false; }
+}
 async function bodyJson(request) {
   const type=request.headers.get("content-type")||"";
   if (!type.includes("application/json")) return null;
@@ -424,7 +441,7 @@ export async function handle(request,env) {
   if (path==="/verify-otp") return request.method==="POST" ? verifyContactOtp(request,env) : json({ok:false,error:"method_not_allowed"},405);
   if (path==="/api/consultations") return request.method==="POST" ? createConsultation(request,env) : json({ok:false,error:"method_not_allowed"},405);
   if (request.method==="POST" && path==="/api/partners/register") {
-    const data=await bodyJson(request),sessionUser=await currentUser(request,env);
+    const data=await bodyJson(request);\n    if(!await verifyTurnstile(request,env,data?.turnstileToken,"partner_signup")) return json({error:"human_verification_failed"},403);\n    const sessionUser=await currentUser(request,env);
     const email=normalizeEmail(data?.email),fullName=String(data?.fullName||sessionUser?.full_name||"").trim(),phone=normalizePhone(data?.phone||sessionUser?.phone),password=String(data?.password||"");
     const companyName=String(data?.companyName||"").trim(),specialty=String(data?.specialty||"").trim(),experience=String(data?.experience||"").trim();
     if(fullName.length<2||fullName.length>120||!/^09\d{9}$/.test(phone)||companyName.length>160||specialty.length<2||specialty.length>120||experience.length>2000)return json({error:"invalid_input"},400);
@@ -451,6 +468,7 @@ export async function handle(request,env) {
   }
   if (request.method==="POST" && path==="/api/auth/signup") {
     const data=await bodyJson(request);
+    if(!await verifyTurnstile(request,env,data?.turnstileToken,"signup")) return json({error:"human_verification_failed"},403);
     const email=normalizeEmail(data?.email), fullName=String(data?.fullName||"").trim(), phone=normalizePhone(data?.phone), password=String(data?.password||"");
     if (!EMAIL_RE.test(email)||fullName.length<2||fullName.length>120||!/^09\d{9}$/.test(phone)||password.length<8||password.length>128) return json({error:"invalid_input"},400);
     const ip=request.headers.get("CF-Connecting-IP")||"unknown";
