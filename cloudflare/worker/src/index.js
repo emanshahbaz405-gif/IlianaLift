@@ -596,7 +596,7 @@ export async function handle(request,env) {
       const data=await bodyJson(request),id=String(data?.id||crypto.randomUUID()),category=String(data?.category||"");
       const nameFa=String(data?.name_fa||"").trim(),nameEn=String(data?.name_en||"").trim(),price=data?.price_toman===null||data?.price_toman===""?null:Number(data?.price_toman);
       if(!["motor","cabin","door","pushbutton","controller","safety"].includes(category)||nameFa.length<2||nameFa.length>180||nameEn.length<2||nameEn.length>180||!(price===null||(Number.isSafeInteger(price)&&price>=0)))return json({error:"invalid_input"},400);
-      const show=Boolean(data?.show_price)&&price!==null,active=data?.active===false?0:1;
+      const show=Boolean(data?.show_price)&&price!==null,active=(data?.active===false||data?.active===0)?0:1;
       await env.DB.prepare("INSERT INTO equipment_prices(id,category,name_fa,name_en,detail_fa,detail_en,brand,model,price_toman,show_price,active,sort_order,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET category=excluded.category,name_fa=excluded.name_fa,name_en=excluded.name_en,detail_fa=excluded.detail_fa,detail_en=excluded.detail_en,brand=excluded.brand,model=excluded.model,price_toman=excluded.price_toman,show_price=excluded.show_price,active=excluded.active,sort_order=excluded.sort_order,updated_by=excluded.updated_by,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(id,category,nameFa,nameEn,String(data?.detail_fa||""),String(data?.detail_en||""),String(data?.brand||"")||null,String(data?.model||"")||null,price,show?1:0,active,Number.isInteger(data?.sort_order)?data.sort_order:0,user.id).run();
       return json({ok:true,id},request.method==="POST"?201:200);
     }
