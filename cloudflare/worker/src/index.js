@@ -441,7 +441,9 @@ export async function handle(request,env) {
   if (path==="/verify-otp") return request.method==="POST" ? verifyContactOtp(request,env) : json({ok:false,error:"method_not_allowed"},405);
   if (path==="/api/consultations") return request.method==="POST" ? createConsultation(request,env) : json({ok:false,error:"method_not_allowed"},405);
   if (request.method==="POST" && path==="/api/partners/register") {
-    const data=await bodyJson(request);\n    if(!await verifyTurnstile(request,env,data?.turnstileToken,"partner_signup")) return json({error:"human_verification_failed"},403);\n    const sessionUser=await currentUser(request,env);
+    const data=await bodyJson(request);
+    if(!await verifyTurnstile(request,env,data?.turnstileToken,"partner_signup")) return json({error:"human_verification_failed"},403);
+    const sessionUser=await currentUser(request,env);
     const email=normalizeEmail(data?.email),fullName=String(data?.fullName||sessionUser?.full_name||"").trim(),phone=normalizePhone(data?.phone||sessionUser?.phone),password=String(data?.password||"");
     const companyName=String(data?.companyName||"").trim(),specialty=String(data?.specialty||"").trim(),experience=String(data?.experience||"").trim();
     if(fullName.length<2||fullName.length>120||!/^09\d{9}$/.test(phone)||companyName.length>160||specialty.length<2||specialty.length>120||experience.length>2000)return json({error:"invalid_input"},400);
