@@ -12,9 +12,9 @@ export function Logo({ tone = 'dark' }: { tone?: 'dark' | 'light' }) {
       <img
         src={OFFICIAL_LOGO}
         alt={fa ? 'لوگوی رسمی شرکت آسان‌سازان آذر برزین' : 'Official Asan Sazan Azar Barzin company logo'}
-        className="h-12 w-12 shrink-0 rounded-full bg-white object-contain shadow-sm ring-1 ring-[#d6ad4d]/60"
-        width={48}
-        height={48}
+        className="h-14 w-14 shrink-0 rounded-xl bg-[#f7f7f5] object-contain p-1 shadow-sm ring-1 ring-[#d6ad4d]/60"
+        width={56}
+        height={56}
       />
       <div className="min-w-0 leading-tight">
         <p className={`text-base font-bold ${isLight ? 'text-white' : 'text-primary-950'}`}>
