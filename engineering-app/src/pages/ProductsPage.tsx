@@ -1,0 +1,46 @@
+import { useMemo, useState } from 'react';
+import { ArrowLeft, ArrowUpRight, Search, ShoppingBag, SlidersHorizontal, ClipboardList } from 'lucide-react';
+import { useLanguage } from '@/i18n/useLanguage';
+import type { View } from '@/lib/view';
+
+type Part = { id:string; category:string; nameFa:string; nameEn:string; detailFa:string; detailEn:string; priceFa:string; priceEn:string; source:string; updated:string };
+const parts:Part[] = [
+ {id:'m1',category:'motor',nameFa:'موتور گیرلس ویتور WSG',nameEn:'Wittur WSG gearless machine',detailFa:'انتخاب بر اساس ظرفیت، سرعت، توان و آرایش تعلیق',detailEn:'Select by capacity, speed, power and suspension',priceFa:'استعلام قیمت روز',priceEn:'Request current price',source:'استعلام از تأمین‌کننده',updated:'نیازمند استعلام'},
+ {id:'m2',category:'motor',nameFa:'موتور گیرلس ماتیز',nameEn:'Matis gearless machine',detailFa:'مدل‌های دیسکی و بشکه‌ای؛ ظرفیت‌های مختلف',detailEn:'Disc and drum models; multiple capacities',priceFa:'استعلام قیمت روز',priceEn:'Request current price',source:'زیاری لیفت',updated:'قیمت باید تأیید شود'},
+ {id:'c1',category:'cabin',nameFa:'کابین آسانسور سفارشی',nameEn:'Custom elevator cabin',detailFa:'استیل، شیشه، طرح دکوراتیو و ابعاد سفارشی',detailEn:'Stainless steel, glass, decorative finishes and custom sizes',priceFa:'نیازمند طراحی و استعلام',priceEn:'Design and quote required',source:'ساخت سفارشی',updated:'پس از تعیین مشخصات'},
+ {id:'d1',category:'door',nameFa:'درب اتوماتیک طبقه',nameEn:'Automatic landing door',detailFa:'تلسکوپی یا سانترال؛ متناسب با عرض ورودی',detailEn:'Telescopic or centre-opening; matched to entrance width',priceFa:'استعلام قیمت روز',priceEn:'Request current price',source:'استعلام از تأمین‌کننده',updated:'نیازمند استعلام'},
+ {id:'d2',category:'door',nameFa:'درب کابین آسانسور',nameEn:'Automatic car door',detailFa:'انتخاب بر اساس ابعاد کابین و نوع اپراتور',detailEn:'Select by car dimensions and operator type',priceFa:'استعلام قیمت روز',priceEn:'Request current price',source:'استعلام از تأمین‌کننده',updated:'نیازمند استعلام'},
+ {id:'p1',category:'pushbutton',nameFa:'پنل شستی کابین',nameEn:'Car operating panel',detailFa:'استیل یا سفارشی، نمایشگر و تعداد طبقات متناسب',detailEn:'Stainless or custom finish, display and floor count',priceFa:'استعلام قیمت روز',priceEn:'Request current price',source:'آسانسور ما',updated:'نیازمند استعلام'},
+ {id:'p2',category:'pushbutton',nameFa:'شستی طبقات و نمایشگر',nameEn:'Landing buttons and indicators',detailFa:'مدل‌های روکار و توکار با نمایشگرهای مختلف',detailEn:'Surface or flush models with different indicators',priceFa:'استعلام قیمت روز',priceEn:'Request current price',source:'آسانسور ما',updated:'نیازمند استعلام'},
+ {id:'ctrl',category:'controller',nameFa:'تابلو فرمان و درایو',nameEn:'Controller and drive',detailFa:'انتخاب بر اساس نوع موتور، توان، سرعت و تعداد توقف',detailEn:'Select by machine type, power, speed and stops',priceFa:'استعلام قیمت روز',priceEn:'Request current price',source:'اسکان فراز دلتا',updated:'نیازمند استعلام'},
+ {id:'s1',category:'safety',nameFa:'تجهیزات ایمنی و گاورنر',nameEn:'Safety gear and governor',detailFa:'انتخاب بر اساس ظرفیت، سرعت و الزامات فنی پروژه',detailEn:'Select by capacity, speed and project requirements',priceFa:'استعلام قیمت روز',priceEn:'Request current price',source:'استعلام فنی',updated:'نیازمند استعلام'},
+];
+const categories=[['all','همه قطعات','All parts'],['motor','موتور','Machines'],['cabin','کابین','Cabins'],['door','درب','Doors'],['pushbutton','شستی و نمایشگر','Buttons & displays'],['controller','تابلو فرمان','Controllers'],['safety','تجهیزات ایمنی','Safety']];
+export function ProductsPage({onNavigate}:{onNavigate:(view:View)=>void}) {
+ const {lang}=useLanguage(); const fa=lang==='fa'; const [category,setCategory]=useState('all'); const [query,setQuery]=useState(''); const [selected,setSelected]=useState<string[]>([]);
+ const visible=useMemo(()=>parts.filter(p=>(category==='all'||p.category===category)&&(!query||[p.nameFa,p.nameEn,p.detailFa,p.detailEn].join(' ').toLowerCase().includes(query.toLowerCase()))),[category,query]);
+ const chosen=parts.filter(p=>selected.includes(p.id)); const Arrow=fa?ArrowLeft:ArrowUpRight;
+ return <div className="min-h-screen bg-[#f5f6f6] text-[#142b39]">
+  <section className="bg-[#071b29] px-4 py-14 text-white sm:px-6"><div className="mx-auto max-w-7xl">
+   <p className="text-xs font-bold tracking-[.2em] text-[#d7b77e]">ILIANA LIFT · EQUIPMENT SELECTOR</p>
+   <h1 className="mt-4 text-3xl font-black sm:text-4xl">{fa?'انتخاب و استعلام قطعات آسانسور':'Elevator equipment selector'}</h1>
+   <p className="mt-4 max-w-3xl text-sm leading-8 text-slate-300">{fa?'قطعات موردنیاز پروژه را انتخاب کنید. مشخصات نهایی و سازگاری فنی پیش از صدور پیش‌فاکتور توسط کارشناسان بررسی می‌شود.':'Select the components for your project. Final specifications and technical compatibility are reviewed before quotation.'}</p>
+   <div className="mt-7 flex flex-wrap gap-3"><span className="rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-xs">{fa?'انتخاب فنی متناسب با پروژه':'Project-specific technical selection'}</span><span className="rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-xs">{fa?'قیمت با تأیید تأمین‌کننده':'Supplier-confirmed pricing'}</span></div>
+  </div></section>
+  <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+   <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"><div><h2 className="text-2xl font-black">{fa?'فهرست تجهیزات':'Equipment catalogue'}</h2><p className="mt-2 text-sm text-slate-500">{fa?'دسته‌بندی موردنظر را انتخاب یا جست‌وجو کنید.':'Browse categories or search the catalogue.'}</p></div>
+    <div className="relative w-full md:max-w-sm"><Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"/><input value={query} onChange={e=>setQuery(e.target.value)} className="input-field ps-10" placeholder={fa?'جست‌وجوی قطعه یا برند':'Search parts or brands'}/></div>
+   </div>
+   <div className="mt-6 flex gap-2 overflow-x-auto pb-2">{categories.map(([id,faName,enName])=><button key={id} onClick={()=>setCategory(id)} className={`shrink-0 rounded-xl px-4 py-2.5 text-sm font-bold transition ${category===id?'bg-[#122f40] text-white':'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>{fa?faName:enName}</button>)}</div>
+   <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{visible.map(p=><article key={p.id} className="flex flex-col rounded-2xl border border-[#e1e5e6] bg-white p-5 shadow-[0_8px_24px_rgba(18,43,58,.04)]">
+    <div className="flex items-start justify-between gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f4efe5] text-[#98733d]"><ShoppingBag className="h-5 w-5"/></div><span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-500">{fa?'استعلامی':'Quote'}</span></div>
+    <h3 className="mt-4 text-lg font-extrabold">{fa?p.nameFa:p.nameEn}</h3><p className="mt-2 min-h-12 text-sm leading-6 text-slate-500">{fa?p.detailFa:p.detailEn}</p>
+    <div className="mt-4 border-t border-slate-100 pt-4"><p className="text-sm font-extrabold text-[#8b6735]">{fa?p.priceFa:p.priceEn}</p><p className="mt-1 text-[11px] text-slate-400">{fa?'منبع مرجع: ':'Reference: '}{p.source} · {p.updated}</p></div>
+    <button onClick={()=>setSelected(old=>old.includes(p.id)?old.filter(x=>x!==p.id):[...old,p.id])} className={`mt-5 min-h-11 rounded-xl px-4 text-sm font-bold ${selected.includes(p.id)?'bg-[#e9e1d1] text-[#6e512b]':'bg-[#122f40] text-white hover:bg-[#1b4358]'}`}>{selected.includes(p.id)?(fa?'حذف از فهرست':'Remove selection'):(fa?'افزودن به فهرست استعلام':'Add to quote list')}</button>
+   </article>)}</div>
+   {visible.length===0&&<p className="rounded-xl bg-white p-8 text-center text-slate-500">{fa?'قطعه‌ای با این مشخصات پیدا نشد.':'No matching equipment found.'}</p>}
+   <aside className="mt-8 rounded-2xl border border-[#d9c7a8] bg-[#fbf8f2] p-5 sm:p-6"><div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"><div><div className="flex items-center gap-2 font-extrabold"><ClipboardList className="h-5 w-5 text-[#98733d]"/>{fa?'فهرست قطعات انتخاب‌شده':'Selected equipment list'} <span className="rounded-full bg-[#e9e1d1] px-2 py-0.5 text-xs">{selected.length}</span></div><p className="mt-2 text-sm text-slate-600">{chosen.length?chosen.map(p=>fa?p.nameFa:p.nameEn).join('، '):(fa?'هنوز قطعه‌ای انتخاب نشده است.':'No equipment selected yet.')}</p></div><button disabled={!selected.length} onClick={()=>onNavigate({name:'contact'})} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#122f40] px-5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">{fa?'درخواست پیش‌فاکتور':'Request a quotation'}<Arrow className="h-4 w-4"/></button></div></aside>
+   <p className="mt-5 text-xs leading-6 text-slate-500">{fa?'توجه: این نسخه، کاتالوگ انتخاب اولیه است. قیمت قطعی، موجودی و سازگاری هر قطعه باید از تأمین‌کننده تأیید شود؛ تا پیش از اتصال منبع داده معتبر، قیمت عددی حدس زده نمی‌شود.':'Note: This is an initial selection catalogue. Final price, stock and compatibility must be confirmed by suppliers; no estimated figures are presented as live prices.'}</p>
+  </section>
+ </div>;
+}
