@@ -29,6 +29,9 @@ export function SiteHeader({ onNavigate }: SiteHeaderProps) {
   const navLinks = (
     <>
       <button type="button" onClick={() => go({ name: 'home' })} className={navClass}>{t('common.home')}</button>
+      <button type="button" onClick={() => go({ name: 'services' })} className={navClass}>{isFa ? 'خدمات' : 'Services'}</button>
+      <button type="button" onClick={() => go({ name: 'about' })} className={navClass}>{isFa ? 'درباره ما' : 'About'}</button>
+      <button type="button" onClick={() => go({ name: 'contact' })} className={navClass}>{isFa ? 'تماس' : 'Contact'}</button>
       <button type="button" onClick={() => scrollTo('solutions')} className={navClass}>{isFa ? 'راهکارها' : 'Solutions'}</button>
       <button type="button" onClick={() => scrollTo('engineering')} className={navClass}>{isFa ? 'محیط مهندسی' : 'Engineering'}</button>
       <button type="button" onClick={() => scrollTo('commercial')} className={navClass}>{isFa ? 'خدمات و فروش' : 'Services'}</button>
