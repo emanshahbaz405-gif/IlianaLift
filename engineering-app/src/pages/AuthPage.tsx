@@ -6,6 +6,7 @@ import { normalizeIranianMobile } from '@/lib/phone';
 import { signInWithIdentifier, signUpWithEmail } from '@/lib/authService';
 import type { View } from '@/lib/view';
 import { Logo } from '@/components/Logo';
+import { TurnstileWidget } from '@/components/TurnstileWidget';
 
 type AuthMode = 'login' | 'signup';
 
@@ -28,6 +29,7 @@ export function AuthPage({ next, onDone }: AuthPageProps) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
 
   const switchMode = (nextMode: AuthMode) => {
     setError(null);
@@ -47,6 +49,7 @@ export function AuthPage({ next, onDone }: AuthPageProps) {
     const phone = normalizeIranianMobile(phoneInput);
     if (!phone) return fail('auth.invalidPhone');
     if (password.length < MIN_PASSWORD_LENGTH) return fail('auth.weakPassword');
+    if (!turnstileToken) { setError(t('common.genericError')); return; }
 
     setBusy(true);
     const errorKey = await signUpWithEmail({
@@ -54,6 +57,7 @@ export function AuthPage({ next, onDone }: AuthPageProps) {
       email: email.trim(),
       phone,
       password,
+      turnstileToken,
     });
     setBusy(false);
     if (errorKey) return fail(errorKey);
@@ -174,6 +178,7 @@ export function AuthPage({ next, onDone }: AuthPageProps) {
                   </button>
                 </div>
               </Field>
+              <TurnstileWidget action="signup" onVerify={setTurnstileToken} />
               {error && <Feedback error={error} />}
               <SubmitButton busy={busy} label={t('auth.submitSignUp')} />
               <SwitchLink
