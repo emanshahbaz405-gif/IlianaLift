@@ -16,8 +16,9 @@ import { CadWorkspacePage } from '@/pages/CadWorkspacePage';
 import { ServicesPage } from '@/pages/ServicesPage';
 import { AboutPage } from '@/pages/AboutPage';
 import { ContactPage } from '@/pages/ContactPage';
+import { ProductsPage } from '@/pages/ProductsPage';
 
-const PAGE_PATHS = ['services', 'about', 'contact'] as const;
+const PAGE_PATHS = ['services', 'about', 'contact', 'products'] as const;
 const viewFromPath = (): View => {
   const name = PAGE_PATHS.find((page) => window.location.pathname === `/${page}`);
   return name ? { name } : { name: 'home' };
@@ -57,6 +58,7 @@ function App() {
       case 'services': return <ServicesPage onNavigate={navigate} />;
       case 'about': return <AboutPage onNavigate={navigate} />;
       case 'contact': return <ContactPage />;
+      case 'products': return <ProductsPage onNavigate={navigate} />;
     }
   };
   return <div className="flex min-h-screen flex-col"><SiteHeader onNavigate={navigate} /><main className="flex-1 pb-24">{renderPage()}</main><SiteFooter onNavigate={navigate} /><BottomNavigation current={view.name} onNavigate={navigate} /></div>;
