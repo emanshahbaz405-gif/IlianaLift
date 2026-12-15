@@ -427,7 +427,7 @@ export async function handle(request,env) {
     const data=await bodyJson(request),sessionUser=await currentUser(request,env);
     const email=normalizeEmail(data?.email),fullName=String(data?.fullName||sessionUser?.full_name||"").trim(),phone=normalizePhone(data?.phone||sessionUser?.phone),password=String(data?.password||"");
     const companyName=String(data?.companyName||"").trim(),specialty=String(data?.specialty||"").trim(),experience=String(data?.experience||"").trim();
-    if(fullName.length<2||fullName.length>120||!/^09\\d{9}$/.test(phone)||companyName.length>160||specialty.length<2||specialty.length>120||experience.length>2000)return json({error:"invalid_input"},400);
+    if(fullName.length<2||fullName.length>120||!/^09\d{9}$/.test(phone)||companyName.length>160||specialty.length<2||specialty.length>120||experience.length>2000)return json({error:"invalid_input"},400);
     if(sessionUser){
       if(sessionUser.role==="admin"||sessionUser.is_admin)return json({error:"admin_cannot_apply"},403);
       const existing=await env.DB.prepare("SELECT status FROM partner_applications WHERE user_id=?").bind(sessionUser.id).first();
