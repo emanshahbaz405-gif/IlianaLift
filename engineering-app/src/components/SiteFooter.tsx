@@ -26,6 +26,9 @@ export function SiteFooter({ onNavigate }: { onNavigate: (view: View) => void })
             <button type="button" onClick={()=>goTo('solutions')} className="transition hover:text-[#dfc18d]">{fa?'انواع سیستم‌ها':'Lift systems'}</button>
             <button type="button" onClick={()=>goTo('engineering')} className="inline-flex items-center gap-2 transition hover:text-[#dfc18d]"><DraftingCompass className="h-4 w-4"/>{fa?'محیط مهندسی':'Engineering workspace'}</button>
             <button type="button" onClick={()=>goTo('commercial')} className="inline-flex items-center gap-2 transition hover:text-[#dfc18d]"><MessageSquareText className="h-4 w-4"/>{fa?'خدمات و استعلام':'Services & enquiries'}</button>
+            <button type="button" onClick={()=>onNavigate({name:'services'})} className="transition hover:text-[#dfc18d]">{fa?'صفحه خدمات':'Services page'}</button>
+            <button type="button" onClick={()=>onNavigate({name:'about'})} className="transition hover:text-[#dfc18d]">{fa?'درباره ما':'About us'}</button>
+            <button type="button" onClick={()=>onNavigate({name:'contact'})} className="transition hover:text-[#dfc18d]">{fa?'تماس با ما':'Contact us'}</button>
           </div>
         </div>
         <div>
