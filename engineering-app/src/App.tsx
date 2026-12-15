@@ -13,6 +13,9 @@ import { DashboardPage } from '@/pages/DashboardPage';
 import { NewProjectPage } from '@/pages/NewProjectPage';
 import { DesignerPage } from '@/pages/DesignerPage';
 import { CadWorkspacePage } from '@/pages/CadWorkspacePage';
+import { ServicesPage } from '@/pages/ServicesPage';
+import { AboutPage } from '@/pages/AboutPage';
+import { ContactPage } from '@/pages/ContactPage';
 
 function App() {
   const [view, setView] = useState<View>({ name: 'home' });
@@ -35,8 +38,11 @@ function App() {
       case 'newProject': return <NewProjectPage onNavigate={navigate} />;
       case 'designer': return <DesignerPage target={view.target} onNavigate={navigate} />;
       case 'cadWorkspace': return <CadWorkspacePage onNavigate={navigate} />;
+      case 'services': return <ServicesPage onNavigate={navigate} />;
+      case 'about': return <AboutPage onNavigate={navigate} />;
+      case 'contact': return <ContactPage />;
     }
   };
-  return <div className="flex min-h-screen flex-col"><SiteHeader onNavigate={navigate} /><main className="flex-1 pb-24">{renderPage()}</main><SiteFooter onNavigate={navigate} /><BottomNavigation onNavigate={navigate} /></div>;
+  return <div className="flex min-h-screen flex-col"><SiteHeader onNavigate={navigate} /><main className="flex-1 pb-24">{renderPage()}</main><SiteFooter onNavigate={navigate} /><BottomNavigation current={view.name} onNavigate={navigate} /></div>;
 }
 export default App;
