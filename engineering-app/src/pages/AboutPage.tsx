@@ -20,7 +20,7 @@ export function AboutPage({ onNavigate }: { onNavigate: (view: View) => void }) 
     { label: fa ? 'ایمیل' : 'Email', value: 'info@ilianalift.ir', href: 'mailto:info@ilianalift.ir', icon: Mail },
     { label: 'Instagram', value: '@iliana_lift', href: 'https://www.instagram.com/iliana_lift', icon: Instagram },
     { label: 'X (Twitter)', value: 'x.com/IlianaLift', href: 'https://x.com/IlianaLift', icon: null },
-    { label: 'YouTube', value: '@iliana_lift', href: 'https://www.youtube.com/@iliana_lift', icon: Youtube },
+    { label: 'YouTube', value: '@iliana.lift', href: 'https://www.youtube.com/@iliana.lift', icon: Youtube },
   ];
   return (
     <div className="bg-[#f4f3ef] text-[#122330]">
