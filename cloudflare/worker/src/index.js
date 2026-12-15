@@ -424,10 +424,19 @@ export async function handle(request,env) {
   if (path==="/verify-otp") return request.method==="POST" ? verifyContactOtp(request,env) : json({ok:false,error:"method_not_allowed"},405);
   if (path==="/api/consultations") return request.method==="POST" ? createConsultation(request,env) : json({ok:false,error:"method_not_allowed"},405);
   if (request.method==="POST" && path==="/api/partners/register") {
-    const data=await bodyJson(request);
-    const email=normalizeEmail(data?.email),fullName=String(data?.fullName||"").trim(),phone=normalizePhone(data?.phone),password=String(data?.password||"");
+    const data=await bodyJson(request),sessionUser=await currentUser(request,env);
+    const email=normalizeEmail(data?.email),fullName=String(data?.fullName||sessionUser?.full_name||"").trim(),phone=normalizePhone(data?.phone||sessionUser?.phone),password=String(data?.password||"");
     const companyName=String(data?.companyName||"").trim(),specialty=String(data?.specialty||"").trim(),experience=String(data?.experience||"").trim();
-    if(!EMAIL_RE.test(email)||fullName.length<2||fullName.length>120||!/^09\d{9}$/.test(phone)||password.length<8||password.length>128||companyName.length>160||specialty.length<2||specialty.length>120||experience.length>2000)return json({error:"invalid_input"},400);
+    if(fullName.length<2||fullName.length>120||!/^09\\d{9}$/.test(phone)||companyName.length>160||specialty.length<2||specialty.length>120||experience.length>2000)return json({error:"invalid_input"},400);
+    if(sessionUser){
+      if(sessionUser.role==="admin"||sessionUser.is_admin)return json({error:"admin_cannot_apply"},403);
+      const existing=await env.DB.prepare("SELECT status FROM partner_applications WHERE user_id=?").bind(sessionUser.id).first();
+      if(existing)return json({error:"application_exists",status:existing.status},409);
+      try{await env.DB.prepare("INSERT INTO partner_applications(user_id,company_name,specialty,experience,status) VALUES(?,?,?,?,?)").bind(sessionUser.id,companyName||null,specialty,experience||null,"pending").run();}
+      catch(error){console.error("partner_application_storage_failed",String(error?.message||"").slice(0,180));return json({error:"application_storage_failed"},503);}
+      return json({ok:true,status:"pending_approval",existing_account:true},201);
+    }
+    if(!EMAIL_RE.test(email)||password.length<8||password.length>128)return json({error:"invalid_input"},400);
     const ip=request.headers.get("CF-Connecting-IP")||"unknown";
     if(!await rateLimit(env,"partner-signup:"+await digest(ip)))return json({error:"rate_limited"},429);
     if(await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE").bind(email).first())return json({error:"email_in_use"},409);
@@ -644,7 +653,10 @@ export async function handle(request,env) {
     if(!["approved","rejected"].includes(status))return json({error:"invalid_status"},400);
     const current=await env.DB.prepare("SELECT status FROM partner_applications WHERE user_id=?").bind(targetId).first();
     if(!current)return json({error:"not_found"},404);
-    await env.DB.prepare("UPDATE partner_applications SET status=?,review_note=?,reviewed_by=?,reviewed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=?").bind(status,reviewNote||null,user.id,targetId).run();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE partner_applications SET status=?,review_note=?,reviewed_by=?,reviewed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=?").bind(status,reviewNote||null,user.id,targetId),
+      env.DB.prepare("UPDATE users SET role=CASE WHEN ?='approved' THEN 'partner' ELSE role END,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(status,targetId)
+    ]);
     await env.DB.prepare("INSERT INTO admin_audit_log(actor_id,target_user_id,action,old_value,new_value) VALUES(?,?,?,?,?)").bind(user.id,targetId,"partner_application_review",current.status,status).run();
     return json({ok:true,user_id:targetId,status});
   }
