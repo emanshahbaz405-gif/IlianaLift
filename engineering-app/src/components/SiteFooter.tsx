@@ -1,4 +1,4 @@
-import { ArrowUpRight, DraftingCompass, Handshake,  } from 'lucide-react';
+import { ArrowUpRight, DraftingCompass, Handshake } from 'lucide-react';
 import { useLanguage } from '@/i18n/useLanguage';
 import { Logo } from '@/components/Logo';
 import type { View } from '@/lib/view';

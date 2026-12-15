@@ -11,7 +11,7 @@ interface HomePageProps {
 }
 
 export function HomePage({ onNavigate }: HomePageProps) {
-  const { t, lang } = useLanguage();
+  const { lang } = useLanguage();
   const { user } = useAuth();
   const isFa = lang === 'fa';
   const DirectionArrow = isFa ? ArrowLeft : ArrowUpRight;
