@@ -7,6 +7,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: [
+      { find: /^three-mesh-bvh$/, replacement: fileURLToPath(new URL('./node_modules/three-mesh-bvh/src/core/MeshBVH.js', import.meta.url)) },
       { find: /^three$/, replacement: fileURLToPath(new URL('./src/engineering/three-entry.ts', import.meta.url)) },
       { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
     ],
