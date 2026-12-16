@@ -442,8 +442,8 @@ export async function handle(request,env) {
   if (path==="/api/consultations") return request.method==="POST" ? createConsultation(request,env) : json({ok:false,error:"method_not_allowed"},405);
   if (path==="/api/equipment/prices") {
     if(request.method!=="GET")return json({error:"method_not_allowed"},405);
-    const rows=await env.DB.prepare("SELECT id,category,name_fa,name_en,detail_fa,detail_en,brand,model,price_toman,show_price,sort_order,updated_at FROM equipment_prices WHERE active=1 ORDER BY sort_order,category,name_fa").all();
-    return json({items:(rows.results||[]).map(row=>({...row,price_toman:row.show_price?row.price_toman:null,display_price:row.show_price&&row.price_toman!==null?"priced":"contact"}))});
+    const rows=await env.DB.prepare("SELECT id,category,name_fa,name_en,detail_fa,detail_en,brand,model,price_toman,show_price,sort_order,updated_at,image_url,image_source_url,image_verified FROM equipment_prices WHERE active=1 ORDER BY sort_order,category,name_fa").all();
+    return json({items:(rows.results||[]).map(row=>({...row,image_url:row.image_verified?row.image_url:null,image_source_url:row.image_verified?row.image_source_url:null,price_toman:row.show_price?row.price_toman:null,display_price:row.show_price&&row.price_toman!==null?"priced":"contact"}))});
   }
 
   if (request.method==="POST" && path==="/api/partners/register") {
@@ -595,9 +595,11 @@ export async function handle(request,env) {
     if(request.method==="POST"||request.method==="PUT") {
       const data=await bodyJson(request),id=String(data?.id||crypto.randomUUID()),category=String(data?.category||"");
       const nameFa=String(data?.name_fa||"").trim(),nameEn=String(data?.name_en||"").trim(),price=data?.price_toman===null||data?.price_toman===""?null:Number(data?.price_toman);
+      const imageUrl=String(data?.image_url||"").trim()||null,imageSource=String(data?.image_source_url||"").trim()||null,imageVerified=Boolean(data?.image_verified)&&Boolean(imageUrl&&imageSource);
+      if((imageUrl&&!/^https:\/\//i.test(imageUrl))||(imageSource&&!/^https:\/\//i.test(imageSource)))return json({error:"invalid_image_url"},400);
       if(!["motor","cabin","door","pushbutton","controller","safety","rail","rope","mechanical","electrical","hydraulic","communication","accessories"].includes(category)||nameFa.length<2||nameFa.length>180||nameEn.length<2||nameEn.length>180||!(price===null||(Number.isSafeInteger(price)&&price>=0)))return json({error:"invalid_input"},400);
       const show=Boolean(data?.show_price)&&price!==null,active=(data?.active===false||data?.active===0)?0:1;
-      await env.DB.prepare("INSERT INTO equipment_prices(id,category,name_fa,name_en,detail_fa,detail_en,brand,model,price_toman,show_price,active,sort_order,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET category=excluded.category,name_fa=excluded.name_fa,name_en=excluded.name_en,detail_fa=excluded.detail_fa,detail_en=excluded.detail_en,brand=excluded.brand,model=excluded.model,price_toman=excluded.price_toman,show_price=excluded.show_price,active=excluded.active,sort_order=excluded.sort_order,updated_by=excluded.updated_by,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(id,category,nameFa,nameEn,String(data?.detail_fa||""),String(data?.detail_en||""),String(data?.brand||"")||null,String(data?.model||"")||null,price,show?1:0,active,Number.isInteger(data?.sort_order)?data.sort_order:0,user.id).run();
+      await env.DB.prepare("INSERT INTO equipment_prices(id,category,name_fa,name_en,detail_fa,detail_en,brand,model,price_toman,show_price,active,sort_order,updated_by,image_url,image_source_url,image_verified) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET category=excluded.category,name_fa=excluded.name_fa,name_en=excluded.name_en,detail_fa=excluded.detail_fa,detail_en=excluded.detail_en,brand=excluded.brand,model=excluded.model,price_toman=excluded.price_toman,show_price=excluded.show_price,active=excluded.active,sort_order=excluded.sort_order,updated_by=excluded.updated_by,image_url=excluded.image_url,image_source_url=excluded.image_source_url,image_verified=excluded.image_verified,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(id,category,nameFa,nameEn,String(data?.detail_fa||""),String(data?.detail_en||""),String(data?.brand||"")||null,String(data?.model||"")||null,price,show?1:0,active,Number.isInteger(data?.sort_order)?data.sort_order:0,user.id,imageUrl,imageSource,imageVerified?1:0).run();
       return json({ok:true,id},request.method==="POST"?201:200);
     }
     return json({error:"method_not_allowed"},405);
