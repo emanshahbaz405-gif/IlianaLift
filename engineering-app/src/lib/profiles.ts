@@ -6,6 +6,7 @@ export interface Profile {
   full_name: string;
   phone: string;
   is_admin: boolean;
+  is_owner: boolean;
   role: "customer" | "partner" | "admin";
 }
 
