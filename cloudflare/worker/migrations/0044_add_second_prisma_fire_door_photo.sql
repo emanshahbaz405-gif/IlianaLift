@@ -1,9 +1,9 @@
--- Distinct official photo for the separate Prisma fire-rated landing-door catalogue entry.
+-- Exact product-specific image from Prisma's Serie MEGA door suspension gallery.
 UPDATE equipment_prices
-SET image_url='https://www.prismaitaly.it/Media2/Fotogallery/PORTE_DI_PIANO_SERIE_F1/PortaSerieQ_F1%20%2815%29.jpg',
-    image_source_url='https://www.prismaitaly.it/it/Prodotti/porte-di-piano/parafiamma/28/serie-q-parafiamma',
+SET image_url='https://www.prismaitaly.it/Media2/Fotogallery/SOSPENSIONE_DI_PIANO_SERIE_MEGA/SospSerieMega%20%281%29.jpg',
+    image_source_url='https://www.prismaitaly.it/en/Products/landing-doors/standard/79/serie-mega-standard',
     image_verified=1,
-    image_kind='official'
-WHERE id='d-land-prisma-fire';
+    image_kind='sample'
+WHERE id='d-prisma-mega';
 
 INSERT INTO d1_migrations(name) VALUES('0044_add_second_prisma_fire_door_photo.sql');
