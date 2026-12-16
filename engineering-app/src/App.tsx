@@ -28,7 +28,7 @@ const viewFromPath = (): View => {
 function App() {
   const [view, setView] = useState<View>(viewFromPath);
   const { user, profile, isLoading, profileError } = useAuth();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const navigate = (next: View) => {
     const isAdminApp = window.location.pathname === '/admin-app.html' || window.location.pathname === '/admin';
     const path = PAGE_PATHS.some((page) => page === next.name) ? `/${next.name}` : next.name === 'dashboard' && isAdminApp ? '/admin-app.html' : '/';
@@ -36,6 +36,20 @@ function App() {
     window.scrollTo({ top: 0 });
     setView(next);
   };
+  useEffect(() => {
+    const fa = lang === 'fa';
+    const pages: Record<string, [string, string]> = {
+      home: [fa ? 'ایلیانا لیفت | طراحی، تأمین، نصب و سرویس آسانسور' : 'Iliana Lift | Elevator design, supply, installation and service', fa ? 'شرکت آسان‌سازان آذر برزین؛ طراحی مهندسی، تأمین تجهیزات، نصب و نگهداری آسانسور و پله‌برقی.' : 'Engineering, equipment supply, installation and maintenance of elevators and escalators.'],
+      services: [fa ? 'خدمات آسانسور و پله‌برقی | ایلیانا لیفت' : 'Services | Iliana Lift', fa ? 'طراحی، تأمین تجهیزات، نصب، راه‌اندازی و سرویس دوره‌ای آسانسور و پله‌برقی.' : 'Design, equipment supply, installation, commissioning and maintenance.'],
+      products: [fa ? 'قطعات و تجهیزات آسانسور | ایلیانا لیفت' : 'Elevator equipment | Iliana Lift', fa ? 'کاتالوگ قطعات و تجهیزات آسانسور و استعلام قیمت.' : 'Elevator parts and equipment catalogue with price enquiries.'],
+      about: [fa ? 'درباره ما | ایلیانا لیفت' : 'About | Iliana Lift', fa ? 'آشنایی با شرکت آسان‌سازان آذر برزین و حوزه فعالیت ایلیانا لیفت.' : 'About Asan Sazan Azar Barzin and Iliana Lift.'],
+      contact: [fa ? 'تماس و استعلام قیمت | ایلیانا لیفت' : 'Contact | Iliana Lift', fa ? 'درخواست مشاوره، استعلام قیمت و سرویس آسانسور.' : 'Request a consultation, a quotation or service.'],
+    };
+    const [title, description] = pages[view.name] ?? pages.home;
+    document.title = title;
+    document.querySelector('meta[name="description"]')?.setAttribute('content', description);
+    document.documentElement.lang = fa ? 'fa' : 'en';
+  }, [view.name, lang]);
   useEffect(() => {
     const onPopState = () => setView(viewFromPath());
     window.addEventListener('popstate', onPopState);
@@ -85,6 +99,6 @@ function App() {
       </div>
     );
   }
-  return <div className="flex min-h-screen flex-col"><SiteHeader onNavigate={navigate} /><main className="flex-1 pb-24"><Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center text-slate-500"><Loader2 className="h-6 w-6 animate-spin" aria-label={t('common.loading')} /></div>}>{renderPage()}</Suspense></main><SiteFooter onNavigate={navigate} /><BottomNavigation current={view.name} onNavigate={navigate} /></div>;
+  return <div className="flex min-h-screen flex-col"><SiteHeader current={view.name} onNavigate={navigate} /><main className="flex-1 pb-24"><Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center text-slate-500"><Loader2 className="h-6 w-6 animate-spin" aria-label={t('common.loading')} /></div>}>{renderPage()}</Suspense></main><SiteFooter onNavigate={navigate} /><BottomNavigation current={view.name} onNavigate={navigate} /></div>;
 }
 export default App;
