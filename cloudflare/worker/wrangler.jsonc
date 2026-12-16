@@ -10,10 +10,6 @@
   },
   "vars": {
     "APP_ORIGIN": "https://ilianalift.ir",
-    "TURNSTILE_HOSTNAMES": "ilianalift.ir,www.ilianalift.ir"
-  },
-  "vars": {
-    "APP_ORIGIN": "https://ilianalift.ir",
     "TURNSTILE_HOSTNAMES": "ilianalift.ir,www.ilianalift.ir",
     "ADMIN_NOTIFICATION_EMAIL": "iliana.lift@gmail.com"
   },
