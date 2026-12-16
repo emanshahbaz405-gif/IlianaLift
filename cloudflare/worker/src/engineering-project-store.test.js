@@ -73,7 +73,9 @@ describe('full engineering D1 snapshots',()=>{
     const created=await (await call(db,'/api/engineering-projects','customer-a','POST',{name:'Customer Lift',document})).json();
     const customer={id:'customer-a',role:'customer',is_admin:false};
     const admin={id:'owner-admin',role:'admin',is_admin:true,is_owner:true};
+    const otherAdmin={id:'other-admin',role:'admin',is_admin:true,is_owner:false};
     expect((await call(db,'/api/admin/engineering-projects',customer)).status).toBe(403);
+    expect((await call(db,'/api/admin/engineering-projects',otherAdmin)).status).toBe(403);
     const list=await call(db,'/api/admin/engineering-projects',admin);
     expect(list.status).toBe(200);
     const listed=(await list.json()).projects;
@@ -85,6 +87,7 @@ describe('full engineering D1 snapshots',()=>{
     expect(data.owner.userId).toBe('customer-a');
     expect(data.snapshot.document.project.id).toBe('cad-model-1');
     expect((await call(db,'/api/admin/engineering-projects/'+created.id,customer)).status).toBe(403);
+    expect((await call(db,'/api/admin/engineering-projects/'+created.id,otherAdmin)).status).toBe(403);
   });
 
   it('stores and restores the complete CAD/assembly/feature document for its owner only',async()=>{
