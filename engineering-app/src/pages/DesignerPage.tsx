@@ -21,6 +21,7 @@ import type { DesignerTarget, View } from '@/lib/view';
 import { SpecsForm } from '@/components/designer/SpecsForm';
 import { ElevatorDrawing } from '@/components/designer/ElevatorDrawing';
 import { ElevatorSheet } from '@/components/designer/ElevatorSheet';
+import { StandardsCheckPanel } from '@/components/designer/StandardsCheckPanel';
 import { EstimatesPanel } from '@/components/designer/EstimatesPanel';
 
 interface DesignerPageProps {
@@ -442,6 +443,8 @@ export function DesignerPage({ target, onNavigate }: DesignerPageProps) {
           </ul>
         </div>
       )}
+
+      <StandardsCheckPanel category={category} specs={specs} />
 
       <ElevatorSheet category={category} specs={specs} name={name} />
 
