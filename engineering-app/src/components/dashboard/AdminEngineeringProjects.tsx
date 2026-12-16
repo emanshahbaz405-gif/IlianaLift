@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp, FolderKanban, Loader2, RefreshCw, UserRound } from 'lucide-react';
 import { getEngineeringProjectForAdmin, listAllEngineeringProjects, type AdminEngineeringProject, type AdminEngineeringProjectDetail } from '@/lib/adminEngineeringProjects';
-import { AdminProjectModelViewer } from '@/components/dashboard/AdminProjectModelViewer';
+const AdminProjectModelViewer = lazy(() => import('@/components/dashboard/AdminProjectModelViewer').then(module => ({ default: module.AdminProjectModelViewer })));
 
 const dateLabel = (value: string) => {
   const date = new Date(value);
@@ -81,7 +81,9 @@ export function AdminEngineeringProjects() {
         <div className="rounded-lg bg-white p-3"><p className="text-xs text-slate-500">شماره تماس</p><p className="mt-1 text-sm" dir="ltr">{selected.owner.phone || '—'}</p></div>
         <div className="rounded-lg bg-white p-3"><p className="text-xs text-slate-500">آخرین ذخیره</p><p className="mt-1 text-sm">{dateLabel(selected.updatedAt)}</p></div>
       </div>
-      <AdminProjectModelViewer project={selected.snapshot.document.project} />
+      <Suspense fallback={<div className="mt-5 flex h-64 items-center justify-center rounded-xl bg-slate-900 text-sm text-slate-300">در حال بارگذاری محیط سه‌بعدی…</div>}>
+        <AdminProjectModelViewer project={selected.snapshot.document.project} />
+      </Suspense>
       <h4 className="mt-5 font-semibold text-primary-950">پارامترهای ذخیره‌شده</h4>
       {(() => {
         const model = selected.snapshot.document.project;
