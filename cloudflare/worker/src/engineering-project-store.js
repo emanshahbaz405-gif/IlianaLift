@@ -108,7 +108,7 @@ export async function handleEngineeringProjectRoute(request,env,user,path) {
   }
   const adminProjectPrefix="/api/admin/engineering-projects/";
   const adminProjectId=path.startsWith(adminProjectPrefix)?path.slice(adminProjectPrefix.length):"";
-  if(adminProjectId && /^[\\w-]+$/.test(adminProjectId)) {
+  if(adminProjectId && /^[A-Za-z0-9_-]+$/.test(adminProjectId)) {
     if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
     if(request.method!=="GET")return json({error:"method_not_allowed"},405);
     const id=adminProjectId;
