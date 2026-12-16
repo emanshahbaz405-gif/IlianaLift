@@ -26,7 +26,7 @@ jobs:
           cache: npm
           cache-dependency-path: engineering-app/package-lock.json
       - name: Apply compatible dependency security fixes
-        run: npm --prefix engineering-app audit fix --package-lock-only --no-fund --no-progress
+        run: npm --prefix engineering-app audit fix --no-fund --no-progress || true
       - name: Install locked app dependencies
         run: npm ci --prefix engineering-app
       - name: Audit production dependencies
@@ -73,7 +73,7 @@ jobs:
           if ! git diff --quiet -- engineering-app/package-lock.json; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add engineering-app/package-lock.json
+            git add engineering-app/package.json engineering-app/package-lock.json
             git commit -m "fix(deps): apply compatible npm security updates"
             git push
           fi
