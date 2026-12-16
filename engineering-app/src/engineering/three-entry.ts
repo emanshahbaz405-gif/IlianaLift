@@ -1,5 +1,5 @@
 export { PerspectiveCamera } from "three/src/cameras/PerspectiveCamera.js";
-export { DoubleSide, FrontSide, SRGBColorSpace } from "three/src/constants.js";
+export { DoubleSide, FrontSide, REVISION, SRGBColorSpace } from "three/src/constants.js";
 export { BufferAttribute, Float32BufferAttribute } from "three/src/core/BufferAttribute.js";
 export { BufferGeometry } from "three/src/core/BufferGeometry.js";
 export { Object3D } from "three/src/core/Object3D.js";
