@@ -566,6 +566,25 @@ export async function handle(request,env) {
   }
   const user=await currentUser(request,env);
   if (!user) return json({error:"unauthorized"},401);
+  if(request.method==="POST" && path==="/api/admin/email/test") {
+    if(!user.is_owner)return json({error:"forbidden"},403);
+    const recipient=normalizeEmail(env.ADMIN_NOTIFICATION_EMAIL);
+    if(!EMAIL_RE.test(recipient)||!env.EMAIL||typeof env.EMAIL.send!=="function")return json({error:"email_not_configured"},503);
+    try {
+      const result=await env.EMAIL.send({
+        from:{email:"info@ilianalift.ir",name:"IlianaLift"},
+        to:recipient,
+        replyTo:"info@ilianalift.ir",
+        subject:"آزمایش ارسال ایمیل رسمی ایلیانا لیفت",
+        text:"این پیام از پنل مدیریت خصوصی ایلیانا لیفت ارسال شده است. ارسال خروجی دامنه info@ilianalift.ir فعال است.",
+        html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif;color:#092b46\"><h2>ایلیانا لیفت</h2><p>این پیام از پنل مدیریت خصوصی ارسال شده است.</p><p>ارسال خروجی دامنه <b>info@ilianalift.ir</b> فعال است.</p></div>"
+      });
+      return json({ok:true,from:"info@ilianalift.ir",recipient,messageId:result?.messageId||null});
+    } catch(error) {
+      console.error("admin_email_test_failed",String(error?.name||"Error"));
+      return json({error:"email_send_failed"},502);
+    }
+  }
   if(request.method==="POST" && path==="/api/equipment/quote-requests") {
     const data=await bodyJson(request),items=Array.isArray(data?.items)?data.items:[],note=String(data?.customerNote||"").trim();
     if(items.length<1||items.length>50||note.length>2000)return json({error:"invalid_input"},400);
