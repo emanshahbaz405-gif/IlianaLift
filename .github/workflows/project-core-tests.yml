@@ -29,6 +29,19 @@ jobs:
         run: npm ci --prefix engineering-app
       - name: Audit production dependencies
         run: npm --prefix engineering-app audit --omit=dev --audit-level=high
+      - name: Full dependency audit report
+        run: |
+          npm --prefix engineering-app audit --json > /tmp/ilianalift-npm-audit.json || true
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const audit = JSON.parse(fs.readFileSync('/tmp/ilianalift-npm-audit.json', 'utf8'));
+          const entries = Object.entries(audit.vulnerabilities || {});
+          console.log('Full dependency vulnerabilities:', entries.length);
+          for (const [name, item] of entries) {
+            const advisories = (item.via || []).filter(value => typeof value === 'object').map(value => value.title + ' [' + value.range + ']');
+            console.log(JSON.stringify({ name, severity: item.severity, direct: item.isDirect, range: item.range, fixAvailable: item.fixAvailable, advisories }));
+          }
+          NODE
       - name: ESLint
         run: npm --prefix engineering-app run lint
       - name: TypeScript
