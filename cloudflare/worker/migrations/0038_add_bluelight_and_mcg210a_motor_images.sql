@@ -1,0 +1,5 @@
+UPDATE equipment_prices SET image_url='https://image.made-in-china.com/2f0j00PcqijwCGrJuR/WYT-L-Elevator-Gearless-Permanent-Magnet-Synchronous-Traction-Machine-Elevator-Motor-PM-Machine-small-size-for-MRL-machine-Machine-Room-Less.jpg', image_source_url='https://sybluelight.en.made-in-china.com/product/CosmOrVdcZpw/China-WYT-L-Elevator-Gearless-Permanent-Magnet-Synchronous-Traction-Machine-Elevator-Motor-PM-Machine-small-size-for-MRL-machine-Machine-Room-Less.html', image_verified=1, image_kind='sample' WHERE id='m-bluelight';
+
+UPDATE equipment_prices SET image_url='https://image.made-in-china.com/2f0j00bsfiyKlWZrcQ/Passenger-Elevator-Gearless-Traction-Machine-Manufacturer.jpg', image_source_url='https://fuji-hitech.en.made-in-china.com/product/aOutlhXGJIcn/China-Passenger-Elevator-Gearless-Traction-Machine-Manufacturer.html', image_verified=1, image_kind='sample' WHERE id='m-motordrive-mcg210a';
+
+INSERT INTO d1_migrations(name) VALUES('0038_add_bluelight_and_mcg210a_motor_images.sql');
