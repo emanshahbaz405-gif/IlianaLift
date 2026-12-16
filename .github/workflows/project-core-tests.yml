@@ -45,6 +45,7 @@ jobs:
           cloudflare/worker/src/rbac.test.js
           cloudflare/worker/src/otp.test.js
           cloudflare/worker/src/commerce.test.js
+          cloudflare/worker/src/public-messages.test.js
           engineering-app/tests/cadFeatureGraphRebuild.test.ts
           engineering-app/tests/sketchSingularityReference.test.ts
           cloudflare/worker/src/preview-login-page.test.js
