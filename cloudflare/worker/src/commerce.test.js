@@ -16,7 +16,7 @@ function makeEnv(){
   return {
    bind(...values){args=values;return this;},
    async first(){
-    if(sql.includes("FROM sessions s JOIN users u")){const s=sessions.get(args[0]),u=s&&users.get(s.user_id);return u?{...u,expires_at:s.expires_at}:null;}
+    if(sql.includes("FROM sessions s JOIN users u")){const s=sessions.get(args[0]),u=s&&users.get(s.user_id);return u?{...u,partner_status:u.role==="partner"?"approved":null,expires_at:s.expires_at}:null;}
     if(sql.includes("SELECT id FROM elevator_projects WHERE id=? AND user_id=?")){const p=projects.get(args[0]);return p&&p.user_id===args[1]?{id:p.id}:null;}
     if(sql.includes("SELECT id,user_id,status FROM price_inquiries WHERE id=?")){const r=inquiries.get(args[0]);return r?{id:r.id,user_id:r.user_id,status:r.status}:null;}
     if(sql.includes("SELECT COALESCE(MAX(revision),0) AS revision FROM quotations"))return {revision:[...quotations.values()].filter(q=>q.inquiry_id===args[0]).reduce((m,q)=>Math.max(m,q.revision),0)};
