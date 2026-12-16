@@ -6,9 +6,9 @@ import { signOutUser } from '@/lib/authService';
 import type { View } from '@/lib/view';
 import { Logo } from '@/components/Logo';
 
-interface SiteHeaderProps { onNavigate: (view: View) => void; }
+interface SiteHeaderProps { current?: View['name']; onNavigate: (view: View) => void; }
 
-export function SiteHeader({ onNavigate }: SiteHeaderProps) {
+export function SiteHeader({ current, onNavigate }: SiteHeaderProps) {
   const { user, profile } = useAuth();
   const { t, lang, setLang } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -18,15 +18,15 @@ export function SiteHeader({ onNavigate }: SiteHeaderProps) {
     setMenuOpen(false);
     onNavigate(view);
   };
-  const navClass = 'rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-600 transition hover:bg-[#f4f1ea] hover:text-[#17384a]';
+  const navClass = 'rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-600 transition hover:bg-[#f4f1ea] hover:text-[#17384a] aria-[current=page]:bg-[#f4f1ea] aria-[current=page]:text-[#17384a]';
   const navLinks = (
     <>
-      <button type="button" onClick={() => go({ name: 'home' })} className={navClass}>{t('common.home')}</button>
-      <button type="button" onClick={() => go({ name: 'services' })} className={navClass}>{isFa ? 'خدمات' : 'Services'}</button>
-      <button type="button" onClick={() => go({ name: 'products' })} className={navClass}>{isFa ? 'قطعات آسانسور' : 'Equipment'}</button>
-      <button type="button" onClick={() => go({ name: 'about' })} className={navClass}>{isFa ? 'درباره ما' : 'About'}</button>
-      <button type="button" onClick={() => go({ name: 'contact' })} className={navClass}>{isFa ? 'تماس' : 'Contact'}</button>
-      {user && <button type="button" onClick={() => go({ name: 'dashboard' })} className={navClass}>{t('common.dashboard')}</button>}
+      <button type="button" onClick={() => go({ name: 'home' })} aria-current={current === 'home' ? 'page' : undefined} className={navClass}>{t('common.home')}</button>
+      <button type="button" onClick={() => go({ name: 'services' })} aria-current={current === 'services' ? 'page' : undefined} className={navClass}>{isFa ? 'خدمات' : 'Services'}</button>
+      <button type="button" onClick={() => go({ name: 'products' })} aria-current={current === 'products' ? 'page' : undefined} className={navClass}>{isFa ? 'قطعات آسانسور' : 'Equipment'}</button>
+      <button type="button" onClick={() => go({ name: 'about' })} aria-current={current === 'about' ? 'page' : undefined} className={navClass}>{isFa ? 'درباره ما' : 'About'}</button>
+      <button type="button" onClick={() => go({ name: 'contact' })} aria-current={current === 'contact' ? 'page' : undefined} className={navClass}>{isFa ? 'تماس' : 'Contact'}</button>
+      {user && <button type="button" onClick={() => go({ name: 'dashboard' })} aria-current={current === 'dashboard' ? 'page' : undefined} className={navClass}>{t('common.dashboard')}</button>}
     </>
   );
   const authButton = user
