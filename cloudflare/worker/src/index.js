@@ -1,4 +1,5 @@
 import { handleEngineeringProjectRoute } from "./engineering-project-store.js";
+import { handlePricingAdminRoute, runPricingAgent } from "./pricing-agent.js";
 import { previewSignupPage } from "./preview-signup-page.js";
 import { previewLoginPage } from "./preview-login-page.js";
 import { scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
@@ -625,6 +626,8 @@ export async function handle(request,env) {
   }
   const user=await currentUser(request,env);
   if (!user) return json({error:"unauthorized"},401);
+  const pricingResponse=await handlePricingAdminRoute(request,env,user,path);
+  if(pricingResponse)return pricingResponse;
   if(request.method==="POST" && path==="/api/admin/email/test") {
     if(!user.is_owner)return json({error:"forbidden"},403);
     const recipient=normalizeEmail(env.ADMIN_NOTIFICATION_EMAIL);
@@ -865,6 +868,9 @@ export async function handle(request,env) {
   return json({error:"not_found"},404);
 }
 export default {
+  async scheduled(controller,env,ctx) {
+    ctx.waitUntil(runPricingAgent(env,{trigger:"scheduled"}));
+  },
   async fetch(request,env) {
     try {
       const response=await handle(request,env);
