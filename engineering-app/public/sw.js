@@ -1,10 +1,13 @@
-const CACHE_NAME = 'iliana-lift-v2';
+const CACHE_NAME = 'iliana-lift-v3';
 
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
   '/icon.svg',
+  '/admin-app.html',
+  '/admin-manifest.json',
+  '/admin-icon.svg',
 ];
 
 self.addEventListener('install', (event) => {
