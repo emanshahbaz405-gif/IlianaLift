@@ -33,7 +33,7 @@ jobs:
           cache: npm
           cache-dependency-path: engineering-app/package-lock.json
       - name: Regenerate dependency lockfile
-        run: npm --prefix engineering-app install --package-lock-only --ignore-scripts --no-audit --no-fund --no-progress
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund --no-progress
       - name: Install locked app dependencies
         run: npm ci
       - name: Install isolated Playwright runner
