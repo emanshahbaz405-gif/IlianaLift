@@ -364,7 +364,7 @@ export function reconcilePersistentTopologyNames(
       const inheritedWasSplit = inherited.some(entry => (sourceTargetMultiplicity.get(kind + "|" + entry.partId + "|" + entry.sourceKind + "|" + entry.id) || 0) > 1);
       let generation = 0;
       let id: string;
-      let status: PersistentTopologyName["status"] = "new";
+      let status: PersistentTopologyName["status"];
       if (inherited.length === 1 && parentIds.length === 1 && !inheritedWasSplit) {
         id = inherited[0].id;
         status = "matched";
