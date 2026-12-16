@@ -18,7 +18,7 @@ import {
 import { createProject, getProject, updateProject, ProjectConflictError } from '@/lib/projects';
 import { clearProjectDraft, readProjectDraft, saveProjectDraft, type ProjectDraftV1 } from '@/lib/projectDrafts';
 import type { DesignerTarget, View } from '@/lib/view';
-import { SpecsForm } from '@/components/designer/SpecsForm';
+import { GuidedSpecsForm } from '@/components/designer/GuidedSpecsForm';
 import { ElevatorDrawing } from '@/components/designer/ElevatorDrawing';
 import { ElevatorSheet } from '@/components/designer/ElevatorSheet';
 import { QuoteRequestPanel } from '@/components/designer/QuoteRequestPanel';
@@ -491,11 +491,13 @@ export function DesignerPage({ target, onNavigate }: DesignerPageProps) {
               {t('designer.specsTitle')}
             </h3>
 
-            <SpecsForm
+            <GuidedSpecsForm
+              key={category + (projectId ?? 'new')}
               category={category}
               specs={specs}
               onChange={handleSpecChange}
               issues={formIssues}
+              startUnlocked={Boolean(projectId) || target.mode !== 'create'}
             />
 
           </div>
