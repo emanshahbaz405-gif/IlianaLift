@@ -35,7 +35,14 @@ async function collectFromSource(source,env,runId) {
   const endpoint=validSourceUrl(source.endpoint_url);
   const mapping=JSON.parse(source.mapping_json);
   if(!endpoint||!validateMapping(mapping))throw new Error("invalid_source_configuration");
-  const response=await fetch(endpoint,{headers:{accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(10000)});
+  const headers={accept:"application/json"};
+  if(source.auth_secret_name) {
+    if(!/^[A-Z][A-Z0-9_]{2,63}$/.test(source.auth_secret_name))throw new Error("invalid_secret_binding_name");
+    const token=String(env[source.auth_secret_name]||"");
+    if(!token)throw new Error("source_secret_not_configured");
+    headers.authorization="Bearer "+token;
+  }
+  const response=await fetch(endpoint,{headers,redirect:"error",signal:AbortSignal.timeout(10000)});
   if(!response.ok)throw new Error("source_http_"+response.status);
   const type=response.headers.get("content-type")||"";
   if(!type.toLowerCase().includes("json"))throw new Error("source_not_json");
@@ -143,14 +150,14 @@ export async function handlePricingAdminRoute(request,env,user,path) {
     return json({ok:true,item_key:itemKey},request.method==="POST"?201:200);
   }
   if(path==="/api/admin/pricing/sources"&&request.method==="GET") {
-    const rows=await env.DB.prepare("SELECT id,provider_name,group_key,adapter_key,endpoint_url,mapping_json,reliability_score,enabled,auto_accept,last_checked_at,last_success_at,last_error,created_at,updated_at FROM pricing_sources ORDER BY group_key,provider_name").all();
+    const rows=await env.DB.prepare("SELECT id,provider_name,group_key,adapter_key,endpoint_url,mapping_json,reliability_score,enabled,auto_accept,auth_secret_name,last_checked_at,last_success_at,last_error,created_at,updated_at FROM pricing_sources ORDER BY group_key,provider_name").all();
     return json({sources:rows.results||[]});
   }
   if(path==="/api/admin/pricing/sources"&&(request.method==="POST"||request.method==="PUT")) {
-    const data=await request.json().catch(()=>null),id=String(data?.id||uuid()),provider=String(data?.provider_name||"").trim(),group=String(data?.group_key||""),endpoint=validSourceUrl(data?.endpoint_url),mapping=data?.mapping;
-    if(provider.length<2||provider.length>160||!GROUPS.has(group)||!endpoint||!validateMapping(mapping))return json({error:"invalid_source_configuration"},400);
+    const data=await request.json().catch(()=>null),id=String(data?.id||uuid()),provider=String(data?.provider_name||"").trim(),group=String(data?.group_key||""),endpoint=validSourceUrl(data?.endpoint_url),mapping=data?.mapping,secretName=String(data?.auth_secret_name||"").trim()||null;
+    if(provider.length<2||provider.length>160||!GROUPS.has(group)||!endpoint||!validateMapping(mapping)||(secretName&&!/^[A-Z][A-Z0-9_]{2,63}$/.test(secretName)))return json({error:"invalid_source_configuration"},400);
     const score=Math.max(0,Math.min(100,Math.trunc(Number(data?.reliability_score??50))));
-    await env.DB.prepare("INSERT INTO pricing_sources(id,provider_name,group_key,adapter_key,endpoint_url,mapping_json,reliability_score,enabled,auto_accept,updated_at) VALUES(?,?,?,'json_api',?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET provider_name=excluded.provider_name,group_key=excluded.group_key,endpoint_url=excluded.endpoint_url,mapping_json=excluded.mapping_json,reliability_score=excluded.reliability_score,enabled=excluded.enabled,auto_accept=excluded.auto_accept,updated_at=excluded.updated_at").bind(id,provider,group,endpoint,JSON.stringify(mapping),score,data?.enabled?1:0,data?.auto_accept?1:0,nowIso()).run();
+    await env.DB.prepare("undefined").bind(id,provider,group,endpoint,JSON.stringify(mapping),score,data?.enabled?1:0,data?.auto_accept?1:0,secretName,nowIso()).run();
     return json({ok:true,id},request.method==="POST"?201:200);
   }
   if(path==="/api/admin/pricing/runs"&&request.method==="GET") {
