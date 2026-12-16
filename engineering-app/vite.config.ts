@@ -19,7 +19,11 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('/node_modules/three/src/renderers/')) return 'three-renderer';
+          if (
+            id.includes('/node_modules/three/src/renderers/') ||
+            id.endsWith('/node_modules/three/src/materials/ShaderMaterial.js') ||
+            id.endsWith('/node_modules/three/src/extras/PMREMGenerator.js')
+          ) return 'three-renderer';
           if (id.includes('/node_modules/three-mesh-bvh/')) return 'three-bvh';
           if (id.includes('/node_modules/three/')) return 'three-core';
         },
