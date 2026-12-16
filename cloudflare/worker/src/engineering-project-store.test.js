@@ -4,7 +4,7 @@ import { handleEngineeringProjectRoute } from './engineering-project-store.js';
 function fakeD1(){
   const projects=new Map(),snapshots=new Map(),chunks=new Map();
   const first=(sql,args)=>{
-      if(sql.includes('FROM engineering_projects p JOIN users u WHERE p.id=?')){const row=projects.get(args[0]);return row?{...row,owner_name:'Customer A',owner_email:'customer@example.test',owner_phone:'09120000000'}:null;}
+      if(sql.includes('FROM engineering_projects p JOIN users u ON u.id=p.user_id WHERE p.id=?')){const row=projects.get(args[0]);return row?{...row,owner_name:'Customer A',owner_email:'customer@example.test',owner_phone:'09120000000'}:null;}
 
       if(sql.includes('FROM engineering_projects WHERE id=? AND user_id=?')){const row=projects.get(args[0]);return row&&row.user_id===args[1]?{...row}:null;}
       if(sql.includes('FROM engineering_projects WHERE id=?')){const row=projects.get(args[0]);return row?{...row}:null;}
