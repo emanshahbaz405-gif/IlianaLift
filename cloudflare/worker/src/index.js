@@ -147,7 +147,7 @@ async function currentUser(request,env) {
   }
   const role=row.role || (row.is_admin ? "admin" : "customer");
   if(role==="partner" && row.partner_status!=="approved") { await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(tokenHash).run(); return null; }
-  return {id:row.id,email:row.email,full_name:row.full_name,phone:row.phone,role,partner_status:role==="partner" ? (row.partner_status||"pending") : null,is_admin:Boolean(row.is_admin || role==="admin")};
+  return {id:row.id,email:row.email,full_name:row.full_name,phone:row.phone,role,partner_status:role==="partner" ? (row.partner_status||"pending") : null,is_admin:Boolean(row.is_admin || role==="admin"),is_owner:Boolean(env.ADMIN_OWNER_USER_ID && row.id===String(env.ADMIN_OWNER_USER_ID) && role==="admin")};
 }
 async function createSession(env,userId) {
   const token=randomHex(32), tokenHash=await digest(token), expires=Math.floor(Date.now()/1000)+SESSION_SECONDS;
@@ -155,7 +155,7 @@ async function createSession(env,userId) {
   return token;
 }
 function profile(user) {
-  return {user_id:user.id,email:user.email,full_name:user.full_name,phone:user.phone,role:user.role || (user.is_admin ? "admin" : "customer"),partner_status:user.role==="partner" ? (user.partner_status||"pending") : null,is_admin:Boolean(user.is_admin || user.role==="admin")};
+  return {user_id:user.id,email:user.email,full_name:user.full_name,phone:user.phone,role:user.role || (user.is_admin ? "admin" : "customer"),partner_status:user.role==="partner" ? (user.partner_status||"pending") : null,is_admin:Boolean(user.is_admin || user.role==="admin"),is_owner:Boolean(user.is_owner)};
 }
 
 const normalizeOtpPhone = value => {
@@ -284,14 +284,14 @@ async function createPriceInquiry(request,env,user) {
   return json({ok:true,id,status:"new"},201);
 }
 async function listPriceInquiries(env,user) {
-  const admin=user.role==="admin"||user.is_admin;
+  const admin=Boolean(user.is_owner);
   const rows=admin
     ? await env.DB.prepare("SELECT p.id,p.user_id,u.full_name,u.email,p.category,p.specs_json,p.message,p.status,p.created_at,p.updated_at FROM price_inquiries p JOIN users u ON u.id=p.user_id ORDER BY p.created_at DESC LIMIT 200").all()
     : await env.DB.prepare("SELECT id,user_id,category,specs_json,message,status,created_at,updated_at FROM price_inquiries WHERE user_id=? ORDER BY created_at DESC LIMIT 200").bind(user.id).all();
   return (rows.results||[]).map(row=>({...row,specs:typeof row.specs_json==="string"?JSON.parse(row.specs_json):row.specs_json}));
 }
 async function createQuotation(request,env,user,inquiryId) {
-  if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
+  if(!user.is_owner)return json({error:"forbidden"},403);
   if(!/^[a-f0-9-]{16,64}$/i.test(inquiryId))return json({error:"invalid_input"},400);
   const inquiry=await env.DB.prepare("SELECT id,user_id,status FROM price_inquiries WHERE id=?").bind(inquiryId).first();
   if(!inquiry)return json({error:"not_found"},404);
@@ -324,7 +324,7 @@ async function createQuotation(request,env,user,inquiryId) {
   return json({ok:true,id,quoteNumber,revision,totalAmount,currency,status:"sent"},201);
 }
 async function listQuotations(env,user) {
-  const rows=(user.role==="admin"||user.is_admin)
+  const rows=Boolean(user.is_owner)
     ? await env.DB.prepare("SELECT id,inquiry_id,customer_id,quote_number,revision,items_json,total_amount,currency,valid_until,notes,status,created_at FROM quotations ORDER BY created_at DESC LIMIT 200").all()
     : await env.DB.prepare("SELECT id,inquiry_id,customer_id,quote_number,revision,items_json,total_amount,currency,valid_until,notes,status,created_at FROM quotations WHERE customer_id=? ORDER BY created_at DESC LIMIT 200").bind(user.id).all();
   return (rows.results||[]).map(row=>({...row,items:JSON.parse(row.items_json||"[]")}));
@@ -354,7 +354,7 @@ async function respondToQuotation(request,env,user,quoteId,accept) {
   return json({ok:true,order:{id:orderId,orderNumber,status:"pending",totalAmount:quote.total_amount,currency:quote.currency}},201);
 }
 async function listOrders(env,user) {
-  const rows=(user.role==="admin"||user.is_admin)
+  const rows=(Boolean(user.is_owner))
     ? await env.DB.prepare("SELECT id,quotation_id,customer_id,order_number,total_amount,currency,status,created_at,updated_at FROM orders ORDER BY created_at DESC LIMIT 200").all()
     : await env.DB.prepare("SELECT id,quotation_id,customer_id,order_number,total_amount,currency,status,created_at,updated_at FROM orders WHERE customer_id=? ORDER BY created_at DESC LIMIT 200").bind(user.id).all();
   return rows.results||[];
@@ -634,7 +634,7 @@ export async function handle(request,env) {
   const projectMatch=path.match(/^\/api\/projects\/([\w-]+)$/);
   if (projectMatch) {
     const id=projectMatch[1];
-    const access=await env.DB.prepare("SELECT p.id,p.name,p.category,p.specs,p.user_id,p.created_at,p.updated_at,p.schema_version,p.revision,CASE WHEN p.user_id=? THEN 'owner' WHEN ?='admin' THEN 'admin' ELSE a.access_level END AS access_level FROM elevator_projects p LEFT JOIN project_partner_assignments a ON a.project_id=p.id AND a.partner_user_id=? WHERE p.id=? AND (p.user_id=? OR ?='admin' OR a.partner_user_id=?)").bind(user.id,user.role,user.id,id,user.id,user.role,user.id).first();
+    const access=await env.DB.prepare("SELECT p.id,p.name,p.category,p.specs,p.user_id,p.created_at,p.updated_at,p.schema_version,p.revision,CASE WHEN p.user_id=? THEN 'owner' WHEN ?='admin' THEN 'admin' ELSE a.access_level END AS access_level FROM elevator_projects p LEFT JOIN project_partner_assignments a ON a.project_id=p.id AND a.partner_user_id=? WHERE p.id=? AND (p.user_id=? OR ?='admin' OR a.partner_user_id=?)").bind(user.id,user.is_owner?"admin":user.role,user.id,id,user.id,user.is_owner?"admin":user.role,user.id).first();
     if (request.method==="GET") return access ? json(projectRecord(access)) : json({error:"not_found"},404);
     if (request.method==="PUT") {
       if(!access)return json({error:"not_found"},404);
@@ -646,7 +646,7 @@ export async function handle(request,env) {
       const expectedRevision=parsed.data.expectedRevision;
       if (expectedRevision!==undefined && (!Number.isInteger(expectedRevision) || expectedRevision<1)) return json({error:"invalid_revision"},400);
       const expected=expectedRevision===undefined ? null : expectedRevision;
-      const result=await env.DB.prepare("UPDATE elevator_projects SET name=?,category=?,specs=?,schema_version=?,revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND (?='admin' OR user_id=? OR EXISTS(SELECT 1 FROM project_partner_assignments a WHERE a.project_id=elevator_projects.id AND a.partner_user_id=? AND a.access_level='edit')) AND (? IS NULL OR revision=?)").bind(data.name,data.category,JSON.stringify(data.specs),data.schemaVersion,id,user.role,user.id,user.id,expected,expected).run();
+      const result=await env.DB.prepare("UPDATE elevator_projects SET name=?,category=?,specs=?,schema_version=?,revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND (?='admin' OR user_id=? OR EXISTS(SELECT 1 FROM project_partner_assignments a WHERE a.project_id=elevator_projects.id AND a.partner_user_id=? AND a.access_level='edit')) AND (? IS NULL OR revision=?)").bind(data.name,data.category,JSON.stringify(data.specs),data.schemaVersion,id,user.is_owner?"admin":user.role,user.id,user.id,expected,expected).run();
       if (!result.meta.changes) {
         const current=await env.DB.prepare("SELECT revision FROM elevator_projects WHERE id=?").bind(id).first();
         return current ? json({error:"revision_conflict",currentRevision:Number(current.revision||1)},409) : json({error:"not_found"},404);
@@ -657,7 +657,7 @@ export async function handle(request,env) {
     if (request.method==="DELETE") {
       if(!access)return json({error:"not_found"},404);
       if(access.access_level!=="owner"&&access.access_level!=="admin")return json({error:"forbidden"},403);
-      const result=await env.DB.prepare("DELETE FROM elevator_projects WHERE id=? AND (user_id=? OR ?='admin')").bind(id,user.id,user.role).run();
+      const result=await env.DB.prepare("DELETE FROM elevator_projects WHERE id=? AND (user_id=? OR ?='admin')").bind(id,user.id,user.is_owner?"admin":user.role).run();
       return result.meta.changes ? json({ok:true}) : json({error:"not_found"},404);
     }
   }
@@ -749,7 +749,7 @@ export async function handle(request,env) {
     return json({ok:true,removed:Number(result.meta.changes||0)});
   }
   if (request.method==="GET" && path==="/api/admin/consultations") {
-    if (user.role!=="admin" && !user.is_admin) return json({error:"forbidden"},403);
+    if (!user.is_owner) return json({error:"forbidden"},403);
     return listAdminConsultations(request,env);
   }
   const consultationStatusPrefix="/api/admin/consultations/";
@@ -774,6 +774,7 @@ export async function handle(request,env) {
     const target=await env.DB.prepare("SELECT id,role FROM users WHERE id=?").bind(targetId).first();
     if (!target) return json({error:"not_found"},404);
     const changed=await env.DB.prepare("UPDATE users SET role=?,is_admin=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND (?='admin' OR role!='admin' OR (SELECT COUNT(*) FROM users WHERE role='admin')>1)").bind(role,role==="admin"?1:0,targetId,role).run();
+    if(role==="admin" && targetId!==String(env.ADMIN_OWNER_USER_ID||"")) return json({error:"forbidden"},403);
     if(role==="partner") await env.DB.prepare("INSERT INTO partner_applications(user_id,specialty,status) VALUES(?,?,?) ON CONFLICT(user_id) DO NOTHING").bind(targetId,"General elevator services","pending").run();
     if (!changed.meta.changes) return json({error:"last_admin_required"},409);
     await env.DB.prepare("INSERT INTO admin_audit_log(actor_id,target_user_id,action,old_value,new_value) VALUES(?,?,?,?,?)").bind(user.id,targetId,"role_changed",target.role||"customer",role).run();
