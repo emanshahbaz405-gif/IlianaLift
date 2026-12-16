@@ -52,3 +52,17 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Native Android safe-area handling. Web/PWA layout remains unchanged. */
+.capacitor-native,
+.capacitor-native body,
+.capacitor-native #root {
+  min-height: 100%;
+}
+
+.capacitor-native body {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  overscroll-behavior-y: contain;
+}
