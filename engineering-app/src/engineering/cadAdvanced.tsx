@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import { Euler, Matrix4, Quaternion, Vector3 } from "three";
 import type { EngineeringPart } from "./engineeringProjectModel";
 import { detectMeshInterferences, solveSketchNumerically, type CadKernelSketch, type CadJoint } from "./cadKernel";
 
@@ -115,28 +115,28 @@ export function buildGroupTransformPatches(
 ): Array<{ id: string; patch: Partial<EngineeringPart> }> {
   if (!Number.isFinite(transform.unit) || transform.unit <= 0) return [];
   const selected = new Set(transformedPartIds);
-  const pivot = new THREE.Vector3(transform.pivot.x, transform.pivot.y, transform.pivot.z);
-  const position = new THREE.Vector3(transform.position.x, transform.position.y, transform.position.z);
-  const sceneQuaternion = new THREE.Quaternion(
+  const pivot = new Vector3(transform.pivot.x, transform.pivot.y, transform.pivot.z);
+  const position = new Vector3(transform.position.x, transform.position.y, transform.position.z);
+  const sceneQuaternion = new Quaternion(
     transform.quaternion.x, transform.quaternion.y, transform.quaternion.z, transform.quaternion.w,
   ).normalize();
   const uniformScale = getUniformGroupScaleFactor(transform.scale);
 
   // The viewport maps model (x,y,z) to scene (x,z,y). Conjugating by this
   // axis-swap matrix converts scene-space rotations back to model-space rotations.
-  const axisSwap = new THREE.Matrix4().set(
+  const axisSwap = new Matrix4().set(
     1, 0, 0, 0,
     0, 0, 1, 0,
     0, 1, 0, 0,
     0, 0, 0, 1,
   );
   const modelRotationMatrix = axisSwap.clone()
-    .multiply(new THREE.Matrix4().makeRotationFromQuaternion(sceneQuaternion))
+    .multiply(new Matrix4().makeRotationFromQuaternion(sceneQuaternion))
     .multiply(axisSwap);
-  const modelGroupQuaternion = new THREE.Quaternion().setFromRotationMatrix(modelRotationMatrix).normalize();
+  const modelGroupQuaternion = new Quaternion().setFromRotationMatrix(modelRotationMatrix).normalize();
 
   return parts.filter(part => selected.has(part.id)).map(part => {
-    const centerScene = new THREE.Vector3(
+    const centerScene = new Vector3(
       (part.x + part.width / 2) * transform.unit,
       (part.z + part.height / 2) * transform.unit,
       (part.y + part.depth / 2) * transform.unit,
@@ -144,21 +144,21 @@ export function buildGroupTransformPatches(
     const nextCenterScene = centerScene.sub(pivot).multiplyScalar(uniformScale)
       .applyQuaternion(sceneQuaternion).add(position);
     const originalSceneQuaternion = transform.localRotations?.[part.id]
-      ? new THREE.Quaternion(
+      ? new Quaternion(
           transform.localRotations[part.id].x,
           transform.localRotations[part.id].y,
           transform.localRotations[part.id].z,
           transform.localRotations[part.id].w,
         ).normalize()
-      : new THREE.Quaternion().setFromEuler(new THREE.Euler(
+      : new Quaternion().setFromEuler(new Euler(
           part.rotationX || 0, part.rotationY || 0, part.rotationZ || 0, "XYZ",
         ));
     const originalModelMatrix = axisSwap.clone()
-      .multiply(new THREE.Matrix4().makeRotationFromQuaternion(originalSceneQuaternion))
+      .multiply(new Matrix4().makeRotationFromQuaternion(originalSceneQuaternion))
       .multiply(axisSwap);
-    const originalModelQuaternion = new THREE.Quaternion().setFromRotationMatrix(originalModelMatrix).normalize();
+    const originalModelQuaternion = new Quaternion().setFromRotationMatrix(originalModelMatrix).normalize();
     const nextModelQuaternion = modelGroupQuaternion.clone().multiply(originalModelQuaternion).normalize();
-    const euler = new THREE.Euler().setFromQuaternion(nextModelQuaternion, "XYZ");
+    const euler = new Euler().setFromQuaternion(nextModelQuaternion, "XYZ");
     const width = Math.max(0.001, part.width * uniformScale);
     const depth = Math.max(0.001, part.depth * uniformScale);
     const height = Math.max(0.001, part.height * uniformScale);
