@@ -52,8 +52,10 @@ async function authedRequest(env,userId,path,body,method="POST"){
 describe("commercial workflow API",()=>{
  it("lets customers create price inquiries and blocks partners",async()=>{
   const env=makeEnv(),body={category:"passenger",specs:{capacity:8,floors:6},message:"Please provide a preliminary price."};
+  const sent=[];env.ADMIN_NOTIFICATION_EMAIL="admin@example.test";env.EMAIL={send:async message=>{sent.push(message);return {delivered:["admin@example.test"]};}};
   const created=await handle(await authedRequest(env,"customer-id","/api/price-inquiries",body),env);
   expect(created.status).toBe(201);expect(env.DB.inquiries.size).toBe(1);
+  expect(sent).toHaveLength(1);expect(sent[0].from.email).toBe("info@ilianalift.ir");expect(sent[0].to).toBe("admin@example.test");
   const blocked=await handle(await authedRequest(env,"partner-id","/api/price-inquiries",body),env);
   expect(blocked.status).toBe(403);
  });
