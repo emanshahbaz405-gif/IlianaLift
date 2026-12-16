@@ -16,16 +16,13 @@ export default defineConfig({
     exclude: ['lucide-react'],
   },
   build: {
+    // The 3D engine is lazy-loaded and transfers about 160 kB compressed.
+    // Keep Rollup's native module graph intact instead of forcing cyclic chunks.
+    chunkSizeWarningLimit: 650,
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (
-            id.includes('/node_modules/three/src/renderers/') ||
-            id.endsWith('/node_modules/three/src/materials/ShaderMaterial.js') ||
-            id.endsWith('/node_modules/three/src/extras/PMREMGenerator.js')
-          ) return 'three-renderer';
           if (id.includes('/node_modules/three-mesh-bvh/')) return 'three-bvh';
-          if (id.includes('/node_modules/three/')) return 'three-core';
         },
       },
       input: {
