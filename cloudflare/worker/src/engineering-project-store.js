@@ -101,7 +101,7 @@ export async function handleEngineeringProjectRoute(request,env,user,path) {
   // Owner-only administrative read access to customers' saved CAD projects.
   // Authorization is enforced here, at the API boundary, never in the client.
   if(path==="/api/admin/engineering-projects") {
-    if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
+    if(!user.is_owner)return json({error:"forbidden"},403);
     if(request.method!=="GET")return json({error:"method_not_allowed"},405);
     const rows=await env.DB.prepare("SELECT p.id,p.user_id,p.name,p.equipment_type,p.schema_version,p.revision,p.created_at,p.updated_at,u.full_name AS owner_name,u.email AS owner_email,u.phone AS owner_phone FROM engineering_projects p JOIN users u ON u.id=p.user_id ORDER BY p.updated_at DESC LIMIT 500").all();
     return json({projects:(rows.results||[]).map(row=>({...projectSummary(row),owner:{userId:row.user_id,fullName:row.owner_name,email:row.owner_email,phone:row.owner_phone}}))});
