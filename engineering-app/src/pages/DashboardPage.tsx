@@ -177,7 +177,11 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         </nav>
       )}
       {isAdmin && (
-        <section id="admin-users" className="card mb-10 overflow-hidden">
+        <details id="admin-users" className="mb-6">
+          <summary className="cursor-pointer list-none rounded-xl border border-slate-200 bg-white px-6 py-4 font-bold text-primary-950 shadow-sm">
+            {lang === 'fa' ? 'مدیریت کاربران و نقش‌ها' : 'User and role management'} <span className="ms-2 text-xs font-normal text-slate-500">{formatNumber(profiles.length)} {lang === 'fa' ? 'حساب · برای مشاهده باز کنید' : 'accounts · Expand to view'}</span>
+          </summary>
+        <section className="card mt-3 overflow-hidden">
           <div className="flex flex-col gap-2 border-b border-slate-200 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-lg font-bold text-primary-950">{lang === 'fa' ? 'مدیریت کاربران و نقش‌ها' : 'User and role management'}</h2>
@@ -229,10 +233,15 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
             </table>
           </div>
         </section>
+        </details>
       )}
 
       {isAdmin && (
-        <section id="admin-consultations" className="card mb-10 overflow-hidden">
+        <details id="admin-consultations" className="mb-6">
+          <summary className="cursor-pointer list-none rounded-xl border border-slate-200 bg-white px-6 py-4 font-bold text-primary-950 shadow-sm">
+            {lang === 'fa' ? 'درخواست‌های مشاوره' : 'Consultation requests'} <span className="ms-2 text-xs font-normal text-slate-500">{formatNumber(consultations.length)} {lang === 'fa' ? 'درخواست · برای مشاهده باز کنید' : 'requests · Expand to view'}</span>
+          </summary>
+        <section className="card mt-3 overflow-hidden">
           <div className="flex flex-col gap-2 border-b border-slate-200 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-lg font-bold text-primary-950">{lang === 'fa' ? 'درخواست‌های مشاوره' : 'Consultation requests'}</h2>
@@ -280,6 +289,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
             </table>
           </div>
         </section>
+        </details>
       )}
 
 
