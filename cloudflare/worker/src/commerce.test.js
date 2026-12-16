@@ -42,7 +42,7 @@ function makeEnv(){
    },
   };
  }};
- return {DB};
+ return {DB,ADMIN_OWNER_USER_ID:"admin-id"};
 }
 async function authedRequest(env,userId,path,body,method="POST"){
  const token="test-session-"+userId;
