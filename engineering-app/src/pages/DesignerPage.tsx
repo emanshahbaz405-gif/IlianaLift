@@ -21,6 +21,7 @@ import type { DesignerTarget, View } from '@/lib/view';
 import { SpecsForm } from '@/components/designer/SpecsForm';
 import { ElevatorDrawing } from '@/components/designer/ElevatorDrawing';
 import { ElevatorSheet } from '@/components/designer/ElevatorSheet';
+import { QuoteRequestPanel } from '@/components/designer/QuoteRequestPanel';
 import { StandardsCheckPanel } from '@/components/designer/StandardsCheckPanel';
 import { EstimatesPanel } from '@/components/designer/EstimatesPanel';
 
@@ -447,6 +448,8 @@ export function DesignerPage({ target, onNavigate }: DesignerPageProps) {
       <StandardsCheckPanel category={category} specs={specs} />
 
       <ElevatorSheet category={category} specs={specs} name={name} />
+
+      <QuoteRequestPanel category={category} specs={specs} name={name} />
 
       {/* Engineering Report - Always Visible */}
 
