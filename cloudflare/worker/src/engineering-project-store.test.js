@@ -4,6 +4,7 @@ import { handleEngineeringProjectRoute } from './engineering-project-store.js';
 function fakeD1(){
   const projects=new Map(),snapshots=new Map(),chunks=new Map();
   const first=(sql,args)=>{
+      if(sql.includes('FROM engineering_projects p JOIN users u WHERE p.id=?')){const row=projects.get(args[0]);return row?{...row,owner_name:'Customer A',owner_email:'customer@example.test',owner_phone:'09120000000'}:null;}
 
       if(sql.includes('FROM engineering_projects WHERE id=? AND user_id=?')){const row=projects.get(args[0]);return row&&row.user_id===args[1]?{...row}:null;}
       if(sql.includes('FROM engineering_projects WHERE id=?')){const row=projects.get(args[0]);return row?{...row}:null;}
@@ -12,6 +13,7 @@ function fakeD1(){
       return null;
   };
   const all=(sql,args)=>{
+      if(sql.includes('FROM engineering_projects p JOIN users u'))return {results:[...projects.values()].map(row=>({...row,owner_name:'Customer A',owner_email:'customer@example.test',owner_phone:'09120000000'}))};
 
       if(sql.includes('FROM engineering_projects WHERE user_id=?'))return {results:[...projects.values()].filter(x=>x.user_id===args[0]).map(x=>({...x}))};
       if(sql.includes('FROM engineering_project_chunks WHERE snapshot_id=?'))return {results:[...(chunks.get(args[0])||[])].sort((a,b)=>a.chunk_index-b.chunk_index).map(x=>({...x}))};
@@ -63,9 +65,28 @@ function fakeD1(){
   };
 }
 const makeModel=()=>({schemaVersion:2,id:'cad-model-1',name:'Lift A',equipmentType:'elevator',revision:4,units:'mm',parameters:{floors:6},partOverrides:{},additionalParts:[{id:'car',occtMesh:{positions:[0,1,2],normals:[0,0,1],indices:[0,1,2],brep:'brep-data',volumeMm3:3}}],assemblies:[{id:'assembly-1'}],sketches:[{id:'sketch-1'}],joints:[],featureHistory:[{id:'feature-1',operation:'extrude'}],updatedAt:'now'});
-const call=(db,path,user,method='GET',body)=>handleEngineeringProjectRoute(new Request('https://api.test'+path,{method,headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined}),{DB:db},{id:user},path);
+const call=(db,path,user,method='GET',body)=>handleEngineeringProjectRoute(new Request('https://api.test'+path,{method,headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined}),{DB:db},typeof user==='string'?{id:user}:user,path);
 
 describe('full engineering D1 snapshots',()=>{
+  it('allows only administrators to list and inspect every saved CAD project',async()=>{
+    const db=fakeD1(),document={schemaVersion:1,equipmentType:'elevator',project:makeModel()};
+    const created=await (await call(db,'/api/engineering-projects','customer-a','POST',{name:'Customer Lift',document})).json();
+    const customer={id:'customer-a',role:'customer',is_admin:false};
+    const admin={id:'owner-admin',role:'admin',is_admin:true};
+    expect((await call(db,'/api/admin/engineering-projects',customer)).status).toBe(403);
+    const list=await call(db,'/api/admin/engineering-projects',admin);
+    expect(list.status).toBe(200);
+    const listed=(await list.json()).projects;
+    expect(listed).toHaveLength(1);
+    expect(listed[0].owner.email).toBe('customer@example.test');
+    const detail=await call(db,'/api/admin/engineering-projects/'+created.id,admin);
+    expect(detail.status).toBe(200);
+    const data=await detail.json();
+    expect(data.owner.userId).toBe('customer-a');
+    expect(data.snapshot.document.project.id).toBe('cad-model-1');
+    expect((await call(db,'/api/admin/engineering-projects/'+created.id,customer)).status).toBe(403);
+  });
+
   it('stores and restores the complete CAD/assembly/feature document for its owner only',async()=>{
     const db=fakeD1(),document={schemaVersion:1,equipmentType:'elevator',project:makeModel()};
     const created=await call(db,'/api/engineering-projects','user-a','POST',{name:'Lift A',document});
