@@ -37,7 +37,6 @@ export { Group } from "three/src/objects/Group.js";
 export { Line } from "three/src/objects/Line.js";
 export { LineSegments } from "three/src/objects/LineSegments.js";
 export { Mesh } from "three/src/objects/Mesh.js";
-export { WebGLRenderer } from "three/src/renderers/WebGLRenderer.js";
 export { Scene } from "three/src/scenes/Scene.js";
 export { BatchedMesh } from "three/src/objects/BatchedMesh.js";
 export { LineLoop } from "three/src/objects/LineLoop.js";
