@@ -1,6 +1,7 @@
 import { MapPin, Phone } from 'lucide-react';
 import { useLanguage } from '@/i18n/useLanguage';
 import { ConsultationForm } from '@/components/ConsultationForm';
+import { PublicMessageForm } from '@/components/PublicMessageForm';
 
 const COMPANY_ADDRESS = 'تهران، شهرک اکباتان، میدان هگمتانه، خیابان هگمتانه، بلوک A2';
 const MAP_URL = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(COMPANY_ADDRESS);
@@ -51,6 +52,7 @@ export function ContactPage() {
           </div>
         </div>
       </section>
+      <PublicMessageForm />
       <ConsultationForm />
     </div>
   );
