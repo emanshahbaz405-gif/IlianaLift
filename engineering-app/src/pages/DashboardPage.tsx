@@ -12,6 +12,7 @@ import { CommercialDashboard } from '@/components/dashboard/CommercialDashboard'
 import { PartnerWorkflowPanel } from '@/components/dashboard/PartnerWorkflowPanel';
 import { EquipmentPricingAdmin } from '@/components/dashboard/EquipmentPricingAdmin';
 import { AdminEngineeringProjects } from '@/components/dashboard/AdminEngineeringProjects';
+import { AdminEmailPanel } from '@/components/dashboard/AdminEmailPanel';
 
 interface DashboardPageProps {
   onNavigate: (view: View) => void;
@@ -267,6 +268,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         </section>
       )}
 
+      {isAdmin && <AdminEmailPanel />}
       {isAdmin && loadState === 'ready' && <AdminEngineeringProjects />}
       {isAdmin && loadState === 'ready' && <EquipmentPricingAdmin />}
       {isAdmin && loadState === 'ready' && <PartnerWorkflowPanel projects={projects} />}
