@@ -1,6 +1,7 @@
 import {
   ArrowLeft, ArrowUpRight, Building2, DraftingCompass, ShieldCheck, Sparkles, Wrench, Workflow, Settings2,
 } from 'lucide-react';
+import { Car, ChevronDown, Factory, Home, RefreshCw, Stethoscope, Truck } from 'lucide-react';
 import { useLanguage } from '@/i18n/useLanguage';
 import { useAuth } from '@/auth/useAuth';
 import type { ElevatorCategory } from '@/lib/elevatorCatalog';
@@ -131,6 +132,80 @@ export function HomePage({ onNavigate }: HomePageProps) {
               <span className="mt-2 block text-sm leading-7 text-slate-600">{body}</span>
             </button>
           ))}
+        </div>
+      </section>
+
+      <section className="bg-[#f6f7f8] py-16 sm:py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="max-w-2xl">
+            <p className="text-[11px] font-extrabold tracking-[.2em] text-[#a17a43]">{isFa ? 'راهکار برای هر ساختمان' : 'SOLUTIONS BY BUILDING TYPE'}</p>
+            <h2 className="mt-3 text-2xl font-black leading-snug text-[#142b39] sm:text-3xl">{isFa ? 'آسانسور مناسب کاربری ساختمان شما' : 'The right lift for your building'}</h2>
+            <p className="mt-3 text-sm leading-7 text-slate-600">{isFa ? 'نوع کاربری را انتخاب کنید و طراحی را با مشخصات پیشنهادی همان گروه شروع کنید.' : 'Pick your building type and start a design from its recommended specification.'}</p>
+          </div>
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {([
+              [Building2, 'passenger', isFa ? 'ساختمان مسکونی و اداری' : 'Residential & offices', isFa ? 'آسانسور مسافری برای آپارتمان، مجتمع و ساختمان اداری.' : 'Passenger lifts for apartments, complexes and offices.'],
+              [Home, 'home', isFa ? 'خانه و ویلا' : 'Homes & villas', isFa ? 'آسانسور خانگی جمع‌وجود با نصب سریع.' : 'Compact home lifts with fast installation.'],
+              [Stethoscope, 'hospital', isFa ? 'بیمارستان و مراکز درمانی' : 'Hospitals & clinics', isFa ? 'کابین بزرگ برای تخت و برانکارد با تردد روان.' : 'Large cars for beds and stretchers.'],
+              [Truck, 'freight', isFa ? 'بار و انبار' : 'Freight & warehouses', isFa ? 'بالابر بار با ظرفیت و ابعاد سفارشی.' : 'Goods lifts with custom capacity and size.'],
+              [Factory, 'industrial', isFa ? 'صنعتی و کارخانه' : 'Industrial sites', isFa ? 'راهکار مقاوم برای محیط‌های سنگین و پرکار.' : 'Robust solutions for demanding environments.'],
+              [Car, 'car_lift', isFa ? 'پارکینگ و خودروبر' : 'Car lifts & parking', isFa ? 'بالابر خودرو برای پارکینگ و نمایشگاه.' : 'Vehicle lifts for parking and showrooms.'],
+            ] as const).map(([Icon, category, title, body]) => (
+              <button key={category} type="button" onClick={() => startDesign(category)} className="group flex items-start gap-4 rounded-2xl border border-[#e1ddd4] bg-white p-6 text-start transition hover:-translate-y-1 hover:border-[#c7a46b] hover:shadow-lg">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#f3eee5] text-[#9b7541]"><Icon className="h-5 w-5" /></span>
+                <span><span className="flex items-center gap-2 text-base font-extrabold text-[#142b39]">{title}<DirectionArrow className="h-4 w-4 text-[#a17a43] opacity-0 transition group-hover:opacity-100" /></span><span className="mt-1.5 block text-sm leading-7 text-slate-600">{body}</span></span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-white py-16 sm:py-20">
+        <div className="mx-auto grid max-w-7xl gap-6 px-4 sm:px-6 md:grid-cols-2 lg:grid-cols-4">
+          {([
+            [ShieldCheck, isFa ? 'ایمنی در اولویت' : 'Safety first', isFa ? 'انتخاب تجهیزات و اجرا با رعایت الزامات ایمنی و استانداردهای مرتبط.' : 'Equipment and installation chosen with safety requirements in mind.'],
+            [DraftingCompass, isFa ? 'مهندسی شفاف' : 'Transparent engineering', isFa ? 'مشخصات فنی پروژه از ابتدا مستند و قابل بررسی است.' : 'Project specifications are documented and reviewable from day one.'],
+            [Building2, isFa ? 'تأمین تا تحویل' : 'Supply to handover', isFa ? 'یک تیم از طراحی و تأمین تا نصب و راه‌اندازی پاسخگوست.' : 'One team from design and supply to installation and commissioning.'],
+            [Wrench, isFa ? 'سرویس پس از فروش' : 'After-sales service', isFa ? 'نگهداری دوره‌ای و پشتیبانی برای عملکرد پایدار.' : 'Periodic maintenance and support for dependable operation.'],
+          ] as const).map(([Icon, title, body]) => (
+            <div key={title} className="border-t-2 border-[#c7a46b] pt-5">
+              <Icon className="h-6 w-6 text-[#9b7541]" />
+              <h3 className="mt-4 text-base font-extrabold text-[#142b39]">{title}</h3>
+              <p className="mt-2 text-sm leading-7 text-slate-600">{body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="bg-[#102d3e] py-14 text-white sm:py-16">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-4 sm:px-6 md:flex-row md:items-center">
+          <div className="flex items-start gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#d7b77e]/30 text-[#d7b77e]"><RefreshCw className="h-5 w-5" /></span>
+            <div className="max-w-2xl">
+              <h2 className="text-xl font-black sm:text-2xl">{isFa ? 'مدرن‌سازی و سرویس آسانسور موجود' : 'Modernisation & service for existing lifts'}</h2>
+              <p className="mt-2 text-sm leading-7 text-slate-300">{isFa ? 'آسانسور فعلی شما خرابی دارد یا قدیمی شده؟ مشخصات را بفرستید تا کارشناسان ما بررسی و پیشنهاد دهند.' : 'Is your current lift unreliable or ageing? Send the details and our team will review and advise.'}</p>
+            </div>
+          </div>
+          <button type="button" onClick={() => onNavigate({ name: 'contact' })} className="inline-flex min-h-12 items-center gap-3 rounded-xl bg-[#d7b77e] px-6 py-3 text-sm font-extrabold text-[#142a37] transition hover:bg-[#e4c995]">{isFa ? 'درخواست بررسی' : 'Request an assessment'}<DirectionArrow className="h-4 w-4" /></button>
+        </div>
+      </section>
+
+      <section className="bg-[#f6f7f8] py-16 sm:py-20">
+        <div className="mx-auto max-w-3xl px-4 sm:px-6">
+          <h2 className="text-2xl font-black text-[#142b39] sm:text-3xl">{isFa ? 'سوالات متداول' : 'Frequently asked questions'}</h2>
+          <div className="mt-8 divide-y divide-[#e1ddd4] rounded-2xl border border-[#e1ddd4] bg-white">
+            {[
+              [isFa ? 'برای شروع پروژه چه اطلاعاتی لازم است؟' : 'What do you need to start a project?', isFa ? 'کاربری ساختمان، تعداد توقف، ظرفیت یا تعداد نفرات و ابعاد چاه (در صورت وجود). اگر همه را ندارید، تیم ما راهنمایی می‌کند.' : 'Building use, number of stops, capacity or passengers and shaft size if it exists. Our team can help with the rest.'],
+              [isFa ? 'آیا می‌توانم قبل از تماس، طرح اولیه بسازم؟' : 'Can I draft a design before contacting you?', isFa ? 'بله. با ورود به محیط طراحی، مشخصات را وارد و پروژه را ذخیره کنید تا تیم فنی بررسی کند.' : 'Yes. Sign in to the design workspace, enter the specification and save the project for technical review.'],
+              [isFa ? 'استعلام قیمت چگونه انجام می‌شود؟' : 'How do I get a quotation?', isFa ? 'از صفحه تماس، فرم مشاوره یا استعلام را ثبت کنید. پس از بررسی فنی، پیشنهاد قیمت ارسال می‌شود.' : 'Submit the consultation form on the contact page. A quotation follows after technical review.'],
+              [isFa ? 'آیا خدمات سرویس دوره‌ای دارید؟' : 'Do you offer periodic maintenance?', isFa ? 'بله، نگهداری دوره‌ای و عیب‌یابی از خدمات ایلیانا لیفت است؛ جزئیات را از صفحه تماس درخواست کنید.' : 'Yes. Maintenance and fault-finding are part of our services; request details from the contact page.'],
+            ].map(([q, a]) => (
+              <details key={q} className="group px-6 py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-bold text-[#142b39]">{q}<ChevronDown className="h-4 w-4 shrink-0 text-[#a17a43] transition group-open:rotate-180" /></summary>
+                <p className="mt-3 text-sm leading-7 text-slate-600">{a}</p>
+              </details>
+            ))}
+          </div>
         </div>
       </section>
 
