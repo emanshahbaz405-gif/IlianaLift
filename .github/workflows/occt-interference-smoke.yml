@@ -44,7 +44,7 @@ jobs:
         run: ./tests/occt/node_modules/.bin/playwright test --config playwright.occt-contact.config.mjs
       - name: Upload contact measurements
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: occt-exact-contact-report
           path: engineering-app/test-results-contact/
