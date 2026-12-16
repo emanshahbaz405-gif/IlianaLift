@@ -18,20 +18,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: engineering-app/package-lock.json
-      - name: Apply compatible dependency security fixes
-        run: npm --prefix engineering-app audit fix --no-fund --no-progress || true
+      - name: Regenerate patched dependency lockfile
+        run: npm --prefix engineering-app install --package-lock-only --ignore-scripts --no-audit --no-fund --no-progress
       - name: Install locked app dependencies
         run: npm ci --prefix engineering-app
       - name: Audit production dependencies
         run: npm --prefix engineering-app audit --omit=dev --audit-level=high
-      - name: Full dependency audit report
+      - name: Full dependency security audit
         run: |
           npm --prefix engineering-app audit --json > /tmp/ilianalift-npm-audit.json || true
           node - <<'NODE'
@@ -43,6 +43,7 @@ jobs:
             const advisories = (item.via || []).filter(value => typeof value === 'object').map(value => value.title + ' [' + value.range + ']');
             console.log(JSON.stringify({ name, severity: item.severity, direct: item.isDirect, range: item.range, fixAvailable: item.fixAvailable, advisories }));
           }
+          if (entries.length) process.exit(1);
           NODE
       - name: ESLint
         run: npm --prefix engineering-app run lint
