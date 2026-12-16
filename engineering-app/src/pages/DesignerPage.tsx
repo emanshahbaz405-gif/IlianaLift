@@ -20,6 +20,7 @@ import { clearProjectDraft, readProjectDraft, saveProjectDraft, type ProjectDraf
 import type { DesignerTarget, View } from '@/lib/view';
 import { GuidedSpecsForm } from '@/components/designer/GuidedSpecsForm';
 import { ElevatorDrawing } from '@/components/designer/ElevatorDrawing';
+import { Elevator3DView } from '@/components/designer/Elevator3DView';
 import { ElevatorSheet } from '@/components/designer/ElevatorSheet';
 import { QuoteRequestPanel } from '@/components/designer/QuoteRequestPanel';
 import { StandardsCheckPanel } from '@/components/designer/StandardsCheckPanel';
@@ -444,6 +445,8 @@ export function DesignerPage({ target, onNavigate }: DesignerPageProps) {
           </ul>
         </div>
       )}
+
+      <Elevator3DView category={category} specs={specs} />
 
       <StandardsCheckPanel category={category} specs={specs} />
 
