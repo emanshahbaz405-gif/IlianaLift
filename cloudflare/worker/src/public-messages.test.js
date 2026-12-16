@@ -10,9 +10,9 @@ function makeEnv() {
     ["owner-id", { id: "owner-id", email: "owner@example.test", full_name: "Owner", phone: "09120000001", role: "admin", is_admin: 1 }],
     ["staff-id", { id: "staff-id", email: "staff@example.test", full_name: "Staff", phone: "09120000002", role: "admin", is_admin: 1 }],
   ]);
-  const sessions = new Map(), attempts = new Map(), messages = new Map(), audit = [], sent = [];
+  const sessions = new Map(), attempts = new Map(), messages = new Map(), otpTickets = new Map(), consultations = new Map(), audit = [], sent = [];
   const DB = {
-    messages, audit, sessions,
+    messages, audit, sessions, otpTickets, consultations,
     prepare(sql) {
       let args = [];
       return {
@@ -25,6 +25,10 @@ function makeEnv() {
           if (sql.includes("SELECT attempt_count FROM auth_attempts WHERE key=?")) {
             const row = attempts.get(args[0]);
             return row ? { attempt_count: row.attempt_count } : null;
+          }
+          if (sql.includes("SELECT phone_hash,expires_at FROM otp_verifications WHERE token_hash=?")) {
+            const ticket = otpTickets.get(args[0]);
+            return ticket ? { ...ticket } : null;
           }
           if (sql.includes("SELECT status FROM public_messages WHERE id=?")) {
             const row = messages.get(args[0]);
@@ -43,6 +47,18 @@ function makeEnv() {
             attempts.set(key, !current || current.window_started_at < expiredAt
               ? { window_started_at: now, attempt_count: 1 }
               : { ...current, attempt_count: current.attempt_count + 1 });
+            return { meta: { changes: 1 } };
+          }
+          if (sql.startsWith("DELETE FROM otp_verifications")) {
+            const [tokenHash, phoneHash, expiresAt] = args;
+            const ticket = otpTickets.get(tokenHash);
+            if (!ticket || ticket.phone_hash !== phoneHash || ticket.expires_at <= expiresAt) return { meta: { changes: 0 } };
+            otpTickets.delete(tokenHash);
+            return { meta: { changes: 1 } };
+          }
+          if (sql.startsWith("INSERT INTO consultation_requests")) {
+            const [id,name,phone,phoneHash,email,serviceType,message] = args;
+            consultations.set(id,{id,name,phone,phone_hash:phoneHash,email,service_type:serviceType,message,status:"new"});
             return { meta: { changes: 1 } };
           }
           if (sql.startsWith("INSERT INTO public_messages")) {
@@ -91,6 +107,24 @@ describe("public customer message inbox", () => {
     expect(env.sent[0].from.email).toBe("info@ilianalift.ir");
     expect(env.sent[0].to).toBe("owner@example.test");
     expect(data.id).toBe([...env.DB.messages.keys()][0]);
+  });
+
+  it("notifies the owner after a verified consultation is stored", async () => {
+    const env = makeEnv();
+    const verificationToken = "a".repeat(64);
+    const phone = "09120000000";
+    env.DB.otpTickets.set(await digest(verificationToken), {
+      phone_hash: await digest(phone), expires_at: Math.floor(Date.now()/1000) + 300,
+    });
+    const response = await handle(new Request("https://api.example.test/api/consultations", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Consultation Customer", phone, email: "customer@example.test", serviceType: "elevator_design", message: "Please review a six-floor lift project.", verificationToken }),
+    }), env);
+    expect(response.status).toBe(201);
+    expect(env.DB.consultations.size).toBe(1);
+    expect(env.sent).toHaveLength(1);
+    expect(env.sent[0].from.email).toBe("info@ilianalift.ir");
+    expect(env.sent[0].to).toBe("owner@example.test");
   });
 
   it("keeps the inbox and status changes owner-only and audits updates", async () => {
