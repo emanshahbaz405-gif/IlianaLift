@@ -517,10 +517,10 @@ export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIt
   const radii=sketch.entities.flatMap(entity=>[entity.radius||0,entity.minorRadius||0]);
   const scale=Math.max(1,maxX-minX,maxY-minY,...radii);
   const evaluate=()=>constraintResiduals(sketch);
-  let residuals=evaluate(),iteration=0,damping=1e-3;
+  let residuals=evaluate(),damping=1e-3;
   const norm=(values:number[])=>Math.sqrt(values.reduce((sum,value)=>sum+value*value,0));
   let score=norm(residuals);
-  for(iteration=0;iteration<maxIterations&&score>tolerance&&vars.length&&residuals.length;iteration++){
+  for(let iteration=0;iteration<maxIterations&&score>tolerance&&vars.length&&residuals.length;iteration++){
     const jacobian=Array.from({length:residuals.length},()=>new Array(vars.length).fill(0));
     for(let column=0;column<vars.length;column++){
       const variable=vars[column],original=get(variable),h=Math.max(1e-6,Math.abs(original)*1e-6,scale*1e-7);
