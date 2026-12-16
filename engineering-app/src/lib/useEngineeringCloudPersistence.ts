@@ -85,7 +85,7 @@ export function useEngineeringCloudPersistence(
       queue.current=queue.current.then(()=>persist()).catch(()=>undefined);
     },1200);
     return()=>window.clearTimeout(timer);
-  },[project.revision,project.name,projectId,persist,writeLocalDraft]);
+  },[project,projectId,persist,writeLocalDraft]);
   useEffect(()=>{
     const retry=()=>{if(status==='offline'){queue.current=queue.current.then(()=>persist()).catch(()=>undefined);}};
     window.addEventListener('online',retry);
