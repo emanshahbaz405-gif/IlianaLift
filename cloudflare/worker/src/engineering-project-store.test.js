@@ -72,7 +72,7 @@ describe('full engineering D1 snapshots',()=>{
     const db=fakeD1(),document={schemaVersion:1,equipmentType:'elevator',project:makeModel()};
     const created=await (await call(db,'/api/engineering-projects','customer-a','POST',{name:'Customer Lift',document})).json();
     const customer={id:'customer-a',role:'customer',is_admin:false};
-    const admin={id:'owner-admin',role:'admin',is_admin:true};
+    const admin={id:'owner-admin',role:'admin',is_admin:true,is_owner:true};
     expect((await call(db,'/api/admin/engineering-projects',customer)).status).toBe(403);
     const list=await call(db,'/api/admin/engineering-projects',admin);
     expect(list.status).toBe(200);
