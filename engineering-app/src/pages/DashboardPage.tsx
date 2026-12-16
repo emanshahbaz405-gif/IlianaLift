@@ -164,7 +164,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
       </div>
 
       {isAdmin && (
-        <section className="card mb-10 overflow-hidden">
+        <section id="admin-users" className="card mb-10 overflow-hidden">
           <div className="flex flex-col gap-2 border-b border-slate-200 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-lg font-bold text-primary-950">{lang === 'fa' ? 'مدیریت کاربران و نقش‌ها' : 'User and role management'}</h2>
@@ -219,7 +219,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
       )}
 
       {isAdmin && (
-        <section className="card mb-10 overflow-hidden">
+        <section id="admin-consultations" className="card mb-10 overflow-hidden">
           <div className="flex flex-col gap-2 border-b border-slate-200 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-lg font-bold text-primary-950">{lang === 'fa' ? 'درخواست‌های مشاوره' : 'Consultation requests'}</h2>
@@ -269,12 +269,42 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         </section>
       )}
 
-      {isAdmin && <AdminEmailPanel />}
-      {isAdmin && <AdminPublicMessages />}
-      {isAdmin && loadState === 'ready' && <AdminEngineeringProjects />}
-      {isAdmin && loadState === 'ready' && <EquipmentPricingAdmin />}
-      {isAdmin && loadState === 'ready' && <PartnerWorkflowPanel projects={projects} />}
-      {loadState === 'ready' && user?.role !== 'partner' && <CommercialDashboard isAdmin={isAdmin} isCustomer={user?.role === 'customer'} projects={projects} />}
+      {isAdmin && (
+        <nav aria-label={lang === 'fa' ? 'دسترسی سریع مدیریت' : 'Admin quick navigation'} className="sticky top-2 z-30 mb-8 flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur">
+          {[
+            ['#admin-users', lang === 'fa' ? 'کاربران' : 'Users'],
+            ['#admin-consultations', lang === 'fa' ? 'مشاوره‌ها' : 'Consultations'],
+            ['#admin-messages', lang === 'fa' ? 'پیام‌ها' : 'Messages'],
+            ['#admin-engineering', lang === 'fa' ? 'پروژه‌های مهندسی' : 'Engineering'],
+            ['#admin-equipment', lang === 'fa' ? 'قطعات و قیمت‌ها' : 'Equipment'],
+            ['#admin-partners', lang === 'fa' ? 'همکاران' : 'Partners'],
+            ['#admin-commercial', lang === 'fa' ? 'امور تجاری' : 'Commercial'],
+          ].map(([href, label]) => <a key={href} href={href} className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-primary-800 transition hover:bg-primary-50">{label}</a>)}
+        </nav>
+      )}
+
+      {isAdmin && <details id="admin-messages" className="card mb-6 p-4">
+        <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'ایمیل‌ها و صندوق پیام‌های مشتریان' : 'Email and customer message inbox'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
+        <div className="mt-5 space-y-6"><AdminEmailPanel /><AdminPublicMessages /></div>
+      </details>}
+      {isAdmin && loadState === 'ready' && <details id="admin-engineering" className="card mb-6 p-4">
+        <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'پروژه‌های مهندسی و نمایش مدل سه‌بعدی' : 'Engineering projects and 3D model viewer'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
+        <div className="mt-5"><AdminEngineeringProjects /></div>
+      </details>}
+      {isAdmin && loadState === 'ready' && <details id="admin-equipment" className="card mb-6 p-4">
+        <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'مدیریت کاتالوگ قطعات، تصاویر و قیمت‌ها' : 'Equipment catalogue, images and pricing'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
+        <div className="mt-5"><EquipmentPricingAdmin /></div>
+      </details>}
+      {isAdmin && loadState === 'ready' && <details id="admin-partners" className="card mb-6 p-4">
+        <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'مدیریت همکاران و تخصیص پروژه' : 'Partner approvals and project assignments'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
+        <div className="mt-5"><PartnerWorkflowPanel projects={projects} /></div>
+      </details>}
+      {loadState === 'ready' && user?.role !== 'partner' && (isAdmin ? (
+        <details id="admin-commercial" className="card mb-6 p-4">
+          <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'امور تجاری، استعلام‌ها، پیش‌فاکتورها و سفارش‌ها' : 'Commercial operations, inquiries, quotes and orders'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
+          <div className="mt-5"><CommercialDashboard isAdmin={isAdmin} isCustomer={false} projects={projects} /></div>
+        </details>
+      ) : <CommercialDashboard isAdmin={false} isCustomer={user?.role === 'customer'} projects={projects} />)}
 
       {actionError && (
         <p role="alert" className="mb-6 rounded-xl bg-error-50 px-4 py-3 text-sm text-error-700">
