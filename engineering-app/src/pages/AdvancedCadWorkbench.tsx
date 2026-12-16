@@ -22,7 +22,7 @@ import LegacyLiftDesignerPanel from "../components/cad/LegacyLiftDesignerPanel";
 import type { LiftDesignInput } from "../engineering/liftDesignEngine";
 import EscalatorWizard from "../components/cad/EscalatorWizard";
 import type { ElevatorCategory, Specs } from "../engineering/elevatorCatalog";
-import { legacySpecsToLiftParameters } from "../components/cad/LegacyLiftDesignerPanel";
+import { legacySpecsToLiftParameters } from "../engineering/legacyLiftDesignerAdapter";
 import { useEngineeringCloudPersistence } from "@/lib/useEngineeringCloudPersistence";
 function legacySpecsToParams(category:Exclude<ElevatorCategory,"escalator">,specs:Specs){return legacySpecsToLiftParameters(category,specs);}
 
@@ -51,7 +51,7 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator"}:{onBack:(
  const selectPart=useCallback((id:string,additive=false)=>{if(!additive){setSelectedPartId(id);setSelectedPartIds([id]);return;}setSelectedPartIds(current=>{const next=current.includes(id)?current.filter(item=>item!==id):[...current,id];setSelectedPartId(next[next.length-1]);return next;});},[]);
 
  const [selectedCloudVersion,setSelectedCloudVersion]=useState("");
- const restoreCloudProject=useCallback((model:typeof project)=>history.setProject(model),[history.setProject]);
+ const restoreCloudProject=useCallback((model:typeof project)=>setProject(model),[setProject]);
  const cloud=useEngineeringCloudPersistence(project,restoreCloudProject);
  const derived=useMemo(()=>deriveEngineeringProject(project),[project]);
  const parts=derived.parts;
