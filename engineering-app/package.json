@@ -9,14 +9,20 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
-    "test": "npx --yes vitest@3.2.4 run --globals src/lib/api.test.js ../cloudflare/worker/src/index.test.js ../cloudflare/worker/src/auth.test.js ../cloudflare/worker/src/preview-login-page.test.js ../cloudflare/worker/src/engineering-project-store.test.js tests/shaftWizardValidation.test.ts tests/escalatorWizardValidation.test.ts tests/cadKernelRegression.test.ts tests/planarLinkageReference.test.ts tests/persistentTopology.test.ts tests/liftCadCoreRegression.test.ts tests/liftDesignEngineRegression.test.ts ../cloudflare/worker/src/rbac.test.js ../cloudflare/worker/src/otp.test.js ../cloudflare/worker/src/commerce.test.js ../cloudflare/worker/src/public-messages.test.js tests/sketchSingularityReference.test.ts tests/cadFeatureGraphRebuild.test.ts tests/manufacturerReferenceComponents.test.ts tests/manufacturerCadValidation.test.ts"
+    "test": "npx --yes vitest@3.2.4 run --globals src/lib/api.test.js ../cloudflare/worker/src/index.test.js ../cloudflare/worker/src/auth.test.js ../cloudflare/worker/src/preview-login-page.test.js ../cloudflare/worker/src/engineering-project-store.test.js tests/shaftWizardValidation.test.ts tests/escalatorWizardValidation.test.ts tests/cadKernelRegression.test.ts tests/planarLinkageReference.test.ts tests/persistentTopology.test.ts tests/liftCadCoreRegression.test.ts tests/liftDesignEngineRegression.test.ts ../cloudflare/worker/src/rbac.test.js ../cloudflare/worker/src/otp.test.js ../cloudflare/worker/src/commerce.test.js ../cloudflare/worker/src/public-messages.test.js tests/sketchSingularityReference.test.ts tests/cadFeatureGraphRebuild.test.ts tests/manufacturerReferenceComponents.test.ts tests/manufacturerCadValidation.test.ts",
+    "android:add": "cap add android",
+    "android:sync": "npm run build && cap sync android",
+    "android:open": "cap open android",
+    "android:assembleDebug": "npm run build && cap sync android && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
     "lucide-react": "^0.446.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "three": "^0.186.1",
-    "three-mesh-bvh": "^0.9.18"
+    "three-mesh-bvh": "^0.9.18",
+    "@capacitor/android": "^8.6.2",
+    "@capacitor/core": "^8.6.2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -33,7 +39,8 @@
     "typescript": "^5.5.3",
     "typescript-eslint": "^8.76.0",
     "vite": "^7.3.8",
-    "@types/three": "^0.186.0"
+    "@types/three": "^0.186.0",
+    "@capacitor/cli": "^8.6.2"
   },
   "overrides": {
     "brace-expansion@^1.1.0": "1.1.21",
