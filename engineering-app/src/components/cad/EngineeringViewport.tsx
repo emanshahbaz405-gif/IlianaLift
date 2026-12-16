@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { AxesHelper, BoxGeometry, BufferAttribute, BufferGeometry, DirectionalLight, EdgesGeometry, Euler, GridHelper, Group, HemisphereLight, LineBasicMaterial, LineSegments, MathUtils, Matrix4, Mesh, MeshStandardMaterial, Object3D, PerspectiveCamera, Quaternion, Raycaster, SRGBColorSpace, Scene, Vector2, Vector3, WebGLRenderer } from "three";
+import { AxesHelper, BoxGeometry, BufferAttribute, BufferGeometry, DirectionalLight, EdgesGeometry, Euler, GridHelper, Group, HemisphereLight, LineBasicMaterial, LineSegments, MathUtils, Matrix4, Mesh, MeshStandardMaterial, Object3D, PerspectiveCamera, Quaternion, Raycaster, SRGBColorSpace, Scene, Vector2, Vector3 } from "three";
+import { WebGLRenderer } from "three/src/renderers/WebGLRenderer.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import styles from "./EngineeringViewport.module.css";
 import type { EngineeringPart, EngineeringEquipmentType } from "../helpers/engineeringProjectModel";
