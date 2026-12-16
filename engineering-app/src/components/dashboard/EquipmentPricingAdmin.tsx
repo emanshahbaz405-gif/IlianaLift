@@ -17,8 +17,9 @@ const blank=():Item=>({id:'',category:'motor',name_fa:'',name_en:'',detail_fa:''
 export function EquipmentPricingAdmin(){
  const {lang}=useLanguage(),fa=lang==='fa';
  const [items,setItems]=useState<Item[]>([]),[quotes,setQuotes]=useState<Quote[]>([]),[draft,setDraft]=useState<Item|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const [category,setCategory]=useState('all'),[query,setQuery]=useState('');
- const visibleItems=items.filter(item=>(category==='all'||item.category===category)&&(!query||[item.name_fa,item.name_en,item.brand||'',item.model||'',item.detail_fa,item.detail_en].join(' ').toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
+ const [category,setCategory]=useState('all'),[query,setQuery]=useState(''),[imageFilter,setImageFilter]=useState<'all'|'verified'|'review'>('all');
+ const visibleItems=items.filter(item=>(category==='all'||item.category===category)&&(imageFilter==='all'||(imageFilter==='verified'?Boolean(item.image_verified&&item.image_url):!item.image_url||!item.image_verified))&&(!query||[item.name_fa,item.name_en,item.brand||'',item.model||'',item.detail_fa,item.detail_en].join(' ').toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
+ const reviewCount=items.filter(item=>!item.image_url||!item.image_verified).length;
  const load=async()=>{setBusy(true);try{const [a,b]=await Promise.all([fetch(apiUrl('/api/admin/equipment/prices'),{credentials:'include'}),fetch(apiUrl('/api/admin/equipment/quote-requests'),{credentials:'include'})]);if(!a.ok||!b.ok)throw new Error('admin_load_failed');const x=await a.json(),y=await b.json();setItems(x.items||[]);setQuotes(y.requests||[]);}catch(e){setError(e instanceof Error?e.message:'load_failed')}finally{setBusy(false)}};
  useEffect(()=>{void load()},[]);
  const save=async()=>{if(!draft)return;setBusy(true);setError('');try{const response=await fetch(apiUrl('/api/admin/equipment/prices'),{method:draft.id?'PUT':'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify(draft)});if(!response.ok)throw new Error('save_failed');setDraft(null);await load()}catch(e){setError(e instanceof Error?e.message:'save_failed')}finally{setBusy(false)}};
@@ -45,6 +46,9 @@ export function EquipmentPricingAdmin(){
    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <div><h3 className="font-bold text-primary-950">{fa?'فهرست قطعات':'Equipment list'}</h3><p className="text-xs text-slate-500">{fa?visibleItems.length+' قطعه از '+items.length+' قطعه':'Showing '+visibleItems.length+' of '+items.length+' items'}</p></div>
     <input aria-label={fa?'جست‌وجوی قطعه':'Search equipment'} className="input-field sm:max-w-xs" value={query} onChange={e=>setQuery(e.target.value)} placeholder={fa?'جست‌وجو بر اساس نام، برند یا مدل':'Search name, brand or model'}/>
+   </div>
+   <div className="flex flex-wrap gap-2" role="group" aria-label={fa?'فیلتر وضعیت تصاویر':'Image status filter'}>
+    {([{id:'all',fa:'همه تصاویر',en:'All images',count:items.length},{id:'verified',fa:'تصاویر تأییدشده',en:'Verified',count:items.length-reviewCount},{id:'review',fa:'نیازمند بررسی',en:'Needs review',count:reviewCount}] as const).map(option=><button type="button" key={option.id} aria-pressed={imageFilter===option.id} onClick={()=>setImageFilter(option.id)} className={`rounded-lg px-3 py-2 text-xs font-bold transition ${imageFilter===option.id?'bg-amber-700 text-white':'border border-slate-200 bg-white text-slate-600'}`}>{fa?option.fa:option.en} ({option.count})</button>)}
    </div>
    <div className="flex flex-wrap gap-2">{equipmentCategories.map(([id,faLabel,enLabel])=><button type="button" key={id} onClick={()=>setCategory(id)} aria-pressed={category===id} className={`rounded-lg px-3 py-2 text-xs font-bold transition ${category===id?'bg-primary-900 text-white':'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'}`}>{fa?faLabel:enLabel}{id==='all'?' ('+items.length+')':''}</button>)}</div>
   </div>
