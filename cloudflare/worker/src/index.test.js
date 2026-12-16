@@ -97,61 +97,13 @@ function request(path, token, method = 'GET', body) {
   });
 }
 
-describe('project API ownership and versioning', () => {
-  it('returns a versioned domain document to the owner', async () => {
+describe('retired legacy project routes', () => {
+  it('does not expose the superseded /api/projects endpoints', async () => {
     const env = await makeEnv();
-    const response = await handle(request('/api/projects/project-a', env.tokens['user-a']), env);
-    const data = await response.json();
-    expect(response.status).toBe(200);
-    expect(data.schemaVersion).toBe(1);
-    expect(data.revision).toBe(1);
-    expect(data.document.equipmentType).toBe('elevator');
-    expect(data.document.units.length).toBe('mm');
-  });
-
-  it('hides another user project from read, update and delete', async () => {
-    const env = await makeEnv();
-    const read = await handle(request('/api/projects/project-a', env.tokens['user-b']), env);
-    const update = await handle(request('/api/projects/project-a', env.tokens['user-b'], 'PUT', {
-      name: 'Hijack', category: 'passenger', specs: { stops: 2 }, schemaVersion: 1, expectedRevision: 1,
-    }), env);
-    const remove = await handle(request('/api/projects/project-a', env.tokens['user-b'], 'DELETE'), env);
-    expect([read.status, update.status, remove.status]).toEqual([404, 404, 404]);
-    expect(env.DB.projects.get('project-a').name).toBe('Lift A');
-  });
-
-  it('increments revision and rejects a stale update', async () => {
-    const env = await makeEnv();
-    const first = await handle(request('/api/projects/project-a', env.tokens['user-a'], 'PUT', {
-      name: 'Lift A revised', category: 'passenger', specs: { stops: 8 }, schemaVersion: 1, expectedRevision: 1,
-    }), env);
-    expect(first.status).toBe(200);
-    expect((await first.json()).revision).toBe(2);
-    const stale = await handle(request('/api/projects/project-a', env.tokens['user-a'], 'PUT', {
-      name: 'Lost update', category: 'passenger', specs: { stops: 9 }, schemaVersion: 1, expectedRevision: 1,
-    }), env);
-    expect(stale.status).toBe(409);
-    expect(env.DB.projects.get('project-a').name).toBe('Lift A revised');
-  });
-
-  it('creates, lists and deletes an owned versioned project', async () => {
-    const env = await makeEnv();
-    const created = await handle(request('/api/projects', env.tokens['user-a'], 'POST', {
-      name: 'New lift', category: 'passenger', specs: { stops: 4 }, schemaVersion: 1,
-    }), env);
-    const project = await created.json();
-    expect(created.status).toBe(201);
-    expect(project.schemaVersion).toBe(1);
-    expect(project.revision).toBe(1);
-
-    const list = await handle(request('/api/projects', env.tokens['user-a']), env);
-    const listed = await list.json();
-    expect(list.status).toBe(200);
-    expect(listed.projects.some((item) => item.id === project.id)).toBe(true);
-
-    const removed = await handle(request('/api/projects/' + project.id, env.tokens['user-a'], 'DELETE'), env);
-    expect(removed.status).toBe(200);
-    expect(env.DB.projects.has(project.id)).toBe(false);
+    const legacyDetail = await handle(request('/api/projects/project-a', env.tokens['user-a']), env);
+    const legacyList = await handle(request('/api/projects', env.tokens['user-a']), env);
+    expect(legacyDetail.status).toBe(404);
+    expect(legacyList.status).toBe(404);
   });
 
   it('rejects unsupported schema versions and unsafe parameter shapes', () => {
