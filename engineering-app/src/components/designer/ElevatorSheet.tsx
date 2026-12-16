@@ -40,7 +40,7 @@ export function buildSheetSvg({ category, specs, name, fa }: SheetOptions): stri
   out.push(`<rect x="5" y="5" width="410" height="287" fill="#fff" stroke="#1b3350" stroke-width=".7"/><rect x="10" y="10" width="400" height="277" fill="none" stroke="#1b3350" stroke-width=".35"/>`);
 
   // Views
-  let scaleNote = 'NTS';
+  let scaleNote: string;
   if (category === 'escalator') {
     const length = num(specs.riseMm) > 0 ? est('escalatorLength') || num(specs.riseMm) * 2 : num(specs.riseMm) * 2;
     const rise = num(specs.riseMm);
