@@ -109,7 +109,7 @@ export async function handleEngineeringProjectRoute(request,env,user,path) {
   const adminProjectPrefix="/api/admin/engineering-projects/";
   const adminProjectId=path.startsWith(adminProjectPrefix)?path.slice(adminProjectPrefix.length):"";
   if(adminProjectId && /^[A-Za-z0-9_-]+$/.test(adminProjectId)) {
-    if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
+    if(!user.is_owner)return json({error:"forbidden"},403);
     if(request.method!=="GET")return json({error:"method_not_allowed"},405);
     const id=adminProjectId;
     const row=await env.DB.prepare("SELECT p.id,p.user_id,p.name,p.equipment_type,p.schema_version,p.revision,p.head_snapshot_id,p.created_at,p.updated_at,u.full_name AS owner_name,u.email AS owner_email,u.phone AS owner_phone FROM engineering_projects p JOIN users u ON u.id=p.user_id WHERE p.id=?").bind(id).first();
