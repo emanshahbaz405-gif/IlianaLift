@@ -44,7 +44,7 @@ function makeEnv() {
       };
     },
   };
-  return {DB};
+  return {DB,ADMIN_OWNER_USER_ID:"admin-id"};
 }
 async function makeRequest(env,path,token,method="GET",body){
   const raw=token||"";
