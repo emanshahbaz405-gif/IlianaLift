@@ -39,3 +39,7 @@ export { LineSegments } from "three/src/objects/LineSegments.js";
 export { Mesh } from "three/src/objects/Mesh.js";
 export { WebGLRenderer } from "three/src/renderers/WebGLRenderer.js";
 export { Scene } from "three/src/scenes/Scene.js";
+export { BatchedMesh } from "three/src/objects/BatchedMesh.js";
+export { LineLoop } from "three/src/objects/LineLoop.js";
+export { Points } from "three/src/objects/Points.js";
+export { Sphere } from "three/src/math/Sphere.js";
