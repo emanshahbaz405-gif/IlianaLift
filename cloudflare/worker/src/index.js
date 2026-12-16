@@ -496,7 +496,7 @@ export async function handle(request,env) {
   if (path==="/api/equipment/prices") {
     if(request.method!=="GET")return json({error:"method_not_allowed"},405);
     const rows=await env.DB.prepare("SELECT id,category,name_fa,name_en,detail_fa,detail_en,brand,model,price_toman,show_price,sort_order,updated_at,image_url,image_source_url,image_verified,image_kind FROM equipment_prices WHERE active=1 ORDER BY sort_order,category,name_fa").all();
-    return json({items:(rows.results||[]).map(row=>({...row,image_url:row.image_verified?row.image_url:null,image_source_url:row.image_verified?row.image_source_url:null,image_kind:row.image_kind||'official',price_toman:row.show_price?row.price_toman:null,display_price:row.show_price&&row.price_toman!==null?"priced":"contact"}))});
+    return json({items:(rows.results||[]).map(row=>({...row,image_url:row.image_verified&&row.image_url&&row.image_source_url?row.image_url:null,image_source_url:row.image_verified&&row.image_url&&row.image_source_url?row.image_source_url:null,image_kind:row.image_kind||'official',price_toman:row.show_price?row.price_toman:null,display_price:row.show_price&&row.price_toman!==null?"priced":"contact"}))});
   }
   if (request.method==="POST" && path==="/api/partners/register") {
     const data=await bodyJson(request);
