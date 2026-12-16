@@ -1,16 +1,10 @@
 import React from "react";
 import { CATEGORIES, CATEGORY_FIELDS, buildDefaultSpecs, type ElevatorCategory, type FieldDef, type Specs } from "../helpers/elevatorCatalog";
 import { computeEngineeringReport, getWarnings, validateSpecs } from "../helpers/elevatorCalculations";
-import type { LiftDesignInput } from "../helpers/liftDesignEngine";
 import { useLanguage } from "../helpers/i18n";
 type Props = { profile?: { category: ElevatorCategory; specs: Specs }; onChange: (category: Exclude<ElevatorCategory, "escalator">, specs: Specs) => void; };
 const labels: Record<string,string> = { persons:"ظرفیت نفر",loadKg:"ظرفیت بار",stops:"تعداد توقف",floorHeightMm:"ارتفاع طبقه",speedMps:"سرعت نامی",cabinWidthMm:"عرض کابین",cabinDepthMm:"عمق کابین",cabinHeightMm:"ارتفاع کابین",doorType:"نوع درب",doorWidthMm:"عرض درب",finish:"پرداخت کابین",driveType:"نوع محرکه",arrangement:"آرایش موتورخانه",carMassKg:"جرم کابین",balanceRatio:"ضریب تعادل",efficiencyPercent:"بازده",serviceFactor:"ضریب سرویس",shaftClearanceWidthMm:"فضای افزوده عرض چاه",shaftClearanceDepthMm:"فضای افزوده عمق چاه",pitDepthMm:"عمق چاهک",overheadHeightMm:"ارتفاع بالاسری",platformLengthMm:"طول سکوی خودرو",platformWidthMm:"عرض سکوی خودرو" };
 const categories=CATEGORIES.filter((category):category is Exclude<ElevatorCategory,"escalator">=>category!=="escalator");
-export function legacySpecsToLiftParameters(category:Exclude<ElevatorCategory,"escalator">,specs:Specs):Partial<LiftDesignInput>{
- const value=(key:string,fallback:number)=>{const parsed=Number(specs[key]);return Number.isFinite(parsed)?parsed:fallback;};
- const carWidthMm=value(category==="car_lift"?"platformWidthMm":"cabinWidthMm",1100),carDepthMm=value(category==="car_lift"?"platformLengthMm":"cabinDepthMm",1400),floors=value("stops",2),loadKg=value("loadKg",600);
- return {system:category,drive:specs.driveType==="hydraulic"?"hydraulic":"traction",floors,travelMm:Math.max(0,(floors-1)*value("floorHeightMm",3000)),ratedPersons:value("persons",Math.max(1,Math.ceil(loadKg/75))),carWidthMm,carDepthMm,shaftWidthMm:carWidthMm+value("shaftClearanceWidthMm",350),shaftDepthMm:carDepthMm+value("shaftClearanceDepthMm",950),doorWidthMm:value("doorWidthMm",Math.min(800,Math.max(300,carWidthMm-100))),pitMm:value("pitDepthMm",1400),overheadMm:value("overheadHeightMm",3600),speedMs:value("speedMps",1),carMassKg:value("carMassKg",900),balanceFactor:value("balanceRatio",0.45),efficiency:value("efficiencyPercent",80)/100};
-}
 function SpecControl({field,value,onValue}:{field:FieldDef;value:string|number;onValue:(value:string|number)=>void}){
  const label=(labels[field.key]||field.key)+(field.kind==="number"&&field.unit?" · "+field.unit:"");
  return <label className="grid gap-1 text-xs text-slate-600"><span>{label}</span>{field.kind==="select"?<select className="min-h-10 rounded border bg-white px-2 text-sm" value={String(value)} onChange={event=>onValue(event.target.value)}>{field.options.map(option=><option key={option} value={option}>{option}</option>)}</select>:<input className="min-h-10 rounded border bg-white px-2 text-sm" type="number" min={field.min} max={field.max} step={field.step} value={String(value)} onChange={event=>onValue(event.target.value===""?"":Number(event.target.value))}/>}</label>;
