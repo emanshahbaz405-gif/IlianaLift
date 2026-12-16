@@ -24,7 +24,7 @@ async function notifyAdmin(env,{subject,lines}) {
       from:{email:"info@ilianalift.ir",name:"IlianaLift"},
       to:recipient,
       replyTo:"info@ilianalift.ir",
-      subject:String(subject||"اعلان جدید ایلیانا لیفت").replace(/[\\r\\n\\x00-\\x1f\\x7f]/g," ").slice(0,180),
+      subject:String(subject||"اعلان جدید ایلیانا لیفت").replace(/[\r\n\x00-\x1f\x7f]/g," ").slice(0,180),
       text:content+"\n\nپنل مدیریت: https://ilianalift.ir/admin-app.html",
       html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif;color:#092b46;max-width:640px;margin:auto\"><h2>ایلیانا لیفت</h2>"+htmlLines+"<p><a href=\"https://ilianalift.ir/admin-app.html\">ورود به پنل مدیریت</a></p></div>"
     });
