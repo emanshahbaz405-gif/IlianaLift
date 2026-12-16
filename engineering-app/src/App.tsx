@@ -1,5 +1,5 @@
 import { Loader2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useAuth } from '@/auth/useAuth';
 import { useLanguage } from '@/i18n/useLanguage';
 import { PROTECTED_VIEWS, type View } from '@/lib/view';
@@ -7,16 +7,16 @@ import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { BottomNavigation } from '@/components/BottomNavigation';
 import { HomePage } from '@/pages/HomePage';
-import { AuthPage } from '@/pages/AuthPage';
-import { PartnerRegisterPage } from '@/pages/PartnerRegisterPage';
-import { DashboardPage } from '@/pages/DashboardPage';
-import { NewProjectPage } from '@/pages/NewProjectPage';
-import { DesignerPage } from '@/pages/DesignerPage';
-import { CadWorkspacePage } from '@/pages/CadWorkspacePage';
-import { ServicesPage } from '@/pages/ServicesPage';
-import { AboutPage } from '@/pages/AboutPage';
-import { ContactPage } from '@/pages/ContactPage';
-import { ProductsPage } from '@/pages/ProductsPage';
+const AuthPage = lazy(() => import('@/pages/AuthPage').then((module) => ({ default: module.AuthPage })));
+const PartnerRegisterPage = lazy(() => import('@/pages/PartnerRegisterPage').then((module) => ({ default: module.PartnerRegisterPage })));
+const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((module) => ({ default: module.DashboardPage })));
+const NewProjectPage = lazy(() => import('@/pages/NewProjectPage').then((module) => ({ default: module.NewProjectPage })));
+const DesignerPage = lazy(() => import('@/pages/DesignerPage').then((module) => ({ default: module.DesignerPage })));
+const CadWorkspacePage = lazy(() => import('@/pages/CadWorkspacePage').then((module) => ({ default: module.CadWorkspacePage })));
+const ServicesPage = lazy(() => import('@/pages/ServicesPage').then((module) => ({ default: module.ServicesPage })));
+const AboutPage = lazy(() => import('@/pages/AboutPage').then((module) => ({ default: module.AboutPage })));
+const ContactPage = lazy(() => import('@/pages/ContactPage').then((module) => ({ default: module.ContactPage })));
+const ProductsPage = lazy(() => import('@/pages/ProductsPage').then((module) => ({ default: module.ProductsPage })));
 
 const PAGE_PATHS = ['services', 'about', 'contact', 'products'] as const;
 const viewFromPath = (): View => {
@@ -80,11 +80,11 @@ function App() {
             <a href="/" className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-slate-200 px-3 text-xs font-semibold text-primary-900 hover:bg-slate-50 sm:px-4 sm:text-sm">بازگشت به وب‌سایت</a>
           </div>
         </header>
-        <main className="w-full flex-1 pb-8">{renderPage()}</main>
+        <main className="w-full flex-1 pb-8"><Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center text-slate-500"><Loader2 className="h-6 w-6 animate-spin" aria-label={t('common.loading')} /></div>}>{renderPage()}</Suspense></main>
         <footer className="border-t border-slate-200 bg-white px-4 py-4 text-center text-xs text-slate-500">دسترسی اختصاصی مدیریت ایلیانا لیفت · نشست امن و دسترسی مالک</footer>
       </div>
     );
   }
-  return <div className="flex min-h-screen flex-col"><SiteHeader onNavigate={navigate} /><main className="flex-1 pb-24">{renderPage()}</main><SiteFooter onNavigate={navigate} /><BottomNavigation current={view.name} onNavigate={navigate} /></div>;
+  return <div className="flex min-h-screen flex-col"><SiteHeader onNavigate={navigate} /><main className="flex-1 pb-24"><Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center text-slate-500"><Loader2 className="h-6 w-6 animate-spin" aria-label={t('common.loading')} /></div>}>{renderPage()}</Suspense></main><SiteFooter onNavigate={navigate} /><BottomNavigation current={view.name} onNavigate={navigate} /></div>;
 }
 export default App;
