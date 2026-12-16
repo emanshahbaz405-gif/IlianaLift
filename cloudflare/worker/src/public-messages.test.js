@@ -12,7 +12,7 @@ function makeEnv() {
   ]);
   const sessions = new Map(), attempts = new Map(), messages = new Map(), audit = [], sent = [];
   const DB = {
-    messages, audit,
+    messages, audit, sessions,
     prepare(sql) {
       let args = [];
       return {
