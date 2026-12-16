@@ -1,5 +1,6 @@
 /* global describe, expect, it */
 import { handle, passwordHash } from "./index.js";
+import { vi } from "vitest";
 
 const encoder = new TextEncoder();
 const digest = async (value) => {
@@ -8,6 +9,9 @@ const digest = async (value) => {
 };
 
 function makeAuthEnv() {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+    success: true, action: "signup", hostname: "preview.example.test",
+  }), { status: 200, headers: { "content-type": "application/json" } })));
   const users = new Map();
   const sessions = new Map();
   const attempts = new Map();
@@ -82,7 +86,7 @@ function makeAuthEnv() {
       };
     },
   };
-  return { DB, APP_ORIGIN: "https://preview.example.test" };
+  return { DB, APP_ORIGIN: "https://preview.example.test", TURNSTILE_SECRET: "test-secret", TURNSTILE_HOSTNAMES: "preview.example.test" };
 }
 
 function authRequest(path, body, cookieValue) {
@@ -102,6 +106,7 @@ const signupPayload = {
   email: "Preview.User@Example.Test",
   phone: "۰۹۱۲۱۲۳۴۵۶۷",
   password: "test-password-only",
+  turnstileToken: "test-turnstile-token",
 };
 
 describe("authentication security and session lifecycle", () => {
