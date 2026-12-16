@@ -99,13 +99,13 @@ export function DesignerPage({ target, onNavigate }: DesignerPageProps) {
     return () => {
       active = false;
     };
-  }, [target, user?.id]);
+  }, [target, user]);
 
   useEffect(() => {
     if (target.mode !== 'create' || !user) return;
     setDraftCandidate(readProjectDraft(null, user.id));
     setHasLocalEdits(false);
-  }, [target, user?.id]);
+  }, [target, user]);
 
   useEffect(() => {
     if (!user || loadState !== 'ready' || !hasLocalEdits || draftCandidate || saveState === 'saved') return;
@@ -113,7 +113,7 @@ export function DesignerPage({ target, onNavigate }: DesignerPageProps) {
       saveProjectDraft({ schemaVersion: 1, userId: user.id, projectId, name: name.trim(), category, specs, savedAt: Date.now() });
     }, 650);
     return () => window.clearTimeout(timer);
-  }, [user?.id, loadState, hasLocalEdits, draftCandidate, saveState, projectId, name, category, specs]);
+  }, [user, loadState, hasLocalEdits, draftCandidate, saveState, projectId, name, category, specs]);
 
   const handleCategoryChange = (next: ElevatorCategory) => {
     setCategory(next);
@@ -215,7 +215,7 @@ export function DesignerPage({ target, onNavigate }: DesignerPageProps) {
         setSaveState('error');
       }
     }
-  }, [projectId, revision, name, hasIssues, specs, category, user?.id]);
+  }, [projectId, revision, name, hasIssues, specs, category, user]);
 
   const restoreDraft = () => {
     if (!draftCandidate) return;
