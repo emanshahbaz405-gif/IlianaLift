@@ -27,7 +27,7 @@ const viewFromPath = (): View => {
 
 function App() {
   const [view, setView] = useState<View>(viewFromPath);
-  const { user, profile, isLoading, profileError, isAdmin } = useAuth();
+  const { user, profile, isLoading, profileError } = useAuth();
   const { t } = useLanguage();
   const navigate = (next: View) => {
     const isAdminApp = window.location.pathname === '/admin-app.html' || window.location.pathname === '/admin';
