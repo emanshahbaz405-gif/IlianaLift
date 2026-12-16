@@ -1,4 +1,5 @@
 import { Loader2 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useAuth } from '@/auth/useAuth';
 import { useLanguage } from '@/i18n/useLanguage';
@@ -19,6 +20,7 @@ const ContactPage = lazy(() => import('@/pages/ContactPage').then((module) => ({
 const ProductsPage = lazy(() => import('@/pages/ProductsPage').then((module) => ({ default: module.ProductsPage })));
 
 const PAGE_PATHS = ['services', 'about', 'contact', 'products'] as const;
+const isNativeApp = Capacitor.isNativePlatform();
 const viewFromPath = (): View => {
   if (window.location.pathname === '/admin-app.html' || window.location.pathname === '/admin') return { name: 'dashboard' };
   const name = PAGE_PATHS.find((page) => window.location.pathname === `/${page}`);
@@ -26,7 +28,7 @@ const viewFromPath = (): View => {
 };
 
 function App() {
-  const [view, setView] = useState<View>(viewFromPath);
+  const [view, setView] = useState<View>(() => isNativeApp ? { name: 'dashboard' } : viewFromPath());
   const { user, profile, isLoading, profileError } = useAuth();
   const { t, lang } = useLanguage();
   const navigate = (next: View) => {
@@ -99,6 +101,6 @@ function App() {
       </div>
     );
   }
-  return <div className="flex min-h-screen flex-col"><SiteHeader current={view.name} onNavigate={navigate} /><main className="flex-1 pb-24"><Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center text-slate-500"><Loader2 className="h-6 w-6 animate-spin" aria-label={t('common.loading')} /></div>}>{renderPage()}</Suspense></main><SiteFooter onNavigate={navigate} /><BottomNavigation current={view.name} onNavigate={navigate} /></div>;
+  return <div className="flex min-h-screen flex-col"><SiteHeader current={view.name} onNavigate={navigate} /><main className="flex-1 pb-24"><Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center text-slate-500"><Loader2 className="h-6 w-6 animate-spin" aria-label={t('common.loading')} /></div>}>{renderPage()}</Suspense></main>{!isNativeApp && <SiteFooter onNavigate={navigate} />}<BottomNavigation current={view.name} onNavigate={navigate} /></div>;
 }
 export default App;
