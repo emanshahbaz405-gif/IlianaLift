@@ -1,6 +1,5 @@
 /* global describe, expect, it */
 import { handle, passwordHash } from "./index.js";
-import { vi } from "vitest";
 
 const encoder = new TextEncoder();
 const digest = async (value) => {
@@ -9,9 +8,9 @@ const digest = async (value) => {
 };
 
 function makeAuthEnv() {
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+  globalThis.fetch = async () => new Response(JSON.stringify({
     success: true, action: "signup", hostname: "preview.example.test",
-  }), { status: 200, headers: { "content-type": "application/json" } })));
+  }), { status: 200, headers: { "content-type": "application/json" } });
   const users = new Map();
   const sessions = new Map();
   const attempts = new Map();
