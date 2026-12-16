@@ -1,0 +1,18 @@
+{
+  "id": "/admin-app",
+  "name": "IlianaLift Admin - Private Management",
+  "short_name": "Iliana Admin",
+  "description": "Private owner-only management app for IlianaLift.",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/admin-app.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#092b46",
+  "theme_color": "#092b46",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "/admin-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
