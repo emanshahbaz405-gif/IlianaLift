@@ -64,6 +64,27 @@ function App() {
       case 'products': return <ProductsPage onNavigate={navigate} />;
     }
   };
+  const isAdminApp = window.location.pathname === '/admin-app.html' || window.location.pathname === '/admin';
+  if (isAdminApp) {
+    return (
+      <div className="flex min-h-screen flex-col bg-slate-50">
+        <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-950 text-sm font-black text-white">IL</span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-black text-primary-950">ایلیانا لیفت</p>
+                <p className="truncate text-xs text-slate-500">پنل مدیریت خصوصی</p>
+              </div>
+            </div>
+            <a href="/" className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-slate-200 px-3 text-xs font-semibold text-primary-900 hover:bg-slate-50 sm:px-4 sm:text-sm">بازگشت به وب‌سایت</a>
+          </div>
+        </header>
+        <main className="w-full flex-1 pb-8">{renderPage()}</main>
+        <footer className="border-t border-slate-200 bg-white px-4 py-4 text-center text-xs text-slate-500">دسترسی اختصاصی مدیریت ایلیانا لیفت · نشست امن و دسترسی مالک</footer>
+      </div>
+    );
+  }
   return <div className="flex min-h-screen flex-col"><SiteHeader onNavigate={navigate} /><main className="flex-1 pb-24">{renderPage()}</main><SiteFooter onNavigate={navigate} /><BottomNavigation current={view.name} onNavigate={navigate} /></div>;
 }
 export default App;
