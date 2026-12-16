@@ -94,6 +94,7 @@ function authRequest(path, body, cookieValue) {
     headers: {
       ...(body === undefined ? {} : { "content-type": "application/json" }),
       ...(cookieValue ? { Cookie: cookieValue } : {}),
+      Origin: "https://preview.example.test",
       "CF-Connecting-IP": "203.0.113.10",
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
