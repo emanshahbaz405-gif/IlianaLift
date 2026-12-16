@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: ilianalift-project-core-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   project-core-quality:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
@@ -76,5 +80,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add engineering-app/package.json engineering-app/package-lock.json
             git commit -m "fix(deps): apply compatible npm security updates"
-            git push
+            git fetch origin main
+            git rebase origin/main
+            git push origin HEAD:main
           fi
