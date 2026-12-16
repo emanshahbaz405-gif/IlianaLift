@@ -24,5 +24,9 @@ export default tseslint.config(
         { allowConstantExport: true },
       ],
     },
+  },
+  {
+    files: ['src/engineering/**/*.tsx', 'src/components/helpers/**/*.tsx', 'src/helpers/**/*.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
   }
 );
