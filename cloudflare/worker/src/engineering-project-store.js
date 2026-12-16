@@ -98,6 +98,27 @@ async function saveSnapshot(env,{projectId,userId,revision,parentRevision,name,e
   return snapshotId;
 }
 export async function handleEngineeringProjectRoute(request,env,user,path) {
+  // Owner-only administrative read access to customers' saved CAD projects.
+  // Authorization is enforced here, at the API boundary, never in the client.
+  if(path==="/api/admin/engineering-projects") {
+    if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
+    if(request.method!=="GET")return json({error:"method_not_allowed"},405);
+    const rows=await env.DB.prepare("SELECT p.id,p.user_id,p.name,p.equipment_type,p.schema_version,p.revision,p.created_at,p.updated_at,u.full_name AS owner_name,u.email AS owner_email,u.phone AS owner_phone FROM engineering_projects p JOIN users u ON u.id=p.user_id ORDER BY p.updated_at DESC LIMIT 500").all();
+    return json({projects:(rows.results||[]).map(row=>({...projectSummary(row),owner:{userId:row.user_id,fullName:row.owner_name,email:row.owner_email,phone:row.owner_phone}}))});
+  }
+  const adminProjectMatch=path.match(/^\\/api\\/admin\\/engineering-projects\\/([\\w-]+)$/);
+  if(adminProjectMatch) {
+    if(user.role!=="admin"&&!user.is_admin)return json({error:"forbidden"},403);
+    if(request.method!=="GET")return json({error:"method_not_allowed"},405);
+    const id=adminProjectMatch[1];
+    const row=await env.DB.prepare("SELECT p.id,p.user_id,p.name,p.equipment_type,p.schema_version,p.revision,p.head_snapshot_id,p.created_at,p.updated_at,u.full_name AS owner_name,u.email AS owner_email,u.phone AS owner_phone FROM engineering_projects p JOIN users u ON u.id=p.user_id WHERE p.id=?").bind(id).first();
+    if(!row)return json({error:"not_found"},404);
+    try {
+      const snapshot=await readSnapshot(env,row);
+      if(!snapshot)return json({error:"snapshot_missing"},500);
+      return json({...projectSummary(row),owner:{userId:row.user_id,fullName:row.owner_name,email:row.owner_email,phone:row.owner_phone},snapshot});
+    } catch { return json({error:"snapshot_corrupt"},500); }
+  }
   if(path==="/api/engineering-projects"&&request.method==="GET"){
     const rows=await env.DB.prepare("SELECT id,name,equipment_type,schema_version,revision,created_at,updated_at FROM engineering_projects WHERE user_id=? ORDER BY updated_at DESC").bind(user.id).all();
     return json({projects:(rows.results||[]).map(projectSummary)});
