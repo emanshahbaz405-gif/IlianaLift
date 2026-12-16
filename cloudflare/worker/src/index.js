@@ -534,7 +534,8 @@ export async function handle(request,env) {
     }
     const token=await createSession(env,user.id);
     const role=user.role || (user.is_admin ? "admin" : "customer");
-    return json({user:{id:user.id,email:user.email,full_name:user.full_name,phone:user.phone,role,partner_status:user.partner_status||null,is_admin:Boolean(user.is_admin || role==="admin")},profile:profile({...user,role,is_admin:Boolean(user.is_admin || role==="admin")})},200,{"set-cookie":cookie(token)});
+    const isOwner=Boolean(env.ADMIN_OWNER_USER_ID && user.id===String(env.ADMIN_OWNER_USER_ID) && role==="admin");
+    return json({user:{id:user.id,email:user.email,full_name:user.full_name,phone:user.phone,role,partner_status:user.partner_status||null,is_admin:Boolean(user.is_admin || role==="admin"),is_owner:isOwner},profile:profile({...user,role,is_admin:Boolean(user.is_admin || role==="admin"),is_owner:isOwner})},200,{"set-cookie":cookie(token)});
   }
   if (request.method==="POST" && path==="/api/auth/logout") {
     const token=getCookie(request);
