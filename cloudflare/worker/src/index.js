@@ -13,6 +13,28 @@ const SCRYPT_P = 5;
 const SCRYPT_MAXMEM = 32 * 1024 * 1024;
 const SCRYPT_PREFIX = "scrypt$16384$8$5$";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+async function notifyAdmin(env,{subject,lines}) {
+  const recipient=normalizeEmail(env.ADMIN_NOTIFICATION_EMAIL);
+  if(!EMAIL_RE.test(recipient)||!env.EMAIL||typeof env.EMAIL.send!=="function")return {sent:false,reason:"not_configured"};
+  const content=(lines||[]).map(line=>String(line??"")).join("\n");
+  const htmlLines=(lines||[]).map(line=>"<p style=\"margin:8px 0;line-height:1.8\">"+escapeHtml(line)+"</p>").join("");
+  try {
+    const result=await env.EMAIL.send({
+      from:{email:"info@ilianalift.ir",name:"IlianaLift"},
+      to:recipient,
+      replyTo:"info@ilianalift.ir",
+      subject:String(subject||"اعلان جدید ایلیانا لیفت").slice(0,180),
+      text:content+"\n\nپنل مدیریت: https://ilianalift.ir/admin-app.html",
+      html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif;color:#092b46;max-width:640px;margin:auto\"><h2>ایلیانا لیفت</h2>"+htmlLines+"<p><a href=\"https://ilianalift.ir/admin-app.html\">ورود به پنل مدیریت</a></p></div>"
+    });
+    const delivered=Array.isArray(result?.delivered)?result.delivered.includes(recipient):true;
+    return {sent:delivered,messageId:result?.messageId||null};
+  } catch(error) {
+    console.error("admin_notification_failed",{name:String(error?.name||"Error"),subject:String(subject||"").slice(0,80)});
+    return {sent:false,reason:"send_failed"};
+  }
+}
 const CATEGORIES = new Set(["passenger","freight","hospital","home","car_lift","industrial","escalator"]);
 const json = (data, status=200, headers={}) => new Response(JSON.stringify(data), {status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...headers}});
 const enc = new TextEncoder();
@@ -247,8 +269,43 @@ async function createConsultation(request,env) {
   if(!consumed.meta.changes)return json({ok:false,error:"verification_expired"},410);
   const id=crypto.randomUUID();
   await env.DB.prepare("INSERT INTO consultation_requests(id,name,phone,phone_hash,email,service_type,message,status) VALUES(?,?,?,?,?,?,?,'new')").bind(id,name,phone,phoneHash,email||null,serviceType,message).run();
+  await notifyAdmin(env,{subject:"درخواست مشاوره جدید · "+name,lines:["درخواست مشاوره جدید ثبت شد.","نام: "+name,"موبایل: "+phone,"ایمیل: "+(email||"ثبت نشده"),"موضوع: "+serviceType,"شرح درخواست: "+message,"شناسه: "+id]});
   return json({ok:true,id},201);
 }
+
+async function createPublicMessage(request,env) {
+  const data=await bodyJson(request);
+  const name=String(data?.name||"").trim(),phone=normalizePhone(data?.phone),email=normalizeEmail(data?.email);
+  const subject=String(data?.subject||"").trim(),message=String(data?.message||"").trim();
+  if(name.length<2||name.length>120||(phone&&!/^09\d{9}$/.test(phone))||(email&&!EMAIL_RE.test(email))||(!phone&&!email)||subject.length<3||subject.length>160||message.length<5||message.length>5000)return json({ok:false,error:"invalid_input"},400);
+  const ip=request.headers.get("CF-Connecting-IP")||"unknown",ipHash=await digest(ip);
+  if(!await rateLimit(env,"public-message:"+ipHash))return json({ok:false,error:"rate_limited"},429);
+  const id=crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO public_messages(id,name,phone,email,subject,message,ip_hash,status) VALUES(?,?,?,?,?,?,?,'new')").bind(id,name,phone||null,email||null,subject,message,ipHash).run();
+  await notifyAdmin(env,{subject:"پیام جدید مشتری · "+subject,lines:["پیام عمومی جدید در وب‌سایت ثبت شد.","نام: "+name,"موبایل: "+(phone||"ثبت نشده"),"ایمیل: "+(email||"ثبت نشده"),"موضوع: "+subject,"متن پیام: "+message,"شناسه: "+id]});
+  return json({ok:true,id},201);
+}
+async function listAdminPublicMessages(request,env) {
+  const url=new URL(request.url),status=url.searchParams.get("status");
+  const allowed=["new","read","replied","closed","spam"];
+  if(status&&!allowed.includes(status))return json({error:"invalid_status"},400);
+  const rows=status
+    ? await env.DB.prepare("SELECT id,name,phone,email,subject,message,status,created_at,updated_at FROM public_messages WHERE status=? ORDER BY created_at DESC LIMIT 300").bind(status).all()
+    : await env.DB.prepare("SELECT id,name,phone,email,subject,message,status,created_at,updated_at FROM public_messages ORDER BY created_at DESC LIMIT 300").all();
+  return json({messages:rows.results||[]});
+}
+async function updatePublicMessageStatus(request,env,user,id) {
+  if(!/^[a-f0-9-]{16,64}$/i.test(id))return json({error:"invalid_input"},400);
+  const data=await bodyJson(request),status=String(data?.status||"");
+  if(!["new","read","replied","closed","spam"].includes(status))return json({error:"invalid_status"},400);
+  const current=await env.DB.prepare("SELECT status FROM public_messages WHERE id=?").bind(id).first();
+  if(!current)return json({error:"not_found"},404);
+  const changed=await env.DB.prepare("UPDATE public_messages SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(status,id).run();
+  if(!changed.meta.changes)return json({error:"status_not_updated"},409);
+  await env.DB.prepare("INSERT INTO business_audit_log(actor_id,entity_type,entity_id,action,old_value,new_value) VALUES(?,?,?,?,?,?)").bind(user.id,"public_message",id,"status_changed",current.status,status).run();
+  return json({ok:true,id,status});
+}
+
 async function listAdminConsultations(request,env) {
   const url=new URL(request.url),status=url.searchParams.get("status");
   const allowed=["new","contacted","quoted","closed","spam"];
@@ -276,6 +333,7 @@ async function createPriceInquiry(request,env,user) {
   if(!validated||message.length>2000)return json({error:"invalid_input"},400);
   const id=crypto.randomUUID();
   await env.DB.prepare("INSERT INTO price_inquiries(id,user_id,category,specs_json,message,status) VALUES(?,?,?,?,?,'new')").bind(id,user.id,category,JSON.stringify(validated.specs),message).run();
+  await notifyAdmin(env,{subject:"استعلام قیمت جدید · "+(user.full_name||user.email||"مشتری"),lines:["استعلام قیمت جدید ثبت شد.","مشتری: "+(user.full_name||"—"),"ایمیل: "+(user.email||"—"),"موبایل: "+(user.phone||"—"),"نوع سیستم: "+category,"مشخصات: "+JSON.stringify(validated.specs),"توضیحات: "+(message||"—"),"شناسه: "+id]});
   return json({ok:true,id,status:"new"},201);
 }
 async function listPriceInquiries(env,user) {
@@ -434,6 +492,7 @@ export async function handle(request,env) {
   if (path==="/send-otp") return request.method==="POST" ? sendContactOtp(request,env) : json({ok:false,error:"method_not_allowed"},405);
   if (path==="/verify-otp") return request.method==="POST" ? verifyContactOtp(request,env) : json({ok:false,error:"method_not_allowed"},405);
   if (path==="/api/consultations") return request.method==="POST" ? createConsultation(request,env) : json({ok:false,error:"method_not_allowed"},405);
+  if (path==="/api/public-messages") return request.method==="POST" ? createPublicMessage(request,env) : json({ok:false,error:"method_not_allowed"},405);
   if (path==="/api/equipment/prices") {
     if(request.method!=="GET")return json({error:"method_not_allowed"},405);
     const rows=await env.DB.prepare("SELECT id,category,name_fa,name_en,detail_fa,detail_en,brand,model,price_toman,show_price,sort_order,updated_at,image_url,image_source_url,image_verified,image_kind FROM equipment_prices WHERE active=1 ORDER BY sort_order,category,name_fa").all();
@@ -596,6 +655,7 @@ export async function handle(request,env) {
     const snapshot=found.results.map(row=>({...row}));
     const id=crypto.randomUUID();
     await env.DB.prepare("INSERT INTO equipment_quote_requests(id,user_id,customer_note,items_json) VALUES(?,?,?,?)").bind(id,user.id,note,JSON.stringify(snapshot)).run();
+    await notifyAdmin(env,{subject:"استعلام تجهیزات جدید · "+(user.full_name||user.email||"مشتری"),lines:["درخواست استعلام تجهیزات جدید ثبت شد.","مشتری: "+(user.full_name||"—"),"ایمیل: "+(user.email||"—"),"موبایل: "+(user.phone||"—"),"اقلام: "+snapshot.map(item=>item.name_fa+" ("+item.id+")").join("، "),"توضیحات: "+(note||"—"),"شناسه: "+id]});
     return json({ok:true,id,status:"new"},201);
   }
   if(path==="/api/admin/equipment/prices") {
@@ -759,6 +819,16 @@ export async function handle(request,env) {
   if(!user.is_owner)return json({error:"forbidden"},403);
     const result=await env.DB.prepare("DELETE FROM project_partner_assignments WHERE project_id=? AND partner_user_id=?").bind(assignmentDeleteMatch[1],assignmentDeleteMatch[2]).run();
     return json({ok:true,removed:Number(result.meta.changes||0)});
+  }
+  if (request.method==="GET" && path==="/api/admin/public-messages") {
+    if(!user.is_owner)return json({error:"forbidden"},403);
+    return listAdminPublicMessages(request,env);
+  }
+  const publicMessagePrefix="/api/admin/public-messages/";
+  if(request.method==="POST" && path.startsWith(publicMessagePrefix) && path.endsWith("/status")) {
+    if(!user.is_owner)return json({error:"forbidden"},403);
+    const id=path.slice(publicMessagePrefix.length,-"/status".length);
+    return updatePublicMessageStatus(request,env,user,id);
   }
   if (request.method==="GET" && path==="/api/admin/consultations") {
     if (!user.is_owner) return json({error:"forbidden"},403);
