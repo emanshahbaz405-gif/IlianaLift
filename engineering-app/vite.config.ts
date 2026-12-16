@@ -17,9 +17,9 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('/node_modules/three/') || id.includes('/node_modules/three-mesh-bvh/')) {
-            return 'three-vendor';
-          }
+          if (id.includes('/node_modules/three/src/renderers/')) return 'three-renderer';
+          if (id.includes('/node_modules/three-mesh-bvh/')) return 'three-bvh';
+          if (id.includes('/node_modules/three/')) return 'three-core';
         },
       },
       input: {
