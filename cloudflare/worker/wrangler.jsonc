@@ -5,6 +5,7 @@
   "compatibility_date": "2026-12-10",
   "workers_dev": true,
   "preview_urls": false,
+  "triggers": { "crons": ["30 7 * * *"] },
   "observability": {
     "enabled": true
   },
