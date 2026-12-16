@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import * as THREE from "three";
+import { AxesHelper, BoxGeometry, BufferAttribute, BufferGeometry, DirectionalLight, EdgesGeometry, Euler, GridHelper, Group, HemisphereLight, LineBasicMaterial, LineSegments, MathUtils, Matrix4, Mesh, MeshStandardMaterial, Object3D, PerspectiveCamera, Quaternion, Raycaster, SRGBColorSpace, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import styles from "./EngineeringViewport.module.css";
 import type { EngineeringPart, EngineeringEquipmentType } from "../helpers/engineeringProjectModel";
@@ -40,9 +40,9 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    let renderer: THREE.WebGLRenderer;
+    let renderer: WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer = new WebGLRenderer({ antialias: true, alpha: false });
     } catch {
       setError("مرورگر یا دستگاه، WebGL را برای نمایش سه‌بعدی در دسترس قرار نداده است.");
       return;
@@ -50,15 +50,15 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
     setError("");
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(host.clientWidth || 640, host.clientHeight || 520);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.outputColorSpace = SRGBColorSpace;
     renderer.setClearColor("#101d2c", 1);
     host.appendChild(renderer.domElement);
 
-    const scene = new THREE.Scene();
+    const scene = new Scene();
     const maxDimension = Math.max(bounds.width, bounds.depth, bounds.height, 1);
     const unit = 3.2 / maxDimension;
-    const center = new THREE.Vector3(bounds.width * unit / 2, bounds.height * unit / 2, bounds.depth * unit / 2);
-    const camera = new THREE.PerspectiveCamera(42, Math.max(host.clientWidth, 1) / Math.max(host.clientHeight, 1), 0.001, 100);
+    const center = new Vector3(bounds.width * unit / 2, bounds.height * unit / 2, bounds.depth * unit / 2);
+    const camera = new PerspectiveCamera(42, Math.max(host.clientWidth, 1) / Math.max(host.clientHeight, 1), 0.001, 100);
     const target = center.clone();
     const radiusBase = Math.max(4.5, maxDimension * unit * 1.55);
     let radius = radiusBase;
@@ -69,26 +69,26 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
       camera.lookAt(target);
     };
     positionCamera();
-    scene.add(new THREE.HemisphereLight("#dbeafe", "#26384b", 2.1));
-    const keyLight = new THREE.DirectionalLight("#fff1d2", 2.3);
+    scene.add(new HemisphereLight("#dbeafe", "#26384b", 2.1));
+    const keyLight = new DirectionalLight("#fff1d2", 2.3);
     keyLight.position.set(5, 8, 6);
     scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight("#8db8dc", 1.1);
+    const fillLight = new DirectionalLight("#8db8dc", 1.1);
     fillLight.position.set(-5, 3, -4);
     scene.add(fillLight);
     const gridSize = Math.max(bounds.width, bounds.depth, 1000) * unit * 1.5;
-    const grid = new THREE.GridHelper(gridSize, 24, "#52677c", "#293d51");
+    const grid = new GridHelper(gridSize, 24, "#52677c", "#293d51");
     grid.position.set(center.x, 0, center.z);
     scene.add(grid);
-    const axis = new THREE.AxesHelper(Math.max(0.7, maxDimension * unit * 0.28));
+    const axis = new AxesHelper(Math.max(0.7, maxDimension * unit * 0.28));
     axis.position.set(0, 0.015, 0);
     scene.add(axis);
 
-    const selectable: THREE.Object3D[] = [];
-    const partMeshes = new Map<string, THREE.Mesh[]>();
-    const addMesh = (part: EngineeringPart, geometry: THREE.BufferGeometry, x: number, y: number, z: number, rotationZ = 0) => {
+    const selectable: Object3D[] = [];
+    const partMeshes = new Map<string, Mesh[]>();
+    const addMesh = (part: EngineeringPart, geometry: BufferGeometry, x: number, y: number, z: number, rotationZ = 0) => {
       const selected = part.id === selectedPartId || (selectedPartIds || []).includes(part.id);
-      const material = new THREE.MeshStandardMaterial({
+      const material = new MeshStandardMaterial({
         color: selected ? "#ffd36e" : (part.color || colors[part.kind] || "#8fa6b8"),
         roughness: 0.62,
         metalness: part.kind === "guide-rail" || part.kind === "drive" ? 0.48 : 0.16,
@@ -96,20 +96,20 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
         opacity: part.kind === "shaft" ? 0.13 : 1,
         wireframe: part.kind === "shaft",
       });
-      const mesh = new THREE.Mesh(geometry, material);
+      const mesh = new Mesh(geometry, material);
       mesh.position.set(x, y, z);
       if (part.rotationX !== undefined || part.rotationY !== undefined || part.rotationZ !== undefined) {
-        const modelQuaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+        const modelQuaternion = new Quaternion().setFromEuler(new Euler(
           part.rotationX || 0, part.rotationY || 0, part.rotationZ || 0, "XYZ",
         ));
-        const axisSwap = new THREE.Matrix4().set(
+        const axisSwap = new Matrix4().set(
           1, 0, 0, 0,
           0, 0, 1, 0,
           0, 1, 0, 0,
           0, 0, 0, 1,
         );
         const sceneMatrix = axisSwap.clone()
-          .multiply(new THREE.Matrix4().makeRotationFromQuaternion(modelQuaternion))
+          .multiply(new Matrix4().makeRotationFromQuaternion(modelQuaternion))
           .multiply(axisSwap);
         mesh.quaternion.setFromRotationMatrix(sceneMatrix).normalize();
       } else {
@@ -120,7 +120,7 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
       selectable.push(mesh);
       const meshesForPart = partMeshes.get(part.id) || []; meshesForPart.push(mesh); partMeshes.set(part.id, meshesForPart);
       if (part.kind !== "shaft") {
-        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: selected ? "#fff0bd" : "#d6e0e8", transparent: true, opacity: 0.55 }));
+        const edges = new LineSegments(new EdgesGeometry(geometry), new LineBasicMaterial({ color: selected ? "#fff0bd" : "#d6e0e8", transparent: true, opacity: 0.55 }));
         edges.position.set(0, 0, 0);
         edges.rotation.set(0, 0, 0);
         edges.userData.partId = part.id;
@@ -148,24 +148,24 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
         for (let i = 0; i + 2 < indices.length; i += 3) {
           const swap = indices[i + 1]; indices[i + 1] = indices[i + 2]; indices[i + 2] = swap;
         }
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-        geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
-        geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+        const geometry = new BufferGeometry();
+        geometry.setAttribute("position", new BufferAttribute(positions, 3));
+        geometry.setAttribute("normal", new BufferAttribute(normals, 3));
+        geometry.setIndex(new BufferAttribute(indices, 1));
         geometry.userData.occtFaceGroups = part.occtMesh.faceGroups || null;
         geometry.userData.occtFaceGroupsIndexed = part.occtMesh.faceGroupsIndexed || null;
         geometry.userData.occtTopologyIdentity = part.occtMesh.topologyIdentity || null;
         geometry.userData.occtTopologyEvolution = part.occtMesh.topologyEvolution || null;
         geometry.computeBoundingBox();
-        const localCenter = geometry.boundingBox?.getCenter(new THREE.Vector3()) || new THREE.Vector3();
-        const localSize = geometry.boundingBox?.getSize(new THREE.Vector3()) || new THREE.Vector3(1, 1, 1);
+        const localCenter = geometry.boundingBox?.getCenter(new Vector3()) || new Vector3();
+        const localSize = geometry.boundingBox?.getSize(new Vector3()) || new Vector3(1, 1, 1);
         geometry.translate(-localCenter.x, -localCenter.y, -localCenter.z);
         geometry.scale(w / Math.max(localSize.x, 0.001), h / Math.max(localSize.y, 0.001), d / Math.max(localSize.z, 0.001));
         addMesh(part, geometry, x + w / 2, y + h / 2, z + d / 2);
       } else if (part.cadGeometry) {
         const geometry = part.cadGeometry.kind === "extrude" ? createExtrudedProfile(part.cadGeometry) : createRevolvedProfile(part.cadGeometry);
         geometry.computeBoundingBox();
-        const localCenter = geometry.boundingBox?.getCenter(new THREE.Vector3()) || new THREE.Vector3();
+        const localCenter = geometry.boundingBox?.getCenter(new Vector3()) || new Vector3();
         geometry.translate(-localCenter.x, -localCenter.y, -localCenter.z);
         geometry.scale(unit, unit, unit);
         addMesh(part, geometry, x + w / 2, y + h / 2, z + d / 2);
@@ -176,19 +176,19 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
         const diagonal = Math.sqrt(run * run + rise * rise);
         const angle = Math.atan2(rise, Math.max(run, 0.001));
         if (part.kind === "truss") {
-          addMesh(part, new THREE.BoxGeometry(diagonal, Math.max(0.045, rise * 0.045), d), x + run / 2, y + rise / 2, z + d / 2, angle);
+          addMesh(part, new BoxGeometry(diagonal, Math.max(0.045, rise * 0.045), d), x + run / 2, y + rise / 2, z + d / 2, angle);
         } else if (part.kind === "handrail") {
-          addMesh(part, new THREE.BoxGeometry(diagonal, Math.max(0.025, h * 0.035), Math.max(0.025, d)), x + run / 2, y + rise / 2, z + d / 2, angle);
+          addMesh(part, new BoxGeometry(diagonal, Math.max(0.025, h * 0.035), Math.max(0.025, d)), x + run / 2, y + rise / 2, z + d / 2, angle);
         } else {
           const pitch = Math.max(0.08, h);
           const count = Math.max(8, Math.min(42, Math.round(diagonal / pitch)));
           for (let i = 0; i < count; i++) {
             const t = (i + 0.5) / count;
-            addMesh(part, new THREE.BoxGeometry(diagonal / count * 0.82, Math.max(0.025, 0.055), Math.max(0.06, d * 0.82)), x + run * t, y + rise * t + 0.07, z + d / 2, angle);
+            addMesh(part, new BoxGeometry(diagonal / count * 0.82, Math.max(0.025, 0.055), Math.max(0.06, d * 0.82)), x + run * t, y + rise * t + 0.07, z + d / 2, angle);
           }
         }
       } else {
-        addMesh(part, new THREE.BoxGeometry(w, h, d), x + w / 2, y + h / 2, z + d / 2);
+        addMesh(part, new BoxGeometry(w, h, d), x + w / 2, y + h / 2, z + d / 2);
       }
     });
 
@@ -196,10 +196,10 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
     const hasEditableSelection = parts.some(part => selectedIds.includes(part.id) && part.editable);
     const rigidGroupIds = getRigidAssemblyPartIds(parts, assemblies, joints, selectedIds);
     const transformableParts = hasEditableSelection ? parts.filter(part => rigidGroupIds.includes(part.id) && (partMeshes.get(part.id)?.length || 0) > 0) : [];
-    const transformGroup = new THREE.Group();
-    const pivot = new THREE.Vector3();
+    const transformGroup = new Group();
+    const pivot = new Vector3();
     if (transformableParts.length) {
-      for (const part of transformableParts) pivot.add(new THREE.Vector3((part.x + part.width / 2) * unit, (part.z + part.height / 2) * unit, (part.y + part.depth / 2) * unit));
+      for (const part of transformableParts) pivot.add(new Vector3((part.x + part.width / 2) * unit, (part.z + part.height / 2) * unit, (part.y + part.depth / 2) * unit));
       pivot.divideScalar(transformableParts.length);
       transformGroup.position.copy(pivot);
       scene.add(transformGroup);
@@ -211,7 +211,7 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
     if (transformableParts.length) transformControls.attach(transformGroup);
     scene.add(transformControls.getHelper());
     transformControls.setTranslationSnap(snapEnabled ? Math.max(0.1, snapStepMm) * unit : null);
-    transformControls.setRotationSnap(snapEnabled ? THREE.MathUtils.degToRad(15) : null);
+    transformControls.setRotationSnap(snapEnabled ? MathUtils.degToRad(15) : null);
     transformControls.setScaleSnap(snapEnabled ? 0.05 : null);
     const synchronizeUniformScale = () => {
       if (transformMode !== "scale" || !transformableParts.length) return;
@@ -221,7 +221,7 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
     transformControls.addEventListener("dragging-changed", event => {
       if (event.value || !transformableParts.length) return;
       const localRotations = Object.fromEntries(transformableParts.map(part => {
-        const quaternion = partMeshes.get(part.id)?.[0]?.quaternion || new THREE.Quaternion();
+        const quaternion = partMeshes.get(part.id)?.[0]?.quaternion || new Quaternion();
         return [part.id, { x: quaternion.x, y: quaternion.y, z: quaternion.z, w: quaternion.w }];
       }));
       const patches = buildGroupTransformPatches(transformableParts, transformableParts.map(part => part.id), {
@@ -235,8 +235,8 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
       if (transformPartsRef.current) transformPartsRef.current(patches);
       else if (patches.length === 1) transformRef.current?.(patches[0].id, patches[0].patch);
     });
-    const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2();
+    const raycaster = new Raycaster();
+    const pointer = new Vector2();
     let dragging = false;
     let moved = false;
     let lastX = 0;
@@ -290,7 +290,7 @@ export default function EngineeringViewport({ parts, equipmentType, bounds, sele
       transformControls.detach();
       transformControls.dispose();
       scene.traverse(object => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) {
+        if (object instanceof Mesh || object instanceof LineSegments) {
           object.geometry.dispose();
           const material = object.material;
           if (Array.isArray(material)) material.forEach(item => item.dispose()); else material.dispose();
