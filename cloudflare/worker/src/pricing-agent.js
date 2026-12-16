@@ -49,7 +49,7 @@ async function collectFromSource(source,env,runId) {
   return rows.map(row=>normalizeCandidate(row,mapping,source,runId,observedAt)).filter(Boolean);
 }
 async function finalizeConsensus(env,runId) {
-  const result=await env.DB.prepare("SELECT o.*,s.reliability_score,s.auto_accept FROM pricing_observations o JOIN pricing_sources s ON s.id=o.source_id WHERE o.run_id=? AND o.status='pending'").bind(runId).all();
+  const result=await env.DB.prepare("SELECT o.*,s.reliability_score,s.auto_accept,s.group_key AS source_group_key FROM pricing_observations o JOIN pricing_sources s ON s.id=o.source_id WHERE o.run_id=? AND o.status='pending'").bind(runId).all();
   const byKey=new Map();
   for(const row of result.results||[]) {
     const key=row.item_key+"|"+row.currency+"|"+row.unit;
@@ -62,7 +62,7 @@ async function finalizeConsensus(env,runId) {
     const prices=rows.map(row=>Number(row.price)).sort((a,b)=>a-b);
     const spread=prices.length>1?(prices[prices.length-1]-prices[0])/prices[0]*100:Infinity;
     const item=await env.DB.prepare("SELECT * FROM pricing_items WHERE item_key=?").bind(rows[0].item_key).first();
-    const eligible=Boolean(item?.auto_update_enabled)&&sources.size>=2&&rows.every(row=>Number(row.reliability_score)>=80&&Boolean(row.auto_accept))&&spread<=5&&rows.every(row=>row.currency===item.currency&&row.unit===item.unit);
+    const eligible=Boolean(item?.auto_update_enabled)&&sources.size>=2&&rows.every(row=>Number(row.reliability_score)>=80&&Boolean(row.auto_accept)&&Boolean(row.source_published_at)&&row.source_group_key===item.group_key)&&spread<=5&&rows.every(row=>row.currency===item.currency&&row.unit===item.unit);
     const median=prices.length%2?prices[(prices.length-1)/2]:(prices[prices.length/2-1]+prices[prices.length/2])/2;
     const change=item?.accepted_price?Math.abs(median-Number(item.accepted_price))/Number(item.accepted_price)*100:0;
     if(eligible&&change<=Number(item.max_change_percent||20)) {
@@ -88,7 +88,7 @@ async function finalizeConsensus(env,runId) {
 export async function runPricingAgent(env,{trigger="scheduled"}={}) {
   const runId=uuid(),startedAt=nowIso();
   await env.DB.prepare("INSERT INTO pricing_runs(id,trigger_type,status,started_at) VALUES(?,?,?,?)").bind(runId,trigger,"running",startedAt).run();
-  const sources=await env.DB.prepare("SELECT * FROM pricing_sources WHERE enabled=1 ORDER BY group_key,provider_name").all();
+  const sources=await env.DB.prepare("SELECT * FROM pricing_sources WHERE enabled=1 ORDER BY group_key,provider_name LIMIT 40").all();
   let fetched=0,errors=0,checked=0;
   const sourceResults=[];
   for(const source of sources.results||[]) {
@@ -138,6 +138,7 @@ export async function handlePricingAdminRoute(request,env,user,path) {
     const linked=String(data?.equipment_price_id||"").trim()||null;
     if(!/^[a-zA-Z0-9._:-]{1,100}$/.test(itemKey)||!GROUPS.has(group)||name.length<2||name.length>240||!unit||unit.length>40||!CURRENCIES.has(currency)||!(price===null||(Number.isFinite(price)&&price>=0))||!(data?.max_change_percent===undefined||(Number.isFinite(Number(data.max_change_percent))&&Number(data.max_change_percent)>=0&&Number(data.max_change_percent)<=500)))return json({error:"invalid_input"},400);
     if(linked)await env.DB.prepare("UPDATE equipment_prices SET auto_price_item_key=? WHERE id=?").bind(itemKey,linked).run();
+    else await env.DB.prepare("UPDATE equipment_prices SET auto_price_item_key=NULL WHERE auto_price_item_key=?").bind(itemKey).run();
     await env.DB.prepare("INSERT INTO pricing_items(item_key,group_key,name_fa,brand,model,unit,currency,accepted_price,equipment_price_id,auto_update_enabled,max_change_percent,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(item_key) DO UPDATE SET group_key=excluded.group_key,name_fa=excluded.name_fa,brand=excluded.brand,model=excluded.model,unit=excluded.unit,currency=excluded.currency,accepted_price=excluded.accepted_price,equipment_price_id=excluded.equipment_price_id,auto_update_enabled=excluded.auto_update_enabled,max_change_percent=excluded.max_change_percent,updated_at=excluded.updated_at").bind(itemKey,group,name,String(data?.brand||"")||null,String(data?.model||"")||null,unit,currency,price,linked, data?.auto_update_enabled?1:0,Number(data?.max_change_percent??20),nowIso()).run();
     return json({ok:true,item_key:itemKey},request.method==="POST"?201:200);
   }
