@@ -1,4 +1,4 @@
-const CACHE_NAME = 'iliana-lift-v3';
+const CACHE_NAME = 'iliana-lift-v4';
 
 const STATIC_ASSETS = [
   '/',
