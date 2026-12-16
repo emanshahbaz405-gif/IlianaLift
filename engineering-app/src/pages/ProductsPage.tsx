@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { apiUrl } from '@/lib/api';
-import { ArrowLeft, ArrowUpRight, Search, ShoppingBag, SlidersHorizontal, ClipboardList } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Search, ShoppingBag, ClipboardList } from 'lucide-react';
 import { useLanguage } from '@/i18n/useLanguage';
 import type { View } from '@/lib/view';
 
 type Part = { id:string; category:string; nameFa:string; nameEn:string; detailFa:string; detailEn:string; priceFa:string; priceEn:string; source:string; updated:string; imageUrl?:string|null; imageSourceUrl?:string|null; imageKind?:'official'|'sample' };
+type ApiEquipmentPrice = {
+ id:string; category:string; name_fa:string; name_en:string; detail_fa?:string|null; detail_en?:string|null;
+ display_price?:string; price_toman?:number|null; brand?:string|null; updated_at?:string;
+ image_url?:string|null; image_source_url?:string|null; image_kind?:'official'|'sample';
+};
 const parts:Part[] = [
  {id:'m1',category:'motor',nameFa:'موتور گیرلس ویتور WSG',nameEn:'Wittur WSG gearless machine',detailFa:'انتخاب بر اساس ظرفیت، سرعت، توان و آرایش تعلیق',detailEn:'Select by capacity, speed, power and suspension',priceFa:'استعلام قیمت روز',priceEn:'Request current price',source:'استعلام از تأمین‌کننده',updated:'نیازمند استعلام'},
  {id:'m2',category:'motor',nameFa:'موتور گیرلس ماتیز',nameEn:'Matis gearless machine',detailFa:'مدل‌های دیسکی و بشکه‌ای؛ ظرفیت‌های مختلف',detailEn:'Disc and drum models; multiple capacities',priceFa:'استعلام قیمت روز',priceEn:'Request current price',source:'زیاری لیفت',updated:'قیمت باید تأیید شود'},
@@ -19,7 +24,7 @@ const parts:Part[] = [
 const categories=[['all','همه قطعات','All parts'],['motor','موتور و نیروی محرکه','Machines'],['cabin','کابین و سازندگان','Cabins & makers'],['door','درب کابین و طبقه','Car & landing doors'],['pushbutton','شستی و نمایشگر','Buttons & displays'],['controller','تابلو فرمان و درایو','Controllers & drives'],['safety','تجهیزات ایمنی','Safety'],['rail','ریل و متعلقات','Rails & brackets'],['rope','سیم‌بکسل و تعلیق','Ropes & suspension'],['mechanical','قطعات مکانیکی','Mechanical parts'],['electrical','قطعات الکتریکی','Electrical parts'],['hydraulic','تجهیزات هیدرولیک','Hydraulic equipment'],['communication','ارتباط و نجات اضطراری','Communication & rescue'],['accessories','متعلقات و تزئینات','Accessories']];
 export function ProductsPage({onNavigate}:{onNavigate:(view:View)=>void}) {
  const {lang}=useLanguage(); const fa=lang==='fa'; const [catalog,setCatalog]=useState<Part[]>(parts); const [category,setCategory]=useState('all'); const [query,setQuery]=useState(''); const [selected,setSelected]=useState<string[]>([]); const [note,setNote]=useState(''); const [submitState,setSubmitState]=useState('');
- useEffect(()=>{let active=true;fetch(apiUrl('/api/equipment/prices')).then(r=>r.ok?r.json():Promise.reject()).then(data=>{if(!active)return;setCatalog((data.items||[]).map((p:any)=>({id:p.id,category:p.category,nameFa:p.name_fa,nameEn:p.name_en,detailFa:p.detail_fa||'',detailEn:p.detail_en||'',priceFa:p.display_price==='priced'?Number(p.price_toman).toLocaleString('fa-IR')+' تومان':'تماس بگیرید',priceEn:p.display_price==='priced'?Number(p.price_toman).toLocaleString('en-US')+' Toman':'Contact us',source:p.brand||'IlianaLift',updated:new Date(p.updated_at).toLocaleDateString(),imageUrl:p.image_url||null,imageSourceUrl:p.image_source_url||null,imageKind:p.image_kind==='sample'?'sample':'official'})));}).catch(()=>{});return()=>{active=false}},[]);
+ useEffect(()=>{let active=true;fetch(apiUrl('/api/equipment/prices')).then(r=>r.ok?r.json():Promise.reject()).then((data:{items?:ApiEquipmentPrice[]})=>{if(!active)return;setCatalog((data.items||[]).map((p)=>({id:p.id,category:p.category,nameFa:p.name_fa,nameEn:p.name_en,detailFa:p.detail_fa||'',detailEn:p.detail_en||'',priceFa:p.display_price==='priced'?Number(p.price_toman).toLocaleString('fa-IR')+' تومان':'تماس بگیرید',priceEn:p.display_price==='priced'?Number(p.price_toman).toLocaleString('en-US')+' Toman':'Contact us',source:p.brand||'IlianaLift',updated:p.updated_at?new Date(p.updated_at).toLocaleDateString():'—',imageUrl:p.image_url||null,imageSourceUrl:p.image_source_url||null,imageKind:p.image_kind==='sample'?'sample':'official'})));}).catch(()=>{});return()=>{active=false}},[]);
 
  const visible=useMemo(()=>catalog.filter(p=>(category==='all'||p.category===category)&&(!query||[p.nameFa,p.nameEn,p.detailFa,p.detailEn].join(' ').toLowerCase().includes(query.toLowerCase()))),[catalog,category,query]);
  const chosen=catalog.filter(p=>selected.includes(p.id));
