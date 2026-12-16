@@ -8,7 +8,7 @@ type Props={project:EngineeringProjectModel;onChange:(project:EngineeringProject
 export default function EngineeringParameterExpressionPanel({project,onChange}:Props){
  const { tr, direction } = useLanguage();
  const [name,setName]=useState("shaftWidth");const [expression,setExpression]=useState("1800 mm");const [dimension,setDimension]=useState<EngineeringParameterDefinition["dimension"]>("length");const [targetParameter,setTargetParameter]=useState("");
- const result=useMemo(()=>evaluateProjectParameters(project),[project.parametricDefinitions]);const definitions=project.parametricDefinitions||[];
+ const result=useMemo(()=>evaluateProjectParameters(project),[project]);const definitions=project.parametricDefinitions||[];
  const add=()=>{const cleanName=name.trim();if(!cleanName||!expression.trim())return;const next=[...definitions.filter(item=>item.name!==cleanName),{id:crypto.randomUUID(),name:cleanName,expression:expression.trim(),dimension,targetParameter:targetParameter||undefined}];onChange(updateEngineeringParameterDefinitions(project,next));};
  const remove=(id:string)=>onChange(updateEngineeringParameterDefinitions(project,definitions.filter(item=>item.id!==id)));
  return <section className={styles.panel} dir={direction}><header><div><small>PARAMETRIC EXPRESSIONS / SI-AWARE</small><h3>{tr("پارامترهای نام‌دار و روابط مهندسی")}</h3></div><span>{definitions.length} تعریف</span></header>
