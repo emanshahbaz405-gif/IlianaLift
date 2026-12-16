@@ -15,6 +15,13 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/node_modules/three/') || id.includes('/node_modules/three-mesh-bvh/')) {
+            return 'three-vendor';
+          }
+        },
+      },
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         admin: fileURLToPath(new URL('./admin-app.html', import.meta.url)),
