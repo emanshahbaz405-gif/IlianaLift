@@ -76,4 +76,21 @@ describe("Worker role-based access control",()=>{
     const forbidden=await handle(await makeRequest(env,"/api/admin/users/customer-id/role","customer-token","POST",{role:"admin"}),env);
     expect(invalid.status).toBe(400);expect(forbidden.status).toBe(403);
   });
+  it("allows only the owner to send an administrative email test",async()=>{
+    const env=makeEnv(),sent=[];
+    env.ADMIN_NOTIFICATION_EMAIL="admin@example.test";
+    env.EMAIL={send:async message=>{sent.push(message);return {messageId:"<test@example.test>"};}};
+    const denied=await handle(await makeRequest(env,"/api/admin/email/test","customer-token","POST",{}),env);
+    expect(denied.status).toBe(403);
+    const allowed=await handle(await makeRequest(env,"/api/admin/email/test","admin-token","POST",{}),env);
+    const data=await allowed.json();
+    expect(allowed.status).toBe(200);expect(data.ok).toBe(true);
+    expect(sent).toHaveLength(1);expect(sent[0].from.email).toBe("info@ilianalift.ir");
+    expect(sent[0].to).toBe("admin@example.test");expect(sent[0].replyTo).toBe("info@ilianalift.ir");
+  });
+  it("does not attempt email sending when the email binding is missing",async()=>{
+    const env=makeEnv();env.ADMIN_NOTIFICATION_EMAIL="admin@example.test";
+    const response=await handle(await makeRequest(env,"/api/admin/email/test","admin-token","POST",{}),env);
+    expect(response.status).toBe(503);
+  });
 });
