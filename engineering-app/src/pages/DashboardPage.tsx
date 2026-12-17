@@ -11,6 +11,7 @@ import { listConsultations, updateConsultationStatus, type ConsultationRequest, 
 import { CommercialDashboard } from '@/components/dashboard/CommercialDashboard';
 import { PartnerWorkflowPanel } from '@/components/dashboard/PartnerWorkflowPanel';
 import { EquipmentPricingAdmin } from '@/components/dashboard/EquipmentPricingAdmin';
+import { SmartPricingAdmin } from '@/components/dashboard/SmartPricingAdmin';
 import { AdminEngineeringProjects } from '@/components/dashboard/AdminEngineeringProjects';
 import { AdminEmailPanel } from '@/components/dashboard/AdminEmailPanel';
 import { AdminPublicMessages } from '@/components/dashboard/AdminPublicMessages';
@@ -304,7 +305,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
       </details>}
       {isAdmin && loadState === 'ready' && <details id="admin-equipment" className="card mb-6 p-4">
         <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'مدیریت کاتالوگ قطعات، تصاویر و قیمت‌ها' : 'Equipment catalogue, images and pricing'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
-        <div className="mt-5"><EquipmentPricingAdmin /></div>
+        <div className="mt-5 space-y-6"><EquipmentPricingAdmin /><SmartPricingAdmin /></div>
       </details>}
       {isAdmin && loadState === 'ready' && <details id="admin-partners" className="card mb-6 p-4">
         <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'مدیریت همکاران و تخصیص پروژه' : 'Partner approvals and project assignments'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
