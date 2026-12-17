@@ -7,6 +7,7 @@ import { signInWithIdentifier, signUpWithEmail } from '@/lib/authService';
 import type { View } from '@/lib/view';
 import { Logo } from '@/components/Logo';
 import { TurnstileWidget } from '@/components/TurnstileWidget';
+import { apiUrl } from '@/lib/api';
 
 type AuthMode = 'login' | 'signup';
 
@@ -124,6 +125,12 @@ export function AuthPage({ next, onDone }: AuthPageProps) {
             <h1 className="text-2xl font-bold text-primary-950">{heading.title}</h1>
             <p className="text-sm leading-relaxed text-slate-600">{heading.subtitle}</p>
           </div>
+
+          <a href={apiUrl('/api/auth/google/start')} className="mb-5 flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-800 shadow-sm transition hover:border-slate-300 hover:bg-slate-50">
+            <span aria-hidden="true" className="text-lg font-black text-[#4285F4]">G</span>
+            {t('auth.googleContinue')}
+          </a>
+          <div className="mb-5 flex items-center gap-3 text-xs text-slate-400"><span className="h-px flex-1 bg-slate-200" /><span>{t('auth.orContinue')}</span><span className="h-px flex-1 bg-slate-200" /></div>
 
           {mode === 'signup' && (
             <form onSubmit={handleSignUp} className="space-y-5" noValidate>
