@@ -218,7 +218,7 @@ async function verifyGoogleIdToken(token,expectedNonce,clientId) {
   const signatureValid=await crypto.subtle.verify("RSASSA-PKCS1-v1_5",publicKey,base64UrlBytes(parts[2]),enc.encode(parts[0]+"."+parts[1]));
   const now=Math.floor(Date.now()/1000);
   const audience=Array.isArray(claims.aud)?claims.aud:[claims.aud];
-  if(!signatureValid||!["accounts.google.com","https://accounts.google.com"].includes(claims.iss)||!audience.includes(clientId)||(audience.length>1&&claims.azp!==clientId)||Number(claims.exp)<=now||Number(claims.iat)>now+60||claims.nonce!==expectedNonce||claims.email_verified!==true||!EMAIL_RE.test(normalizeEmail(claims.email))||typeof claims.sub!=="string"||claims.sub.length<5)throw new Error("invalid_google_token");
+  if(!signatureValid||!["accounts.google.com","https://accounts.google.com"].includes(claims.iss)||!audience.includes(clientId)||(audience.length>1&&claims.azp!==clientId)||!Number.isFinite(Number(claims.exp))||Number(claims.exp)<=now||!Number.isFinite(Number(claims.iat))||Number(claims.iat)>now+60||claims.nonce!==expectedNonce||claims.email_verified!==true||!EMAIL_RE.test(normalizeEmail(claims.email))||typeof claims.sub!=="string"||claims.sub.length<5)throw new Error("invalid_google_token");
   return {...claims,email:normalizeEmail(claims.email)};
 }
 function googleErrorPage(code) {
@@ -247,7 +247,10 @@ async function startGoogleAuth(request,env) {
   const sessionToken=getCookie(request);
   const user=sessionToken?await currentUser(request,env):null;
   if(linking&&!user)return googleErrorPage("oauth_state_invalid");
+  const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+  if(!await rateLimit(env,"google-oauth-start:"+await digest(ip)))return googleErrorPage("oauth_state_invalid");
   const state=randomHex(32),nonce=randomHex(32),now=Math.floor(Date.now()/1000);
+  await env.DB.prepare("DELETE FROM google_oauth_states WHERE expires_at<=?").bind(now).run();
   await env.DB.prepare("INSERT INTO google_oauth_states(state_hash,nonce,session_token_hash,user_id,expires_at) VALUES(?,?,?,?,?)")
     .bind(await digest(state),nonce,sessionToken?await digest(sessionToken):null,user?.id||null,now+600).run();
   const authorization=new URL("https://accounts.google.com/o/oauth2/v2/auth");
