@@ -19,6 +19,7 @@ function validateMapping(mapping) {
   return ["itemsPath","itemKeyPath","namePath","pricePath","unitPath","currencyPath"].every(key=>typeof mapping[key]==="string"&&mapping[key].length<=180) && (mapping.includeItemKeys===undefined || (Array.isArray(mapping.includeItemKeys)&&mapping.includeItemKeys.length<=200&&mapping.includeItemKeys.every(key=>typeof key==="string"&&/^[a-zA-Z0-9._:-]{1,100}$/.test(key))));
 }
 function normalizeCandidate(raw,mapping,source,runId,observedAt) {
+  if(mapping.stalePath && readPath(raw,mapping.stalePath)===true)return null;
   const itemKey=String(readPath(raw,mapping.itemKeyPath)||"").trim();
   const itemName=String(readPath(raw,mapping.namePath)||"").trim();
   const price=Number(readPath(raw,mapping.pricePath));
