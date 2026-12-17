@@ -12,7 +12,9 @@
   "vars": {
     "APP_ORIGIN": "https://ilianalift.ir",
     "TURNSTILE_HOSTNAMES": "ilianalift.ir,www.ilianalift.ir",
-    "ADMIN_NOTIFICATION_EMAIL": "iliana.lift@gmail.com"
+    "ADMIN_NOTIFICATION_EMAIL": "iliana.lift@gmail.com",
+    "GOOGLE_CLIENT_ID": "465589287009-m3f84gjcsh5a87bt14in4ee9l75j9ihi.apps.googleusercontent.com",
+    "GOOGLE_REDIRECT_URI": "https://api.ilianalift.ir/api/auth/google/callback"
   },
   "send_email": [
     { "name": "EMAIL" }
