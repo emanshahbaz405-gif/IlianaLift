@@ -16,7 +16,7 @@ function readPath(value,path) {
 }
 function validateMapping(mapping) {
   if(!mapping||typeof mapping!=="object"||Array.isArray(mapping))return false;
-  return ["itemsPath","itemKeyPath","namePath","pricePath","unitPath","currencyPath"].every(key=>typeof mapping[key]==="string"&&mapping[key].length<=180);
+  return ["itemsPath","itemKeyPath","namePath","pricePath","unitPath","currencyPath"].every(key=>typeof mapping[key]==="string"&&mapping[key].length<=180) && (mapping.includeItemKeys===undefined || (Array.isArray(mapping.includeItemKeys)&&mapping.includeItemKeys.length<=200&&mapping.includeItemKeys.every(key=>typeof key==="string"&&/^[a-zA-Z0-9._:-]{1,100}$/.test(key))));
 }
 function normalizeCandidate(raw,mapping,source,runId,observedAt) {
   const itemKey=String(readPath(raw,mapping.itemKeyPath)||"").trim();
@@ -53,7 +53,7 @@ async function collectFromSource(source,env,runId) {
   const rows=readPath(payload,mapping.itemsPath);
   if(!Array.isArray(rows)||rows.length>2000)throw new Error("source_items_invalid");
   const observedAt=nowIso();
-  return rows.map(row=>normalizeCandidate(row,mapping,source,runId,observedAt)).filter(Boolean);
+  return rows.filter(row=>!Array.isArray(mapping.includeItemKeys)||mapping.includeItemKeys.includes(String(readPath(row,mapping.itemKeyPath)||""))).map(row=>normalizeCandidate(row,mapping,source,runId,observedAt)).filter(Boolean);
 }
 async function finalizeConsensus(env,runId) {
   const result=await env.DB.prepare("SELECT o.*,s.reliability_score,s.auto_accept,s.group_key AS source_group_key FROM pricing_observations o JOIN pricing_sources s ON s.id=o.source_id WHERE o.run_id=? AND o.status='pending'").bind(runId).all();
