@@ -28,6 +28,8 @@ const en = {
   'common.menu': 'Menu',
   'common.close': 'Close',
 
+  'auth.googleContinue': 'Continue with Google',
+  'auth.orContinue': 'or continue with email',
   'auth.signUpTitle': 'Create your account',
   'auth.signUpSubtitle': 'Create an account with your email to start designing.',
   'auth.loginTitle': 'Welcome back',
@@ -249,6 +251,8 @@ const fa: Record<keyof typeof en, string> = {
   'common.menu': 'منو',
   'common.close': 'بستن',
 
+  'auth.googleContinue': 'ورود و ثبت‌نام با گوگل',
+  'auth.orContinue': 'یا ادامه با ایمیل',
   'auth.signUpTitle': 'ساخت حساب کاربری',
   'auth.signUpSubtitle': 'با ایمیل حساب بسازید تا طراحی را شروع کنید.',
   'auth.loginTitle': 'خوش آمدید',
