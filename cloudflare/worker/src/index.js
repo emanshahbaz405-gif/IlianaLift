@@ -252,7 +252,7 @@ async function startGoogleAuth(request,env) {
   const state=randomHex(32),nonce=randomHex(32),now=Math.floor(Date.now()/1000);
   await env.DB.prepare("DELETE FROM google_oauth_states WHERE expires_at<=?").bind(now).run();
   await env.DB.prepare("INSERT INTO google_oauth_states(state_hash,nonce,session_token_hash,user_id,expires_at) VALUES(?,?,?,?,?)")
-    .bind(await digest(state),nonce,sessionToken?await digest(sessionToken):null,user?.id||null,now+600).run();
+    .bind(await digest(state),nonce,linking&&sessionToken?await digest(sessionToken):null,linking?user?.id||null:null,now+600).run();
   const authorization=new URL("https://accounts.google.com/o/oauth2/v2/auth");
   authorization.searchParams.set("client_id",clientId);
   authorization.searchParams.set("redirect_uri",redirectUri);
@@ -297,6 +297,7 @@ async function finishGoogleAuth(request,env) {
   catch { return googleErrorPage("invalid_google_token"); }
   let user=await env.DB.prepare("SELECT u.id,u.email,u.full_name,u.phone,u.is_admin,u.role,u.google_sub,pa.status AS partner_status FROM users u LEFT JOIN partner_applications pa ON pa.user_id=u.id WHERE u.google_sub=?").bind(claims.sub).first();
   if(user) {
+    if(stateRow.user_id&&user.id!==stateRow.user_id)return googleErrorPage("google_account_already_linked");
     if(user.email!==claims.email) {
       const collision=await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE AND id<>?").bind(claims.email,user.id).first();
       if(collision)return googleErrorPage("google_account_already_linked");
