@@ -487,7 +487,7 @@ export async function handle(request,env) {
   }
   if (!path.startsWith("/api/") && path!=="/send-otp" && path!=="/verify-otp") return json({error:"Not found"},404);
   const requestOrigin=request.headers.get("Origin");
-  const allowedOrigins=new Set([env.APP_ORIGIN,"https://ilianalift.ir","https://www.ilianalift.ir","http://localhost:5173","http://127.0.0.1:5173"].filter(Boolean));
+  const allowedOrigins=new Set([env.APP_ORIGIN,"https://ilianalift.ir","https://www.ilianalift.ir","https://localhost","http://localhost:5173","http://127.0.0.1:5173"].filter(Boolean));
   const sameOrigin = requestOrigin === new URL(request.url).origin;
   if (requestOrigin && !sameOrigin && !allowedOrigins.has(requestOrigin) && !isTrustedPreviewOrigin(requestOrigin)) return json({error:"origin_not_allowed"},403);
   if (path==="/send-otp") return request.method==="POST" ? sendContactOtp(request,env) : json({ok:false,error:"method_not_allowed"},405);
