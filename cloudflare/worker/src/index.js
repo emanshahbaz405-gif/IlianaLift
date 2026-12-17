@@ -175,6 +175,172 @@ async function createSession(env,userId) {
   await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(tokenHash,userId,expires).run();
   return token;
 }
+
+let googleJwksCache = null;
+function namedCookie(request, name) {
+  const raw=request.headers.get("Cookie")||"";
+  const prefix=name+"=";
+  const item=raw.split(";").map(v=>v.trim()).find(v=>v.startsWith(prefix));
+  return item ? item.slice(prefix.length) : "";
+}
+function googleStateCookie(value,maxAge=600) {
+  return "iliana_google_state="+value+"; Path=/api/auth/google; HttpOnly; Secure; SameSite=Lax; Max-Age="+maxAge;
+}
+function base64UrlBytes(value) {
+  const normalized=String(value).replace(/-/g,"+").replace(/_/g,"/");
+  const padded=normalized+"=".repeat((4-normalized.length%4)%4);
+  const raw=atob(padded);
+  return Uint8Array.from(raw,char=>char.charCodeAt(0));
+}
+async function googleJwks() {
+  if(googleJwksCache && googleJwksCache.expiresAt>Date.now())return googleJwksCache.keys;
+  const response=await fetch("https://www.googleapis.com/oauth2/v3/certs",{headers:{accept:"application/json"}});
+  if(!response.ok)throw new Error("google_keys_unavailable");
+  const data=await response.json();
+  const cacheControl=response.headers.get("cache-control")||"";
+  const maxAge=Number((cacheControl.match(/max-age=(\d+)/i)||[])[1]||3600);
+  googleJwksCache={keys:Array.isArray(data.keys)?data.keys:[],expiresAt:Date.now()+Math.min(Math.max(maxAge,60),86400)*1000};
+  return googleJwksCache.keys;
+}
+async function verifyGoogleIdToken(token,expectedNonce,clientId) {
+  if(typeof token!=="string"||token.length>12000)throw new Error("invalid_google_token");
+  const parts=token.split(".");
+  if(parts.length!==3)throw new Error("invalid_google_token");
+  let header,claims;
+  try {
+    header=JSON.parse(new TextDecoder().decode(base64UrlBytes(parts[0])));
+    claims=JSON.parse(new TextDecoder().decode(base64UrlBytes(parts[1])));
+  } catch { throw new Error("invalid_google_token"); }
+  if(header.alg!=="RS256"||typeof header.kid!=="string")throw new Error("invalid_google_token");
+  const key=(await googleJwks()).find(item=>item.kid===header.kid&&item.kty==="RSA"&&item.use==="sig");
+  if(!key)throw new Error("invalid_google_token");
+  const publicKey=await crypto.subtle.importKey("jwk",key,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
+  const signatureValid=await crypto.subtle.verify("RSASSA-PKCS1-v1_5",publicKey,base64UrlBytes(parts[2]),enc.encode(parts[0]+"."+parts[1]));
+  const now=Math.floor(Date.now()/1000);
+  const audience=Array.isArray(claims.aud)?claims.aud:[claims.aud];
+  if(!signatureValid||!["accounts.google.com","https://accounts.google.com"].includes(claims.iss)||!audience.includes(clientId)||(audience.length>1&&claims.azp!==clientId)||Number(claims.exp)<=now||Number(claims.iat)>now+60||claims.nonce!==expectedNonce||claims.email_verified!==true||!EMAIL_RE.test(normalizeEmail(claims.email))||typeof claims.sub!=="string"||claims.sub.length<5)throw new Error("invalid_google_token");
+  return {...claims,email:normalizeEmail(claims.email)};
+}
+function googleErrorPage(code) {
+  const messages={
+    configuration_missing:"تنظیمات ورود با گوگل هنوز کامل نشده است.",
+    oauth_state_invalid:"درخواست ورود منقضی یا نامعتبر است. دوباره تلاش کنید.",
+    token_exchange_failed:"ارتباط با سرویس ورود گوگل برقرار نشد. دوباره تلاش کنید.",
+    invalid_google_token:"اعتبارسنجی هویت گوگل موفق نبود. دوباره تلاش کنید.",
+    google_email_unverified:"ایمیل حساب گوگل تأییدشده نیست.",
+    google_account_already_linked:"این حساب گوگل قبلاً به حساب دیگری متصل شده است.",
+    account_link_required:"این ایمیل قبلاً در ایلیانا لیفت حساب دارد. ابتدا با روش قبلی وارد شوید و سپس از گزینه اتصال حساب گوگل استفاده کنید.",
+    account_link_mismatch:"برای اتصال گوگل باید ایمیل حساب گوگل و حساب فعلی یکسان باشد.",
+    account_creation_failed:"ساخت حساب انجام نشد. لطفاً کمی بعد دوباره تلاش کنید.",
+    partner_pending:"حساب همکار هنوز تأیید مدیر را دریافت نکرده است."
+  };
+  const message=messages[code]||"ورود با گوگل انجام نشد. دوباره تلاش کنید.";
+  const html="<!doctype html><html lang=\"fa\" dir=\"rtl\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>ورود با گوگل | ایلیانا لیفت</title><body style=\"font-family:Tahoma,Arial,sans-serif;background:#f1f5f9;padding:24px;color:#0f172a\"><main style=\"max-width:480px;margin:8vh auto;background:white;padding:28px;border-radius:16px\"><h2>ورود با گوگل</h2><p style=\"line-height:2\">"+escapeHtml(message)+"</p><a href=\"https://ilianalift.ir/\" style=\"display:inline-block;margin-top:12px;background:#122f40;color:white;padding:12px 18px;border-radius:8px;text-decoration:none\">بازگشت به ایلیانا لیفت</a></main></body></html>";
+  return new Response(html,{status:code==="account_link_required"||code==="google_account_already_linked"?409:400,headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow","set-cookie":googleStateCookie("",0)}});
+}
+async function startGoogleAuth(request,env) {
+  const clientId=String(env.GOOGLE_CLIENT_ID||"");
+  const redirectUri=String(env.GOOGLE_REDIRECT_URI||"https://api.ilianalift.ir/api/auth/google/callback");
+  if(!clientId||!env.GOOGLE_CLIENT_SECRET)return googleErrorPage("configuration_missing");
+  const url=new URL(request.url);
+  const linking=url.searchParams.get("link")==="1";
+  const sessionToken=getCookie(request);
+  const user=sessionToken?await currentUser(request,env):null;
+  if(linking&&!user)return googleErrorPage("oauth_state_invalid");
+  const state=randomHex(32),nonce=randomHex(32),now=Math.floor(Date.now()/1000);
+  await env.DB.prepare("INSERT INTO google_oauth_states(state_hash,nonce,session_token_hash,user_id,expires_at) VALUES(?,?,?,?,?)")
+    .bind(await digest(state),nonce,sessionToken?await digest(sessionToken):null,user?.id||null,now+600).run();
+  const authorization=new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  authorization.searchParams.set("client_id",clientId);
+  authorization.searchParams.set("redirect_uri",redirectUri);
+  authorization.searchParams.set("response_type","code");
+  authorization.searchParams.set("scope","openid email profile");
+  authorization.searchParams.set("state",state);
+  authorization.searchParams.set("nonce",nonce);
+  authorization.searchParams.set("prompt","select_account");
+  return new Response(null,{status:302,headers:{location:authorization.toString(),"cache-control":"no-store","set-cookie":googleStateCookie(state)}});
+}
+async function finishGoogleAuth(request,env) {
+  const url=new URL(request.url);
+  const state=url.searchParams.get("state")||"";
+  const stateCookie=namedCookie(request,"iliana_google_state");
+  if(!state||!stateCookie||state!==stateCookie)return googleErrorPage("oauth_state_invalid");
+  const now=Math.floor(Date.now()/1000);
+  const stateRow=await env.DB.prepare("DELETE FROM google_oauth_states WHERE state_hash=? AND expires_at>? RETURNING nonce,session_token_hash,user_id")
+    .bind(await digest(state),now).first();
+  if(!stateRow)return googleErrorPage("oauth_state_invalid");
+  if(url.searchParams.get("error"))return googleErrorPage("oauth_state_invalid");
+  const currentToken=getCookie(request);
+  if(stateRow.session_token_hash) {
+    if(!currentToken||await digest(currentToken)!==stateRow.session_token_hash)return googleErrorPage("oauth_state_invalid");
+  } else if(currentToken) {
+    return googleErrorPage("oauth_state_invalid");
+  }
+  const clientId=String(env.GOOGLE_CLIENT_ID||"");
+  const clientSecret=String(env.GOOGLE_CLIENT_SECRET||"");
+  const redirectUri=String(env.GOOGLE_REDIRECT_URI||"https://api.ilianalift.ir/api/auth/google/callback");
+  if(!clientId||!clientSecret)return googleErrorPage("configuration_missing");
+  const code=url.searchParams.get("code")||"";
+  if(!code||code.length>4096)return googleErrorPage("token_exchange_failed");
+  let tokenData;
+  try {
+    const form=new URLSearchParams({code,client_id:clientId,client_secret:clientSecret,redirect_uri:redirectUri,grant_type:"authorization_code"});
+    const response=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:form.toString()});
+    if(!response.ok)return googleErrorPage("token_exchange_failed");
+    tokenData=await response.json();
+  } catch { return googleErrorPage("token_exchange_failed"); }
+  let claims;
+  try { claims=await verifyGoogleIdToken(tokenData.id_token,stateRow.nonce,clientId); }
+  catch { return googleErrorPage("invalid_google_token"); }
+  let user=await env.DB.prepare("SELECT u.id,u.email,u.full_name,u.phone,u.is_admin,u.role,u.google_sub,pa.status AS partner_status FROM users u LEFT JOIN partner_applications pa ON pa.user_id=u.id WHERE u.google_sub=?").bind(claims.sub).first();
+  if(user) {
+    if(user.email!==claims.email) {
+      const collision=await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE AND id<>?").bind(claims.email,user.id).first();
+      if(collision)return googleErrorPage("google_account_already_linked");
+    }
+  } else if(stateRow.user_id) {
+    user=await env.DB.prepare("SELECT u.id,u.email,u.full_name,u.phone,u.is_admin,u.role,u.google_sub,pa.status AS partner_status FROM users u LEFT JOIN partner_applications pa ON pa.user_id=u.id WHERE u.id=?").bind(stateRow.user_id).first();
+    if(!user||user.email!==claims.email)return googleErrorPage("account_link_mismatch");
+    if(user.google_sub&&user.google_sub!==claims.sub)return googleErrorPage("google_account_already_linked");
+    const attached=await env.DB.prepare("SELECT id FROM users WHERE google_sub=? AND id<>?").bind(claims.sub,user.id).first();
+    if(attached)return googleErrorPage("google_account_already_linked");
+    await env.DB.prepare("UPDATE users SET google_sub=?,email_verified=1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND (google_sub IS NULL OR google_sub=?)").bind(claims.sub,user.id,claims.sub).run();
+  } else {
+    user=await env.DB.prepare("SELECT u.id,u.email,u.full_name,u.phone,u.is_admin,u.role,u.google_sub,pa.status AS partner_status FROM users u LEFT JOIN partner_applications pa ON pa.user_id=u.id WHERE u.email=? COLLATE NOCASE").bind(claims.email).first();
+    if(user) {
+      const authoritative=claims.email.endsWith("@gmail.com")||Boolean(claims.hd);
+      if(!authoritative)return googleErrorPage("account_link_required");
+      if(user.google_sub&&user.google_sub!==claims.sub)return googleErrorPage("google_account_already_linked");
+      const attached=await env.DB.prepare("SELECT id FROM users WHERE google_sub=? AND id<>?").bind(claims.sub,user.id).first();
+      if(attached)return googleErrorPage("google_account_already_linked");
+      await env.DB.prepare("UPDATE users SET google_sub=?,email_verified=1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND (google_sub IS NULL OR google_sub=?)").bind(claims.sub,user.id,claims.sub).run();
+    } else {
+      const id=crypto.randomUUID(),salt=SCRYPT_PREFIX+randomHex(16),randomPassword=randomHex(32);
+      const fullName=String(claims.name||claims.given_name||claims.email.split("@")[0]||"Google User").trim().slice(0,120);
+      let passwordHashValue;
+      try { passwordHashValue=await passwordHash(randomPassword,salt); }
+      catch { return googleErrorPage("account_creation_failed"); }
+      try {
+        await env.DB.prepare("INSERT INTO users(id,email,password_hash,password_salt,full_name,phone,is_admin,google_sub,email_verified) VALUES(?,?,?,?,?,'',0,?,1)")
+          .bind(id,claims.email,passwordHashValue,salt,fullName.length>=2?fullName:"Google User",claims.sub).run();
+      } catch {
+        return googleErrorPage("account_creation_failed");
+      }
+      user={id,email:claims.email,full_name:fullName,phone:"",is_admin:0,role:"customer",google_sub:claims.sub,partner_status:null};
+    }
+  }
+  const role=user.role||(user.is_admin?"admin":"customer");
+  if(role==="partner"&&user.partner_status!=="approved")return googleErrorPage("partner_pending");
+  let session;
+  try { session=await createSession(env,user.id); }
+  catch { return googleErrorPage("account_creation_failed"); }
+  const destination=new URL("/",String(env.APP_ORIGIN||"https://ilianalift.ir"));
+  destination.searchParams.set("google_auth","success");
+  const headers=new Headers({location:destination.toString(),"cache-control":"no-store","set-cookie":cookie(session)});
+  headers.append("set-cookie",googleStateCookie("",0));
+  return new Response(null,{status:302,headers});
+}
+
 function profile(user) {
   return {user_id:user.id,email:user.email,full_name:user.full_name,phone:user.phone,role:user.role || (user.is_admin ? "admin" : "customer"),partner_status:user.role==="partner" ? (user.partner_status||"pending") : null,is_admin:Boolean(user.is_admin || user.role==="admin"),is_owner:Boolean(user.is_owner)};
 }
@@ -527,6 +693,8 @@ export async function handle(request,env) {
     catch(error){const message=String(error?.message||"");if(message.includes("UNIQUE constraint failed: users.email"))return json({error:"email_in_use"},409);console.error("partner_signup_storage_failed",message.slice(0,180));return json({error:"signup_storage_failed"},503);}
     return json({ok:true,status:"pending_approval"},201);
   }
+  if(request.method==="GET" && path==="/api/auth/google/start") return startGoogleAuth(request,env);
+  if(request.method==="GET" && path==="/api/auth/google/callback") return finishGoogleAuth(request,env);
   if (request.method==="POST" && path==="/api/auth/signup") {
     const data=await bodyJson(request);
     if(!await verifyTurnstile(request,env,data?.turnstileToken,"signup")) return json({error:"human_verification_failed"},403);
