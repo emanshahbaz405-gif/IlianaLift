@@ -95,3 +95,17 @@
 - Zone دامنه `ilianalift.ir` در Cloudflare فعال است، اما در ممیزی DNS هیچ رکورد ذخیره‌شده‌ای برنگشت. بنابراین اتصال دامنه و Frontend عمومی از Cloudflare تأیید نشده است.
 - میزبانی Frontend Production و فرایند Deploy آن هنوز انتخاب/اثبات نشده‌اند. CI مخزن به‌تنهایی انتشار سایت یا Worker نیست.
 - راهنمای اجرای کنترل‌شده migrationها و انتشار در `docs/PRODUCTION_DEPLOYMENT_READINESS.md` ثبت شده است.
+
+
+## ورود و اتصال حساب گوگل — افزوده‌شده در ۲۰۲۶-۱۲-۱۸
+
+- مسیر شروع: `GET /api/auth/google/start`
+- مسیر بازگشت: `GET /api/auth/google/callback`
+- Redirect URI ثبت‌شده در پیکربندی Worker: `https://api.ilianalift.ir/api/auth/google/callback`
+- متغیر عمومی Worker: `GOOGLE_CLIENT_ID`
+- Secret موردنیاز Worker: `GOOGLE_CLIENT_SECRET` (فقط در Cloudflare Secrets؛ هرگز در Git یا Frontend قرار نگیرد)
+- migration جدید: `0054_google_oauth.sql`؛ افزودن `google_sub` یکتا، `email_verified` و جدول موقت state/nonce در همان D1.
+- اعتبارسنجی سمت Worker شامل state یک‌بارمصرف، nonce، امضای RS256 با JWKS گوگل، issuer، audience، زمان انقضا و `email_verified` است.
+- حساب جدید Google به جدول مرکزی `users` اضافه می‌شود؛ حساب‌های موجود و نقش‌هایشان حفظ می‌شوند. ایمیل Gmail/Workspace تأییدشده می‌تواند به رکورد هم‌نام متصل شود؛ ایمیل شخص ثالث هم‌نام بدون اتصال صریح حساب موجود، رد می‌شود تا حساب تکراری یا تصاحب حساب ایجاد نشود.
+- کاربر واردشده می‌تواند از سربرگ سایت «اتصال حساب گوگل» را انتخاب کند؛ برای اتصال، ایمیل حساب گوگل باید با ایمیل حساب جاری یکسان باشد.
+- این تغییرات در سورس `main` ثبت شده‌اند؛ migration روی D1 Production اجرا نشده و Worker هنوز به‌روزرسانی/Deploy نشده است. پیش از انتشار باید schema و migration ledger دیتابیس Production به‌صورت read-only بررسی شود.
