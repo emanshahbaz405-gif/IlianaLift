@@ -53,14 +53,14 @@ jobs:
           set -euo pipefail
           endpoint="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$D1_DATABASE_ID/query"
           headers=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json")
-          tables_payload='{"sql":"SELECT COUNT(*) AS n FROM sqlite_master WHERE type = '''table''' AND name IN ('''users''','''sessions''','''support_conversations''','''support_messages''','''support_email_logs''','''d1_migrations''')"}'
+          tables_payload="$(jq -cn --arg sql "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('users','sessions','support_conversations','support_messages','support_email_logs','d1_migrations')" '{sql:$sql}')"
           tables_response="$(curl --fail --silent --show-error "$endpoint" "${headers[@]}" --data "$tables_payload")"
           tables_count="$(jq -er '.result[0].results[0].n' <<< "$tables_response")"
           test "$tables_count" = "6" || {
             echo "::error::Production D1 is missing one or more required support/auth tables; deployment stopped."
             exit 1
           }
-          migration_payload='{"sql":"SELECT COUNT(*) AS n FROM d1_migrations WHERE name = '''0057_support_inbox.sql'''"}'
+          migration_payload="$(jq -cn --arg sql "SELECT COUNT(*) AS n FROM d1_migrations WHERE name = '0057_support_inbox.sql'" '{sql:$sql}')"
           migration_response="$(curl --fail --silent --show-error "$endpoint" "${headers[@]}" --data "$migration_payload")"
           migration_count="$(jq -er '.result[0].results[0].n' <<< "$migration_response")"
           test "$migration_count" = "1" || {
