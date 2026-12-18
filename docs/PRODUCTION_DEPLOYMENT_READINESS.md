@@ -134,3 +134,21 @@ Cloudflare command references:
 - https://developers.cloudflare.com/workers/wrangler/commands/d1/
 - https://developers.cloudflare.com/d1/reference/migrations/
 - https://developers.cloudflare.com/d1/cli-commands/
+
+
+## Live refresh — 2026-12-19
+
+This section supersedes the dated 2026-12-14 live observations above. A fresh read-only inspection of the configured Production D1 database and both deployed Workers found:
+
+- D1 `ilianalift-app` contains the core auth, engineering snapshot, RBAC, OTP, consultation, commercial, pricing, Google OAuth, partner and support-inbox tables.
+- `d1_migrations` contains 58 records, including `0057_support_inbox.sql`. The two distinct migration filenames beginning with `0054_` are both recorded; do not rename or reapply them without a separate migration reconciliation.
+- The support tables `support_conversations`, `support_messages` and `support_email_logs` exist. Their current row counts are zero.
+- The `users` table has the `role`, `google_sub` and `email_verified` columns. The current users table contains five accounts.
+- `PRAGMA foreign_key_check` returned no violations.
+- Cloudflare's deployed `ilianalift-api` settings show the D1 binding `DB`, Email Sending binding `EMAIL`, Google OAuth secret binding, Turnstile secret binding and owner-ID secret binding.
+- Cloudflare's deployed `ilianalift-site` Worker has a Static Assets deployment configuration. Both Workers have active production deployments.
+- The latest API and site deployments observed were created on 2026-12-18. This is deployment evidence, but not proof that they match the latest GitHub `main` commit.
+
+The old 2026-12-14 observations are retained as historical audit evidence, not current state. The new GitHub deployment workflow is documented in `docs/PRODUCTION_DEPLOY_AUTOMATION.md`. It performs a D1 preflight and never applies migrations automatically.
+
+Still unverified: authenticated two-account isolation, end-to-end support email delivery and failure handling, Google OAuth round trip against the deployed Worker, and Android inbox behavior. The configured Email Sending binding is present, but only a real application-level send test can establish delivery.
