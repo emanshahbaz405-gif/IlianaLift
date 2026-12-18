@@ -22,7 +22,7 @@ const ProductsPage = lazy(() => import('@/pages/ProductsPage').then((module) => 
 
 const PAGE_PATHS = ['services', 'about', 'contact', 'products'] as const;
 const isNativeApp = Capacitor.isNativePlatform();
-const isAdminApp = isNativeApp || window.location.pathname === '/admin-app.html' || window.location.pathname === '/admin';
+const initialAdminMode = isNativeApp || window.location.pathname === '/admin-app.html' || window.location.pathname === '/admin';
 const viewFromPath = (): View => {
   if (window.location.pathname === '/admin-app.html' || window.location.pathname === '/admin') return { name: 'dashboard' };
   const name = PAGE_PATHS.find((page) => window.location.pathname === `/${page}`);
@@ -30,12 +30,15 @@ const viewFromPath = (): View => {
 };
 
 function App() {
-  const [view, setView] = useState<View>(() => isNativeApp ? { name: 'dashboard' } : viewFromPath());
+  const [adminMode, setAdminMode] = useState(initialAdminMode);
+  const [view, setView] = useState<View>(() => isNativeApp || initialAdminMode ? { name: 'dashboard' } : viewFromPath());
   const { user, profile, isLoading, profileError } = useAuth();
   const { t, lang } = useLanguage();
   const navigate = (next: View) => {
-    const path = PAGE_PATHS.some((page) => page === next.name) ? `/${next.name}` : next.name === 'dashboard' && isAdminApp ? '/admin-app.html' : '/';
+    const nextAdminMode = next.name === 'dashboard' && (isNativeApp || adminMode || window.location.pathname === '/admin-app.html' || window.location.pathname === '/admin');
+    const path = PAGE_PATHS.some((page) => page === next.name) ? `/${next.name}` : next.name === 'dashboard' && nextAdminMode && !isNativeApp ? '/admin-app.html' : '/';
     if (window.location.pathname !== path) window.history.pushState(null, '', path);
+    setAdminMode(nextAdminMode);
     window.scrollTo({ top: 0 });
     setView(next);
   };
@@ -54,7 +57,11 @@ function App() {
     document.documentElement.lang = fa ? 'fa' : 'en';
   }, [view.name, lang]);
   useEffect(() => {
-    const onPopState = () => setView(viewFromPath());
+    const onPopState = () => {
+      const path = window.location.pathname;
+      setAdminMode(path === '/admin-app.html' || path === '/admin' || (isNativeApp && path !== '/'));
+      setView(viewFromPath());
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
@@ -64,7 +71,7 @@ function App() {
     if (view.name === 'auth') return <AuthPage next={view.next} onDone={navigate} />;
     if (view.name === 'partnerRegister') return <PartnerRegisterPage user={user} onBack={() => navigate({ name: 'home' })} onSignIn={() => navigate({ name: 'auth', next: { name: 'partnerRegister' } })} />;
     if (PROTECTED_VIEWS.has(view.name) && !user) return <AuthPage next={view} onDone={navigate} />;
-    if (isAdminApp && user && !profile?.is_owner) return <div className="mx-auto max-w-lg px-6 py-24 text-center"><div className="card p-8"><h1 className="text-xl font-bold text-primary-950">دسترسی غیرمجاز</h1><p className="mt-3 text-sm text-slate-600">این برنامه فقط برای مدیر کل ایلیانا لیفت است.</p></div></div>;
+    if (adminMode && user && !profile?.is_owner) return <div className="mx-auto max-w-lg px-6 py-24 text-center"><div className="card p-8"><h1 className="text-xl font-bold text-primary-950">دسترسی غیرمجاز</h1><p className="mt-3 text-sm text-slate-600">این برنامه فقط برای مدیر کل ایلیانا لیفت است.</p></div></div>;
     if (PROTECTED_VIEWS.has(view.name) && user && !profile) {
       if (profileError) return <div className="mx-auto max-w-md px-6 py-24 text-center"><p className="text-error-700">{t('common.loadError')}</p></div>;
       return <div className="flex min-h-[60vh] items-center justify-center text-slate-500"><Loader2 className="h-6 w-6 animate-spin" aria-label={t('common.loading')} /></div>;
@@ -81,7 +88,7 @@ function App() {
       case 'products': return <ProductsPage onNavigate={navigate} />;
     }
   };
-  if (isAdminApp) {
+  if (adminMode) {
     return (
       <div className="flex min-h-screen flex-col bg-slate-50">
         <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
@@ -93,7 +100,7 @@ function App() {
                 <p className="truncate text-xs text-slate-500">پنل مدیریت خصوصی</p>
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-2">{!isNativeApp && <a href="/" className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 px-3 text-xs font-semibold text-primary-900 hover:bg-slate-50 sm:px-4 sm:text-sm">بازگشت به وب‌سایت</a>}<button type="button" onClick={() => { void signOutUser().catch(() => window.dispatchEvent(new Event('iliana:auth-changed'))); }} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50" aria-label="خروج از حساب"><LogOut className="h-4 w-4"/>خروج</button></div>
+            <div className="flex shrink-0 items-center gap-2"><button type="button" onClick={() => navigate({ name: 'home' })} className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 px-3 text-xs font-semibold text-primary-900 hover:bg-slate-50 sm:px-4 sm:text-sm">مشاهده وب‌سایت</button><button type="button" onClick={() => { void signOutUser().catch(() => window.dispatchEvent(new Event('iliana:auth-changed'))); }} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50" aria-label="خروج از حساب"><LogOut className="h-4 w-4"/>خروج</button></div>
           </div>
         </header>
         <main className="w-full flex-1 pb-8"><Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center text-slate-500"><Loader2 className="h-6 w-6 animate-spin" aria-label={t('common.loading')} /></div>}>{renderPage()}</Suspense></main>
