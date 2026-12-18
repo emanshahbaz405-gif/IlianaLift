@@ -59,3 +59,23 @@ A successful compilation alone is not final device acceptance. Before release, v
 ## Scope of this phase
 
 This phase adds the native Android wrapper and a repeatable debug APK build. Push notifications, camera/file picker integrations, share sheet, biometric unlock, deep links, and signed release APK/AAB are later phases and must be implemented without changing the existing web experience or creating a second backend.
+
+## Permanent release signing
+
+The repository Actions workflow can build either a debug APK or a signed release APK. Pushes to `main` continue to build the debug artifact. A signed release is started manually from Actions by selecting `build_type=release`.
+
+Before the first release build, configure these repository Actions secrets (Settings → Secrets and variables → Actions):
+
+- `ANDROID_KEYSTORE_BASE64`: base64-encoded contents of the permanent JKS file.
+- `ANDROID_KEYSTORE_PASSWORD`: JKS store password.
+- `ANDROID_KEY_ALIAS`: private-key alias inside the JKS.
+- `ANDROID_KEY_PASSWORD`: private-key password.
+
+Never commit the JKS file, its password, or a base64 copy to the repository. Keep at least two encrypted offline backups of the JKS and its credentials. The workflow decodes the keystore only in the ephemeral runner and does not upload it as an artifact.
+
+The first permanent IlianaLift release key generated for this project has alias `ilianalift-release` and these public certificate fingerprints:
+
+- SHA-1: `EA:08:B6:3D:97:88:DA:81:9B:82:FE:8B:15:B9:F1:A3:62:88:F7:E8`
+- SHA-256: `6E:10:FA:0D:62:FC:E5:5E:63:58:A2:7C:0E:06:CF:AA:2C:BD:06:E9:C7:F2:8D:36:B3:DD:B4:C8:7F:A2:96:25`
+
+Register the new SHA-1 on the Android OAuth client for package `ir.ilianalift.app` before testing Google sign-in with the signed release APK. Keep the existing OAuth client and old fingerprint until the new signed APK has passed device acceptance.
