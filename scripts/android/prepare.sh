@@ -48,7 +48,7 @@ import sys
 manifest_path = pathlib.Path(sys.argv[1])
 content = manifest_path.read_text(encoding="utf-8")
 if 'android:scheme="ilianalift"' not in content:
-    pattern = re.compile(r'(<activity\\b[^>]*>)(.*?)(</activity>)', re.DOTALL)
+    pattern = re.compile(r'(<activity\b[^>]*>)(.*?)(</activity>)', re.DOTALL)
     activities = list(pattern.finditer(content))
     match = next((item for item in activities if "android.intent.action.MAIN" in item.group(2) and "android.intent.category.LAUNCHER" in item.group(2)), None)
     if match is None:
