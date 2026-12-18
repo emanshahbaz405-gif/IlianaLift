@@ -254,6 +254,10 @@ async function startGoogleAuth(request,env) {
   const allowedNext=new Set(["/","/account","/admin-app.html","/services","/about","/contact","/products"]);
   const returnPath=allowedNext.has(requestedNext)?requestedNext:"/account";
   const nativeReturn=url.searchParams.get("native")==="1";
+  if(nativeReturn) {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS native_auth_handoffs (ticket_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL,created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')))").run();
+    await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_native_auth_handoffs_expires_at ON native_auth_handoffs(expires_at)").run();
+  }
   // Carry the constrained return path and native-app flag inside the opaque one-time state; D1 stores only its hash.
   const state=randomHex(32)+"."+encodeURIComponent(returnPath)+"~"+(nativeReturn?"n":"w"),nonce=randomHex(32),now=Math.floor(Date.now()/1000);
   await env.DB.prepare("DELETE FROM google_oauth_states WHERE expires_at<=?").bind(now).run();
