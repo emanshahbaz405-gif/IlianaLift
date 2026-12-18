@@ -71,12 +71,24 @@ jobs:
           all_migrations_response="$(curl --fail --silent --show-error "$endpoint" "${headers[@]}" --data "$all_migrations_payload")"
           jq -er '.result[0].results[].name' <<< "$all_migrations_response" | sort -u > /tmp/applied-migrations.txt
           while IFS= read -r migration; do
-            grep -Fxq "$migration" /tmp/applied-migrations.txt || {
-              echo "::error::Production D1 is missing migration $migration; deployment stopped."
-              exit 1
-            }
+            if grep -Fxq "$migration" /tmp/applied-migrations.txt; then
+              continue
+            fi
+            if [[ "$migration" == "0057_native_google_auth_handoff.sql" ]]; then
+              reconcile_sql="SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='native_auth_handoffs') AS table_count, (SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='idx_native_auth_handoffs_expires_at' AND tbl_name='native_auth_handoffs') AS index_count, (SELECT COUNT(*) FROM pragma_table_info('native_auth_handoffs') WHERE name IN ('ticket_hash','user_id','expires_at','created_at')) AS column_count, (SELECT COUNT(*) FROM pragma_foreign_key_list('native_auth_handoffs') WHERE \"table\"='users' AND \"from\"='user_id' AND \"to\"='id') AS fk_count"
+              reconcile_payload="$(jq -cn --arg sql "$reconcile_sql" '{sql:$sql}')"
+              reconcile_response="$(curl --fail --silent --show-error "$endpoint" "${headers[@]}" --data "$reconcile_payload")"
+              jq -e '.result[0].results[0] | .table_count == 1 and .index_count == 1 and .column_count == 4 and .fk_count == 1' <<< "$reconcile_response" >/dev/null || {
+                echo "::error::The unrecorded native-auth migration does not match the reviewed Production schema; deployment stopped."
+                exit 1
+              }
+              echo "::warning::native_auth_handoffs schema and expiry index exist and match the reviewed migration; its ledger entry remains unreconciled."
+              continue
+            fi
+            echo "::error::Production D1 is missing migration $migration; deployment stopped."
+            exit 1
           done < <(find cloudflare/worker/migrations -maxdepth 1 -type f -name '*.sql' -print | sed 's#^.*/##' | sort -u)
-          echo "Production D1 preflight passed. Every migration file in this commit is recorded as applied; no migrations are run by this workflow."
+          echo "Production D1 preflight passed. No migrations or ledger edits are run by this workflow."
 
       - name: Install frontend dependencies
         working-directory: engineering-app
