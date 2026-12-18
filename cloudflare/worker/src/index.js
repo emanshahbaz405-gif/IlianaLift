@@ -354,7 +354,8 @@ async function finishGoogleAuth(request,env) {
     if(allowedNext.has(decoded))returnPath=decoded;
   } catch {}
   if(user.id===String(env.ADMIN_OWNER_USER_ID||""))returnPath="/admin-app.html";
-  const headers=new Headers({"cache-control":"no-store","set-cookie":googleStateCookie("",0)});
+  const headers=new Headers({"cache-control":"no-store"});
+  headers.append("set-cookie",googleStateCookie("",0));
   if(nativeReturn) {
     // A one-time ticket transfers the authenticated identity to the app WebView.
     // The browser never receives the long-lived session token.
@@ -376,7 +377,7 @@ async function finishGoogleAuth(request,env) {
   destination.searchParams.set("google_auth","success");
   destination.searchParams.set("next",returnPath);
   headers.set("location",destination.toString());
-  headers.set("set-cookie",cookie(session));
+  headers.append("set-cookie",cookie(session));
   return new Response(null,{status:302,headers});
 }
 
