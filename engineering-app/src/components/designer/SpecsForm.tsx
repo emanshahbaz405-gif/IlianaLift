@@ -7,11 +7,13 @@ interface SpecsFormProps {
   specs: Specs;
   onChange: (key: string, value: string | number) => void;
   issues: Map<string, 'required' | 'range'>;
+  /** Optional subset of field keys to render (used by the guided, step-by-step form). */
+  fieldKeys?: readonly string[];
 }
 
-export function SpecsForm({ category, specs, onChange, issues }: SpecsFormProps) {
+export function SpecsForm({ category, specs, onChange, issues, fieldKeys }: SpecsFormProps) {
   const { t } = useLanguage();
-  const fields = CATEGORY_FIELDS[category];
+  const fields = CATEGORY_FIELDS[category].filter((field) => !fieldKeys || fieldKeys.includes(field.key));
 
   return (
     <div className="grid gap-5 sm:grid-cols-2">
