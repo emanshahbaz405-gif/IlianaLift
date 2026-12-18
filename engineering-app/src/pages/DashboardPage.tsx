@@ -15,6 +15,7 @@ import { SmartPricingAdmin } from '@/components/dashboard/SmartPricingAdmin';
 import { AdminEngineeringProjects } from '@/components/dashboard/AdminEngineeringProjects';
 import { AdminEmailPanel } from '@/components/dashboard/AdminEmailPanel';
 import { AdminPublicMessages } from '@/components/dashboard/AdminPublicMessages';
+import { apiUrl } from '@/lib/api';
 
 interface DashboardPageProps {
   onNavigate: (view: View) => void;
@@ -39,6 +40,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
   const [profileError, setProfileError] = useState<string | null>(null);
   const [consultations, setConsultations] = useState<ConsultationRequest[]>([]);
   const [savingConsultationId, setSavingConsultationId] = useState<string | null>(null);
+  const [pendingPriceCount, setPendingPriceCount] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -68,6 +70,19 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
       active = false;
     };
   }, [reloadKey, isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin) { setPendingPriceCount(0); return; }
+    let active = true;
+    fetch(apiUrl('/api/admin/pricing'), { credentials: 'include', headers: { Accept: 'application/json' } })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return await response.json() as { pending?: number };
+      })
+      .then((data) => { if (active && data) setPendingPriceCount(Number(data.pending || 0)); })
+      .catch(() => { if (active) setPendingPriceCount(0); });
+    return () => { active = false; };
+  }, [isAdmin]);
 
   const reload = useCallback(() => {
     setLoadState('loading');
@@ -152,7 +167,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+    <div id="admin-dashboard-top" className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
       <div className="mb-10 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
           <h1 className="text-3xl font-bold text-primary-950">{t('dashboard.title')}</h1>
@@ -171,7 +186,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
             ['#admin-consultations', lang === 'fa' ? 'مشاوره‌ها' : 'Consultations'],
             ['#admin-messages', lang === 'fa' ? 'پیام‌ها' : 'Messages'],
             ['#admin-engineering', lang === 'fa' ? 'پروژه‌های مهندسی' : 'Engineering'],
-            ['#admin-equipment', lang === 'fa' ? 'قطعات و قیمت‌ها' : 'Equipment'],
+            ['#admin-equipment', lang === 'fa' ? `قطعات و قیمت‌ها${pendingPriceCount ? ` · ${formatNumber(pendingPriceCount)} در انتظار` : ''}` : `Equipment & pricing${pendingPriceCount ? ` · ${pendingPriceCount} pending` : ''}`],
             ['#admin-partners', lang === 'fa' ? 'همکاران' : 'Partners'],
             ['#admin-commercial', lang === 'fa' ? 'امور تجاری' : 'Commercial'],
           ].map(([href, label]) => <a key={href} href={href} onClick={() => { const target = document.getElementById(href.slice(1)); if (target instanceof HTMLDetailsElement) target.open = true; }} className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-primary-800 transition hover:bg-primary-50">{label}</a>)}
@@ -304,8 +319,8 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         <div className="mt-5"><AdminEngineeringProjects /></div>
       </details>}
       {isAdmin && loadState === 'ready' && <details id="admin-equipment" className="card mb-6 p-4">
-        <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'مدیریت کاتالوگ قطعات، تصاویر و قیمت‌ها' : 'Equipment catalogue, images and pricing'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
-        <div className="mt-5 space-y-6"><EquipmentPricingAdmin /><SmartPricingAdmin /></div>
+        <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'مدیریت کاتالوگ قطعات، تصاویر و قیمت‌ها' : 'Equipment catalogue, images and pricing'} {pendingPriceCount > 0 && <span className="ms-2 inline-flex rounded-full bg-amber-100 px-2 py-1 text-xs font-black text-amber-900">{formatNumber(pendingPriceCount)} {lang === 'fa' ? 'قیمت در انتظار تأیید' : 'pending prices'}</span>} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
+        <div className="mt-5 space-y-6"><SmartPricingAdmin /><EquipmentPricingAdmin /></div>
       </details>}
       {isAdmin && loadState === 'ready' && <details id="admin-partners" className="card mb-6 p-4">
         <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'مدیریت همکاران و تخصیص پروژه' : 'Partner approvals and project assignments'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
