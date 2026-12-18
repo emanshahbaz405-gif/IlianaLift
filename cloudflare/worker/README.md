@@ -118,3 +118,6 @@ A new read-only Production check supersedes the earlier 2026-12-14 D1 statements
 The live `users` table includes `role`, `google_sub` and `email_verified`; it currently contains five accounts. The support-inbox tables currently contain zero conversations/messages/email logs. `PRAGMA foreign_key_check` returned no violations.
 
 The deployed API Worker has `DB` and Cloudflare Email Sending `EMAIL` bindings, plus Google OAuth, Turnstile and admin-owner secret bindings. The frontend Worker is deployed with Static Assets. These observations confirm current resource configuration, not successful user-level email delivery or cross-account authorization tests. See `docs/PRODUCTION_DEPLOY_AUTOMATION.md` for the new CI-gated release workflow.
+
+
+**Migration ledger exception:** the Production ledger is missing `0057_native_google_auth_handoff.sql`, although its table and expiry index exist and match the migration's intended schema. This is an unresolved ledger/schema reconciliation, not proof the table is missing. Do not manually edit `d1_migrations`; the new deployment workflow blocks while this mismatch remains.
