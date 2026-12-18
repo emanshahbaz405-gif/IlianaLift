@@ -48,10 +48,13 @@ import sys
 manifest_path = pathlib.Path(sys.argv[1])
 content = manifest_path.read_text(encoding="utf-8")
 if 'android:scheme="ilianalift"' not in content:
-    pattern = re.compile(r'(<activity\\b[^>]*android:name="[^"]*MainActivity"[^>]*>)(.*?)(</activity>)', re.DOTALL)
-    match = pattern.search(content)
-    if not match:
-        raise SystemExit("Could not locate the Capacitor MainActivity in AndroidManifest.xml")
+    pattern = re.compile(r'(<activity\\b[^>]*>)(.*?)(</activity>)', re.DOTALL)
+    activities = list(pattern.finditer(content))
+    match = next((item for item in activities if "android.intent.action.MAIN" in item.group(2) and "android.intent.category.LAUNCHER" in item.group(2)), None)
+    if match is None:
+        match = next((item for item in activities if "MainActivity" in item.group(1)), None)
+    if match is None:
+        raise SystemExit("Could not locate the launcher activity in AndroidManifest.xml")
     intent_filter = """
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
