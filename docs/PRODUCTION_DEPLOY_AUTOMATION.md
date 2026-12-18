@@ -1,0 +1,34 @@
+# IlianaLift Production Deployment Automation
+
+## Workflow
+
+`.github/workflows/deploy-production.yml` deploys the API Worker and the frontend Worker after the `IlianaLift CI` workflow succeeds on `main`. It can also be started manually from the Actions tab on `main`.
+
+The workflow checks out the exact commit that passed CI, builds the frontend, checks the live Production D1 support/auth schema and confirms migration `0057_support_inbox.sql` is recorded, then deploys:
+
+1. `cloudflare/worker/wrangler.jsonc` → `ilianalift-api`
+2. `engineering-app/wrangler.jsonc` with `engineering-app/dist` → `ilianalift-site`
+
+It does **not** run D1 migrations, change DNS, create secrets, or alter email bindings. A missing D1 prerequisite stops deployment before either Worker is updated.
+
+## Required GitHub configuration
+
+Create a GitHub Actions environment named `production` and add this environment secret:
+
+- `CLOUDFLARE_API_TOKEN`: a Cloudflare API token scoped to the IlianaLift account with permission to deploy Workers/scripts and access the D1 database (Workers Scripts Write and D1 Read). Do not use the Global API Key.
+
+The account ID and D1 database ID are non-secret resource identifiers already tied to the repository's production Wrangler configuration. The token must never be committed to Git or exposed in workflow logs.
+
+For an additional human approval gate, configure required reviewers on the GitHub `production` environment. GitHub environment protection is configured in repository settings, not by this workflow file.
+
+## Safety and verification limits
+
+- Existing Cloudflare Worker secrets and bindings are managed separately from this workflow. The deploy step does not create missing application secrets.
+- The preflight checks required tables and the support-inbox migration record; it intentionally does not auto-apply migrations.
+- The workflow's successful deploy is not proof of Google OAuth, email delivery, account isolation, browser behavior, or Android APK behavior. Those require authenticated end-to-end checks.
+- Email uses the existing Cloudflare Email Sending binding named `EMAIL`; the workflow does not modify it.
+- Frontend build uses the configured API workers.dev base URL until the custom API domain and cookie/CORS behavior are independently verified.
+
+## Rollback
+
+Use Cloudflare Workers & Pages → Worker → Deployments to roll back the relevant Worker to a previous version. A Worker code rollback does not roll back D1 data or migrations.
