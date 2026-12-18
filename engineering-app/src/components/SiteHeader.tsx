@@ -5,7 +5,6 @@ import { useLanguage } from '@/i18n/useLanguage';
 import { signOutUser } from '@/lib/authService';
 import type { View } from '@/lib/view';
 import { Logo } from '@/components/Logo';
-import { apiUrl } from '@/lib/api';
 
 interface SiteHeaderProps { current?: View['name']; onNavigate: (view: View) => void; }
 
@@ -30,7 +29,6 @@ export function SiteHeader({ current, onNavigate }: SiteHeaderProps) {
       {user && <button type="button" onClick={() => go({ name: 'dashboard' })} aria-current={current === 'dashboard' ? 'page' : undefined} className={navClass}>{t('common.dashboard')}</button>}
     </>
   );
-  const googleLinkButton = user ? <a href={apiUrl('/api/auth/google/start?link=1')} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50">{isFa ? 'اتصال حساب گوگل' : 'Connect Google'}</a> : null;
   const authButton = user
     ? <button type="button" onClick={async () => { setMenuOpen(false); await signOutUser(); onNavigate({ name: 'home' }); }} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"><LogOut className="h-4 w-4"/>{t('common.signOut')}</button>
     : <button type="button" onClick={() => go({ name: 'auth', next: { name: 'dashboard' } })} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#122f40] px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#1b4358]"><LogIn className="h-4 w-4"/>{t('common.signIn')}</button>;
@@ -44,7 +42,7 @@ export function SiteHeader({ current, onNavigate }: SiteHeaderProps) {
           {user && profile && <span className="max-w-36 truncate text-xs font-medium text-slate-500">{t('nav.welcome', { name: profile.full_name })}</span>}
           <button type="button" onClick={() => go({ name: 'contact' })} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#d9c7a8] bg-[#fbf8f2] px-3.5 py-2 text-xs font-bold text-[#76572d] transition hover:bg-[#f5eddf]"><MessageSquareText className="h-4 w-4"/>{isFa ? 'درخواست مشاوره' : 'Consultation'}</button>
           <button type="button" onClick={() => setLang(lang === 'fa' ? 'en' : 'fa')} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-100" aria-label={t('common.language')}><Languages className="h-4 w-4"/>{t('common.language')}</button>
-          {googleLinkButton}{authButton}
+          {authButton}
         </div>
         <button type="button" onClick={() => setMenuOpen(o => !o)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 md:flex xl:hidden" aria-label={t('common.menu')} aria-expanded={menuOpen}>{menuOpen ? <X className="h-5 w-5"/> : <Menu className="h-5 w-5"/>}</button>
       </div>
