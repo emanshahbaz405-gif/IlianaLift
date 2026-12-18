@@ -1,0 +1,105 @@
+import { normalizeEmail } from "./support-utils.js";
+const EMAIL_RE=/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
+const clean=value=>String(value??"").trim();
+async function body(request){try{if(!(request.headers.get("content-type")||"").includes("application/json"))return null;return await request.json();}catch{return null;}}
+function spamScore(message,ipCount=0){let score=0;const text=String(message||"");if((text.match(/https?:\\/\\//gi)||[]).length>=3)score+=35;if(/(casino|crypto giveaway|buy followers|seo backlinks)/i.test(text))score+=35;if(/(.)\\1{11,}/.test(text))score+=20;if(ipCount>5)score+=25;return Math.min(100,score);}
+async function emailReply(env,{to,subject,body,messageId}) {
+  if(!EMAIL_RE.test(to)||!env.EMAIL||typeof env.EMAIL.send!=="function")return {status:"failed",error:"email_not_configured"};
+  try {
+    const result=await env.EMAIL.send({from:{email:"info@ilianalift.ir",name:"IlianaLift"},to,replyTo:"info@ilianalift.ir",subject:String(subject).replace(/[\\r\\n\\x00-\\x1f\\x7f]/g," ").slice(0,180),text:body+"\\n\\nبرای مشاهده و ادامه مکاتبه وارد حساب خود در https://ilianalift.ir شوید.",html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif;line-height:2;color:#092b46\"><h2>ایلیانا لیفت</h2><p>"+String(body).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+"</p><p><a href=\"https://ilianalift.ir/\">ورود به سایت</a></p></div>"});
+    return {status:"sent",providerMessageId:result?.messageId||null};
+  } catch(error) {
+    console.error("support_email_failed",{messageId,name:String(error?.name||"Error")});
+    return {status:"failed",error:"provider_send_failed"};
+  }
+}
+async function recordEmail(env,messageId,to,result){
+  await env.DB.prepare("INSERT INTO support_email_logs(id,message_id,recipient,status,provider_message_id,error_code) VALUES(?,?,?,?,?,?)").bind(crypto.randomUUID(),messageId,to,result.status,result.providerMessageId||null,result.error||null).run();
+  await env.DB.prepare("UPDATE support_messages SET email_status=? WHERE id=?").bind(result.status,messageId).run();
+}
+async function addMessage(env,conversationId,userId,role,text,emailStatus="not_required"){
+  const id=crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO support_messages(id,conversation_id,sender_user_id,sender_role,body,email_status) VALUES(?,?,?,?,?,?)").bind(id,conversationId,userId,role,text,emailStatus).run();
+  await env.DB.prepare("UPDATE support_conversations SET updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),status=? WHERE id=?").bind(role==="admin"?"waiting_customer":"waiting_admin",conversationId).run();
+  return id;
+}
+async function conversationMessages(env,id){
+  const rows=await env.DB.prepare("SELECT id,conversation_id,sender_user_id,sender_role,body,email_status,created_at FROM support_messages WHERE conversation_id=? ORDER BY created_at ASC LIMIT 500").bind(id).all();
+  return rows.results||[];
+}
+async function userList(env,user){
+  const rows=await env.DB.prepare("SELECT c.id,c.subject,c.category,c.priority,c.status,c.created_at,c.updated_at,(SELECT COUNT(*) FROM support_messages m WHERE m.conversation_id=c.id AND m.sender_role='admin') AS admin_replies,(SELECT body FROM support_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message FROM support_conversations c WHERE c.user_id=? ORDER BY c.updated_at DESC LIMIT 100").bind(user.id).all();
+  return json({conversations:rows.results||[]});
+}
+export async function handleSupportMessages(request,env,user,path){
+  if(path==="/api/messages"&&request.method==="GET")return userList(env,user);
+  if(path==="/api/messages"&&request.method==="POST"){
+    const data=await body(request),subject=clean(data?.subject),message=clean(data?.message),category=clean(data?.category||"general");
+    if(subject.length<3||subject.length>160||message.length<5||message.length>10000||!["general","sales","technical","service","billing","other"].includes(category))return json({error:"invalid_input"},400);
+    const count=await env.DB.prepare("SELECT COUNT(*) AS n FROM support_conversations WHERE user_id=? AND created_at>=datetime('now','-1 hour')").bind(user.id).first();
+    if(Number(count?.n||0)>=5)return json({error:"rate_limited"},429);
+    const id=crypto.randomUUID(),score=spamScore(message,Number(count?.n||0));
+    const status=score>=70?"spam":"open";
+    await env.DB.prepare("INSERT INTO support_conversations(id,user_id,subject,category,status,spam_score) VALUES(?,?,?,?,?,?)").bind(id,user.id,subject,category,status,score).run();
+    await addMessage(env,id,user.id,"customer",message);
+    return json({ok:true,id,status},201);
+  }
+  const userMatch=path.match(/^\\/api\\/messages\\/([a-f0-9-]{16,64})$/i);
+  if(userMatch&&request.method==="GET"){
+    const row=await env.DB.prepare("SELECT id,user_id,subject,category,priority,status,created_at,updated_at FROM support_conversations WHERE id=? AND user_id=?").bind(userMatch[1],user.id).first();
+    if(!row)return json({error:"not_found"},404);
+    return json({conversation:row,messages:await conversationMessages(env,row.id)});
+  }
+  const userReply=path.match(/^\\/api\\/messages\\/([a-f0-9-]{16,64})\\/replies$/i);
+  if(userReply&&request.method==="POST"){
+    const row=await env.DB.prepare("SELECT id FROM support_conversations WHERE id=? AND user_id=? AND status!='spam'").bind(userReply[1],user.id).first();
+    if(!row)return json({error:"not_found"},404);
+    const data=await body(request),text=clean(data?.message);
+    if(text.length<1||text.length>10000)return json({error:"invalid_input"},400);
+    const id=await addMessage(env,row.id,user.id,"customer",text);
+    return json({ok:true,id},201);
+  }
+  if(path==="/api/admin/conversations"&&request.method==="GET"){
+    if(!user.is_owner&&!user.is_admin)return json({error:"forbidden"},403);
+    const status=new URL(request.url).searchParams.get("status");
+    const allowed=["open","waiting_customer","waiting_admin","closed","spam"];
+    if(status&&!allowed.includes(status))return json({error:"invalid_status"},400);
+    const rows=status?await env.DB.prepare("SELECT c.id,c.user_id,c.subject,c.category,c.priority,c.status,c.spam_score,c.created_at,c.updated_at,u.full_name,u.email,u.phone,(SELECT body FROM support_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message FROM support_conversations c JOIN users u ON u.id=c.user_id WHERE c.status=? ORDER BY CASE c.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,c.updated_at DESC LIMIT 300").bind(status).all():await env.DB.prepare("SELECT c.id,c.user_id,c.subject,c.category,c.priority,c.status,c.spam_score,c.created_at,c.updated_at,u.full_name,u.email,u.phone,(SELECT body FROM support_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message FROM support_conversations c JOIN users u ON u.id=c.user_id ORDER BY CASE c.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,c.updated_at DESC LIMIT 300").all();
+    return json({conversations:rows.results||[]});
+  }
+  const adminDetail=path.match(/^\\/api\\/admin\\/conversations\\/([a-f0-9-]{16,64})$/i);
+  if(adminDetail&&request.method==="GET"){
+    if(!user.is_owner&&!user.is_admin)return json({error:"forbidden"},403);
+    const row=await env.DB.prepare("SELECT c.*,u.full_name,u.email,u.phone FROM support_conversations c JOIN users u ON u.id=c.user_id WHERE c.id=?").bind(adminDetail[1]).first();
+    if(!row)return json({error:"not_found"},404);
+    const messages=await conversationMessages(env,row.id);
+    const logs=await env.DB.prepare("SELECT l.id,l.message_id,l.recipient,l.status,l.provider_message_id,l.error_code,l.attempt_count,l.attempted_at FROM support_email_logs l JOIN support_messages m ON m.id=l.message_id WHERE m.conversation_id=? ORDER BY l.attempted_at DESC LIMIT 100").bind(row.id).all();
+    return json({conversation:row,messages,emailLogs:logs.results||[]});
+  }
+  const adminReply=path.match(/^\\/api\\/admin\\/conversations\\/([a-f0-9-]{16,64})\\/replies$/i);
+  if(adminReply&&request.method==="POST"){
+    if(!user.is_owner&&!user.is_admin)return json({error:"forbidden"},403);
+    const row=await env.DB.prepare("SELECT c.id,c.subject,u.email FROM support_conversations c JOIN users u ON u.id=c.user_id WHERE c.id=?").bind(adminReply[1]).first();
+    if(!row)return json({error:"not_found"},404);
+    const data=await body(request),text=clean(data?.message);
+    if(text.length<1||text.length>10000)return json({error:"invalid_input"},400);
+    const id=await addMessage(env,row.id,user.id,"admin",text,"pending");
+    const result=await emailReply(env,{to:normalizeEmail(row.email),subject:"پاسخ ایلیانا لیفت: "+row.subject,body:text,messageId:id});
+    await recordEmail(env,id,normalizeEmail(row.email),result);
+    return json({ok:true,id,emailStatus:result.status,emailError:result.error||null},201);
+  }
+  const adminUpdate=path.match(/^\\/api\\/admin\\/conversations\\/([a-f0-9-]{16,64})\\/settings$/i);
+  if(adminUpdate&&request.method==="POST"){
+    if(!user.is_owner&&!user.is_admin)return json({error:"forbidden"},403);
+    const data=await body(request),status=clean(data?.status),priority=clean(data?.priority),category=clean(data?.category);
+    const allowedStatus=["open","waiting_customer","waiting_admin","closed","spam"],allowedPriority=["low","normal","high","urgent"],allowedCategory=["general","sales","technical","service","billing","other"];
+    if((status&&!allowedStatus.includes(status))||(priority&&!allowedPriority.includes(priority))||(category&&!allowedCategory.includes(category)))return json({error:"invalid_input"},400);
+    const row=await env.DB.prepare("SELECT id FROM support_conversations WHERE id=?").bind(adminUpdate[1]).first();
+    if(!row)return json({error:"not_found"},404);
+    await env.DB.prepare("UPDATE support_conversations SET status=COALESCE(NULLIF(?,''),status),priority=COALESCE(NULLIF(?,''),priority),category=COALESCE(NULLIF(?,''),category),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(status,priority,category,row.id).run();
+    await env.DB.prepare("INSERT INTO business_audit_log(actor_id,entity_type,entity_id,action,new_value) VALUES(?,?,?,?,?)").bind(user.id,"support_conversation",row.id,"settings_updated",JSON.stringify({status,priority,category})).run().catch(()=>{});
+    return json({ok:true});
+  }
+  return null;
+}
