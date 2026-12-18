@@ -2,6 +2,15 @@ name: IlianaLift Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      build_type:
+        description: "APK build type"
+        required: true
+        type: choice
+        default: debug
+        options:
+          - debug
+          - release
   push:
     branches: [main]
     paths:
@@ -17,8 +26,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-debug-apk:
-    name: Build installable Android APK
+  build-apk:
+    name: Build IlianaLift Android APK
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -58,16 +67,72 @@ jobs:
       - name: Generate and sync Android project
         run: npm run android:prepare
 
+      - name: Configure permanent release signing
+        if: github.event_name == 'workflow_dispatch' && inputs.build_type == 'release'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing ANDROID_KEYSTORE_BASE64 repository secret"; exit 1; }
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/ilianalift-release.jks
+          test -s android/app/ilianalift-release.jks
+          cat >> android/app/build.gradle <<'GRADLE'
+
+          // IlianaLift permanent release signing; credentials are supplied only by Actions secrets.
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file("ilianalift-release.jks")
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                  }
+              }
+          }
+          GRADLE
+
       - name: Assemble debug APK
+        if: github.event_name != 'workflow_dispatch' || inputs.build_type == 'debug'
         run: cd android && ./gradlew --no-daemon assembleDebug
 
-      - name: Verify APK exists and is non-empty
+      - name: Assemble signed release APK
+        if: github.event_name == 'workflow_dispatch' && inputs.build_type == 'release'
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "Missing ANDROID_KEYSTORE_PASSWORD repository secret"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "Missing ANDROID_KEY_ALIAS repository secret"; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "Missing ANDROID_KEY_PASSWORD repository secret"; exit 1; }
+          cd android && ./gradlew --no-daemon assembleRelease
+
+      - name: Verify debug APK
+        if: github.event_name != 'workflow_dispatch' || inputs.build_type == 'debug'
         run: test -s android/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Upload installable APK
+      - name: Verify signed release APK
+        if: github.event_name == 'workflow_dispatch' && inputs.build_type == 'release'
+        run: test -s android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Upload debug APK
+        if: github.event_name != 'workflow_dispatch' || inputs.build_type == 'debug'
         uses: actions/upload-artifact@v4
         with:
           name: IlianaLift-Android-debug
           path: engineering-app/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload signed release APK
+        if: github.event_name == 'workflow_dispatch' && inputs.build_type == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: IlianaLift-Android-release-signed
+          path: engineering-app/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
