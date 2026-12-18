@@ -1,6 +1,7 @@
 import { useAuth } from '@/auth/useAuth';
 import { useLanguage } from '@/i18n/useLanguage';
 import { Mail, Phone, ShieldCheck, UserRound } from 'lucide-react';
+import { SupportInbox } from '@/components/SupportInbox';
 
 export function AccountPage() {
   const { user, profile } = useAuth();
@@ -52,6 +53,7 @@ export function AccountPage() {
           </div>
         </dl>
       </section>
+      <section className="mt-8"><SupportInbox /></section>
     </main>
   );
 }
