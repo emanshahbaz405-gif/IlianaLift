@@ -43,7 +43,10 @@ async function collectFromSource(source,env,runId) {
     if(!token)throw new Error("source_secret_not_configured");
     headers.authorization="Bearer "+token;
   }
-  const response=await fetch(endpoint,{headers,redirect:"error",signal:AbortSignal.timeout(10000)});
+  const response=await fetch(endpoint,{headers,redirect:"manual",signal:AbortSignal.timeout(10000)});
+  // Workers fetch supports only follow/manual here. Reject redirects explicitly so an approved
+  // HTTPS source cannot redirect the agent to an unapproved host or downgrade transport.
+  if(response.status>=300&&response.status<400)throw new Error("source_redirect_rejected");
   if(!response.ok)throw new Error("source_http_"+response.status);
   const type=response.headers.get("content-type")||"";
   if(!type.toLowerCase().includes("json"))throw new Error("source_not_json");
