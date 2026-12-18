@@ -109,3 +109,12 @@
 - حساب جدید Google به جدول مرکزی `users` اضافه می‌شود؛ حساب‌های موجود و نقش‌هایشان حفظ می‌شوند. ایمیل Gmail/Workspace تأییدشده می‌تواند به رکورد هم‌نام متصل شود؛ ایمیل شخص ثالث هم‌نام بدون اتصال صریح حساب موجود، رد می‌شود تا حساب تکراری یا تصاحب حساب ایجاد نشود.
 - کاربر واردشده می‌تواند از سربرگ سایت «اتصال حساب گوگل» را انتخاب کند؛ برای اتصال، ایمیل حساب گوگل باید با ایمیل حساب جاری یکسان باشد.
 - migration `0054_google_oauth.sql` در D1 Production در ۲۰۲۶-۱۲-۱۷ با موفقیت اعمال و در ledger با شناسه ۵۴ ثبت شد؛ ستون‌ها و جدول state پس از اجرا به‌صورت read-only تأیید شدند. Worker `ilianalift-api` نیز نسخه ۹۰ را با مسیرهای OAuth و متغیرهای Client ID و Redirect URI فعال دارد. تغییرات رابط کاربری در `main` ثبت شده‌اند، اما نسخه فعلی Worker سایت `ilianalift-site` قدیمی‌تر است و انتشار build فرانت‌اند پس از تکمیل تنظیم Redirect URI در Google Console باید انجام و بررسی شود.
+
+
+## Live refresh — 2026-12-19
+
+A new read-only Production check supersedes the earlier 2026-12-14 D1 statements in this README. The live D1 database now contains the support-inbox tables and `d1_migrations` records `0057_support_inbox.sql`; the core RBAC, engineering, OTP, consultation, commercial and pricing tables are also present. The migration ledger contains 58 entries, including two distinct files with the `0054_` prefix. Do not replay or rename either entry without a reviewed migration reconciliation.
+
+The live `users` table includes `role`, `google_sub` and `email_verified`; it currently contains five accounts. The support-inbox tables currently contain zero conversations/messages/email logs. `PRAGMA foreign_key_check` returned no violations.
+
+The deployed API Worker has `DB` and Cloudflare Email Sending `EMAIL` bindings, plus Google OAuth, Turnstile and admin-owner secret bindings. The frontend Worker is deployed with Static Assets. These observations confirm current resource configuration, not successful user-level email delivery or cross-account authorization tests. See `docs/PRODUCTION_DEPLOY_AUTOMATION.md` for the new CI-gated release workflow.
