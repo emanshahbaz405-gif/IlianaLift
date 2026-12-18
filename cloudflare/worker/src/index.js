@@ -253,8 +253,9 @@ async function startGoogleAuth(request,env) {
   const requestedNext=String(url.searchParams.get("next")||"/account");
   const allowedNext=new Set(["/","/account","/admin-app.html","/services","/about","/contact","/products"]);
   const returnPath=allowedNext.has(requestedNext)?requestedNext:"/account";
-  // Carry the constrained return path inside the opaque one-time state; the D1 record still stores only its hash.
-  const state=randomHex(32)+"."+encodeURIComponent(returnPath),nonce=randomHex(32),now=Math.floor(Date.now()/1000);
+  const nativeReturn=url.searchParams.get("native")==="1";
+  // Carry the constrained return path and native-app flag inside the opaque one-time state; D1 stores only its hash.
+  const state=randomHex(32)+"."+encodeURIComponent(returnPath)+"~"+(nativeReturn?"n":"w"),nonce=randomHex(32),now=Math.floor(Date.now()/1000);
   await env.DB.prepare("DELETE FROM google_oauth_states WHERE expires_at<=?").bind(now).run();
   await env.DB.prepare("INSERT INTO google_oauth_states(state_hash,nonce,session_token_hash,user_id,expires_at) VALUES(?,?,?,?,?)")
     .bind(await digest(state),nonce,linking&&sessionToken?await digest(sessionToken):null,linking?user?.id||null:null,now+600).run();
@@ -341,14 +342,19 @@ async function finishGoogleAuth(request,env) {
   catch { return googleErrorPage("account_creation_failed"); }
   // Route the owner to the management app; customers return to their account page.
   let returnPath="/account";
+  let nativeReturn=false;
   try {
-    const encoded=state.split(".")[1]||"";
+    const payload=state.slice(state.indexOf(".")+1);
+    const marker=payload.lastIndexOf("~");
+    const encoded=marker>=0?payload.slice(0,marker):payload;
+    nativeReturn=marker>=0&&payload.slice(marker+1)==="n";
     const decoded=decodeURIComponent(encoded);
     const allowedNext=new Set(["/","/account","/admin-app.html","/services","/about","/contact","/products"]);
     if(allowedNext.has(decoded))returnPath=decoded;
   } catch {}
   if(user.id===String(env.ADMIN_OWNER_USER_ID||""))returnPath="/admin-app.html";
-  const destination=new URL(returnPath,String(env.APP_ORIGIN||"https://ilianalift.ir"));
+  // Native Capacitor builds must return to their local WebView origin, not remain on the public website.
+  const destination=nativeReturn?new URL("/", "https://localhost"):new URL(returnPath,String(env.APP_ORIGIN||"https://ilianalift.ir"));
   destination.searchParams.set("google_auth","success");
   destination.searchParams.set("next",returnPath);
   const headers=new Headers({location:destination.toString(),"cache-control":"no-store","set-cookie":cookie(session)});
