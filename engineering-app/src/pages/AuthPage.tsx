@@ -126,7 +126,7 @@ export function AuthPage({ next, onDone }: AuthPageProps) {
             <p className="text-sm leading-relaxed text-slate-600">{heading.subtitle}</p>
           </div>
 
-          <a href={apiUrl('/api/auth/google/start')} className="mb-5 flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-800 shadow-sm transition hover:border-slate-300 hover:bg-slate-50">
+          <a href={apiUrl('/api/auth/google/start?next=%2Faccount')} className="mb-5 flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-800 shadow-sm transition hover:border-slate-300 hover:bg-slate-50">
             <span aria-hidden="true" className="text-lg font-black text-[#4285F4]">G</span>
             {t('auth.googleContinue')}
           </a>
