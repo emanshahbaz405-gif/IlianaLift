@@ -30,6 +30,7 @@ export function SiteHeader({ current, onNavigate }: SiteHeaderProps) {
       <button type="button" onClick={() => go({ name: 'about' })} aria-current={current === 'about' ? 'page' : undefined} className={navClass}>{isFa ? 'درباره ما' : 'About'}</button>
       <button type="button" onClick={() => go({ name: 'contact' })} aria-current={current === 'contact' ? 'page' : undefined} className={navClass}>{isFa ? 'تماس' : 'Contact'}</button>
       {user && <button type="button" onClick={() => go({ name: 'account' })} aria-current={current === 'account' ? 'page' : undefined} className={navClass}>{isFa ? 'حساب من' : 'My account'}</button>}
+      {user && <button type="button" onClick={() => go({ name: 'account' })} className={navClass}>{isFa ? 'صندوق پیام‌ها' : 'Messages'}</button>}
       {user && <button type="button" onClick={() => go({ name: 'dashboard' })} aria-current={current === 'dashboard' ? 'page' : undefined} className={navClass}>{isOwner ? (isFa ? 'مدیریت' : 'Management') : t('common.dashboard')}</button>}
     </>
   );
