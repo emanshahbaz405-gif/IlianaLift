@@ -121,3 +121,5 @@ The deployed API Worker has `DB` and Cloudflare Email Sending `EMAIL` bindings, 
 
 
 **Migration ledger exception:** the Production ledger is missing `0057_native_google_auth_handoff.sql`, although its table and expiry index exist and match the migration's intended schema. This is an unresolved ledger/schema reconciliation, not proof the table is missing. Do not manually edit `d1_migrations`; the new deployment workflow blocks while this mismatch remains.
+
+The deployment preflight has a narrowly scoped exception for `0057_native_google_auth_handoff.sql`: it verifies the already-existing table, expiry index, expected columns and user foreign key, but does not edit the migration ledger. All other repository migration files must be present in the Production ledger before automated deployment proceeds.
