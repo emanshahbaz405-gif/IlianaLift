@@ -62,6 +62,7 @@ function App() {
     const fa = lang === 'fa';
     const pages: Record<string, [string, string]> = {
       home: [fa ? 'ایلیانا لیفت | طراحی، تأمین، نصب و سرویس آسانسور' : 'Iliana Lift | Elevator design, supply, installation and service', fa ? 'شرکت آسان‌سازان آذر برزین؛ طراحی مهندسی، تأمین تجهیزات، نصب و نگهداری آسانسور و پله‌برقی.' : 'Engineering, equipment supply, installation and maintenance of elevators and escalators.'],
+      account: [fa ? 'حساب من | ایلیانا لیفت' : 'My account | Iliana Lift', fa ? 'مشاهده اطلاعات حساب کاربری ایلیانا لیفت.' : 'View your IlianaLift account information.'],
       services: [fa ? 'خدمات آسانسور و پله‌برقی | ایلیانا لیفت' : 'Services | Iliana Lift', fa ? 'طراحی، تأمین تجهیزات، نصب، راه‌اندازی و سرویس دوره‌ای آسانسور و پله‌برقی.' : 'Design, equipment supply, installation, commissioning and maintenance.'],
       products: [fa ? 'قطعات و تجهیزات آسانسور | ایلیانا لیفت' : 'Elevator equipment | Iliana Lift', fa ? 'کاتالوگ قطعات و تجهیزات آسانسور و استعلام قیمت.' : 'Elevator parts and equipment catalogue with price enquiries.'],
       about: [fa ? 'درباره ما | ایلیانا لیفت' : 'About | Iliana Lift', fa ? 'آشنایی با شرکت آسان‌سازان آذر برزین و حوزه فعالیت ایلیانا لیفت.' : 'About Asan Sazan Azar Barzin and Iliana Lift.'],
