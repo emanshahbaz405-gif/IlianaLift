@@ -1,4 +1,5 @@
 import { handleEngineeringProjectRoute } from "./engineering-project-store.js";
+import { handleSupportMessages } from "./support-messages.js";
 import { handlePricingAdminRoute, runPricingAgent } from "./pricing-agent.js";
 import { previewSignupPage } from "./preview-signup-page.js";
 import { previewLoginPage } from "./preview-login-page.js";
@@ -845,6 +846,8 @@ export async function handle(request,env) {
   }
   const user=await currentUser(request,env);
   if (!user) return json({error:"unauthorized"},401);
+  const supportResponse=await handleSupportMessages(request,env,user,path);
+  if(supportResponse)return supportResponse;
   const pricingResponse=await handlePricingAdminRoute(request,env,user,path);
   if(pricingResponse)return pricingResponse;
   if(request.method==="POST" && path==="/api/admin/email/test") {
