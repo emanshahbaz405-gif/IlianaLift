@@ -67,7 +67,16 @@ jobs:
             echo "::error::Production D1 migration 0057 is not recorded; deployment stopped."
             exit 1
           }
-          echo "Production D1 preflight passed. No migrations are run by this workflow."
+          all_migrations_payload="$(jq -cn --arg sql "SELECT name FROM d1_migrations ORDER BY name" '{sql:$sql}')"
+          all_migrations_response="$(curl --fail --silent --show-error "$endpoint" "${headers[@]}" --data "$all_migrations_payload")"
+          jq -er '.result[0].results[].name' <<< "$all_migrations_response" | sort -u > /tmp/applied-migrations.txt
+          while IFS= read -r migration; do
+            grep -Fxq "$migration" /tmp/applied-migrations.txt || {
+              echo "::error::Production D1 is missing migration $migration; deployment stopped."
+              exit 1
+            }
+          done < <(find cloudflare/worker/migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\\n' | sort -u)
+          echo "Production D1 preflight passed. Every migration file in this commit is recorded as applied; no migrations are run by this workflow."
 
       - name: Install frontend dependencies
         working-directory: engineering-app
