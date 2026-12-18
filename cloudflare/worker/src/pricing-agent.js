@@ -91,7 +91,7 @@ export async function runPricingAgent(env,{trigger="scheduled"}={}) {
   }
   const consensus=await finalizeConsensus(env,runId);
   const status=errors?(checked===errors?"failed":"partial"):"completed";
-  const summary={sources:sourceResults,groups:[...GROUPS],note:checked?"Only exact item-key, currency and unit matches can be auto-accepted; two independent high-reliability sources must agree within 5%.":"No verified source has been enabled yet. No market prices were changed."};
+  const summary={sources:sourceResults,groups:[...GROUPS],note:checked?"Collected market prices are candidates only; every observation remains pending until explicit owner approval. No automated price is published.":"No verified source has been enabled yet. No market prices were changed."};
   await env.DB.prepare("UPDATE pricing_runs SET status=?,completed_at=?,checked_sources=?,fetched_count=?,accepted_count=?,pending_count=?,error_count=?,summary_json=? WHERE id=?").bind(status,nowIso(),checked,fetched,consensus.accepted,consensus.pending,errors,JSON.stringify(summary),runId).run();
   return {run_id:runId,status,checked_sources:checked,fetched_count:fetched,...consensus,error_count:errors,summary};
 }
