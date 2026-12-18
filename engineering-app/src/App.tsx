@@ -1,5 +1,7 @@
 import { Loader2, LogOut } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
+import { apiUrl } from '@/lib/api';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useAuth } from '@/auth/useAuth';
 import { signOutUser } from '@/lib/authService';
@@ -58,6 +60,55 @@ function App() {
       setView({ name: 'account' });
     }
   }, []);
+  useEffect(() => {
+    if (!isNativeApp) return;
+    let active = true;
+    let processing = false;
+    const completeNativeGoogleLogin = async (rawUrl: string) => {
+      if (!active || processing) return;
+      let callback: URL;
+      try { callback = new URL(rawUrl); } catch { return; }
+      if (callback.protocol !== 'ilianalift:' || callback.hostname !== 'auth' || callback.pathname !== '/callback') return;
+      const ticket = callback.searchParams.get('ticket') || '';
+      if (!/^[a-f0-9]{64}$/i.test(ticket)) return;
+      processing = true;
+      try {
+        const exchange = await fetch(apiUrl('/api/auth/google/native-exchange'), {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ ticket }),
+        });
+        if (!exchange.ok) throw new Error('Google sign-in handoff expired');
+        window.dispatchEvent(new Event('iliana:auth-changed'));
+        const meResponse = await fetch(apiUrl('/api/auth/me'), { credentials: 'include', headers: { Accept: 'application/json' } });
+        if (!meResponse.ok) throw new Error('Unable to load the signed-in account');
+        const me = await meResponse.json() as { profile?: { is_owner?: boolean; is_admin?: boolean } };
+        const isOwner = Boolean(me.profile?.is_owner || me.profile?.is_admin);
+        window.history.replaceState(null, '', '/');
+        setAdminMode(isOwner);
+        setView(isOwner ? { name: 'dashboard' } : { name: 'account' });
+        window.scrollTo({ top: 0 });
+      } catch {
+        window.history.replaceState(null, '', '/');
+        setAdminMode(false);
+        setView({ name: 'auth', next: { name: 'account' } });
+      } finally {
+        processing = false;
+      }
+    };
+    const listener = CapacitorApp.addListener('appUrlOpen', ({ url }) => {
+      void completeNativeGoogleLogin(url);
+    });
+    void CapacitorApp.getLaunchUrl().then((launch) => {
+      if (launch?.url) void completeNativeGoogleLogin(launch.url);
+    }).catch(() => undefined);
+    return () => {
+      active = false;
+      void listener.then((handle) => handle.remove()).catch(() => undefined);
+    };
+  }, []);
+
   useEffect(() => {
     const fa = lang === 'fa';
     const pages: Record<string, [string, string]> = {
