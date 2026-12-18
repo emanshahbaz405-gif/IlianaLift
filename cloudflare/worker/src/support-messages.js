@@ -1,13 +1,13 @@
 import { normalizeEmail } from "./support-utils.js";
-const EMAIL_RE=/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+const EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 const clean=value=>String(value??"").trim();
 async function body(request){try{if(!(request.headers.get("content-type")||"").includes("application/json"))return null;return await request.json();}catch{return null;}}
-function spamScore(message,ipCount=0){let score=0;const text=String(message||"");if((text.match(/https?:\\/\\//gi)||[]).length>=3)score+=35;if(/(casino|crypto giveaway|buy followers|seo backlinks)/i.test(text))score+=35;if(/(.)\\1{11,}/.test(text))score+=20;if(ipCount>5)score+=25;return Math.min(100,score);}
+function spamScore(message,ipCount=0){let score=0;const text=String(message||"");if((text.match(/https?:\/\//gi)||[]).length>=3)score+=35;if(/(casino|crypto giveaway|buy followers|seo backlinks)/i.test(text))score+=35;if(/(.)\1{11,}/.test(text))score+=20;if(ipCount>5)score+=25;return Math.min(100,score);}
 async function emailReply(env,{to,subject,body,messageId}) {
   if(!EMAIL_RE.test(to)||!env.EMAIL||typeof env.EMAIL.send!=="function")return {status:"failed",error:"email_not_configured"};
   try {
-    const result=await env.EMAIL.send({from:{email:"info@ilianalift.ir",name:"IlianaLift"},to,replyTo:"info@ilianalift.ir",subject:String(subject).replace(/[\\r\\n\\x00-\\x1f\\x7f]/g," ").slice(0,180),text:body+"\\n\\nبرای مشاهده و ادامه مکاتبه وارد حساب خود در https://ilianalift.ir شوید.",html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif;line-height:2;color:#092b46\"><h2>ایلیانا لیفت</h2><p>"+String(body).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+"</p><p><a href=\"https://ilianalift.ir/\">ورود به سایت</a></p></div>"});
+    const result=await env.EMAIL.send({from:{email:"info@ilianalift.ir",name:"IlianaLift"},to,replyTo:"info@ilianalift.ir",subject:String(subject).replace(/[\r\n\x00-\x1f\x7f]/g," ").slice(0,180),text:body+"\n\nبرای مشاهده و ادامه مکاتبه وارد حساب خود در https://ilianalift.ir شوید.",html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif;line-height:2;color:#092b46\"><h2>ایلیانا لیفت</h2><p>"+String(body).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+"</p><p><a href=\"https://ilianalift.ir/\">ورود به سایت</a></p></div>"});
     return {status:"sent",providerMessageId:result?.messageId||null};
   } catch(error) {
     console.error("support_email_failed",{messageId,name:String(error?.name||"Error")});
@@ -45,13 +45,13 @@ export async function handleSupportMessages(request,env,user,path){
     await addMessage(env,id,user.id,"customer",message);
     return json({ok:true,id,status},201);
   }
-  const userMatch=path.match(/^\\/api\\/messages\\/([a-f0-9-]{16,64})$/i);
+  const userMatch=path.match(/^\/api\/messages\/([a-f0-9-]{16,64})$/i);
   if(userMatch&&request.method==="GET"){
     const row=await env.DB.prepare("SELECT id,user_id,subject,category,priority,status,created_at,updated_at FROM support_conversations WHERE id=? AND user_id=?").bind(userMatch[1],user.id).first();
     if(!row)return json({error:"not_found"},404);
     return json({conversation:row,messages:await conversationMessages(env,row.id)});
   }
-  const userReply=path.match(/^\\/api\\/messages\\/([a-f0-9-]{16,64})\\/replies$/i);
+  const userReply=path.match(/^\/api\/messages\/([a-f0-9-]{16,64})\/replies$/i);
   if(userReply&&request.method==="POST"){
     const row=await env.DB.prepare("SELECT id FROM support_conversations WHERE id=? AND user_id=? AND status!='spam'").bind(userReply[1],user.id).first();
     if(!row)return json({error:"not_found"},404);
@@ -68,7 +68,7 @@ export async function handleSupportMessages(request,env,user,path){
     const rows=status?await env.DB.prepare("SELECT c.id,c.user_id,c.subject,c.category,c.priority,c.status,c.spam_score,c.created_at,c.updated_at,u.full_name,u.email,u.phone,(SELECT body FROM support_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message FROM support_conversations c JOIN users u ON u.id=c.user_id WHERE c.status=? ORDER BY CASE c.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,c.updated_at DESC LIMIT 300").bind(status).all():await env.DB.prepare("SELECT c.id,c.user_id,c.subject,c.category,c.priority,c.status,c.spam_score,c.created_at,c.updated_at,u.full_name,u.email,u.phone,(SELECT body FROM support_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message FROM support_conversations c JOIN users u ON u.id=c.user_id ORDER BY CASE c.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,c.updated_at DESC LIMIT 300").all();
     return json({conversations:rows.results||[]});
   }
-  const adminDetail=path.match(/^\\/api\\/admin\\/conversations\\/([a-f0-9-]{16,64})$/i);
+  const adminDetail=path.match(/^\/api\/admin\/conversations\/([a-f0-9-]{16,64})$/i);
   if(adminDetail&&request.method==="GET"){
     if(!user.is_owner&&!user.is_admin)return json({error:"forbidden"},403);
     const row=await env.DB.prepare("SELECT c.*,u.full_name,u.email,u.phone FROM support_conversations c JOIN users u ON u.id=c.user_id WHERE c.id=?").bind(adminDetail[1]).first();
@@ -77,7 +77,7 @@ export async function handleSupportMessages(request,env,user,path){
     const logs=await env.DB.prepare("SELECT l.id,l.message_id,l.recipient,l.status,l.provider_message_id,l.error_code,l.attempt_count,l.attempted_at FROM support_email_logs l JOIN support_messages m ON m.id=l.message_id WHERE m.conversation_id=? ORDER BY l.attempted_at DESC LIMIT 100").bind(row.id).all();
     return json({conversation:row,messages,emailLogs:logs.results||[]});
   }
-  const adminReply=path.match(/^\\/api\\/admin\\/conversations\\/([a-f0-9-]{16,64})\\/replies$/i);
+  const adminReply=path.match(/^\/api\/admin\/conversations\/([a-f0-9-]{16,64})\/replies$/i);
   if(adminReply&&request.method==="POST"){
     if(!user.is_owner&&!user.is_admin)return json({error:"forbidden"},403);
     const row=await env.DB.prepare("SELECT c.id,c.subject,u.email FROM support_conversations c JOIN users u ON u.id=c.user_id WHERE c.id=?").bind(adminReply[1]).first();
@@ -89,7 +89,7 @@ export async function handleSupportMessages(request,env,user,path){
     await recordEmail(env,id,normalizeEmail(row.email),result);
     return json({ok:true,id,emailStatus:result.status,emailError:result.error||null},201);
   }
-  const adminUpdate=path.match(/^\\/api\\/admin\\/conversations\\/([a-f0-9-]{16,64})\\/settings$/i);
+  const adminUpdate=path.match(/^\/api\/admin\/conversations\/([a-f0-9-]{16,64})\/settings$/i);
   if(adminUpdate&&request.method==="POST"){
     if(!user.is_owner&&!user.is_admin)return json({error:"forbidden"},403);
     const data=await body(request),status=clean(data?.status),priority=clean(data?.priority),category=clean(data?.category);
