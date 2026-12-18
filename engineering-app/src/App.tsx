@@ -38,7 +38,7 @@ function App() {
   const { t, lang } = useLanguage();
   const navigate = (next: View) => {
     const nextAdminMode = next.name === 'dashboard' && (Boolean(profile?.is_owner) || adminMode || window.location.pathname === '/admin-app.html' || window.location.pathname === '/admin');
-    const path = PAGE_PATHS.some((page) => page === next.name) ? `/${next.name}` : next.name === 'dashboard' && nextAdminMode && !isNativeApp ? '/admin-app.html' : '/';
+    const path = next.name === 'account' ? '/account' : PAGE_PATHS.some((page) => page === next.name) ? `/${next.name}` : next.name === 'dashboard' && nextAdminMode && !isNativeApp ? '/admin-app.html' : '/';
     if (window.location.pathname !== path) window.history.pushState(null, '', path);
     setAdminMode(nextAdminMode);
     window.scrollTo({ top: 0 });
@@ -75,7 +75,7 @@ function App() {
   useEffect(() => {
     const onPopState = () => {
       const path = window.location.pathname;
-      setAdminMode(path === '/admin-app.html' || path === '/admin' || (isNativeApp && path !== '/'));
+      setAdminMode(path === '/admin-app.html' || path === '/admin');
       setView(viewFromPath());
     };
     window.addEventListener('popstate', onPopState);
