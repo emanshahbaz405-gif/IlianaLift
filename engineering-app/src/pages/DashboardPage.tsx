@@ -14,7 +14,7 @@ import { EquipmentPricingAdmin } from '@/components/dashboard/EquipmentPricingAd
 import { SmartPricingAdmin } from '@/components/dashboard/SmartPricingAdmin';
 import { AdminEngineeringProjects } from '@/components/dashboard/AdminEngineeringProjects';
 import { AdminEmailPanel } from '@/components/dashboard/AdminEmailPanel';
-import { AdminPublicMessages } from '@/components/dashboard/AdminPublicMessages';
+import { SupportInbox } from '@/components/SupportInbox';
 import { apiUrl } from '@/lib/api';
 
 interface DashboardPageProps {
@@ -316,7 +316,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
 
       {isAdmin && <details id="admin-messages" className="card mb-6 p-4">
         <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'ایمیل‌ها و صندوق پیام‌های مشتریان' : 'Email and customer message inbox'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
-        <div className="mt-5 space-y-6"><AdminEmailPanel /><AdminPublicMessages /></div>
+        <div className="mt-5 space-y-6"><AdminEmailPanel /><SupportInbox admin /></div>
       </details>}
       {isAdmin && loadState === 'ready' && <details id="admin-engineering" className="card mb-6 p-4">
         <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'پروژه‌های مهندسی و نمایش مدل سه‌بعدی' : 'Engineering projects and 3D model viewer'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
