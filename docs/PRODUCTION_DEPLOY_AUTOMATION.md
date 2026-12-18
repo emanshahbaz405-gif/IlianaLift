@@ -32,3 +32,8 @@ For an additional human approval gate, configure required reviewers on the GitHu
 ## Rollback
 
 Use Cloudflare Workers & Pages → Worker → Deployments to roll back the relevant Worker to a previous version. A Worker code rollback does not roll back D1 data or migrations.
+
+
+### Reviewed schema/ledger exception
+
+The live D1 ledger currently lacks `0057_native_google_auth_handoff.sql`, although its table, expiry index, four expected columns and foreign key to `users(id)` are present. The deployment preflight allows this one exception only after checking those exact schema objects. It does not insert a migration-ledger row or run SQL migrations. Any other missing migration stops deployment.
