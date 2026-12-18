@@ -225,6 +225,7 @@ function googleErrorPage(code) {
   const messages={
     configuration_missing:"تنظیمات ورود با گوگل هنوز کامل نشده است.",
     oauth_state_invalid:"درخواست ورود منقضی یا نامعتبر است. دوباره تلاش کنید.",
+    oauth_rate_limited:"تعداد تلاش‌های ورود زیاد است. ۱۵ دقیقه صبر کنید و دوباره تلاش کنید.",
     token_exchange_failed:"ارتباط با سرویس ورود گوگل برقرار نشد. دوباره تلاش کنید.",
     invalid_google_token:"اعتبارسنجی هویت گوگل موفق نبود. دوباره تلاش کنید.",
     google_email_unverified:"ایمیل حساب گوگل تأییدشده نیست.",
@@ -248,7 +249,7 @@ async function startGoogleAuth(request,env) {
   const user=sessionToken?await currentUser(request,env):null;
   if(linking&&!user)return googleErrorPage("oauth_state_invalid");
   const ip=request.headers.get("CF-Connecting-IP")||"unknown";
-  if(!await rateLimit(env,"google-oauth-start:"+await digest(ip)))return googleErrorPage("oauth_state_invalid");
+  if(!await rateLimit(env,"google-oauth-start:"+await digest(ip)))return googleErrorPage("oauth_rate_limited");
   const state=randomHex(32),nonce=randomHex(32),now=Math.floor(Date.now()/1000);
   await env.DB.prepare("DELETE FROM google_oauth_states WHERE expires_at<=?").bind(now).run();
   await env.DB.prepare("INSERT INTO google_oauth_states(state_hash,nonce,session_token_hash,user_id,expires_at) VALUES(?,?,?,?,?)")
@@ -266,19 +267,15 @@ async function startGoogleAuth(request,env) {
 async function finishGoogleAuth(request,env) {
   const url=new URL(request.url);
   const state=url.searchParams.get("state")||"";
-  const stateCookie=namedCookie(request,"iliana_google_state");
-  if(!state||!stateCookie||state!==stateCookie)return googleErrorPage("oauth_state_invalid");
+  // The random, one-time state is validated against its hashed D1 record below.
+  // Do not require a browser cookie: Android WebViews and external OAuth browsers may not share cookies.
   const now=Math.floor(Date.now()/1000);
   const stateRow=await env.DB.prepare("DELETE FROM google_oauth_states WHERE state_hash=? AND expires_at>? RETURNING nonce,session_token_hash,user_id")
     .bind(await digest(state),now).first();
   if(!stateRow)return googleErrorPage("oauth_state_invalid");
   if(url.searchParams.get("error"))return googleErrorPage("oauth_state_invalid");
   const currentToken=getCookie(request);
-  if(stateRow.session_token_hash) {
-    if(!currentToken||await digest(currentToken)!==stateRow.session_token_hash)return googleErrorPage("oauth_state_invalid");
-  } else if(currentToken) {
-    return googleErrorPage("oauth_state_invalid");
-  }
+  if(stateRow.session_token_hash && (!currentToken||await digest(currentToken)!==stateRow.session_token_hash))return googleErrorPage("oauth_state_invalid");
   const clientId=String(env.GOOGLE_CLIENT_ID||"");
   const clientSecret=String(env.GOOGLE_CLIENT_SECRET||"");
   const redirectUri=String(env.GOOGLE_REDIRECT_URI||"https://api.ilianalift.ir/api/auth/google/callback");
@@ -338,10 +335,9 @@ async function finishGoogleAuth(request,env) {
   let session;
   try { session=await createSession(env,user.id); }
   catch { return googleErrorPage("account_creation_failed"); }
-  // Send the owner directly back to the private management app after Google sign-in.
-  // Non-owner customers and partners continue to the public site.
-  const isOwner=Boolean(env.ADMIN_OWNER_USER_ID && user.id===String(env.ADMIN_OWNER_USER_ID) && role==="admin");
-  const destination=new URL(isOwner?"/admin-app.html":"/",String(env.APP_ORIGIN||"https://ilianalift.ir"));
+  // Return every account, including the owner, to the public website.
+  // The owner retains management access through the authenticated dashboard navigation.
+  const destination=new URL("/",String(env.APP_ORIGIN||"https://ilianalift.ir"));
   destination.searchParams.set("google_auth","success");
   const headers=new Headers({location:destination.toString(),"cache-control":"no-store","set-cookie":cookie(session)});
   headers.append("set-cookie",googleStateCookie("",0));
