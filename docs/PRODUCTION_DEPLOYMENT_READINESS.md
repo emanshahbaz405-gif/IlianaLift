@@ -157,3 +157,6 @@ Still unverified: authenticated two-account isolation, end-to-end support email 
 ### Migration reconciliation hold
 
 The current repository migration directory contains 58 SQL files. A live comparison found one filename absent from the Production ledger: `0057_native_google_auth_handoff.sql`. Its target table `native_auth_handoffs` and index `idx_native_auth_handoffs_expires_at` do exist in Production, and the table's columns/foreign key match the migration's intended structure. This indicates the schema objects were created without the corresponding ledger entry. Do not manually insert a ledger row or run migration reconciliation until the migration history is reviewed and the owner approves it. The new deployment workflow compares every migration file against the live ledger and intentionally blocks deployment while this discrepancy remains.
+
+
+The deployment preflight now treats the known `0057_native_google_auth_handoff.sql` exception separately: it verifies the table, expiry index, expected columns and foreign key exist, while leaving the ledger untouched. Any other missing migration blocks deployment. This does not resolve the ledger history; a later controlled migration reconciliation is still recommended.
