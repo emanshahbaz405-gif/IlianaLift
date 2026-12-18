@@ -27,9 +27,49 @@ export function maxCarAreaForLoad(loadKg: number): number {
 const num = (value: unknown) => { const n = Number(value); return Number.isFinite(n) ? n : 0; };
 const AREA_CATEGORIES: ElevatorCategory[] = ['passenger', 'hospital', 'home'];
 
-export function checkStandards(category: ElevatorCategory, specs: Specs, pitDepthMm: number): StandardCheck[] {
+export interface CheckContext { overheadMm: number; travelMm: number }
+
+const REQUIRED: Record<string, [string, string]> = {
+  loadKg: ['ظرفیت (کیلوگرم)', 'rated load'], stops: ['تعداد توقف', 'stops'], floorHeightMm: ['ارتفاع طبقه', 'floor height'], speedMps: ['سرعت', 'speed'],
+  cabinWidthMm: ['عرض کابین', 'car width'], cabinDepthMm: ['عمق کابین', 'car depth'], cabinHeightMm: ['ارتفاع کابین', 'car height'], doorWidthMm: ['عرض درب', 'door width'],
+};
+
+export function checkStandards(category: ElevatorCategory, specs: Specs, pitDepthMm: number, ctx?: CheckContext): StandardCheck[] {
   if (category === 'escalator') return [];
   const checks: StandardCheck[] = [];
+  const missing = Object.entries(REQUIRED).filter(([key]) => key in specs && !(num(specs[key]) > 0) && !(category === 'car_lift' && key.startsWith('cabin')));
+  if (missing.length > 0) {
+    checks.push({
+      id: 'incomplete', status: 'fail', ref: 'Engine input',
+      title: { fa: 'اطلاعات ناقص است', en: 'Incomplete data' },
+      detail: {
+        fa: `مقدار این موارد خالی یا صفر است و موتور طراحی نمی‌تواند نتیجه‌ی قابل‌اعتماد بدهد: ${missing.map(([, label]) => label[0]).join('، ')}.`,
+        en: `These values are empty or zero, so the engine cannot give a reliable result: ${missing.map(([, label]) => label[1]).join(', ')}.`,
+      },
+    });
+  }
+  const speed = num(specs.speedMps);
+  const stopsCount = num(specs.stops);
+  const drive = String(specs.driveType ?? '');
+  const mrl = String(specs.arrangement ?? '') === 'mrl' && drive !== 'hydraulic';
+  const add = (id: string, status: CheckStatus, ref: string, titleFa: string, titleEn: string, fa: string, en: string) => checks.push({ id, status, ref, title: { fa: titleFa, en: titleEn }, detail: { fa, en } });
+  if (drive === 'hydraulic') {
+    if (speed > 1) add('hydSpeed', 'warn', 'Typical practice', 'سرعت در آسانسور هیدرولیک', 'Speed on a hydraulic lift', `سرعت ${speed} متر بر ثانیه است. آسانسور هیدرولیک معمولاً تا ۱ متر بر ثانیه ساخته می‌شود و سرعت بالاتر باعث گرمای روغن و هزینه‌ی زیاد می‌شود؛ کششی را بررسی کنید.`, `Speed is ${speed} m/s. Hydraulic lifts are usually built up to 1 m/s; higher speeds heat the oil and add cost. Consider traction.`);
+    const travelM = (ctx?.travelMm ?? 0) / 1000;
+    if (stopsCount > 8 || travelM > 21) add('hydRise', 'warn', 'Typical practice', 'ارتفاع حرکت در آسانسور هیدرولیک', 'Rise of a hydraulic lift', `${stopsCount} توقف و حدود ${travelM.toFixed(1)} متر حرکت است. هیدرولیک معمولاً برای حداکثر حدود ۸ توقف یا ۲۱ متر مناسب است؛ برای ارتفاع بیشتر، کششی توصیه می‌شود.`, `${stopsCount} stops and about ${travelM.toFixed(1)} m of travel. Hydraulic suits roughly up to 8 stops or 21 m; traction is advised above that.`);
+  } else {
+    if (drive === 'geared' && speed > 1.75) add('gearedSpeed', 'warn', 'Typical practice', 'سرعت با ماشین گیربکسی', 'Speed with a geared machine', `سرعت ${speed} متر بر ثانیه است. ماشین گیربکسی معمولاً تا ۱٫۷۵ متر بر ثانیه مناسب است؛ گیرلس را در نظر بگیرید.`, `Speed is ${speed} m/s. Geared machines are usually suited up to 1.75 m/s; consider gearless.`);
+    if (mrl && speed > 2) add('mrlSpeed', 'warn', 'Manufacturer data', 'سرعت در آسانسور MRL', 'Speed on an MRL lift', `سرعت ${speed} متر بر ثانیه است. بیشتر مدل‌های MRL تا حدود ۲ متر بر ثانیه طراحی می‌شوند؛ از سازنده‌ی ماشین تأیید بگیرید.`, `Speed is ${speed} m/s. Most MRL models are designed up to about 2 m/s; confirm with the machine manufacturer.`);
+    if (mrl && num(specs.loadKg) > 1600) add('mrlLoad', 'warn', 'Manufacturer data', 'ظرفیت در آسانسور MRL', 'Capacity on an MRL lift', `ظرفیت ${num(specs.loadKg)} کیلوگرم است. مدل‌های MRL معمولاً تا ۱۶۰۰ کیلوگرم عرضه می‌شوند؛ موتورخانه‌دار را بررسی کنید.`, `Capacity is ${num(specs.loadKg)} kg. MRL models are usually offered up to 1600 kg; consider a machine-room design.`);
+    const overhead = ctx?.overheadMm ?? 0;
+    const carHeight = num(specs.cabinHeightMm) || 2200; // standard interior height when not entered
+    if (overhead > 0 && carHeight > 0 && speed > 0 && category !== 'car_lift') {
+      const needed = Math.round(carHeight + 1000 + 35 * speed * speed);
+      add('overhead', overhead >= needed ? 'pass' : 'fail', 'EN 81-20, 5.2.5.7 (approx.)', 'ارتفاع سربار', 'Overhead height', overhead >= needed ? `سربار ${Math.round(overhead)} میلی‌متر برای سرعت ${speed} کافی به نظر می‌رسد (حداقل تقریبی ${needed}).` : `سربار ${Math.round(overhead)} میلی‌متر است ولی برای سرعت ${speed} و کابین ${carHeight} میلی‌متری حداقل تقریبی ${needed} لازم است. سربار را افزایش دهید یا سرعت را کم کنید.`, overhead >= needed ? `Overhead of ${Math.round(overhead)} mm looks sufficient for ${speed} m/s (approx. minimum ${needed}).` : `Overhead is ${Math.round(overhead)} mm but about ${needed} mm is needed for ${speed} m/s and a ${carHeight} mm car. Increase the overhead or reduce the speed.`);
+    }
+    if (speed > 1.6 && pitDepthMm > 0 && pitDepthMm < 1500) add('pitSpeed', 'warn', 'Typical practice', 'عمق چاله و سرعت', 'Pit depth and speed', `برای سرعت بالاتر از ۱٫۶ متر بر ثانیه معمولاً چاله‌ی حدود ۱۵۰۰ میلی‌متر یا بیشتر لازم می‌شود؛ مقدار فعلی ${Math.round(pitDepthMm)} است.`, `Above 1.6 m/s a pit of about 1500 mm or more is usually needed; the current value is ${Math.round(pitDepthMm)} mm.`);
+  }
+
   const width = category === 'car_lift' ? num(specs.platformWidthMm) : num(specs.cabinWidthMm);
   const depth = category === 'car_lift' ? num(specs.platformLengthMm) : num(specs.cabinDepthMm);
   const load = num(specs.loadKg);

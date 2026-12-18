@@ -13,7 +13,8 @@ const STYLE: Record<CheckStatus, { box: string; icon: typeof CheckCircle2; color
 export function StandardsCheckPanel({ category, specs }: { category: ElevatorCategory; specs: Specs }) {
   const { lang } = useLanguage();
   const fa = lang === 'fa';
-  const checks = checkStandards(category, specs, getEstimate(computeEstimates(category, specs), 'pitDepth'));
+  const estimates = computeEstimates(category, specs);
+  const checks = checkStandards(category, specs, getEstimate(estimates, 'pitDepth'), { overheadMm: getEstimate(estimates, 'overheadHeight'), travelMm: getEstimate(estimates, 'travelHeight') });
   if (checks.length === 0) return null;
   const count = (status: CheckStatus) => checks.filter((item) => item.status === status).length;
   return (
