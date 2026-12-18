@@ -250,7 +250,11 @@ async function startGoogleAuth(request,env) {
   if(linking&&!user)return googleErrorPage("oauth_state_invalid");
   const ip=request.headers.get("CF-Connecting-IP")||"unknown";
   if(!await rateLimit(env,"google-oauth-start:"+await digest(ip)))return googleErrorPage("oauth_rate_limited");
-  const state=randomHex(32),nonce=randomHex(32),now=Math.floor(Date.now()/1000);
+  const requestedNext=String(url.searchParams.get("next")||"/account");
+  const allowedNext=new Set(["/","/account","/admin-app.html","/services","/about","/contact","/products"]);
+  const returnPath=allowedNext.has(requestedNext)?requestedNext:"/account";
+  // Carry the constrained return path inside the opaque one-time state; the D1 record still stores only its hash.
+  const state=randomHex(32)+"."+btoa(returnPath).replace(/=/g,"").replace(/\\+/g,"-").replace(/\\//g,"_"),nonce=randomHex(32),now=Math.floor(Date.now()/1000);
   await env.DB.prepare("DELETE FROM google_oauth_states WHERE expires_at<=?").bind(now).run();
   await env.DB.prepare("INSERT INTO google_oauth_states(state_hash,nonce,session_token_hash,user_id,expires_at) VALUES(?,?,?,?,?)")
     .bind(await digest(state),nonce,linking&&sessionToken?await digest(sessionToken):null,linking?user?.id||null:null,now+600).run();
@@ -335,10 +339,18 @@ async function finishGoogleAuth(request,env) {
   let session;
   try { session=await createSession(env,user.id); }
   catch { return googleErrorPage("account_creation_failed"); }
-  // Return every account, including the owner, to the public website.
-  // The owner retains management access through the authenticated dashboard navigation.
-  const destination=new URL("/",String(env.APP_ORIGIN||"https://ilianalift.ir"));
+  // Route the owner to the management app; customers return to their account page.
+  let returnPath="/account";
+  try {
+    const encoded=state.split(".")[1]||"";
+    const decoded=atob(encoded.replace(/-/g,"+").replace(/_/g,"/"));
+    const allowedNext=new Set(["/","/account","/admin-app.html","/services","/about","/contact","/products"]);
+    if(allowedNext.has(decoded))returnPath=decoded;
+  } catch {}
+  if(Boolean(user.is_owner))returnPath="/admin-app.html";
+  const destination=new URL(returnPath,String(env.APP_ORIGIN||"https://ilianalift.ir"));
   destination.searchParams.set("google_auth","success");
+  destination.searchParams.set("next",returnPath);
   const headers=new Headers({location:destination.toString(),"cache-control":"no-store","set-cookie":cookie(session)});
   headers.append("set-cookie",googleStateCookie("",0));
   return new Response(null,{status:302,headers});
