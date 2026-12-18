@@ -43,6 +43,7 @@ export async function handleSupportMessages(request,env,user,path){
     const status=score>=70?"spam":"open";
     await env.DB.prepare("INSERT INTO support_conversations(id,user_id,subject,category,status,spam_score) VALUES(?,?,?,?,?,?)").bind(id,user.id,subject,category,status,score).run();
     await addMessage(env,id,user.id,"customer",message);
+    if(status==="spam")await env.DB.prepare("UPDATE support_conversations SET status='spam' WHERE id=?").bind(id).run();
     return json({ok:true,id,status},201);
   }
   const userMatch=path.match(/^\/api\/messages\/([a-f0-9-]{16,64})$/i);
