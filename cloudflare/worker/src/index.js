@@ -337,10 +337,7 @@ async function finishGoogleAuth(request,env) {
   }
   const role=user.role||(user.is_admin?"admin":"customer");
   if(role==="partner"&&user.partner_status!=="approved")return googleErrorPage("partner_pending");
-  let session;
-  try { session=await createSession(env,user.id); }
-  catch { return googleErrorPage("account_creation_failed"); }
-  // Route the owner to the management app; customers return to their account page.
+  // Route the owner to management; customers return to their account page.
   let returnPath="/account";
   let nativeReturn=false;
   try {
@@ -353,12 +350,29 @@ async function finishGoogleAuth(request,env) {
     if(allowedNext.has(decoded))returnPath=decoded;
   } catch {}
   if(user.id===String(env.ADMIN_OWNER_USER_ID||""))returnPath="/admin-app.html";
-  // Native Capacitor builds must return to their local WebView origin, not remain on the public website.
-  const destination=nativeReturn?new URL("/", "https://localhost"):new URL(returnPath,String(env.APP_ORIGIN||"https://ilianalift.ir"));
+  const headers=new Headers({"cache-control":"no-store","set-cookie":googleStateCookie("",0)});
+  if(nativeReturn) {
+    // A one-time ticket transfers the authenticated identity to the app WebView.
+    // The browser never receives the long-lived session token.
+    const ticket=randomHex(32),expiresAt=Math.floor(Date.now()/1000)+120;
+    try {
+      await env.DB.prepare("DELETE FROM native_auth_handoffs WHERE expires_at<=?").bind(Math.floor(Date.now()/1000)).run();
+      await env.DB.prepare("INSERT INTO native_auth_handoffs(ticket_hash,user_id,expires_at) VALUES(?,?,?)").bind(await digest(ticket),user.id,expiresAt).run();
+    } catch { return googleErrorPage("account_creation_failed"); }
+    const destination=new URL("ilianalift://auth/callback");
+    destination.searchParams.set("ticket",ticket);
+    destination.searchParams.set("next",returnPath);
+    headers.set("location",destination.toString());
+    return new Response(null,{status:302,headers});
+  }
+  let session;
+  try { session=await createSession(env,user.id); }
+  catch { return googleErrorPage("account_creation_failed"); }
+  const destination=new URL(returnPath,String(env.APP_ORIGIN||"https://ilianalift.ir"));
   destination.searchParams.set("google_auth","success");
   destination.searchParams.set("next",returnPath);
-  const headers=new Headers({location:destination.toString(),"cache-control":"no-store","set-cookie":cookie(session)});
-  headers.append("set-cookie",googleStateCookie("",0));
+  headers.set("location",destination.toString());
+  headers.set("set-cookie",cookie(session));
   return new Response(null,{status:302,headers});
 }
 
@@ -713,6 +727,17 @@ export async function handle(request,env) {
     ]);}
     catch(error){const message=String(error?.message||"");if(message.includes("UNIQUE constraint failed: users.email"))return json({error:"email_in_use"},409);console.error("partner_signup_storage_failed",message.slice(0,180));return json({error:"signup_storage_failed"},503);}
     return json({ok:true,status:"pending_approval"},201);
+  }
+  if(request.method==="POST" && path==="/api/auth/google/native-exchange") {
+    const data=await bodyJson(request),ticket=String(data?.ticket||"");
+    if(!/^[a-f0-9]{64}$/i.test(ticket))return json({error:"invalid_handoff"},400);
+    const now=Math.floor(Date.now()/1000);
+    const handoff=await env.DB.prepare("DELETE FROM native_auth_handoffs WHERE ticket_hash=? AND expires_at>? RETURNING user_id").bind(await digest(ticket),now).first();
+    if(!handoff)return json({error:"handoff_expired"},401);
+    let session;
+    try { session=await createSession(env,handoff.user_id); }
+    catch { return json({error:"session_creation_failed"},503); }
+    return new Response(JSON.stringify({ok:true}),{status:200,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","set-cookie":cookie(session)}});
   }
   if(request.method==="GET" && path==="/api/auth/google/start") return startGoogleAuth(request,env);
   if(request.method==="GET" && path==="/api/auth/google/callback") return finishGoogleAuth(request,env);
