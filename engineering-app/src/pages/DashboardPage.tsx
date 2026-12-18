@@ -74,14 +74,18 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
   useEffect(() => {
     if (!isAdmin) { setPendingPriceCount(0); return; }
     let active = true;
-    fetch(apiUrl('/api/admin/pricing'), { credentials: 'include', headers: { Accept: 'application/json' } })
-      .then(async (response) => {
-        if (!response.ok) return null;
-        return await response.json() as { pending?: number };
-      })
-      .then((data) => { if (active && data) setPendingPriceCount(Number(data.pending || 0)); })
-      .catch(() => { if (active) setPendingPriceCount(0); });
-    return () => { active = false; };
+    const refreshPendingPrices = () => {
+      fetch(apiUrl('/api/admin/pricing'), { credentials: 'include', headers: { Accept: 'application/json' } })
+        .then(async (response) => {
+          if (!response.ok) return null;
+          return await response.json() as { pending?: number };
+        })
+        .then((data) => { if (active && data) setPendingPriceCount(Number(data.pending || 0)); })
+        .catch(() => { if (active) setPendingPriceCount(0); });
+    };
+    refreshPendingPrices();
+    window.addEventListener('iliana:pricing-updated', refreshPendingPrices);
+    return () => { active = false; window.removeEventListener('iliana:pricing-updated', refreshPendingPrices); };
   }, [isAdmin]);
 
   const reload = useCallback(() => {
