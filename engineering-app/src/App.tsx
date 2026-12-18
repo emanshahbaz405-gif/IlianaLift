@@ -22,7 +22,7 @@ const ProductsPage = lazy(() => import('@/pages/ProductsPage').then((module) => 
 
 const PAGE_PATHS = ['services', 'about', 'contact', 'products'] as const;
 const isNativeApp = Capacitor.isNativePlatform();
-const initialAdminMode = isNativeApp || window.location.pathname === '/admin-app.html' || window.location.pathname === '/admin';
+const initialAdminMode = window.location.pathname === '/admin-app.html' || window.location.pathname === '/admin';
 const viewFromPath = (): View => {
   if (window.location.pathname === '/admin-app.html' || window.location.pathname === '/admin') return { name: 'dashboard' };
   const name = PAGE_PATHS.find((page) => window.location.pathname === `/${page}`);
@@ -31,11 +31,11 @@ const viewFromPath = (): View => {
 
 function App() {
   const [adminMode, setAdminMode] = useState(initialAdminMode);
-  const [view, setView] = useState<View>(() => isNativeApp || initialAdminMode ? { name: 'dashboard' } : viewFromPath());
+  const [view, setView] = useState<View>(() => initialAdminMode ? { name: 'dashboard' } : viewFromPath());
   const { user, profile, isLoading, profileError } = useAuth();
   const { t, lang } = useLanguage();
   const navigate = (next: View) => {
-    const nextAdminMode = next.name === 'dashboard' && (isNativeApp || adminMode || window.location.pathname === '/admin-app.html' || window.location.pathname === '/admin');
+    const nextAdminMode = next.name === 'dashboard' && (Boolean(profile?.is_owner) || adminMode || window.location.pathname === '/admin-app.html' || window.location.pathname === '/admin');
     const path = PAGE_PATHS.some((page) => page === next.name) ? `/${next.name}` : next.name === 'dashboard' && nextAdminMode && !isNativeApp ? '/admin-app.html' : '/';
     if (window.location.pathname !== path) window.history.pushState(null, '', path);
     setAdminMode(nextAdminMode);
