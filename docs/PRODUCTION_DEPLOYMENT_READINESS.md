@@ -152,3 +152,8 @@ This section supersedes the dated 2026-12-14 live observations above. A fresh re
 The old 2026-12-14 observations are retained as historical audit evidence, not current state. The new GitHub deployment workflow is documented in `docs/PRODUCTION_DEPLOY_AUTOMATION.md`. It performs a D1 preflight and never applies migrations automatically.
 
 Still unverified: authenticated two-account isolation, end-to-end support email delivery and failure handling, Google OAuth round trip against the deployed Worker, and Android inbox behavior. The configured Email Sending binding is present, but only a real application-level send test can establish delivery.
+
+
+### Migration reconciliation hold
+
+The current repository migration directory contains 58 SQL files. A live comparison found one filename absent from the Production ledger: `0057_native_google_auth_handoff.sql`. Its target table `native_auth_handoffs` and index `idx_native_auth_handoffs_expires_at` do exist in Production, and the table's columns/foreign key match the migration's intended structure. This indicates the schema objects were created without the corresponding ledger entry. Do not manually insert a ledger row or run migration reconciliation until the migration history is reviewed and the owner approves it. The new deployment workflow compares every migration file against the live ledger and intentionally blocks deployment while this discrepancy remains.
