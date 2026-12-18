@@ -23,6 +23,7 @@ import { ElevatorDrawing } from '@/components/designer/ElevatorDrawing';
 import { Elevator3DView } from '@/components/designer/Elevator3DView';
 import { ElevatorSheet } from '@/components/designer/ElevatorSheet';
 import { QuoteRequestPanel } from '@/components/designer/QuoteRequestPanel';
+import { ComponentTablesPanel } from '@/components/designer/ComponentTablesPanel';
 import { StandardsCheckPanel } from '@/components/designer/StandardsCheckPanel';
 import { EstimatesPanel } from '@/components/designer/EstimatesPanel';
 
@@ -449,6 +450,8 @@ export function DesignerPage({ target, onNavigate }: DesignerPageProps) {
       <Elevator3DView category={category} specs={specs} />
 
       <StandardsCheckPanel category={category} specs={specs} />
+
+      <ComponentTablesPanel category={category} specs={specs} onChange={handleSpecChange} />
 
       <ElevatorSheet category={category} specs={specs} name={name} />
 
