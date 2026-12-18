@@ -1,0 +1,98 @@
+name: IlianaLift Production Deploy
+
+on:
+  workflow_run:
+    workflows: ["IlianaLift CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ilianalift-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-production:
+    name: Deploy API Worker and frontend Worker
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      CLOUDFLARE_ACCOUNT_ID: 0793f72e7d231f5612fda3e61f0afe61
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      D1_DATABASE_ID: c0da12db-bd1b-4450-bd76-744b188b891c
+    steps:
+      - name: Check out the exact CI-tested commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+
+      - name: Verify deployment credentials
+        shell: bash
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || {
+            echo "::error::Add CLOUDFLARE_API_TOKEN to the production GitHub environment."
+            exit 1
+          }
+
+      - name: Verify production D1 schema before deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$D1_DATABASE_ID/query"
+          headers=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json")
+          tables_payload='{"sql":"SELECT COUNT(*) AS n FROM sqlite_master WHERE type = '''table''' AND name IN ('''users''','''sessions''','''support_conversations''','''support_messages''','''support_email_logs''','''d1_migrations''')"}'
+          tables_response="$(curl --fail --silent --show-error "$endpoint" "${headers[@]}" --data "$tables_payload")"
+          tables_count="$(jq -er '.result[0].results[0].n' <<< "$tables_response")"
+          test "$tables_count" = "6" || {
+            echo "::error::Production D1 is missing one or more required support/auth tables; deployment stopped."
+            exit 1
+          }
+          migration_payload='{"sql":"SELECT COUNT(*) AS n FROM d1_migrations WHERE name = '''0057_support_inbox.sql'''"}'
+          migration_response="$(curl --fail --silent --show-error "$endpoint" "${headers[@]}" --data "$migration_payload")"
+          migration_count="$(jq -er '.result[0].results[0].n' <<< "$migration_response")"
+          test "$migration_count" = "1" || {
+            echo "::error::Production D1 migration 0057 is not recorded; deployment stopped."
+            exit 1
+          }
+          echo "Production D1 preflight passed. No migrations are run by this workflow."
+
+      - name: Install frontend dependencies
+        working-directory: engineering-app
+        run: npm ci
+
+      - name: Build production frontend
+        working-directory: engineering-app
+        env:
+          VITE_API_BASE_URL: https://ilianalift-api.ilia-ghasemipor.workers.dev
+        run: npm run build
+
+      - name: Deploy API Worker
+        run: npx --yes wrangler@4 deploy --config cloudflare/worker/wrangler.jsonc
+
+      - name: Deploy frontend Worker and static assets
+        working-directory: engineering-app
+        run: npx --yes wrangler@4 deploy --config wrangler.jsonc
+
+      - name: Record deployment summary
+        if: always()
+        run: |
+          {
+            echo "## IlianaLift production deployment"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- API Worker: `ilianalift-api`"
+            echo "- Frontend Worker: `ilianalift-site`"
+            echo "- D1 migrations: not executed by this workflow"
+          } >> "$GITHUB_STEP_SUMMARY"
