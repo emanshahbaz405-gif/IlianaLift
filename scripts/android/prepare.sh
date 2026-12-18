@@ -36,3 +36,30 @@ public class MainActivity extends BridgeActivity {
 JAVA
 
 npx cap sync android
+
+# Register a private app deep link so Google OAuth returns to this Android app,
+# rather than attempting to load the WebView's https://localhost URL in Chrome.
+MANIFEST="$ANDROID_DIR/app/src/main/AndroidManifest.xml"
+python3 - "$MANIFEST" <<'PY'
+import pathlib
+import re
+import sys
+
+manifest_path = pathlib.Path(sys.argv[1])
+content = manifest_path.read_text(encoding="utf-8")
+if 'android:scheme="ilianalift"' not in content:
+    pattern = re.compile(r'(<activity\\b[^>]*android:name="[^"]*MainActivity"[^>]*>)(.*?)(</activity>)', re.DOTALL)
+    match = pattern.search(content)
+    if not match:
+        raise SystemExit("Could not locate the Capacitor MainActivity in AndroidManifest.xml")
+    intent_filter = """
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="ilianalift" android:host="auth" android:path="/callback" />
+            </intent-filter>
+"""
+    content = content[:match.start()] + match.group(1) + match.group(2) + intent_filter + match.group(3) + content[match.end():]
+    manifest_path.write_text(content, encoding="utf-8")
+PY
