@@ -24,7 +24,8 @@
     "three": "^0.186.1",
     "three-mesh-bvh": "^0.9.18",
     "@capacitor/android": "^8.6.2",
-    "@capacitor/core": "^8.6.2"
+    "@capacitor/core": "^8.6.2",
+    "@capacitor/app": "^8.1.2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
