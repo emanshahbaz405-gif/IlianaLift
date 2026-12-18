@@ -338,7 +338,10 @@ async function finishGoogleAuth(request,env) {
   let session;
   try { session=await createSession(env,user.id); }
   catch { return googleErrorPage("account_creation_failed"); }
-  const destination=new URL("/",String(env.APP_ORIGIN||"https://ilianalift.ir"));
+  // Send the owner directly back to the private management app after Google sign-in.
+  // Non-owner customers and partners continue to the public site.
+  const isOwner=Boolean(env.ADMIN_OWNER_USER_ID && user.id===String(env.ADMIN_OWNER_USER_ID) && role==="admin");
+  const destination=new URL(isOwner?"/admin-app.html":"/",String(env.APP_ORIGIN||"https://ilianalift.ir"));
   destination.searchParams.set("google_auth","success");
   const headers=new Headers({location:destination.toString(),"cache-control":"no-store","set-cookie":cookie(session)});
   headers.append("set-cookie",googleStateCookie("",0));
