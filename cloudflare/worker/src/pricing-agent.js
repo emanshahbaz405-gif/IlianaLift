@@ -60,41 +60,10 @@ async function collectFromSource(source,env,runId) {
   return rows.filter(row=>!Array.isArray(mapping.includeItemKeys)||mapping.includeItemKeys.includes(String(readPath(row,mapping.itemKeyPath)||""))).map(row=>normalizeCandidate(row,mapping,source,runId,observedAt)).filter(Boolean);
 }
 async function finalizeConsensus(env,runId) {
-  const result=await env.DB.prepare("SELECT o.*,s.reliability_score,s.auto_accept,s.group_key AS source_group_key FROM pricing_observations o JOIN pricing_sources s ON s.id=o.source_id WHERE o.run_id=? AND o.status='pending'").bind(runId).all();
-  const byKey=new Map();
-  for(const row of result.results||[]) {
-    const key=row.item_key+"|"+row.currency+"|"+row.unit;
-    if(!byKey.has(key))byKey.set(key,[]);
-    byKey.get(key).push(row);
-  }
-  let accepted=0,pending=0;
-  for(const rows of byKey.values()) {
-    const sources=new Set(rows.map(row=>row.source_id));
-    const prices=rows.map(row=>Number(row.price)).sort((a,b)=>a-b);
-    const spread=prices.length>1?(prices[prices.length-1]-prices[0])/prices[0]*100:Infinity;
-    const item=await env.DB.prepare("SELECT * FROM pricing_items WHERE item_key=?").bind(rows[0].item_key).first();
-    const eligible=Boolean(item?.auto_update_enabled)&&sources.size>=2&&rows.every(row=>Number(row.reliability_score)>=80&&Boolean(row.auto_accept)&&Boolean(row.source_published_at)&&row.source_group_key===item.group_key)&&spread<=5&&rows.every(row=>row.currency===item.currency&&row.unit===item.unit);
-    const median=prices.length%2?prices[(prices.length-1)/2]:(prices[prices.length/2-1]+prices[prices.length/2])/2;
-    const change=item?.accepted_price?Math.abs(median-Number(item.accepted_price))/Number(item.accepted_price)*100:0;
-    if(eligible&&change<=Number(item.max_change_percent||20)) {
-      const sourceIds=[...sources];
-      await env.DB.batch([
-        env.DB.prepare("UPDATE pricing_items SET accepted_price=?,last_updated_at=?,updated_at=? WHERE item_key=?").bind(median,nowIso(),nowIso(),item.item_key),
-        env.DB.prepare("INSERT INTO pricing_price_history(id,item_key,price,currency,unit,source_ids_json,accepted_by,accepted_at) VALUES(?,?,?,?,?,?,NULL,?)").bind(uuid(),item.item_key,median,item.currency,item.unit,JSON.stringify(sourceIds),nowIso()),
-        env.DB.prepare("UPDATE pricing_observations SET status='accepted',review_note='automatic_consensus' WHERE run_id=? AND item_key=? AND status='pending'").bind(runId,item.item_key)
-      ]);
-      if(item.equipment_price_id&&item.currency==="IRT") {
-        await env.DB.prepare("UPDATE equipment_prices SET price_toman=?,updated_at=? WHERE id=? AND auto_price_item_key=?").bind(Math.round(median),nowIso(),item.equipment_price_id,item.item_key).run();
-      }
-      accepted+=rows.length;
-    } else {
-      pending+=rows.length;
-      if(eligible&&change>Number(item.max_change_percent||20)) {
-        await env.DB.prepare("UPDATE pricing_observations SET review_note='change_exceeds_guardrail' WHERE run_id=? AND item_key=? AND status='pending'").bind(runId,item.item_key).run();
-      }
-    }
-  }
-  return {accepted,pending};
+  // IlianaLift policy: machine-collected prices are candidates only.
+  // Even a multi-source consensus must remain pending until an owner explicitly approves it.
+  const pending=await env.DB.prepare("SELECT COUNT(*) AS total FROM pricing_observations WHERE run_id=? AND status='pending'").bind(runId).first();
+  return {accepted:0,pending:Number(pending?.total||0)};
 }
 export async function runPricingAgent(env,{trigger="scheduled"}={}) {
   const runId=uuid(),startedAt=nowIso();
