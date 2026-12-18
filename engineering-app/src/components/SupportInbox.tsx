@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Inbox, Loader2, Mail, MessageSquare, RefreshCw, Send } from 'lucide-react';
 import { apiUrl } from '@/lib/api';
-import { useAuth } from '@/auth/useAuth';
 
 type Conversation={id:string;user_id?:string;subject:string;category:string;priority:string;status:string;created_at:string;updated_at:string;full_name?:string;email?:string;phone?:string;last_message?:string;spam_score?:number};
 type Message={id:string;sender_role:string;body:string;email_status:string;created_at:string};
@@ -11,7 +10,7 @@ const priorities:Record<string,string>={low:'کم',normal:'عادی',high:'زی�
 const categories:Record<string,string>={general:'عمومی',sales:'فروش',technical:'فنی',service:'خدمات',billing:'مالی',other:'سایر'};
 const dateLabel=(v:string)=>new Date(v).toLocaleString('fa-IR');
 export function SupportInbox({admin=false}:{admin?:boolean}){
- const {user}=useAuth();const [items,setItems]=useState<Conversation[]>([]);const [selected,setSelected]=useState<string>('');const [detail,setDetail]=useState<Conversation|null>(null);const [messages,setMessages]=useState<Message[]>([]);const [logs,setLogs]=useState<Log[]>([]);const [text,setText]=useState('');const [subject,setSubject]=useState('');const [category,setCategory]=useState('general');const [priority,setPriority]=useState('normal');const [status,setStatus]=useState('open');const [filter,setFilter]=useState('all');const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [notice,setNotice]=useState('');
+ const [items,setItems]=useState<Conversation[]>([]);const [selected,setSelected]=useState<string>('');const [detail,setDetail]=useState<Conversation|null>(null);const [messages,setMessages]=useState<Message[]>([]);const [logs,setLogs]=useState<Log[]>([]);const [text,setText]=useState('');const [subject,setSubject]=useState('');const [category,setCategory]=useState('general');const [priority,setPriority]=useState('normal');const [status,setStatus]=useState('open');const [filter,setFilter]=useState('all');const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [notice,setNotice]=useState('');
  const base=admin?'/api/admin/conversations':'/api/messages';
  const reload=useCallback(async()=>{setLoading(true);setError('');try{const url=base+(admin&&filter!=='all'?'?status='+encodeURIComponent(filter):'');const r=await fetch(apiUrl(url),{credentials:'include',headers:{accept:'application/json'}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'دریافت مکاتبات ناموفق بود');setItems(d.conversations||[]);}catch(e){setError(e instanceof Error?e.message:'خطای دریافت');}finally{setLoading(false);}},[base,admin,filter]);
  useEffect(()=>{void reload();},[reload]);
