@@ -7,14 +7,18 @@
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#1b3350",
-  "theme_color": "#1b3350",
-  "categories": ["business", "productivity", "utilities"],
+  "background_color": "#ffffff",
+  "theme_color": "#092b46",
+  "categories": [
+    "business",
+    "productivity",
+    "utilities"
+  ],
   "icons": [
     {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/images/brand/official-logo.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
       "purpose": "any maskable"
     }
   ]
