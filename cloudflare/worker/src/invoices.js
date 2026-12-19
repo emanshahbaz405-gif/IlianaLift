@@ -27,7 +27,6 @@ async function createInvoice(request,env,user){
   const recipientPhone=clean(data?.recipientPhone||customer?.phone);
   const recipientEmail=clean(data?.recipientEmail||customer?.email);
   if(!recipientName||recipientName.length>180||recipientPhone.length>40||recipientEmail.length>180)return json({error:"invalid_customer_details"},400);
-  if(!customerId&&!recipientPhone&&!recipientEmail)return json({error:"customer_contact_required"},400);
   const source=Array.isArray(data?.items)?data.items:[];
   if(source.length<1||source.length>100)return json({error:"invalid_items"},400);
   const items=[];
