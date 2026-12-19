@@ -155,7 +155,7 @@ export async function handleSupportMessages(request,env,user,path){
     if(!user.is_owner&&!user.is_admin)return json({error:"forbidden"},403);
     const row=await env.DB.prepare("SELECT c.*,u.full_name,u.email,u.phone FROM support_conversations c JOIN users u ON u.id=c.user_id WHERE c.id=?").bind(adminDetail[1]).first();
     if(!row)return json({error:"not_found"},404);
-    const messages=await conversationMessages(env,row.id);
+    const messages=await conversationMessages(env,row.id,user.id);
     const logs=await env.DB.prepare("SELECT l.id,l.message_id,l.recipient,l.status,l.provider_message_id,l.error_code,l.attempt_count,l.attempted_at FROM support_email_logs l JOIN support_messages m ON m.id=l.message_id WHERE m.conversation_id=? ORDER BY l.attempted_at DESC LIMIT 100").bind(row.id).all();
     return json({conversation:row,messages,emailLogs:logs.results||[]});
   }
