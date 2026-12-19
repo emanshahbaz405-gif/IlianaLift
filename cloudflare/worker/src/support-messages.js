@@ -54,13 +54,13 @@ async function savePartAttachments(env,messageId,parts){
   await env.DB.batch(parts.map(part=>env.DB.prepare("INSERT INTO support_message_part_attachments(id,message_id,part_id,part_name,category,brand,model,quantity,specifications_json) VALUES(?,?,?,?,?,?,?,?,?)")
     .bind(crypto.randomUUID(),messageId,part.id,part.name_fa,part.category,part.brand||null,part.model||null,part.quantity,JSON.stringify({name_en:part.name_en,detail_fa:part.detail_fa,detail_en:part.detail_en}))));
 }
-async function conversationMessages(env,id,viewerId){
+async function conversationMessages(env,id,viewerId,canViewAll=false){
   const rows=await env.DB.prepare("SELECT id,conversation_id,sender_user_id,sender_role,body,email_status,created_at FROM support_messages WHERE conversation_id=? ORDER BY created_at ASC LIMIT 500").bind(id).all();
   const messages=rows.results||[];
   if(!messages.length)return messages;
   const placeholders=messages.map(()=>"?").join(",");
   const [attachments,partRows]=await Promise.all([
-    env.DB.prepare("SELECT id,message_id,attachment_type,quotation_id,reference_number,document_date,total_amount,currency,document_status FROM support_message_attachments WHERE message_id IN ("+placeholders+") ORDER BY document_date ASC").bind(...messages.map(m=>m.id)).all(),
+    env.DB.prepare("SELECT a.id,a.message_id,a.attachment_type,a.quotation_id,a.reference_number,a.document_date,a.total_amount,a.currency,a.document_status FROM support_message_attachments a WHERE a.message_id IN ("+placeholders+") AND (?=1 OR a.quotation_id IN (SELECT q.id FROM quotations q WHERE q.customer_id=?)) ORDER BY a.document_date ASC").bind(...messages.map(m=>m.id),canViewAll?1:0,viewerId).all(),
     env.DB.prepare("SELECT id,message_id,part_id,part_name,category,brand,model,quantity,specifications_json FROM support_message_part_attachments WHERE message_id IN ("+placeholders+") ORDER BY part_name ASC").bind(...messages.map(m=>m.id)).all()
   ]);
   const grouped=new Map(),partsGrouped=new Map();
@@ -105,6 +105,7 @@ export async function handleSupportMessages(request,env,user,path){
     const quotes=await ownedQuotations(env,user.id,data?.quotationIds||[]);
     const parts=await ownedParts(env,data?.parts||[]);
     if(!quotes)return json({error:"invalid_quotation_attachment"},400);
+    if(recipient&&quotes.length)return json({error:"quotation_attachment_requires_management_conversation"},400);
     if(!parts)return json({error:"invalid_part_attachment"},400);
     const count=await env.DB.prepare("SELECT COUNT(*) AS n FROM support_conversations WHERE user_id=? AND created_at>=datetime('now','-1 hour')").bind(user.id).first();
     if(Number(count?.n||0)>=5)return json({error:"rate_limited"},429);
@@ -125,17 +126,18 @@ export async function handleSupportMessages(request,env,user,path){
   if(userMatch&&request.method==="GET"){
     const row=await env.DB.prepare("SELECT c.id,c.user_id,c.subject,c.category,c.priority,c.status,c.created_at,c.updated_at FROM support_conversations c WHERE c.id=? AND EXISTS (SELECT 1 FROM support_conversation_members cm WHERE cm.conversation_id=c.id AND cm.user_id=?)").bind(userMatch[1],user.id).first();
     if(!row)return json({error:"not_found"},404);
-    return json({conversation:row,messages:await conversationMessages(env,row.id,user.id)});
+    return json({conversation:row,messages:await conversationMessages(env,row.id,user.id,false)});
   }
   const userReply=path.match(/^\/api\/messages\/([a-f0-9-]{16,64})\/replies$/i);
   if(userReply&&request.method==="POST"){
-    const row=await env.DB.prepare("SELECT c.id FROM support_conversations c WHERE c.id=? AND c.status!='spam' AND EXISTS (SELECT 1 FROM support_conversation_members cm WHERE cm.conversation_id=c.id AND cm.user_id=?)").bind(userReply[1],user.id).first();
+    const row=await env.DB.prepare("SELECT c.id,(SELECT COUNT(*) FROM support_conversation_members cm2 WHERE cm2.conversation_id=c.id) AS member_count FROM support_conversations c WHERE c.id=? AND c.status!='spam' AND EXISTS (SELECT 1 FROM support_conversation_members cm WHERE cm.conversation_id=c.id AND cm.user_id=?)").bind(userReply[1],user.id).first();
     if(!row)return json({error:"not_found"},404);
     const data=await body(request),text=clean(data?.message);
     if(text.length<1||text.length>10000)return json({error:"invalid_input"},400);
     const quotes=await ownedQuotations(env,user.id,data?.quotationIds||[]);
     const parts=await ownedParts(env,data?.parts||[]);
     if(!quotes)return json({error:"invalid_quotation_attachment"},400);
+    if(Number(row.member_count||0)>1&&quotes.length)return json({error:"quotation_attachment_requires_management_conversation"},400);
     if(!parts)return json({error:"invalid_part_attachment"},400);
     const id=await addMessage(env,row.id,user.id,"customer",text);
     await saveQuotationAttachments(env,id,quotes);
@@ -155,7 +157,7 @@ export async function handleSupportMessages(request,env,user,path){
     if(!user.is_owner&&!user.is_admin)return json({error:"forbidden"},403);
     const row=await env.DB.prepare("SELECT c.*,u.full_name,u.email,u.phone FROM support_conversations c JOIN users u ON u.id=c.user_id WHERE c.id=?").bind(adminDetail[1]).first();
     if(!row)return json({error:"not_found"},404);
-    const messages=await conversationMessages(env,row.id,user.id);
+    const messages=await conversationMessages(env,row.id,user.id,true);
     const logs=await env.DB.prepare("SELECT l.id,l.message_id,l.recipient,l.status,l.provider_message_id,l.error_code,l.attempt_count,l.attempted_at FROM support_email_logs l JOIN support_messages m ON m.id=l.message_id WHERE m.conversation_id=? ORDER BY l.attempted_at DESC LIMIT 100").bind(row.id).all();
     return json({conversation:row,messages,emailLogs:logs.results||[]});
   }
