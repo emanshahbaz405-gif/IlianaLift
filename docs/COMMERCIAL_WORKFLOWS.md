@@ -49,3 +49,13 @@ The migrations are not applied by a GitHub commit. No D1 mutation, secret config
 - Add partner project assignment and least-privilege project sharing; partner access is intentionally not granted by role alone.
 - Verify currency rounding, quote approval/revision policy, legal terms, retention, privacy notice, and real end-to-end flows before production use.
 - Apply migrations only to the confirmed D1 database, configure the MeliPayamak and OTP secrets, and deploy only after backup and owner approval.
+
+
+## Standalone quotations and exports
+
+- `GET /api/admin/customers` returns only registered customer accounts to the owner/admin quotation editor.
+- `POST /api/admin/quotations` issues a quotation directly for the selected customer without requiring a customer price inquiry. The Worker creates a private internal anchor record so the existing quotation revision, order and audit relationships remain intact; `is_internal=1` records are excluded from customer and admin price-inquiry queues.
+- The admin dashboard provides editable standalone line items, quantities, unit prices, currency, validity and terms.
+- HTML and print/PDF output use the absolute official logo URL, a branded watermark, customer details, an itemized table and company contact footer. PDF is produced through the browser print dialog (Save as PDF).
+- XLSX export is a real Office Open XML workbook, not a CSV file with an Excel extension.
+- Quotation attachments are accepted only in management support conversations. Peer-to-peer conversations cannot attach financial quotations, and the message API filters attachment metadata to the owning customer (or authorized admin) even if an old/invalid cross-customer attachment row exists.
