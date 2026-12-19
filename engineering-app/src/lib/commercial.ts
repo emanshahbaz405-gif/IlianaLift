@@ -7,7 +7,7 @@ export type AfterSalesStatus = 'new' | 'scheduled' | 'in_progress' | 'completed'
 
 export interface PriceInquiry {
   id: string; user_id: string; full_name?: string; email?: string;
-  category: string; specs: Record<string, string | number>; message: string;
+  category: string; specs: Record<string, unknown>; message: string;
   status: InquiryStatus; created_at: string; updated_at: string;
 }
 export interface QuoteItem { description: string; quantity: number; unitPrice: number; lineTotal: number }
@@ -38,6 +38,8 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 export async function listPriceInquiries(): Promise<PriceInquiry[]> {
   return (await api<{ inquiries: PriceInquiry[] }>('/api/price-inquiries')).inquiries;
 }
+export interface EquipmentQuoteRequest { id:string; customer_note:string; items:Array<{id:string;name_fa:string;quantity:number;category:string;brand?:string|null;model?:string|null;detail_fa?:string}>; status:'new'|'reviewing'|'quoted'|'closed'; created_at:string; updated_at:string; quote_number?:string|null; quotation_id?:string|null }
+export async function listEquipmentQuoteRequests():Promise<EquipmentQuoteRequest[]> { return (await api<{requests:EquipmentQuoteRequest[]}>('/api/equipment/quote-requests')).requests; }
 export async function createPriceInquiry(input: { category: string; specs: Record<string, string | number>; message: string }): Promise<void> {
   await api('/api/price-inquiries', { method: 'POST', body: JSON.stringify(input) });
 }

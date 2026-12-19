@@ -897,18 +897,27 @@ export async function handle(request,env) {
       return json({error:"email_send_failed"},502);
     }
   }
-  if(request.method==="POST" && path==="/api/equipment/quote-requests") {
+  if(path==="/api/equipment/quote-requests") {
+    if(request.method==="GET") {
+      const rows=await env.DB.prepare("SELECT q.id,q.customer_note,q.items_json,q.status,q.created_at,q.updated_at,(SELECT quote_number FROM quotations qt WHERE qt.inquiry_id=q.id ORDER BY qt.revision DESC LIMIT 1) AS quote_number,(SELECT id FROM quotations qt WHERE qt.inquiry_id=q.id ORDER BY qt.revision DESC LIMIT 1) AS quotation_id FROM equipment_quote_requests q WHERE q.user_id=? ORDER BY q.created_at DESC LIMIT 100").bind(user.id).all();
+      return json({requests:(rows.results||[]).map(row=>({...row,items:JSON.parse(row.items_json||"[]")}))});
+    }
+    if(request.method!=="POST")return json({error:"method_not_allowed"},405);
     const data=await bodyJson(request),items=Array.isArray(data?.items)?data.items:[],note=String(data?.customerNote||"").trim();
     if(items.length<1||items.length>50||note.length>2000)return json({error:"invalid_input"},400);
-    const ids=[...new Set(items.map(item=>String(item?.id||"")))];
-    if(ids.length!==items.length||ids.some(id=>!/^[a-zA-Z0-9_-]{1,80}$/.test(id)))return json({error:"invalid_items"},400);
+    const ids=items.map(item=>String(item?.id||""));
+    if(new Set(ids).size!==ids.length||ids.some(id=>!/^[a-zA-Z0-9_-]{1,80}$/.test(id)))return json({error:"invalid_items"},400);
+    const quantities=new Map(items.map(item=>[String(item.id),Number(item.quantity??1)]));
+    if([...quantities.values()].some(quantity=>!Number.isSafeInteger(quantity)||quantity<1||quantity>999))return json({error:"invalid_quantity"},400);
     const placeholders=ids.map(()=>"?").join(",");
-    const found=await env.DB.prepare("SELECT id,name_fa,name_en,category,brand,model FROM equipment_prices WHERE active=1 AND id IN ("+placeholders+")").bind(...ids).all();
+    const found=await env.DB.prepare("SELECT id,name_fa,name_en,category,brand,model,detail_fa,detail_en FROM equipment_prices WHERE active=1 AND id IN ("+placeholders+")").bind(...ids).all();
     if((found.results||[]).length!==ids.length)return json({error:"item_unavailable"},409);
-    const snapshot=found.results.map(row=>({...row}));
+    const snapshot=found.results.map(row=>({...row,quantity:quantities.get(row.id)}));
     const id=crypto.randomUUID();
     await env.DB.prepare("INSERT INTO equipment_quote_requests(id,user_id,customer_note,items_json) VALUES(?,?,?,?)").bind(id,user.id,note,JSON.stringify(snapshot)).run();
-    await notifyAdmin(env,{subject:"استعلام تجهیزات جدید · "+(user.full_name||user.email||"مشتری"),lines:["درخواست استعلام تجهیزات جدید ثبت شد.","مشتری: "+(user.full_name||"—"),"ایمیل: "+(user.email||"—"),"موبایل: "+(user.phone||"—"),"اقلام: "+snapshot.map(item=>item.name_fa+" ("+item.id+")").join("، "),"توضیحات: "+(note||"—"),"شناسه: "+id]});
+    const inquirySpecs={requestType:"equipment_quote",equipmentItems:snapshot};
+    await env.DB.prepare("INSERT INTO price_inquiries(id,user_id,category,specs_json,message,status) VALUES(?,?, 'passenger',?,?, 'new')").bind(id,user.id,JSON.stringify(inquirySpecs),note).run();
+    await notifyAdmin(env,{subject:"استعلام تجهیزات جدید · "+(user.full_name||user.email||"مشتری"),lines:["درخواست استعلام تجهیزات جدید ثبت شد.","مشتری: "+(user.full_name||"—"),"ایمیل: "+(user.email||"—"),"موبایل: "+(user.phone||"—"),"اقلام: "+snapshot.map(item=>item.name_fa+" ("+item.id+") × "+item.quantity).join("، "),"توضیحات: "+(note||"—"),"شناسه: "+id]});
     return json({ok:true,id,status:"new"},201);
   }
   if(path==="/api/admin/equipment/prices") {

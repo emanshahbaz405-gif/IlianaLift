@@ -9,8 +9,9 @@ import {
 } from '@/lib/commercial';
 
 interface Props { isAdmin: boolean; isCustomer: boolean; projects: ElevatorProject[] }
-interface QuoteDraft { description: string; quantity: string; unitPrice: string; currency: string; validUntil: string; notes: string }
-const emptyQuote: QuoteDraft = { description: 'Elevator supply and installation', quantity: '1', unitPrice: '', currency: 'IRR', validUntil: '', notes: '' };
+interface QuoteDraft { description: string; quantity: string; unitPrice: string; itemPrices: Record<string,string>; currency: string; validUntil: string; notes: string }
+type EquipmentQuoteItem = { id:string; name_fa:string; quantity:number; brand?:string|null; model?:string|null };
+const emptyQuote: QuoteDraft = { description: 'Elevator supply and installation', quantity: '1', unitPrice: '', itemPrices:{}, currency: 'IRR', validUntil: '', notes: '' };
 
 export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
   const { lang, formatDate, formatNumber } = useLanguage();
@@ -77,12 +78,14 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
     });
   };
   const draftFor = (id: string) => quoteDrafts[id] || emptyQuote;
+  const equipmentItemsFor = (inquiry:PriceInquiry):EquipmentQuoteItem[] => Array.isArray(inquiry.specs.equipmentItems) ? inquiry.specs.equipmentItems as EquipmentQuoteItem[] : [];
   const patchDraft = (id: string, patch: Partial<QuoteDraft>) => setQuoteDrafts((current) => ({ ...current, [id]: { ...draftFor(id), ...patch } }));
   const issueQuote = async (inquiry: PriceInquiry) => {
-    const draft = draftFor(inquiry.id);
+    const draft = draftFor(inquiry.id),equipmentItems=equipmentItemsFor(inquiry);
+    const quoteItems=equipmentItems.length?equipmentItems.map(item=>({description:[item.name_fa,item.id,item.brand,item.model].filter(Boolean).join(' · '),quantity:item.quantity,unitPrice:Number(draft.itemPrices[item.id]??'')})):[{description:draft.description,quantity:Number(draft.quantity),unitPrice:Number(draft.unitPrice)}];
+    if(quoteItems.some(item=>!Number.isFinite(item.unitPrice)||item.unitPrice<0))return;
     await runAction('quote:' + inquiry.id, () => createQuotation(inquiry.id, {
-      items: [{ description: draft.description, quantity: Number(draft.quantity), unitPrice: Number(draft.unitPrice) }],
-      currency: draft.currency, validUntil: draft.validUntil || undefined, notes: draft.notes,
+      items: quoteItems, currency: draft.currency, validUntil: draft.validUntil || undefined, notes: draft.notes,
     }));
   };
   const inquiryStatusLabel = (status: InquiryStatus) => (fa ? ({ new: 'جدید', quoted: 'قیمت‌گذاری شد', closed: 'بسته‌شده' } as const) : ({ new: 'New', quoted: 'Quoted', closed: 'Closed' } as const))[status];
@@ -144,19 +147,17 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
               const draft = draftFor(inquiry.id);
               return <div key={inquiry.id} className="space-y-4 p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div><div className="font-semibold text-primary-950">{inquiry.full_name || inquiry.email || inquiry.user_id}</div><div className="text-xs text-slate-500">{inquiry.category} · {formatDate(inquiry.created_at)}</div><pre className="mt-2 whitespace-pre-wrap text-xs text-slate-500">{JSON.stringify(inquiry.specs,null,2)}</pre>{inquiry.message && <p className="mt-2 text-sm text-slate-600">{inquiry.message}</p>}</div>
+                  <div><div className="font-semibold text-primary-950">{inquiry.full_name || inquiry.email || inquiry.user_id}</div><div className="text-xs text-slate-500">{inquiry.category} · {formatDate(inquiry.created_at)}</div>{equipmentItemsFor(inquiry).length>0?<div className="mt-2 space-y-1 text-xs text-slate-600">{equipmentItemsFor(inquiry).map(item=><p key={item.id}>{item.name_fa} · {item.id} · تعداد {item.quantity}</p>)}</div>:<pre className="mt-2 whitespace-pre-wrap text-xs text-slate-500">{JSON.stringify(inquiry.specs,null,2)}</pre>}{inquiry.message && <p className="mt-2 text-sm text-slate-600">{inquiry.message}</p>}</div>
                   <select value={inquiry.status} disabled={busy === 'inquiry-status:'+inquiry.id} onChange={(e) => void runAction('inquiry-status:'+inquiry.id,()=>updatePriceInquiryStatus(inquiry.id,e.target.value as InquiryStatus))} className="rounded-lg border border-slate-200 px-3 py-2 text-sm">
                     <option value="new">{inquiryStatusLabel('new')}</option><option value="quoted">{inquiryStatusLabel('quoted')}</option><option value="closed">{inquiryStatusLabel('closed')}</option>
                   </select>
                 </div>
                 <div className="grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-3">
-                  <input aria-label={fa?'شرح ردیف پیش‌فاکتور':'Quote item description'} value={draft.description} onChange={(e)=>patchDraft(inquiry.id,{description:e.target.value})} className="rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-                  <input aria-label={fa?'تعداد':'Quantity'} type="number" min="0.01" step="0.01" value={draft.quantity} onChange={(e)=>patchDraft(inquiry.id,{quantity:e.target.value})} className="rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-                  <input aria-label={fa?'قیمت واحد':'Unit price'} type="number" min="0" step="0.01" value={draft.unitPrice} onChange={(e)=>patchDraft(inquiry.id,{unitPrice:e.target.value})} className="rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+                  {equipmentItemsFor(inquiry).length>0 ? <div className="space-y-3 sm:col-span-2 lg:col-span-3"><h4 className="font-bold text-sm">{fa?'اقلام درخواست‌شده و قیمت‌گذاری':'Requested parts and pricing'}</h4>{equipmentItemsFor(inquiry).map(item=><div key={item.id} className="grid gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-[1fr_130px_1fr] sm:items-center"><div className="text-sm"><strong>{item.name_fa}</strong><p className="text-xs text-slate-500">شناسه: {item.id} · تعداد: {item.quantity}{item.brand?' · '+item.brand:''}{item.model?' · '+item.model:''}</p></div><label className="text-xs text-slate-500">{fa?'قیمت واحد':'Unit price'}<input aria-label={'قیمت واحد '+item.name_fa} type="number" min="0" step="1" value={draft.itemPrices[item.id]??''} onChange={e=>patchDraft(inquiry.id,{itemPrices:{...draft.itemPrices,[item.id]:e.target.value}})} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"/></label><div className="text-xs text-slate-500">{fa?'مبلغ ردیف':'Line total'}: {Number(draft.itemPrices[item.id]||0)*item.quantity? (Number(draft.itemPrices[item.id]||0)*item.quantity).toLocaleString(fa?'fa-IR':'en-US'):'—'}</div></div>)}</div> : <><input aria-label={fa?'شرح ردیف پیش‌فاکتور':'Quote item description'} value={draft.description} onChange={(e)=>patchDraft(inquiry.id,{description:e.target.value})} className="rounded-lg border border-slate-200 px-3 py-2 text-sm" /><input aria-label={fa?'تعداد':'Quantity'} type="number" min="0.01" step="0.01" value={draft.quantity} onChange={(e)=>patchDraft(inquiry.id,{quantity:e.target.value})} className="rounded-lg border border-slate-200 px-3 py-2 text-sm" /><input aria-label={fa?'قیمت واحد':'Unit price'} type="number" min="0" step="0.01" value={draft.unitPrice} onChange={(e)=>patchDraft(inquiry.id,{unitPrice:e.target.value})} className="rounded-lg border border-slate-200 px-3 py-2 text-sm" /></>}
                   <select value={draft.currency} onChange={(e)=>patchDraft(inquiry.id,{currency:e.target.value})} className="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="IRR">IRR</option><option value="USD">USD</option><option value="EUR">EUR</option></select>
                   <input aria-label={fa?'اعتبار تا':'Valid until'} type="date" value={draft.validUntil} onChange={(e)=>patchDraft(inquiry.id,{validUntil:e.target.value})} className="rounded-lg border border-slate-200 px-3 py-2 text-sm" />
                   <input aria-label={fa?'یادداشت':'Notes'} value={draft.notes} onChange={(e)=>patchDraft(inquiry.id,{notes:e.target.value})} className="rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder={fa?'یادداشت پیش‌فاکتور':'Quote notes'} />
-                  <div className="sm:col-span-2 lg:col-span-3"><button type="button" disabled={busy === 'quote:'+inquiry.id || !draft.unitPrice} onClick={()=>void issueQuote(inquiry)} className="btn-primary disabled:opacity-60">{fa?'صدور پیش‌فاکتور':'Issue quotation'}</button></div>
+                  <div className="sm:col-span-2 lg:col-span-3"><button type="button" disabled={busy === 'quote:'+inquiry.id || (equipmentItemsFor(inquiry).length?equipmentItemsFor(inquiry).some(item=>draft.itemPrices[item.id]===undefined||draft.itemPrices[item.id]===''):!draft.unitPrice)} onClick={()=>void issueQuote(inquiry)} className="btn-primary disabled:opacity-60">{fa?'صدور پیش‌فاکتور':'Issue quotation'}</button></div>
                 </div>
               </div>;
             })}
