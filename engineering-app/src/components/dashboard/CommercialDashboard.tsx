@@ -4,10 +4,10 @@ import { downloadQuotationCsv, downloadQuotationHtml, printQuotation, shareQuota
 import { useLanguage } from '@/i18n/useLanguage';
 import type { ElevatorProject } from '@/lib/projects';
 import {
-  createAfterSalesService, createPriceInquiry, createQuotation, listAfterSalesServices, listEquipmentQuoteRequests,
+  createAfterSalesService, createPriceInquiry, createQuotation, createStandaloneQuotation, listQuotationCustomers, listAfterSalesServices, listEquipmentQuoteRequests,
   listOrders, listPriceInquiries, listQuotations, respondToQuotation, updateAfterSalesStatus,
   updateOrderStatus, updatePriceInquiryStatus, type AfterSalesService, type AfterSalesStatus,
-  type CustomerOrder, type EquipmentQuoteRequest, type InquiryStatus, type OrderStatus, type PriceInquiry, type Quotation,
+  type CustomerOrder, type EquipmentQuoteRequest, type QuotationCustomer, type InquiryStatus, type OrderStatus, type PriceInquiry, type Quotation,
 } from '@/lib/commercial';
 
 interface Props { isAdmin: boolean; isCustomer: boolean; projects: ElevatorProject[] }
@@ -38,6 +38,9 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
   const [serviceType, setServiceType] = useState('maintenance');
   const [serviceDescription, setServiceDescription] = useState('');
   const [quoteDrafts, setQuoteDrafts] = useState<Record<string, QuoteDraft>>({});
+  const [quotationCustomers,setQuotationCustomers] = useState<QuotationCustomer[]>([]);
+  const [standaloneCustomerId,setStandaloneCustomerId] = useState('');
+  const [standaloneDraft,setStandaloneDraft] = useState<QuoteDraft>(()=>({...emptyQuote,items:[{key:'base',description:'',quantity:'1',unitPrice:''}]}));
 
   useEffect(() => {
     if (!serviceProject && projects[0]?.id) setServiceProject(projects[0].id);
@@ -60,6 +63,13 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [reloadKey]);
+
+  useEffect(()=>{
+    if(!isAdmin)return;
+    let active=true;
+    listQuotationCustomers().then(rows=>{if(active){setQuotationCustomers(rows);setStandaloneCustomerId(current=>current||rows[0]?.user_id||'');}}).catch(reason=>{if(active)setError(reason instanceof Error?reason.message:'Unable to load customers');});
+    return()=>{active=false;};
+  },[isAdmin]);
 
   const reload = () => setReloadKey((value) => value + 1);
   const runAction = async (key: string, action: () => Promise<void>) => {
@@ -166,6 +176,27 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
             <div className="sm:col-span-2"><button type="submit" disabled={busy === 'service' || projects.length === 0} className="btn-primary disabled:opacity-60">{fa ? 'ثبت درخواست خدمت' : 'Submit service request'}</button></div>
           </form>
           {projects.length === 0 && <p className="mt-3 text-sm text-slate-500">{fa ? 'برای ثبت درخواست خدمات، ابتدا یک پروژه ایجاد کنید.' : 'Create a project before requesting after-sales service.'}</p>}
+        </section>
+      )}
+      {isAdmin && (
+        <section className="card overflow-hidden">
+          <div className="border-b border-slate-200 px-6 py-5"><h2 className="text-lg font-bold text-primary-950">{fa?'صدور پیش‌فاکتور مستقل':'Create standalone quotation'}</h2><p className="mt-1 text-xs text-slate-500">{fa?'بدون نیاز به ثبت استعلام؛ مشتری را از حساب‌های ثبت‌شده انتخاب کنید.':'Issue directly for a registered customer without a prior inquiry.'}</p></div>
+          <div className="space-y-4 p-6">
+            <label className="block text-sm font-semibold text-slate-700">{fa?'انتخاب مشتری':'Select customer'}
+              <select value={standaloneCustomerId} onChange={e=>setStandaloneCustomerId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2" disabled={!quotationCustomers.length}>
+                <option value="">{fa?'انتخاب حساب مشتری':'Choose a customer account'}</option>
+                {quotationCustomers.map(customer=><option key={customer.user_id} value={customer.user_id}>{customer.full_name||customer.email||customer.user_id}{customer.phone?' · '+customer.phone:''}</option>)}
+              </select>
+            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{fa?'اقلام پیش‌فاکتور':'Quotation items'}</strong><button type="button" onClick={addStandaloneLine} className="rounded-lg border border-primary-200 px-3 py-2 text-xs font-bold text-primary-800"><Plus className="inline h-4 w-4"/> {fa?'افزودن ردیف':'Add line'}</button></div>
+            <div className="overflow-x-auto rounded-xl border border-slate-200"><table className="w-full min-w-[700px] text-sm"><thead className="bg-[#102d3e] text-white"><tr><th className="p-3 text-start">#</th><th className="p-3 text-start">{fa?'شرح قطعه / خدمات':'Description'}</th><th className="p-3 text-start">{fa?'تعداد':'Qty'}</th><th className="p-3 text-start">{fa?'قیمت واحد':'Unit price'}</th><th className="p-3 text-start">{fa?'مبلغ ردیف':'Line total'}</th><th/></tr></thead><tbody className="divide-y">{standaloneDraft.items.map((item,index)=><tr key={item.key}><td className="p-2">{index+1}</td><td className="p-2"><input value={item.description} onChange={e=>patchStandaloneLine(item.key,{description:e.target.value})} maxLength={200} placeholder={fa?'نام قطعه یا خدمت':'Part or service'} className="w-full min-w-[220px] rounded-lg border p-2"/></td><td className="p-2"><input type="number" min="0.01" max="100000" step="0.01" value={item.quantity} onChange={e=>patchStandaloneLine(item.key,{quantity:e.target.value})} className="w-24 rounded-lg border p-2"/></td><td className="p-2"><input type="number" min="0" max="1000000000000" step="0.01" value={item.unitPrice} onChange={e=>patchStandaloneLine(item.key,{unitPrice:e.target.value})} className="w-36 rounded-lg border p-2"/></td><td className="p-2 font-semibold">{formatNumber((Number(item.quantity)||0)*(Number(item.unitPrice)||0))}</td><td className="p-2"><button type="button" disabled={standaloneDraft.items.length<=1} onClick={()=>removeStandaloneLine(item.key)} className="text-red-600 disabled:opacity-30"><Trash2 className="h-4 w-4"/></button></td></tr>)}</tbody></table></div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="text-xs font-semibold">{fa?'واحد پول':'Currency'}<select value={standaloneDraft.currency} onChange={e=>patchStandaloneDraft({currency:e.target.value})} className="mt-1 w-full rounded-lg border p-2"><option value="IRR">IRR</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label>
+              <label className="text-xs font-semibold">{fa?'اعتبار تا':'Valid until'}<input type="date" value={standaloneDraft.validUntil} onChange={e=>patchStandaloneDraft({validUntil:e.target.value})} className="mt-1 w-full rounded-lg border p-2"/></label>
+              <label className="text-xs font-semibold">{fa?'توضیحات و شرایط':'Notes and terms'}<textarea value={standaloneDraft.notes} onChange={e=>patchStandaloneDraft({notes:e.target.value})} maxLength={2000} rows={2} className="mt-1 w-full rounded-lg border p-2"/></label>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3"><strong>{fa?'جمع کل:':'Grand total:'} {formatNumber(quoteTotal(standaloneDraft))} {standaloneDraft.currency}</strong><button type="button" disabled={!standaloneCustomerId||busy==='standalone-quote'||standaloneDraft.items.some(item=>!item.description.trim()||!item.quantity||!item.unitPrice||Number(item.quantity)<=0||Number(item.unitPrice)<0)} onClick={()=>void issueStandalone()} className="btn-primary disabled:opacity-50">{fa?'صدور پیش‌فاکتور مستقل':'Issue standalone quotation'}</button></div>
+          </div>
         </section>
       )}
       {isAdmin && (
