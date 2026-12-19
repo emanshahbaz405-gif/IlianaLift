@@ -9,7 +9,7 @@ function validDate(value,optional=false){
 }
 async function listInvoices(env,user){
   const admin=Boolean(user.is_owner);
-  const base="SELECT i.*,u.full_name AS account_name,u.email AS account_email,u.phone AS account_phone FROM invoices i JOIN users u ON u.id=i.customer_id";
+  const base="SELECT i.*,u.full_name AS account_name,u.email AS account_email,u.phone AS account_phone FROM invoices i LEFT JOIN users u ON u.id=i.customer_id";
   const rows=admin?await env.DB.prepare(base+" ORDER BY i.created_at DESC LIMIT 300").all():await env.DB.prepare(base+" WHERE i.customer_id=? ORDER BY i.created_at DESC LIMIT 100").bind(user.id).all();
   return (rows.results||[]).map(row=>({...row,items:JSON.parse(row.items_json||"[]")}));
 }
@@ -17,9 +17,17 @@ async function createInvoice(request,env,user){
   if(!user.is_owner)return json({error:"forbidden"},403);
   let data;try{data=await request.json();}catch{return json({error:"invalid_json"},400);}
   const customerId=clean(data?.customerId);
-  if(!customerId||customerId.length>128)return json({error:"invalid_customer"},400);
-  const customer=await env.DB.prepare("SELECT id,full_name,email,phone FROM users WHERE id=? AND role='customer'").bind(customerId).first();
-  if(!customer)return json({error:"customer_not_found"},404);
+  let customer=null;
+  if(customerId){
+    if(customerId.length>128)return json({error:"invalid_customer"},400);
+    customer=await env.DB.prepare("SELECT id,full_name,email,phone FROM users WHERE id=? AND role='customer'").bind(customerId).first();
+    if(!customer)return json({error:"customer_not_found"},404);
+  }
+  const recipientName=clean(data?.recipientName||customer?.full_name);
+  const recipientPhone=clean(data?.recipientPhone||customer?.phone);
+  const recipientEmail=clean(data?.recipientEmail||customer?.email);
+  if(!recipientName||recipientName.length>180||recipientPhone.length>40||recipientEmail.length>180)return json({error:"invalid_customer_details"},400);
+  if(!customerId&&!recipientPhone&&!recipientEmail)return json({error:"customer_contact_required"},400);
   const source=Array.isArray(data?.items)?data.items:[];
   if(source.length<1||source.length>100)return json({error:"invalid_items"},400);
   const items=[];
@@ -42,7 +50,7 @@ async function createInvoice(request,env,user){
   if(notes.length>3000||paymentMethod.length>80)return json({error:"invalid_input"},400);
   const id=crypto.randomUUID(),dateKey=issueDate.replace(/-/g,""),invoiceNumber="ILF-"+dateKey+"-"+crypto.randomUUID().slice(0,6).toUpperCase();
   await env.DB.prepare("INSERT INTO invoices(id,invoice_number,customer_id,customer_name,customer_phone,customer_email,items_json,subtotal,discount_amount,tax_rate,tax_amount,total_amount,amount_paid,currency,issue_date,due_date,payment_status,payment_method,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,'unpaid',?,?,?)")
-    .bind(id,invoiceNumber,customer.id,customer.full_name||"",customer.phone||"",customer.email||"",JSON.stringify(items),subtotal,discount,taxRate,taxAmount,totalAmount,currency,issueDate,dueDate,paymentMethod,notes,user.id).run();
+    .bind(id,invoiceNumber,customer?.id||null,recipientName,recipientPhone,recipientEmail,JSON.stringify(items),subtotal,discount,taxRate,taxAmount,totalAmount,currency,issueDate,dueDate,paymentMethod,notes,user.id).run();
   await env.DB.prepare("INSERT INTO business_audit_log(actor_id,entity_type,entity_id,action,new_value) VALUES(?,?,?,?,?)").bind(user.id,"invoice",id,"issued",JSON.stringify({invoiceNumber,totalAmount,currency})).run().catch(()=>{});
   return json({ok:true,id,invoiceNumber,totalAmount,currency,paymentStatus:"unpaid"},201);
 }
