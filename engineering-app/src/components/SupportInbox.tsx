@@ -24,7 +24,31 @@ export function SupportInbox({admin=false}:{admin?:boolean}){
  const saveSettings=async()=>{if(!detail)return;setBusy(true);try{const r=await fetch(apiUrl('/api/admin/conversations/'+encodeURIComponent(detail.id)+'/settings'),{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify({status,priority,category:detail.category})});if(!r.ok)throw new Error('ذخیره تنظیمات انجام نشد');setNotice('تنظیمات ذخیره شد.');await reload();await open(detail.id);}catch(e){setError(e instanceof Error?e.message:'خطا');}finally{setBusy(false);}};
  const newMode=!admin&&!detail;
  const visibleParts=catalogParts.filter(part=>[part.id,part.name_fa,part.name_en,part.brand||'',part.model||'',part.detail_fa||'',part.detail_en||''].join(' ').toLowerCase().includes(partSearch.trim().toLowerCase())).slice(0,40);
- const partPicker=<div className="mt-4 rounded-xl border border-slate-200 p-3"><div className="font-semibold text-sm text-primary-950">انتخاب قطعات از کتابخانه</div><input value={partSearch} onChange={e=>setPartSearch(e.target.value)} placeholder="جست‌وجو بر اساس شناسه، نام، برند یا مدل" className="input-field mt-2"/><p className="mt-1 text-xs text-slate-500">حداکثر ۲۰ قطعه؛ تعداد هر قطعه را جداگانه مشخص کنید.</p>{visibleParts.length===0?<p className="mt-2 text-xs text-slate-400">قطعه‌ای با این جست‌وجو پیدا نشد.</p>:<div className="mt-2 max-h-64 space-y-2 overflow-y-auto">{visibleParts.map(part=><div key={part.id} className="rounded-lg bg-slate-50 p-2 text-xs"><div className="flex items-start gap-2"><input type="checkbox" checked={part.id in selectedParts} disabled={!(part.id in selectedParts)&&Object.keys(selectedParts).length>=20} onChange={e=>setSelectedParts(current=>{const next={...current};if(e.target.checked)next[part.id]=1;else delete next[part.id];return next;})} className="mt-1"/><div className="min-w-0 flex-1"><strong>{part.name_fa}</strong><p className="mt-1 text-slate-500">شناسه: {part.id} · {part.category}{part.brand?' · '+part.brand:''}{part.model?' · '+part.model:''}</p>{part.detail_fa&&<p className="mt-1 text-slate-600">{part.detail_fa}</p>}</div>{part.id in selectedParts&&<input aria-label={'تعداد '+part.name_fa} type="number" min="1" max="999" step="1" value={selectedParts[part.id]} onChange={e=>setSelectedParts(current=>({...current,[part.id]:Math.max(1,Math.min(999,Number(e.target.value)||1))}))} className="w-16 rounded-lg border border-slate-200 bg-white p-2 text-center"/></div></div>)}</div>}<p className="mt-2 text-xs text-slate-500">انتخاب‌شده: {Object.keys(selectedParts).length} قطعه</p></div>;
+ const partPicker=(
+  <div className="mt-4 rounded-xl border border-slate-200 p-3">
+   <div className="font-semibold text-sm text-primary-950">انتخاب قطعات از کتابخانه</div>
+   <input value={partSearch} onChange={event=>setPartSearch(event.target.value)} placeholder="جست‌وجو بر اساس شناسه، نام، برند یا مدل" className="input-field mt-2"/>
+   <p className="mt-1 text-xs text-slate-500">حداکثر ۲۰ قطعه؛ تعداد هر قطعه را جداگانه مشخص کنید.</p>
+   {visibleParts.length===0 ? <p className="mt-2 text-xs text-slate-400">قطعه‌ای با این جست‌وجو پیدا نشد.</p> : (
+    <div className="mt-2 max-h-64 space-y-2 overflow-y-auto">
+     {visibleParts.map(part=>(
+      <div key={part.id} className="rounded-lg bg-slate-50 p-2 text-xs">
+       <div className="flex items-start gap-2">
+        <input type="checkbox" checked={Boolean(selectedParts[part.id])} disabled={!selectedParts[part.id]&&Object.keys(selectedParts).length>=20} onChange={event=>setSelectedParts(current=>{const next={...current};if(event.target.checked)next[part.id]=1;else delete next[part.id];return next;})} className="mt-1"/>
+        <div className="min-w-0 flex-1">
+         <strong>{part.name_fa}</strong>
+         <p className="mt-1 text-slate-500">شناسه: {part.id} · {part.category}{part.brand?' · '+part.brand:''}{part.model?' · '+part.model:''}</p>
+         {part.detail_fa&&<p className="mt-1 text-slate-600">{part.detail_fa}</p>}
+        </div>
+        {selectedParts[part.id] ? <input aria-label={'تعداد '+part.name_fa} type="number" min="1" max="999" step="1" value={selectedParts[part.id]} onChange={event=>setSelectedParts(current=>({...current,[part.id]:Math.max(1,Math.min(999,Number(event.target.value)||1))}))} className="w-16 rounded-lg border border-slate-200 bg-white p-2 text-center"/> : null}
+       </div>
+      </div>
+     ))}
+    </div>
+   )}
+   <p className="mt-2 text-xs text-slate-500">انتخاب‌شده: {Object.keys(selectedParts).length} قطعه</p>
+  </div>
+ );
  const quotationPicker=<div className="mt-4 rounded-xl border border-slate-200 p-3"><div className="font-semibold text-sm text-primary-950">پیوست پیش‌فاکتورهای ثبت‌شده</div><p className="mt-1 text-xs text-slate-500">فقط پیش‌فاکتورهای متعلق به حساب شما قابل انتخاب هستند.</p>{quotations.length===0?<p className="mt-2 text-xs text-slate-400">پیش‌فاکتوری برای پیوست وجود ندارد.</p>:<div className="mt-2 max-h-48 space-y-2 overflow-y-auto">{quotations.map(q=><label key={q.id} className="flex cursor-pointer items-start gap-2 rounded-lg bg-slate-50 p-2 text-xs"><input type="checkbox" checked={quotationIds.includes(q.id)} onChange={e=>setQuotationIds(current=>e.target.checked?[...current,q.id].slice(0,10):current.filter(id=>id!==q.id))} disabled={!quotationIds.includes(q.id)&&quotationIds.length>=10} className="mt-1"/><span><strong>{q.quote_number} · {q.revision?'نسخه '+q.revision:''}</strong><span className="block text-slate-500">{dateLabel(q.created_at)} · {Number(q.total_amount).toLocaleString('fa-IR')} {q.currency} · {q.status}</span></span></label>)}</div>}</div>;
  return <section className="card overflow-hidden">
   <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-5"><div><h2 className="flex items-center gap-2 text-lg font-bold text-primary-950"><Inbox className="h-5 w-5"/>{admin?'مرکز مکاتبات کاربران':'صندوق پیام‌ها و مکاتبات من'}</h2><p className="mt-1 text-xs text-slate-500">{admin?'پاسخ‌ها از طریق ایمیل ارسال و نتیجه ارسال ثبت می‌شود.':'پیام‌ها و پاسخ‌های پشتیبانی در این بخش نگهداری می‌شوند.'}</p></div><button onClick={()=>void reload()} disabled={loading} className="btn-ghost inline-flex min-h-10 items-center gap-2"><RefreshCw className="h-4 w-4"/> تازه‌سازی</button></header>
