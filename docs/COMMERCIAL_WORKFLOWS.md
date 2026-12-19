@@ -59,3 +59,13 @@ The migrations are not applied by a GitHub commit. No D1 mutation, secret config
 - HTML and print/PDF output use the absolute official logo URL, a branded watermark, customer details, an itemized table and company contact footer. PDF is produced through the browser print dialog (Save as PDF).
 - XLSX export is a real Office Open XML workbook, not a CSV file with an Excel extension.
 - Quotation attachments are accepted only in management support conversations. Peer-to-peer conversations cannot attach financial quotations, and the message API filters attachment metadata to the owning customer (or authorized admin) even if an old/invalid cross-customer attachment row exists. The message attachment download/print endpoint additionally verifies conversation membership, attachment linkage and quotation ownership before returning document data.
+
+
+## Final sales and service invoices
+
+- Final invoices are independent records; they do not mutate or convert a quotation.
+- `POST /api/admin/invoices` issues an invoice to a registered customer. The Worker validates every line, computes subtotal, discount, tax and total server-side, snapshots customer contact details, and assigns a unique `ILF-YYYYMMDD-XXXXXX` number.
+- `GET /api/invoices` returns only the signed-in customer's invoices; the owner receives the complete invoice register.
+- `POST /api/admin/invoices/{id}/payment` records the paid amount and derives unpaid, partial or paid status. Issued line items and totals are immutable; payment history is audited.
+- Invoice documents include the official IlianaLift logo in the header and a faint logo watermark, company identity/contact details, customer snapshot, itemized goods/services, discount, configurable tax, total, amount paid, balance, notes and signature fields. Print supports Save as PDF; HTML and CSV-for-Excel exports are available.
+- Tax is configurable per invoice and defaults to zero. This document is a company sales/service invoice and is not represented as a tax-authority e-invoice or a Samaneh Moadian submission.

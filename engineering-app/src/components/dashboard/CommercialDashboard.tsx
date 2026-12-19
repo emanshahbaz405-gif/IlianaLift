@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Download, FileSpreadsheet, FileText, Plus, Share2, Trash2 } from 'lucide-react';
+import { InvoiceDashboard } from './InvoiceDashboard';
 import { downloadQuotationXlsx, downloadQuotationHtml, printQuotation, shareQuotation } from '@/lib/quotationDocument';
 import { useLanguage } from '@/i18n/useLanguage';
 import type { ElevatorProject } from '@/lib/projects';
@@ -171,6 +172,7 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
 
   return (
     <div className="space-y-8">
+      {(isAdmin || isCustomer) && <InvoiceDashboard isAdmin={isAdmin} isCustomer={isCustomer} />}
       {error && <p role="alert" className="rounded-xl bg-error-50 px-4 py-3 text-sm text-error-700">{error}</p>}
       {isCustomer && (
         <section className="card p-6">
