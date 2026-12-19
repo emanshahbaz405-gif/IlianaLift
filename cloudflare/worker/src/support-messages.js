@@ -122,6 +122,14 @@ export async function handleSupportMessages(request,env,user,path){
     if(status==="spam")await env.DB.prepare("UPDATE support_conversations SET status='spam' WHERE id=?").bind(id).run();
     return json({ok:true,id,status},201);
   }
+  const attachedQuotationMatch=path.match(/^\\/api\\/messages\\/([a-f0-9-]{16,64})\\/quotations\\/([a-f0-9-]{16,64})$/i);
+  if(attachedQuotationMatch&&request.method==="GET"){
+    const canViewAll=Boolean(user.is_owner||user.is_admin);
+    const row=await env.DB.prepare("SELECT q.id,q.inquiry_id,q.customer_id,q.quote_number,q.revision,q.items_json,q.total_amount,q.currency,q.valid_until,q.notes,q.status,q.created_at,u.full_name AS customer_name,u.phone AS customer_phone,u.email AS customer_email FROM quotations q JOIN users u ON u.id=q.customer_id WHERE q.id=? AND (?=1 OR q.customer_id=?) AND EXISTS (SELECT 1 FROM support_message_attachments a JOIN support_messages m ON m.id=a.message_id WHERE m.conversation_id=? AND a.quotation_id=q.id) AND (?=1 OR EXISTS (SELECT 1 FROM support_conversation_members cm WHERE cm.conversation_id=? AND cm.user_id=?))")
+      .bind(attachedQuotationMatch[2],canViewAll?1:0,user.id,attachedQuotationMatch[1],canViewAll?1:0,attachedQuotationMatch[1],user.id).first();
+    if(!row)return json({error:"not_found"},404);
+    return json({quotation:{...row,items:JSON.parse(row.items_json||"[]")}});
+  }
   const userMatch=path.match(/^\/api\/messages\/([a-f0-9-]{16,64})$/i);
   if(userMatch&&request.method==="GET"){
     const row=await env.DB.prepare("SELECT c.id,c.user_id,c.subject,c.category,c.priority,c.status,c.created_at,c.updated_at,(SELECT COUNT(*) FROM support_conversation_members cm2 WHERE cm2.conversation_id=c.id) AS member_count FROM support_conversations c WHERE c.id=? AND EXISTS (SELECT 1 FROM support_conversation_members cm WHERE cm.conversation_id=c.id AND cm.user_id=?)").bind(userMatch[1],user.id).first();
