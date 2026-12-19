@@ -7,7 +7,7 @@ const COMPANY_PHONES = ['09126030734', '09193080834'];
 const SITE_URL = 'https://ilianalift.ir';
 const SITE_EMAIL = 'info@ilianalift.ir';
 
-const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char] || char);
+const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char] || char));
 const amount = (value: number, fa: boolean) => new Intl.NumberFormat(fa ? 'fa-IR' : 'en-US', {maximumFractionDigits:2}).format(Number(value || 0));
 const dateLabel = (value: string | null | undefined, fa: boolean) => value ? new Intl.DateTimeFormat(fa ? 'fa-IR' : 'en-GB', {dateStyle:'long'}).format(new Date(value)) : '—';
 const filename = (quote: Quotation, ext: string) => 'IlianaLift-' + quote.quote_number.replace(/[^a-zA-Z0-9_-]/g,'-') + '-' + ext;
