@@ -671,6 +671,7 @@ async function updateBusinessStatus(env,user,table,id,status,allowed,entityType)
   if(!current)return json({error:"not_found"},404);
   const changed=await env.DB.prepare("UPDATE "+table+" SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(status,id).run();
   if(!changed.meta.changes)return json({error:"status_not_updated"},409);
+  if(table==="price_inquiries")await env.DB.prepare("UPDATE equipment_quote_requests SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(status,id).run();
   await env.DB.prepare("INSERT INTO business_audit_log(actor_id,entity_type,entity_id,action,old_value,new_value) VALUES(?,?,?,?,?,?)").bind(user.id,entityType,id,"status_changed",current.status,status).run();
   return json({ok:true,id,status});
 }
