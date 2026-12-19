@@ -80,10 +80,10 @@ jobs:
           set -euo pipefail
           endpoint="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$D1_DATABASE_ID/query"
           headers=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json")
-          tables_payload="$(jq -cn --arg sql "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('users','sessions','support_conversations','support_messages','support_message_attachments','support_email_logs','d1_migrations','native_auth_handoffs')" '{sql:$sql}')"
+          tables_payload="$(jq -cn --arg sql "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('users','sessions','support_conversations','support_messages','support_message_attachments','support_message_part_attachments','support_email_logs','d1_migrations','native_auth_handoffs')" '{sql:$sql}')"
           tables_response="$(curl --fail --silent --show-error "$endpoint" "${headers[@]}" --data "$tables_payload")"
           tables_count="$(jq -er '.result[0].results[0].n' <<< "$tables_response")"
-          test "$tables_count" = "8" || {
+          test "$tables_count" = "9" || {
             echo "::error::Production D1 is missing one or more required support/auth tables; deployment stopped."
             exit 1
           }
