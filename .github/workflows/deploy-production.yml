@@ -47,49 +47,50 @@ jobs:
             exit 1
           }
 
-      - name: Verify production D1 schema before deployment
+      - name: Apply pending production D1 migrations with Wrangler
+        working-directory: cloudflare/worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 d1 migrations apply ilianalift-app --remote --config wrangler.jsonc
+
+      - name: Verify production D1 schema and migration ledger
         shell: bash
         run: |
           set -euo pipefail
           endpoint="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$D1_DATABASE_ID/query"
           headers=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json")
-          tables_payload="$(jq -cn --arg sql "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('users','sessions','support_conversations','support_messages','support_email_logs','d1_migrations')" '{sql:$sql}')"
+          tables_payload="$(jq -cn --arg sql "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('users','sessions','support_conversations','support_messages','support_email_logs','d1_migrations','native_auth_handoffs')" '{sql:$sql}')"
           tables_response="$(curl --fail --silent --show-error "$endpoint" "${headers[@]}" --data "$tables_payload")"
           tables_count="$(jq -er '.result[0].results[0].n' <<< "$tables_response")"
-          test "$tables_count" = "6" || {
+          test "$tables_count" = "7" || {
             echo "::error::Production D1 is missing one or more required support/auth tables; deployment stopped."
             exit 1
           }
-          migration_payload="$(jq -cn --arg sql "SELECT COUNT(*) AS n FROM d1_migrations WHERE name = '0057_support_inbox.sql'" '{sql:$sql}')"
+          migration_payload="$(jq -cn --arg sql "SELECT COUNT(*) AS n FROM d1_migrations WHERE name = '0059_native_google_auth_handoff.sql'" '{sql:$sql}')"
           migration_response="$(curl --fail --silent --show-error "$endpoint" "${headers[@]}" --data "$migration_payload")"
           migration_count="$(jq -er '.result[0].results[0].n' <<< "$migration_response")"
           test "$migration_count" = "1" || {
-            echo "::error::Production D1 migration 0057 is not recorded; deployment stopped."
+            echo "::error::Production D1 migration 0059_native_google_auth_handoff.sql is not recorded; deployment stopped."
+            exit 1
+          }
+          schema_sql="SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='native_auth_handoffs') AS table_count, (SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='idx_native_auth_handoffs_expires_at' AND tbl_name='native_auth_handoffs') AS index_count, (SELECT COUNT(*) FROM pragma_table_info('native_auth_handoffs') WHERE name IN ('ticket_hash','user_id','expires_at','created_at')) AS column_count, (SELECT COUNT(*) FROM pragma_foreign_key_list('native_auth_handoffs') WHERE \"table\"='users' AND \"from\"='user_id' AND \"to\"='id' AND on_delete='CASCADE') AS fk_count, (SELECT COUNT(*) FROM pragma_table_info('native_auth_handoffs') WHERE name='ticket_hash' AND pk=1) AS pk_count, (SELECT COUNT(*) FROM pragma_index_info('idx_native_auth_handoffs_expires_at') WHERE name='expires_at') AS index_column_count"
+          schema_payload="$(jq -cn --arg sql "$schema_sql" '{sql:$sql}')"
+          schema_response="$(curl --fail --silent --show-error "$endpoint" "${headers[@]}" --data "$schema_payload")"
+          jq -e '.result[0].results[0] | .table_count == 1 and .index_count == 1 and .column_count == 4 and .fk_count == 1 and .pk_count == 1 and .index_column_count == 1' <<< "$schema_response" >/dev/null || {
+            echo "::error::The native Google auth handoff schema does not match the reviewed migration; deployment stopped."
             exit 1
           }
           all_migrations_payload="$(jq -cn --arg sql "SELECT name FROM d1_migrations ORDER BY name" '{sql:$sql}')"
           all_migrations_response="$(curl --fail --silent --show-error "$endpoint" "${headers[@]}" --data "$all_migrations_payload")"
           jq -er '.result[0].results[].name' <<< "$all_migrations_response" | sort -u > /tmp/applied-migrations.txt
           while IFS= read -r migration; do
-            if grep -Fxq "$migration" /tmp/applied-migrations.txt; then
-              continue
-            fi
-            if [[ "$migration" == "0057_native_google_auth_handoff.sql" ]]; then
-              reconcile_sql="SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='native_auth_handoffs') AS table_count, (SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='idx_native_auth_handoffs_expires_at' AND tbl_name='native_auth_handoffs') AS index_count, (SELECT COUNT(*) FROM pragma_table_info('native_auth_handoffs') WHERE name IN ('ticket_hash','user_id','expires_at','created_at')) AS column_count, (SELECT COUNT(*) FROM pragma_foreign_key_list('native_auth_handoffs') WHERE \"table\"='users' AND \"from\"='user_id' AND \"to\"='id') AS fk_count"
-              reconcile_payload="$(jq -cn --arg sql "$reconcile_sql" '{sql:$sql}')"
-              reconcile_response="$(curl --fail --silent --show-error "$endpoint" "${headers[@]}" --data "$reconcile_payload")"
-              jq -e '.result[0].results[0] | .table_count == 1 and .index_count == 1 and .column_count == 4 and .fk_count == 1' <<< "$reconcile_response" >/dev/null || {
-                echo "::error::The unrecorded native-auth migration does not match the reviewed Production schema; deployment stopped."
-                exit 1
-              }
-              echo "::warning::native_auth_handoffs schema and expiry index exist and match the reviewed migration; its ledger entry remains unreconciled."
-              continue
-            fi
-            echo "::error::Production D1 is missing migration $migration; deployment stopped."
-            exit 1
+            grep -Fxq "$migration" /tmp/applied-migrations.txt || {
+              echo "::error::Production D1 is missing migration $migration; deployment stopped."
+              exit 1
+            }
           done < <(find cloudflare/worker/migrations -maxdepth 1 -type f -name '*.sql' -print | sed 's#^.*/##' | sort -u)
-          echo "Production D1 preflight passed. No migrations or ledger edits are run by this workflow."
-
+          echo "Production D1 schema and migration ledger verified."
       - name: Install frontend dependencies
         working-directory: engineering-app
         run: npm ci
