@@ -10,8 +10,10 @@ async function emailReply(env,{to,subject,body,messageId}) {
     const result=await env.EMAIL.send({from:{email:"info@ilianalift.ir",name:"IlianaLift"},to,replyTo:"info@ilianalift.ir",subject:String(subject).replace(/[\r\n\x00-\x1f\x7f]/g," ").slice(0,180),text:body+"\n\nبرای مشاهده و ادامه مکاتبه وارد حساب خود در https://ilianalift.ir شوید.",html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif;line-height:2;color:#092b46\"><h2>ایلیانا لیفت</h2><p>"+String(body).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+"</p><p><a href=\"https://ilianalift.ir/\">ورود به سایت</a></p></div>"});
     return {status:"sent",providerMessageId:result?.messageId||null};
   } catch(error) {
-    console.error("support_email_failed",{messageId,name:String(error?.name||"Error")});
-    return {status:"failed",error:"provider_send_failed"};
+    const providerCode=String(error?.code||"");
+    const errorCode=providerCode==="E_RECIPIENT_PLAN_RESTRICTED"?"recipient_plan_restricted":"provider_send_failed";
+    console.error("support_email_failed",{messageId,name:String(error?.name||"Error"),code:providerCode||"unknown"});
+    return {status:"failed",error:errorCode};
   }
 }
 async function recordEmail(env,messageId,to,result){
