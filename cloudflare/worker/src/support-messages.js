@@ -54,7 +54,7 @@ async function savePartAttachments(env,messageId,parts){
   await env.DB.batch(parts.map(part=>env.DB.prepare("INSERT INTO support_message_part_attachments(id,message_id,part_id,part_name,category,brand,model,quantity,specifications_json) VALUES(?,?,?,?,?,?,?,?,?)")
     .bind(crypto.randomUUID(),messageId,part.id,part.name_fa,part.category,part.brand||null,part.model||null,part.quantity,JSON.stringify({name_en:part.name_en,detail_fa:part.detail_fa,detail_en:part.detail_en}))));
 }
-async function conversationMessages(env,id){
+async function conversationMessages(env,id,viewerId){
   const rows=await env.DB.prepare("SELECT id,conversation_id,sender_user_id,sender_role,body,email_status,created_at FROM support_messages WHERE conversation_id=? ORDER BY created_at ASC LIMIT 500").bind(id).all();
   const messages=rows.results||[];
   if(!messages.length)return messages;
@@ -72,10 +72,10 @@ async function conversationMessages(env,id){
     const list=partsGrouped.get(part.message_id)||[];
     list.push({...part,specifications:JSON.parse(part.specifications_json||"{}")});partsGrouped.set(part.message_id,list);
   }
-  return messages.map(message=>({...message,attachments:grouped.get(message.id)||[],partAttachments:partsGrouped.get(message.id)||[]}));
+  return messages.map(message=>({...message,is_mine:message.sender_user_id===viewerId,attachments:grouped.get(message.id)||[],partAttachments:partsGrouped.get(message.id)||[]}));
 }
 async function userList(env,user){
-  const rows=await env.DB.prepare("SELECT c.id,c.subject,c.category,c.priority,c.status,c.created_at,c.updated_at,(SELECT COUNT(*) FROM support_messages m WHERE m.conversation_id=c.id AND m.sender_role='admin') AS admin_replies,(SELECT body FROM support_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message FROM support_conversations c JOIN support_conversation_members cm ON cm.conversation_id=c.id WHERE cm.user_id=? ORDER BY c.updated_at DESC LIMIT 100").bind(user.id).all();
+  const rows=await env.DB.prepare("SELECT c.id,c.subject,c.category,c.priority,c.status,c.created_at,c.updated_at,(SELECT COUNT(*) FROM support_messages m WHERE m.conversation_id=c.id AND m.sender_role='admin') AS admin_replies,(SELECT body FROM support_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message,(SELECT u.full_name FROM support_conversation_members peer JOIN users u ON u.id=peer.user_id WHERE peer.conversation_id=c.id AND peer.user_id<>? LIMIT 1) AS peer_name,(SELECT u.public_id FROM support_conversation_members peer JOIN users u ON u.id=peer.user_id WHERE peer.conversation_id=c.id AND peer.user_id<>? LIMIT 1) AS peer_public_id FROM support_conversations c JOIN support_conversation_members cm ON cm.conversation_id=c.id WHERE cm.user_id=? ORDER BY c.updated_at DESC LIMIT 100").bind(user.id,user.id,user.id).all();
   return json({conversations:rows.results||[]});
 }
 export async function handleSupportMessages(request,env,user,path){
@@ -125,7 +125,7 @@ export async function handleSupportMessages(request,env,user,path){
   if(userMatch&&request.method==="GET"){
     const row=await env.DB.prepare("SELECT c.id,c.user_id,c.subject,c.category,c.priority,c.status,c.created_at,c.updated_at FROM support_conversations c WHERE c.id=? AND EXISTS (SELECT 1 FROM support_conversation_members cm WHERE cm.conversation_id=c.id AND cm.user_id=?)").bind(userMatch[1],user.id).first();
     if(!row)return json({error:"not_found"},404);
-    return json({conversation:row,messages:await conversationMessages(env,row.id)});
+    return json({conversation:row,messages:await conversationMessages(env,row.id,user.id)});
   }
   const userReply=path.match(/^\/api\/messages\/([a-f0-9-]{16,64})\/replies$/i);
   if(userReply&&request.method==="POST"){
