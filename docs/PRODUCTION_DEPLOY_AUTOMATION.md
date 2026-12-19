@@ -9,7 +9,7 @@ The workflow checks out the exact commit that passed CI, compares repository mig
 1. `cloudflare/worker/wrangler.jsonc` → `ilianalift-api`
 2. `engineering-app/wrangler.jsonc` with `engineering-app/dist` → `ilianalift-site`
 
-It does **not** run D1 migrations, change DNS, create secrets, or alter email bindings. A missing D1 prerequisite stops deployment before either Worker is updated.
+It does **not** change DNS, create secrets, or alter email bindings. A missing D1 prerequisite stops deployment before either Worker is updated.
 
 ## Required GitHub configuration
 
