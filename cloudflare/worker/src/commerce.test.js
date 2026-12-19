@@ -17,6 +17,7 @@ function makeEnv(){
    bind(...values){args=values;return this;},
    async first(){
     if(sql.includes("FROM sessions s JOIN users u")){const s=sessions.get(args[0]),u=s&&users.get(s.user_id);return u?{...u,partner_status:u.role==="partner"?"approved":null,expires_at:s.expires_at}:null;}
+    if(sql.includes("SELECT id FROM users WHERE id=? AND role='customer'")){const u=users.get(args[0]);return u&&u.role==="customer"?{id:u.id}:null;}
     if(sql.includes("SELECT id FROM elevator_projects WHERE id=? AND user_id=?")){const p=projects.get(args[0]);return p&&p.user_id===args[1]?{id:p.id}:null;}
     if(sql.includes("SELECT id,user_id,status FROM price_inquiries WHERE id=?")){const r=inquiries.get(args[0]);return r?{id:r.id,user_id:r.user_id,status:r.status}:null;}
     if(sql.includes("SELECT COALESCE(MAX(revision),0) AS revision FROM quotations"))return {revision:[...quotations.values()].filter(q=>q.inquiry_id===args[0]).reduce((m,q)=>Math.max(m,q.revision),0)};
@@ -69,6 +70,19 @@ describe("commercial workflow API",()=>{
   expect(accepted.status).toBe(201);expect(env.DB.orders.size).toBe(1);
   const replay=await handle(await authedRequest(env,"customer-id",acceptPath,{}),env);
   expect(replay.status).toBe(409);
+ });
+ it("allows an admin to issue a standalone quote for a registered customer without exposing an inquiry",async()=>{
+  const env=makeEnv();
+  const response=await handle(await authedRequest(env,"admin-id","/api/admin/quotations",{customerId:"customer-id",currency:"EUR",items:[{description:"Standalone controller",quantity:2,unitPrice:125}]}),env);
+  const data=await response.json();
+  expect(response.status).toBe(201);
+  expect(data.quoteNumber).toMatch(/^ILQ-/);
+  expect(env.DB.quotations.size).toBe(1);
+  const quote=[...env.DB.quotations.values()][0];
+  expect(quote.customer_id).toBe("customer-id");
+  expect(quote.inquiry_id).toBeTruthy();
+  const denied=await handle(await authedRequest(env,"customer-id","/api/admin/quotations",{customerId:"partner-id",items:[{description:"x",quantity:1,unitPrice:1}]}),env);
+  expect(denied.status).toBe(403);
  });
  it("only allows customers to request after-sales service for their own project",async()=>{
   const env=makeEnv(),body={projectId:"22222222-2222-4222-8222-222222222222",serviceType:"maintenance",description:"Please schedule annual maintenance."};
