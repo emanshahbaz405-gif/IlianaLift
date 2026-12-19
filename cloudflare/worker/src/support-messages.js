@@ -24,9 +24,33 @@ async function addMessage(env,conversationId,userId,role,text,emailStatus="not_r
   await env.DB.prepare("UPDATE support_conversations SET updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),status=? WHERE id=?").bind(role==="admin"?"waiting_customer":"waiting_admin",conversationId).run();
   return id;
 }
+async function ownedQuotations(env,userId,ids){
+  if(!Array.isArray(ids)||ids.length>10||ids.some(id=>typeof id!=="string"||!/^[a-f0-9-]{16,64}$/i.test(id)))return null;
+  if(!ids.length)return [];
+  const unique=[...new Set(ids)];
+  const placeholders=unique.map(()=>"?").join(",");
+  const rows=await env.DB.prepare("SELECT id,quote_number,created_at,total_amount,currency,status FROM quotations WHERE customer_id=? AND id IN ("+placeholders+")").bind(userId,...unique).all();
+  if((rows.results||[]).length!==unique.length)return null;
+  return rows.results||[];
+}
+async function saveQuotationAttachments(env,messageId,quotes){
+  for(const quote of quotes){
+    await env.DB.prepare("INSERT INTO support_message_attachments(id,message_id,attachment_type,quotation_id,reference_number,document_date,total_amount,currency,document_status) VALUES(?,?,'quotation',?,?,?,?,?,?)")
+      .bind(crypto.randomUUID(),messageId,quote.id,quote.quote_number,quote.created_at,quote.total_amount,quote.currency,quote.status).run();
+  }
+}
 async function conversationMessages(env,id){
   const rows=await env.DB.prepare("SELECT id,conversation_id,sender_user_id,sender_role,body,email_status,created_at FROM support_messages WHERE conversation_id=? ORDER BY created_at ASC LIMIT 500").bind(id).all();
-  return rows.results||[];
+  const messages=rows.results||[];
+  if(!messages.length)return messages;
+  const placeholders=messages.map(()=>"?").join(",");
+  const attachments=await env.DB.prepare("SELECT id,message_id,attachment_type,quotation_id,reference_number,document_date,total_amount,currency,document_status FROM support_message_attachments WHERE message_id IN ("+placeholders+") ORDER BY document_date ASC").bind(...messages.map(m=>m.id)).all();
+  const grouped=new Map();
+  for(const attachment of attachments.results||[]){
+    const list=grouped.get(attachment.message_id)||[];
+    list.push(attachment);grouped.set(attachment.message_id,list);
+  }
+  return messages.map(message=>({...message,attachments:grouped.get(message.id)||[]}));
 }
 async function userList(env,user){
   const rows=await env.DB.prepare("SELECT c.id,c.subject,c.category,c.priority,c.status,c.created_at,c.updated_at,(SELECT COUNT(*) FROM support_messages m WHERE m.conversation_id=c.id AND m.sender_role='admin') AS admin_replies,(SELECT body FROM support_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message FROM support_conversations c WHERE c.user_id=? ORDER BY c.updated_at DESC LIMIT 100").bind(user.id).all();
@@ -37,12 +61,15 @@ export async function handleSupportMessages(request,env,user,path){
   if(path==="/api/messages"&&request.method==="POST"){
     const data=await body(request),subject=clean(data?.subject),message=clean(data?.message),category=clean(data?.category||"general");
     if(subject.length<3||subject.length>160||message.length<5||message.length>10000||!["general","sales","technical","service","billing","other"].includes(category))return json({error:"invalid_input"},400);
+    const quotes=await ownedQuotations(env,user.id,data?.quotationIds||[]);
+    if(!quotes)return json({error:"invalid_quotation_attachment"},400);
     const count=await env.DB.prepare("SELECT COUNT(*) AS n FROM support_conversations WHERE user_id=? AND created_at>=datetime('now','-1 hour')").bind(user.id).first();
     if(Number(count?.n||0)>=5)return json({error:"rate_limited"},429);
     const id=crypto.randomUUID(),score=spamScore(message,Number(count?.n||0));
     const status=score>=70?"spam":"open";
     await env.DB.prepare("INSERT INTO support_conversations(id,user_id,subject,category,status,spam_score) VALUES(?,?,?,?,?,?)").bind(id,user.id,subject,category,status,score).run();
-    await addMessage(env,id,user.id,"customer",message);
+    const messageId=await addMessage(env,id,user.id,"customer",message);
+    await saveQuotationAttachments(env,messageId,quotes);
     if(status==="spam")await env.DB.prepare("UPDATE support_conversations SET status='spam' WHERE id=?").bind(id).run();
     return json({ok:true,id,status},201);
   }
@@ -58,7 +85,10 @@ export async function handleSupportMessages(request,env,user,path){
     if(!row)return json({error:"not_found"},404);
     const data=await body(request),text=clean(data?.message);
     if(text.length<1||text.length>10000)return json({error:"invalid_input"},400);
+    const quotes=await ownedQuotations(env,user.id,data?.quotationIds||[]);
+    if(!quotes)return json({error:"invalid_quotation_attachment"},400);
     const id=await addMessage(env,row.id,user.id,"customer",text);
+    await saveQuotationAttachments(env,id,quotes);
     return json({ok:true,id},201);
   }
   if(path==="/api/admin/conversations"&&request.method==="GET"){
