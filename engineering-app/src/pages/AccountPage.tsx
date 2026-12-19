@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/auth/useAuth';
+import { apiUrl } from '@/lib/api';
 import { useLanguage } from '@/i18n/useLanguage';
 import { Mail, Phone, ShieldCheck, UserRound } from 'lucide-react';
 import { SupportInbox } from '@/components/SupportInbox';
@@ -18,6 +20,20 @@ export function AccountPage() {
         ? (fa ? 'مدیر' : 'Administrator')
         : (fa ? 'مشتری' : 'Customer');
   const initial = [...name.trim()][0]?.toLocaleUpperCase() || 'U';
+  const [isPrivate,setIsPrivate]=useState(Boolean(profile?.is_private));
+  const [privacyBusy,setPrivacyBusy]=useState(false);
+  const [privacyError,setPrivacyError]=useState('');
+  useEffect(()=>setIsPrivate(Boolean(profile?.is_private)),[profile?.is_private]);
+  const changePrivacy=async(next:boolean)=>{
+    setPrivacyBusy(true);setPrivacyError('');
+    try{
+      const response=await fetch(apiUrl('/api/account/privacy'),{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify({isPrivate:next})});
+      const data=await response.json().catch(()=>({})) as {error?:string};
+      if(!response.ok)throw new Error(data.error||'ذخیره تنظیمات حریم خصوصی انجام نشد');
+      setIsPrivate(next);window.dispatchEvent(new Event('iliana:auth-changed'));
+    }catch(error){setPrivacyError(error instanceof Error?error.message:'خطا در ذخیره تنظیمات');}
+    finally{setPrivacyBusy(false);}
+  };
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
@@ -33,6 +49,18 @@ export function AccountPage() {
             <h2 className="truncate text-xl font-bold text-primary-950">{name}</h2>
             <p className="mt-1 text-sm text-slate-500">{role}</p>
           </div>
+        </div>
+        <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><p className="text-xs text-slate-500">{fa?'شناسه کاربری برای شروع گفتگو':'Public messaging ID'}</p><p className="mt-1 font-bold tracking-wider text-primary-950" dir="ltr">{profile?.public_id||'—'}</p></div>
+            <button type="button" onClick={()=>{if(profile?.public_id&&navigator.clipboard)void navigator.clipboard.writeText(profile.public_id);}} className="btn-ghost min-h-9">{fa?'کپی شناسه':'Copy ID'}</button>
+          </div>
+          <label className="mt-4 flex cursor-pointer items-center gap-3 text-sm font-semibold text-primary-950">
+            <input type="checkbox" checked={isPrivate} disabled={privacyBusy||!profile?.public_id} onChange={event=>void changePrivacy(event.target.checked)} />
+            {fa?'حساب من خصوصی باشد و در جست‌وجوی شناسه نمایش داده نشود':'Make my account private and hide it from ID search'}
+          </label>
+          <p className="mt-2 text-xs leading-6 text-slate-500">{fa?'با خصوصی‌کردن حساب، کاربران دیگر نمی‌توانند شما را برای شروع گفتگوی جدید پیدا کنند. گفتگوهای قبلی حذف نمی‌شوند و مدیریت مجاز همچنان دسترسی پشتیبانی دارد.':'Private mode hides your account from new ID searches. Existing conversations remain, and authorized administrators retain support access.'}</p>
+          {privacyError&&<p role="alert" className="mt-2 text-xs text-red-600">{privacyError}</p>}
         </div>
         <dl className="mt-6 grid gap-5 sm:grid-cols-2">
           <div className="flex min-w-0 items-start gap-3">

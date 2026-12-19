@@ -8,6 +8,8 @@ export interface Profile {
   is_admin: boolean;
   is_owner: boolean;
   role: "customer" | "partner" | "admin";
+  public_id: string;
+  is_private: boolean;
 }
 
 export async function loadCurrentProfile(): Promise<Profile | null> {

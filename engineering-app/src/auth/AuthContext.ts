@@ -8,6 +8,8 @@ export interface AuthUser {
   phone: string;
   is_admin: boolean;
   role: "customer" | "partner" | "admin";
+  public_id: string;
+  is_private: boolean;
 }
 
 export interface AuthContextValue {
