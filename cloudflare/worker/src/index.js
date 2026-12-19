@@ -614,9 +614,10 @@ async function createQuotation(request,env,user,inquiryId) {
   return json({ok:true,id,quoteNumber,revision,totalAmount,currency,status:"sent"},201);
 }
 async function listQuotations(env,user) {
+  const select="SELECT q.id,q.inquiry_id,q.customer_id,q.quote_number,q.revision,q.items_json,q.total_amount,q.currency,q.valid_until,q.notes,q.status,q.created_at,u.full_name AS customer_name,u.phone AS customer_phone,u.email AS customer_email FROM quotations q JOIN users u ON u.id=q.customer_id";
   const rows=Boolean(user.is_owner)
-    ? await env.DB.prepare("SELECT id,inquiry_id,customer_id,quote_number,revision,items_json,total_amount,currency,valid_until,notes,status,created_at FROM quotations ORDER BY created_at DESC LIMIT 200").all()
-    : await env.DB.prepare("SELECT id,inquiry_id,customer_id,quote_number,revision,items_json,total_amount,currency,valid_until,notes,status,created_at FROM quotations WHERE customer_id=? ORDER BY created_at DESC LIMIT 200").bind(user.id).all();
+    ? await env.DB.prepare(select+" ORDER BY q.created_at DESC LIMIT 200").all()
+    : await env.DB.prepare(select+" WHERE q.customer_id=? ORDER BY q.created_at DESC LIMIT 200").bind(user.id).all();
   return (rows.results||[]).map(row=>({...row,items:JSON.parse(row.items_json||"[]")}));
 }
 async function respondToQuotation(request,env,user,quoteId,accept) {
