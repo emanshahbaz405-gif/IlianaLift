@@ -13,6 +13,7 @@ export interface PriceInquiry {
 export interface QuoteItem { description: string; quantity: number; unitPrice: number; lineTotal: number }
 export interface Quotation {
   id: string; inquiry_id: string; customer_id: string; quote_number: string; revision: number;
+  customer_name?: string | null; customer_phone?: string | null; customer_email?: string | null;
   items: QuoteItem[]; total_amount: number; currency: string; valid_until: string | null;
   notes: string; status: QuoteStatus; created_at: string;
 }
