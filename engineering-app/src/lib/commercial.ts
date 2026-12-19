@@ -12,7 +12,7 @@ export interface PriceInquiry {
 }
 export interface QuoteItem { description: string; quantity: number; unitPrice: number; lineTotal: number }
 export interface Quotation {
-  id: string; inquiry_id: string; customer_id: string; quote_number: string; revision: number;
+  id: string; inquiry_id: string | null; customer_id: string; quote_number: string; revision: number;
   customer_name?: string | null; customer_phone?: string | null; customer_email?: string | null;
   items: QuoteItem[]; total_amount: number; currency: string; valid_until: string | null;
   notes: string; status: QuoteStatus; created_at: string;
@@ -49,6 +49,13 @@ export async function updatePriceInquiryStatus(id: string, status: InquiryStatus
 }
 export async function createQuotation(inquiryId: string, input: { items: Array<{ description: string; quantity: number; unitPrice: number }>; currency: string; validUntil?: string; notes: string }): Promise<void> {
   await api(`/api/admin/price-inquiries/${encodeURIComponent(inquiryId)}/quotation`, { method: 'POST', body: JSON.stringify(input) });
+}
+export interface QuotationCustomer { user_id:string; full_name:string|null; email:string|null; phone:string|null; created_at:string }
+export async function listQuotationCustomers():Promise<QuotationCustomer[]> {
+  return (await api<{customers:QuotationCustomer[]}>('/api/admin/customers')).customers;
+}
+export async function createStandaloneQuotation(customerId:string,input:{items:Array<{description:string;quantity:number;unitPrice:number}>;currency:string;validUntil?:string;notes:string}):Promise<void>{
+  await api('/api/admin/quotations',{method:'POST',body:JSON.stringify({customerId,...input})});
 }
 export async function listQuotations(): Promise<Quotation[]> {
   return (await api<{ quotations: Quotation[] }>('/api/quotations')).quotations;
