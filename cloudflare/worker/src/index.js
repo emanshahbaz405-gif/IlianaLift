@@ -44,6 +44,7 @@ const hex = bytes => [...new Uint8Array(bytes)].map(v=>v.toString(16).padStart(2
 const fromHex = value => new Uint8Array((value.match(/.{2}/g)||[]).map(v=>parseInt(v,16)));
 const digest = async value => hex(await crypto.subtle.digest("SHA-256", enc.encode(value)));
 const randomHex = size => { const bytes=crypto.getRandomValues(new Uint8Array(size)); return hex(bytes); };
+const publicIdFor = () => "IL-"+randomHex(6).toUpperCase();
 const normalizeEmail = value => String(value||"").trim().toLowerCase();
 const normalizePhone = value => {
   let phone=String(value||"").replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[\s()-]/g,"");
@@ -162,14 +163,14 @@ async function currentUser(request,env) {
   const token=getCookie(request);
   if (!token) return null;
   const tokenHash=await digest(token);
-  const row=await env.DB.prepare("SELECT u.id,u.email,u.full_name,u.phone,u.is_admin,u.role,s.expires_at,pa.status AS partner_status FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN partner_applications pa ON pa.user_id=u.id WHERE s.token_hash=?").bind(tokenHash).first();
+  const row=await env.DB.prepare("SELECT u.id,u.email,u.full_name,u.phone,u.is_admin,u.role,u.public_id,u.is_private,s.expires_at,pa.status AS partner_status FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN partner_applications pa ON pa.user_id=u.id WHERE s.token_hash=?").bind(tokenHash).first();
   if (!row || Number(row.expires_at)<=Math.floor(Date.now()/1000)) {
     if (row) await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(tokenHash).run();
     return null;
   }
   const role=row.role || (row.is_admin ? "admin" : "customer");
   if(role==="partner" && row.partner_status!=="approved") { await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(tokenHash).run(); return null; }
-  return {id:row.id,email:row.email,full_name:row.full_name,phone:row.phone,role,partner_status:role==="partner" ? (row.partner_status||"pending") : null,is_admin:Boolean(row.is_admin || role==="admin"),is_owner:Boolean(env.ADMIN_OWNER_USER_ID && row.id===String(env.ADMIN_OWNER_USER_ID) && role==="admin")};
+  return {id:row.id,email:row.email,full_name:row.full_name,phone:row.phone,role,public_id:row.public_id,is_private:Boolean(row.is_private),partner_status:role==="partner" ? (row.partner_status||"pending") : null,is_admin:Boolean(row.is_admin || role==="admin"),is_owner:Boolean(env.ADMIN_OWNER_USER_ID && row.id===String(env.ADMIN_OWNER_USER_ID) && role==="admin")};
 }
 async function createSession(env,userId) {
   const token=randomHex(32), tokenHash=await digest(token), expires=Math.floor(Date.now()/1000)+SESSION_SECONDS;
@@ -328,8 +329,8 @@ async function finishGoogleAuth(request,env) {
       try { passwordHashValue=await passwordHash(randomPassword,salt); }
       catch { return googleErrorPage("account_creation_failed"); }
       try {
-        await env.DB.prepare("INSERT INTO users(id,email,password_hash,password_salt,full_name,phone,is_admin,google_sub,email_verified) VALUES(?,?,?,?,?,'',0,?,1)")
-          .bind(id,claims.email,passwordHashValue,salt,fullName.length>=2?fullName:"Google User",claims.sub).run();
+        await env.DB.prepare("INSERT INTO users(id,email,password_hash,password_salt,full_name,phone,is_admin,google_sub,email_verified,public_id) VALUES(?,?,?,?,?,'',0,?,1,?)")
+          .bind(id,claims.email,passwordHashValue,salt,fullName.length>=2?fullName:"Google User",claims.sub,publicIdFor()).run();
       } catch {
         return googleErrorPage("account_creation_failed");
       }
@@ -379,7 +380,7 @@ async function finishGoogleAuth(request,env) {
 }
 
 function profile(user) {
-  return {user_id:user.id,email:user.email,full_name:user.full_name,phone:user.phone,role:user.role || (user.is_admin ? "admin" : "customer"),partner_status:user.role==="partner" ? (user.partner_status||"pending") : null,is_admin:Boolean(user.is_admin || user.role==="admin"),is_owner:Boolean(user.is_owner)};
+  return {user_id:user.id,email:user.email,full_name:user.full_name,phone:user.phone,public_id:user.public_id,is_private:Boolean(user.is_private),role:user.role || (user.is_admin ? "admin" : "customer"),partner_status:user.role==="partner" ? (user.partner_status||"pending") : null,is_admin:Boolean(user.is_admin || user.role==="admin"),is_owner:Boolean(user.is_owner)};
 }
 const normalizeOtpPhone = value => {
   const phone=normalizePhone(value);
@@ -755,7 +756,7 @@ export async function handle(request,env) {
     const id=crypto.randomUUID(),salt=SCRYPT_PREFIX+randomHex(16);let hash;
     try{hash=await passwordHash(password,salt);}catch(error){console.error("partner_signup_hash_failed",String(error?.name||"Error"));return json({error:"signup_unavailable"},503);}
     try{await env.DB.batch([
-      env.DB.prepare("INSERT INTO users(id,email,password_hash,password_salt,full_name,phone,is_admin,role) VALUES(?,?,?,?,?,?,0,?)").bind(id,email,hash,salt,fullName,phone,"partner"),
+      env.DB.prepare("INSERT INTO users(id,email,password_hash,password_salt,full_name,phone,is_admin,role,public_id) VALUES(?,?,?,?,?,?,0,?,?)").bind(id,email,hash,salt,fullName,phone,"partner",publicIdFor()),
       env.DB.prepare("INSERT INTO partner_applications(user_id,company_name,specialty,experience,status) VALUES(?,?,?,?,?)").bind(id,companyName||null,specialty,experience||null,"pending")
     ]);}
     catch(error){const message=String(error?.message||"");if(message.includes("UNIQUE constraint failed: users.email"))return json({error:"email_in_use"},409);console.error("partner_signup_storage_failed",message.slice(0,180));return json({error:"signup_storage_failed"},503);}
@@ -791,7 +792,7 @@ export async function handle(request,env) {
       return json({error:"signup_unavailable"},503);
     }
     try {
-      await env.DB.prepare("INSERT INTO users(id,email,password_hash,password_salt,full_name,phone,is_admin) VALUES(?,?,?,?,?,?,0)").bind(id,email,hash,salt,fullName,phone).run();
+      await env.DB.prepare("INSERT INTO users(id,email,password_hash,password_salt,full_name,phone,is_admin,public_id) VALUES(?,?,?,?,?,?,0,?)").bind(id,email,hash,salt,fullName,phone,publicIdFor()).run();
     } catch (error) {
       const message=String(error?.message||"");
       if (message.includes("UNIQUE constraint failed: users.email")) return json({error:"email_in_use"},409);

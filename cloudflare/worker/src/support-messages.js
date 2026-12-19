@@ -79,10 +79,29 @@ async function userList(env,user){
   return json({conversations:rows.results||[]});
 }
 export async function handleSupportMessages(request,env,user,path){
+  if(path==="/api/users/search"&&request.method==="GET"){
+    const publicId=clean(new URL(request.url).searchParams.get("publicId")).toUpperCase();
+    if(!/^IL-[A-F0-9]{12}$/.test(publicId))return json({error:"invalid_public_id"},400);
+    const row=await env.DB.prepare("SELECT public_id,full_name,role FROM users WHERE public_id=? AND is_private=0 AND id<>? AND role IN ('customer','partner')").bind(publicId,user.id).first();
+    return json({user:row?{public_id:row.public_id,full_name:row.full_name,role:row.role}:null});
+  }
+  if(path==="/api/account/privacy"&&request.method==="POST"){
+    const data=await body(request);
+    if(typeof data?.isPrivate!=="boolean")return json({error:"invalid_input"},400);
+    await env.DB.prepare("UPDATE users SET is_private=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(data.isPrivate?1:0,user.id).run();
+    return json({ok:true,is_private:data.isPrivate});
+  }
   if(path==="/api/messages"&&request.method==="GET")return userList(env,user);
   if(path==="/api/messages"&&request.method==="POST"){
     const data=await body(request),subject=clean(data?.subject),message=clean(data?.message),category=clean(data?.category||"general");
     if(subject.length<3||subject.length>160||message.length<5||message.length>10000||!["general","sales","technical","service","billing","other"].includes(category))return json({error:"invalid_input"},400);
+    const recipientPublicId=clean(data?.recipientPublicId).toUpperCase();
+    let recipient=null;
+    if(recipientPublicId){
+      if(!/^IL-[A-F0-9]{12}$/.test(recipientPublicId))return json({error:"invalid_recipient"},400);
+      recipient=await env.DB.prepare("SELECT id,role FROM users WHERE public_id=? AND is_private=0 AND id<>? AND role IN ('customer','partner')").bind(recipientPublicId,user.id).first();
+      if(!recipient)return json({error:"recipient_not_found"},404);
+    }
     const quotes=await ownedQuotations(env,user.id,data?.quotationIds||[]);
     const parts=await ownedParts(env,data?.parts||[]);
     if(!quotes)return json({error:"invalid_quotation_attachment"},400);
@@ -93,7 +112,9 @@ export async function handleSupportMessages(request,env,user,path){
     const status=score>=70?"spam":"open";
     await env.DB.prepare("INSERT INTO support_conversations(id,user_id,subject,category,status,spam_score) VALUES(?,?,?,?,?,?)").bind(id,user.id,subject,category,status,score).run();
     const memberRole=user.role==="partner"?"partner":"customer";
-    await env.DB.prepare("INSERT INTO support_conversation_members(conversation_id,user_id,member_role) VALUES(?,?,?)").bind(id,user.id,memberRole).run();
+    const memberStatements=[env.DB.prepare("INSERT INTO support_conversation_members(conversation_id,user_id,member_role) VALUES(?,?,?)").bind(id,user.id,memberRole)];
+    if(recipient)memberStatements.push(env.DB.prepare("INSERT INTO support_conversation_members(conversation_id,user_id,member_role) VALUES(?,?,?)").bind(id,recipient.id,recipient.role==="partner"?"partner":"customer"));
+    await env.DB.batch(memberStatements);
     const messageId=await addMessage(env,id,user.id,"customer",message);
     await saveQuotationAttachments(env,messageId,quotes);
     await savePartAttachments(env,messageId,parts);
