@@ -5,7 +5,7 @@ const statuses=new Set(["unpaid","partial","paid","void"]);
 function validDate(value,optional=false){
   if(optional&&!value)return null;
   const text=clean(value);
-  return /^\\d{4}-\\d{2}-\\d{2}$/.test(text)&&!Number.isNaN(Date.parse(text+"T00:00:00Z"))?text:null;
+  return /^\d{4}-\d{2}-\d{2}$/.test(text)&&!Number.isNaN(Date.parse(text+"T00:00:00Z"))?text:null;
 }
 async function listInvoices(env,user){
   const admin=Boolean(user.is_owner);
@@ -65,7 +65,7 @@ async function updateInvoicePayment(request,env,user,id){
 export async function handleInvoiceRoutes(request,env,user,path){
   if(path==="/api/invoices"&&request.method==="GET")return json({invoices:await listInvoices(env,user)});
   if(path==="/api/admin/invoices"&&request.method==="POST")return createInvoice(request,env,user);
-  const paymentMatch=path.match(/^\\/api\\/admin\\/invoices\\/([a-f0-9-]{16,64})\\/payment$/i);
+  const paymentMatch=path.match(/^\/api\/admin\/invoices\/([a-f0-9-]{16,64})\/payment$/i);
   if(paymentMatch&&request.method==="POST")return updateInvoicePayment(request,env,user,paymentMatch[1]);
   return null;
 }
