@@ -37,6 +37,32 @@ JAVA
 
 npx cap sync android
 
+# Apply the official company logo to Android launcher icons after Capacitor sync.
+# The same source image is used by the website, PWA manifests, and native APK.
+LOGO_ASSET="$APP_DIR/public/images/brand/official-logo.webp"
+test -s "$LOGO_ASSET" || { echo "Missing official IlianaLift logo asset: $LOGO_ASSET"; exit 1; }
+
+for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+    icon_dir="$ANDROID_DIR/app/src/main/res/mipmap-$density"
+    mkdir -p "$icon_dir"
+    cp "$LOGO_ASSET" "$icon_dir/ic_launcher.webp"
+    cp "$LOGO_ASSET" "$icon_dir/ic_launcher_round.webp"
+done
+
+# Android 8+ adaptive icons use the same official emblem as their foreground.
+mkdir -p "$ANDROID_DIR/app/src/main/res/drawable-nodpi"
+cp "$LOGO_ASSET" "$ANDROID_DIR/app/src/main/res/drawable-nodpi/iliana_launcher_foreground.webp"
+mkdir -p "$ANDROID_DIR/app/src/main/res/mipmap-anydpi-v26"
+cat > "$ANDROID_DIR/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@android:color/white" />
+    <foreground android:drawable="@drawable/iliana_launcher_foreground" />
+</adaptive-icon>
+XML
+cp "$ANDROID_DIR/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" "$ANDROID_DIR/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml"
+
+
 # Register a private app deep link so Google OAuth returns to this Android app,
 # rather than attempting to load the WebView's https://localhost URL in Chrome.
 MANIFEST="$ANDROID_DIR/app/src/main/AndroidManifest.xml"
