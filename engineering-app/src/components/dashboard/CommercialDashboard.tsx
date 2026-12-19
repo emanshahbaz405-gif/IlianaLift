@@ -173,7 +173,7 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
           <div className="border-b border-slate-200 px-6 py-5"><h2 className="text-lg font-bold text-primary-950">{fa ? 'استعلام‌های قیمت' : 'Price inquiries'}</h2></div>
           <div className="divide-y divide-slate-100">
             {inquiries.map((inquiry) => {
-              const draft = draftFor(inquiry.id);
+              const draft = draftFor(inquiry);
               return <div key={inquiry.id} className="space-y-4 p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div><div className="font-semibold text-primary-950">{inquiry.full_name || inquiry.email || inquiry.user_id}</div><div className="text-xs text-slate-500">{inquiry.category} · {formatDate(inquiry.created_at)}</div>{equipmentItemsFor(inquiry).length>0?<div className="mt-2 space-y-1 text-xs text-slate-600">{equipmentItemsFor(inquiry).map(item=><p key={item.id}>{item.name_fa} · {item.id} · تعداد {item.quantity}</p>)}</div>:<pre className="mt-2 whitespace-pre-wrap text-xs text-slate-500">{JSON.stringify(inquiry.specs,null,2)}</pre>}{inquiry.message && <p className="mt-2 text-sm text-slate-600">{inquiry.message}</p>}</div>
