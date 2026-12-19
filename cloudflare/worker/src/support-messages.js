@@ -177,6 +177,24 @@ export async function handleSupportMessages(request,env,user,path){
     await savePartAttachments(env,id,parts);
     return json({ok:true,id},201);
   }
+  if(path==="/api/admin/conversations"&&request.method==="POST"){
+    if(!user.is_owner&&!user.is_admin)return json({error:"forbidden"},403);
+    const data=await body(request);
+    const customerId=clean(data?.customerId),subject=clean(data?.subject),text=clean(data?.message),category=clean(data?.category||"general");
+    if(!/^[a-f0-9-]{16,64}$/i.test(customerId)||subject.length<3||subject.length>160||text.length<1||text.length>10000||!["general","sales","technical","service","billing","other"].includes(category))return json({error:"invalid_input"},400);
+    const customer=await env.DB.prepare("SELECT id,email FROM users WHERE id=? AND role='customer'").bind(customerId).first();
+    if(!customer)return json({error:"customer_not_found"},404);
+    const id=crypto.randomUUID();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO support_conversations(id,user_id,subject,category,status,priority,spam_score) VALUES(?,?,?,?,?,?,0)").bind(id,customer.id,subject,category,"open","normal"),
+      env.DB.prepare("INSERT INTO support_conversation_members(conversation_id,user_id,member_role) VALUES(?,?,?)").bind(id,customer.id,"customer")
+    ]);
+    const messageId=await addMessage(env,id,user.id,"admin",text,"pending");
+    const recipient=normalizeEmail(customer.email);
+    const result=EMAIL_RE.test(recipient)?await emailReply(env,{to:recipient,subject:"پیام ایلیانا لیفت: "+subject,body:text,messageId}):{status:"failed",error:recipient?"invalid_customer_email":"customer_email_missing"};
+    await recordEmail(env,messageId,recipient,result);
+    return json({ok:true,id,messageId,emailStatus:result.status,emailError:result.error||null},201);
+  }
   if(path==="/api/admin/conversations"&&request.method==="GET"){
     if(!user.is_owner&&!user.is_admin)return json({error:"forbidden"},403);
     const status=new URL(request.url).searchParams.get("status");
