@@ -45,6 +45,9 @@ test -s "$LOGO_ASSET" || { echo "Missing official IlianaLift logo asset: $LOGO_A
 for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
     icon_dir="$ANDROID_DIR/app/src/main/res/mipmap-$density"
     mkdir -p "$icon_dir"
+    # Keep one Android resource per launcher icon name. Capacitor creates PNG defaults;
+    # remove those before installing the official WebP assets to avoid AAPT duplicate resources.
+    rm -f "$icon_dir/ic_launcher.png" "$icon_dir/ic_launcher_round.png"
     cp "$LOGO_ASSET" "$icon_dir/ic_launcher.webp"
     cp "$LOGO_ASSET" "$icon_dir/ic_launcher_round.webp"
 done
