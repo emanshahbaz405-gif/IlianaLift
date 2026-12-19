@@ -35,7 +35,7 @@ export function printQuotation(quote: Quotation, fa: boolean) {
   const popup=window.open('','_blank'); const html=buildQuotationHtml(quote,fa);
   if(!popup){saveBlob(html,'text/html;charset=utf-8',filename(quote,'print.html'));return;}
   popup.document.open(); popup.document.write(html); popup.document.close();
-  popup.addEventListener('load',()=>popup.setTimeout(()=>{void Promise.all(Array.from(popup.document.images).map(image=>image.decode?.().catch(()=>undefined)));popup.print();},650),{once:true});
+  popup.addEventListener('load',()=>popup.setTimeout(async()=>{await Promise.all(Array.from(popup.document.images).map(image=>image.decode?.().catch(()=>undefined)));popup.print();},650),{once:true});
 }
 export function downloadQuotationHtml(quote: Quotation, fa: boolean) { saveBlob(buildQuotationHtml(quote,fa),'text/html;charset=utf-8',filename(quote,'document.html')); }
 type ZipEntry={name:string;data:Uint8Array};
