@@ -1,6 +1,5 @@
 -- Allow invoices to be issued to customers who do not have a website account.
 -- Preserve existing issued invoices and their customer snapshots.
-PRAGMA foreign_keys=OFF;
 CREATE TABLE invoices_new (
   id TEXT PRIMARY KEY NOT NULL,
   invoice_number TEXT NOT NULL UNIQUE,
@@ -38,4 +37,3 @@ DROP TABLE invoices;
 ALTER TABLE invoices_new RENAME TO invoices;
 CREATE INDEX IF NOT EXISTS idx_invoices_customer_created ON invoices(customer_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_invoices_status_created ON invoices(payment_status,created_at DESC);
-PRAGMA foreign_keys=ON;
