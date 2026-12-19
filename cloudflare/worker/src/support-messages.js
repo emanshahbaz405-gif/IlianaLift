@@ -124,7 +124,7 @@ export async function handleSupportMessages(request,env,user,path){
   }
   const userMatch=path.match(/^\/api\/messages\/([a-f0-9-]{16,64})$/i);
   if(userMatch&&request.method==="GET"){
-    const row=await env.DB.prepare("SELECT c.id,c.user_id,c.subject,c.category,c.priority,c.status,c.created_at,c.updated_at FROM support_conversations c WHERE c.id=? AND EXISTS (SELECT 1 FROM support_conversation_members cm WHERE cm.conversation_id=c.id AND cm.user_id=?)").bind(userMatch[1],user.id).first();
+    const row=await env.DB.prepare("SELECT c.id,c.user_id,c.subject,c.category,c.priority,c.status,c.created_at,c.updated_at,(SELECT COUNT(*) FROM support_conversation_members cm2 WHERE cm2.conversation_id=c.id) AS member_count FROM support_conversations c WHERE c.id=? AND EXISTS (SELECT 1 FROM support_conversation_members cm WHERE cm.conversation_id=c.id AND cm.user_id=?)").bind(userMatch[1],user.id).first();
     if(!row)return json({error:"not_found"},404);
     return json({conversation:row,messages:await conversationMessages(env,row.id,user.id,false)});
   }
