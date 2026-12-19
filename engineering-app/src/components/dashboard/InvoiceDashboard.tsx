@@ -6,7 +6,7 @@ import { downloadInvoiceXlsx } from '@/lib/invoiceDocument';
 
 type Customer={user_id:string;full_name:string|null;email:string|null;phone:string|null};
 type Line={key:string;description:string;unit:string;quantity:string;unitPrice:string};
-type Invoice={id:string;invoice_number:string;customer_id:string;customer_name:string;customer_phone:string;customer_email:string;items:Array<{description:string;unit:string;quantity:number;unitPrice:number;lineTotal:number}>;subtotal:number;discount_amount:number;tax_rate:number;tax_amount:number;total_amount:number;amount_paid:number;currency:string;issue_date:string;due_date:string|null;payment_status:'unpaid'|'partial'|'paid'|'void';payment_method:string;notes:string;created_at:string};
+type Invoice={id:string;invoice_number:string;customer_id:string|null;customer_name:string;customer_phone:string;customer_email:string;items:Array<{description:string;unit:string;quantity:number;unitPrice:number;lineTotal:number}>;subtotal:number;discount_amount:number;tax_rate:number;tax_amount:number;total_amount:number;amount_paid:number;currency:string;issue_date:string;due_date:string|null;payment_status:'unpaid'|'partial'|'paid'|'void';payment_method:string;notes:string;created_at:string};
 const LOGO='https://ilianalift.ir/images/brand/official-logo.webp';
 const COMPANY='شرکت آسان‌سازان آذر برزین';
 const ADDRESS='تهران، شهرک اکباتان، میدان هگمتانه، خیابان هگمتانه، بلوک A2';
