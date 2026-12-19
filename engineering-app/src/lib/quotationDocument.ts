@@ -38,10 +38,83 @@ export function printQuotation(quote: Quotation, fa: boolean) {
   popup.addEventListener('load',()=>popup.setTimeout(()=>{void Promise.all(Array.from(popup.document.images).map(image=>image.decode?.().catch(()=>undefined)));popup.print();},650),{once:true});
 }
 export function downloadQuotationHtml(quote: Quotation, fa: boolean) { saveBlob(buildQuotationHtml(quote,fa),'text/html;charset=utf-8',filename(quote,'document.html')); }
-export function downloadQuotationCsv(quote: Quotation, fa: boolean) {
-  const rows=[[fa?'شماره پیش‌فاکتور':'Quotation number',quote.quote_number],[fa?'نام متقاضی':'Applicant',quote.customer_name||''],[fa?'تلفن':'Phone',quote.customer_phone||''],[fa?'ایمیل':'Email',quote.customer_email||''],[fa?'تاریخ':'Date',quote.created_at],[],[fa?'شرح':'Description',fa?'تعداد':'Quantity',fa?'قیمت واحد':'Unit price',fa?'مبلغ ردیف':'Line total',fa?'ارز':'Currency'],...quote.items.map(item=>[item.description,item.quantity,item.unitPrice,item.lineTotal,quote.currency]),[],[fa?'جمع کل':'Grand total',quote.total_amount,quote.currency]];
-  const csv='\uFEFF'+rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
-  saveBlob(csv,'text/csv;charset=utf-8',filename(quote,'items.csv'));
+type ZipEntry={name:string;data:Uint8Array};
+const encoder=new TextEncoder();
+const xmlEscape=(value:unknown)=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[char]||char));
+function crc32(data:Uint8Array){
+  let crc=0xffffffff;
+  for(const byte of data){crc^=byte;for(let bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+  return (crc^0xffffffff)>>>0;
+}
+function u16(value:number){return new Uint8Array([value&255,(value>>>8)&255]);}
+function u32(value:number){return new Uint8Array([value&255,(value>>>8)&255,(value>>>16)&255,(value>>>24)&255]);}
+function joinBytes(parts:Uint8Array[]){
+  const size=parts.reduce((sum,part)=>sum+part.length,0),out=new Uint8Array(size);let offset=0;
+  for(const part of parts){out.set(part,offset);offset+=part.length;}
+  return out;
+}
+function zipStore(entries:ZipEntry[]):Blob{
+  const local:Uint8Array[]=[],central:Uint8Array[]=[];let offset=0;
+  for(const entry of entries){
+    const name=encoder.encode(entry.name),data=entry.data,crc=crc32(data);
+    const header=joinBytes([u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(0),u32(crc),u32(data.length),u32(data.length),u16(name.length),u16(0),name]);
+    local.push(header,data);
+    const directory=joinBytes([u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(0),u32(crc),u32(data.length),u32(data.length),u16(name.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(offset),name]);
+    central.push(directory);offset+=header.length+data.length;
+  }
+  const centralBytes=joinBytes(central),localBytes=joinBytes(local);
+  const end=joinBytes([u32(0x06054b50),u16(0),u16(0),u16(entries.length),u16(entries.length),u32(centralBytes.length),u32(localBytes.length),u16(0)]);
+  return new Blob([localBytes,centralBytes,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function xlsxColumn(index:number){let n=index+1,out='';while(n){const rem=(n-1)%26;out=String.fromCharCode(65+rem)+out;n=Math.floor((n-1)/26);}return out;}
+export function downloadQuotationXlsx(quote:Quotation,fa:boolean){
+  const rows:Array<Array<string|number>>=[
+    [fa?'پیش‌فاکتور ایلیانا لیفت':'IlianaLift quotation'],
+    [fa?'شماره پیش‌فاکتور':'Quotation number',quote.quote_number],
+    [fa?'نام مشتری':'Customer',quote.customer_name||'—'],
+    [fa?'تلفن':'Phone',quote.customer_phone||'—'],
+    [fa?'ایمیل':'Email',quote.customer_email||'—'],
+    [fa?'تاریخ صدور':'Issue date',dateLabel(quote.created_at,fa)],
+    [fa?'اعتبار تا':'Valid until',dateLabel(quote.valid_until,fa)],
+    [],
+    [fa?'ردیف':'#',fa?'شرح قطعه / خدمات':'Description',fa?'تعداد':'Quantity',fa?'قیمت واحد':'Unit price',fa?'مبلغ ردیف':'Line total',fa?'واحد پول':'Currency'],
+    ...quote.items.map((item,index)=>[index+1,item.description,item.quantity,item.unitPrice,item.lineTotal,quote.currency]),
+    [],
+    [fa?'جمع کل':'Grand total','','', '',quote.total_amount,quote.currency],
+    [fa?'توضیحات و شرایط':'Notes and terms',quote.notes||'—'],
+    [fa?'شرکت':'Company',COMPANY_NAME],
+    [fa?'نشانی':'Address',COMPANY_ADDRESS],
+    [fa?'تلفن تماس':'Phones',COMPANY_PHONES.join(' | ')],
+    ['Email',SITE_EMAIL],
+    ['Website',SITE_URL],
+  ];
+  const sheetRows=rows.map((row,rowIndex)=>{
+    const cells=row.map((value,colIndex)=>{
+      if(value===undefined||value===null||value==='')return '';
+      const ref=xlsxColumn(colIndex)+(rowIndex+1);
+      const style=(rowIndex===8)?' s="1"':'';
+      if(typeof value==='number'&&Number.isFinite(value))return '<c r="'+ref+'"'+style+'><v>'+value+'</v></c>';
+      return '<c r="'+ref+'" t="inlineStr"'+style+'><is><t xml:space="preserve">'+xmlEscape(value)+'</t></is></c>';
+    }).join('');
+    return '<row r="'+(rowIndex+1)+'">'+cells+'</row>';
+  }).join('');
+  const sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"'+(fa?' rightToLeft="1"':'')+'/></sheetViews><cols><col min="1" max="1" width="9" customWidth="1"/><col min="2" max="2" width="38" customWidth="1"/><col min="3" max="6" width="18" customWidth="1"/></cols><sheetData>'+sheetRows+'</sheetData></worksheet>';
+  const workbook='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="'+(fa?'پیش‌فاکتور':'Quotation')+'" sheetId="1" r:id="rId1"/></sheets></workbook>';
+  const contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>';
+  const rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  const workbookRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF102D3E"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  const blob=zipStore([
+    {name:'[Content_Types].xml',data:encoder.encode(contentTypes)},
+    {name:'_rels/.rels',data:encoder.encode(rootRels)},
+    {name:'xl/workbook.xml',data:encoder.encode(workbook)},
+    {name:'xl/_rels/workbook.xml.rels',data:encoder.encode(workbookRels)},
+    {name:'xl/styles.xml',data:encoder.encode(styles)},
+    {name:'xl/worksheets/sheet1.xml',data:encoder.encode(sheet)},
+  ]);
+  const url=URL.createObjectURL(blob),anchor=document.createElement('a');
+  anchor.href=url;anchor.download=filename(quote,'quotation.xlsx');anchor.style.display='none';
+  document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 export async function shareQuotation(quote: Quotation, fa: boolean) {
   const html=buildQuotationHtml(quote,fa); const file=new File([html],filename(quote,'document.html'),{type:'text/html'});
