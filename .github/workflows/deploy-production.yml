@@ -118,7 +118,7 @@ jobs:
       - name: Build production frontend
         working-directory: engineering-app
         env:
-          VITE_API_BASE_URL: https://ilianalift-api.ilia-ghasemipor.workers.dev
+          VITE_API_BASE_URL: https://api.ilianalift.ir
         run: npm run build
 
       - name: Deploy API Worker
