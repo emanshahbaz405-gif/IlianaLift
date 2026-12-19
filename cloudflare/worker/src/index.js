@@ -941,6 +941,7 @@ export async function handle(request,env) {
     await env.DB.prepare("INSERT OR IGNORE INTO support_conversation_members(conversation_id,user_id,member_role) VALUES(?,?,?)").bind(conversationId,user.id,user.role==="partner"?"partner":"customer").run();
     const messageId=crypto.randomUUID();
     await env.DB.prepare("INSERT INTO support_messages(id,conversation_id,sender_user_id,sender_role,body) VALUES(?,?,?,'customer',?)").bind(messageId,conversationId,user.id,requestBody).run();
+    await env.DB.prepare("INSERT INTO support_quote_request_conversations(quote_request_id,conversation_id,message_id) VALUES(?,?,?)").bind(id,conversationId,messageId).run();
     await env.DB.prepare("INSERT INTO support_message_quote_request_attachments(id,message_id,quote_request_id,reference_number,document_date,request_status,customer_note,items_json) VALUES(?,?,?,?,?,?,?,?)").bind(crypto.randomUUID(),messageId,id,"REQ-"+id.slice(0,8).toUpperCase(),new Date().toISOString(),"new",note,JSON.stringify(snapshot)).run();
     await notifyAdmin(env,{subject:"استعلام تجهیزات جدید · "+(user.full_name||user.email||"مشتری"),lines:["درخواست استعلام تجهیزات جدید ثبت شد.","مشتری: "+(user.full_name||"—"),"ایمیل: "+(user.email||"—"),"موبایل: "+(user.phone||"—"),"اقلام: "+snapshot.map(item=>item.name_fa+" ("+item.id+") × "+item.quantity).join("، "),"توضیحات: "+(note||"—"),"شناسه: "+id]});
     return json({ok:true,id,status:"new"},201);
