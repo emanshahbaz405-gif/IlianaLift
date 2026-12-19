@@ -575,8 +575,8 @@ async function createPriceInquiry(request,env,user) {
 async function listPriceInquiries(env,user) {
   const admin=Boolean(user.is_owner);
   const rows=admin
-    ? await env.DB.prepare("SELECT p.id,p.user_id,u.full_name,u.email,p.category,p.specs_json,p.message,p.status,p.created_at,p.updated_at FROM price_inquiries p JOIN users u ON u.id=p.user_id ORDER BY p.created_at DESC LIMIT 200").all()
-    : await env.DB.prepare("SELECT id,user_id,category,specs_json,message,status,created_at,updated_at FROM price_inquiries WHERE user_id=? ORDER BY created_at DESC LIMIT 200").bind(user.id).all();
+    ? await env.DB.prepare("SELECT p.id,p.user_id,u.full_name,u.email,p.category,p.specs_json,p.message,p.status,p.created_at,p.updated_at FROM price_inquiries p JOIN users u ON u.id=p.user_id WHERE COALESCE(p.is_internal,0)=0 ORDER BY p.created_at DESC LIMIT 200").all()
+    : await env.DB.prepare("SELECT id,user_id,category,specs_json,message,status,created_at,updated_at FROM price_inquiries WHERE user_id=? AND COALESCE(is_internal,0)=0 ORDER BY created_at DESC LIMIT 200").bind(user.id).all();
   return (rows.results||[]).map(row=>({...row,specs:typeof row.specs_json==="string"?JSON.parse(row.specs_json):row.specs_json}));
 }
 async function createQuotation(request,env,user,inquiryId) {
@@ -612,6 +612,20 @@ async function createQuotation(request,env,user,inquiryId) {
   await env.DB.prepare("UPDATE equipment_quote_requests SET status='quoted',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(inquiryId).run();
   await env.DB.prepare("INSERT INTO business_audit_log(actor_id,entity_type,entity_id,action,old_value,new_value) VALUES(?,?,?,?,?,?)").bind(user.id,"quotation",id,"created",null,"sent").run();
   return json({ok:true,id,quoteNumber,revision,totalAmount,currency,status:"sent"},201);
+}
+async function createStandaloneQuotation(request,env,user) {
+  if(!user.is_owner)return json({error:"forbidden"},403);
+  const data=await bodyJson(request),customerId=String(data?.customerId||"");
+  if(!/^[a-f0-9-]{16,64}$/i.test(customerId))return json({error:"invalid_customer"},400);
+  const customer=await env.DB.prepare("SELECT id FROM users WHERE id=? AND role='customer'").bind(customerId).first();
+  if(!customer)return json({error:"customer_not_found"},404);
+  const inquiryId=crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO price_inquiries(id,user_id,category,specs_json,message,status,is_internal) VALUES(?,?,'industrial',?,'','new',1)")
+    .bind(inquiryId,customerId,JSON.stringify({source:"admin_standalone_quotation"})).run();
+  const delegated=new Request(request.url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items:data.items,currency:data.currency,validUntil:data.validUntil,notes:data.notes})});
+  const response=await createQuotation(delegated,env,user,inquiryId);
+  if(!response.ok)await env.DB.prepare("DELETE FROM price_inquiries WHERE id=? AND is_internal=1").bind(inquiryId).run();
+  return response;
 }
 async function listQuotations(env,user) {
   const select="SELECT q.id,q.inquiry_id,q.customer_id,q.quote_number,q.revision,q.items_json,q.total_amount,q.currency,q.valid_until,q.notes,q.status,q.created_at,u.full_name AS customer_name,u.phone AS customer_phone,u.email AS customer_email FROM quotations q JOIN users u ON u.id=q.customer_id";
@@ -1019,6 +1033,10 @@ export async function handle(request,env) {
   if(!user.is_owner)return json({error:"forbidden"},403);
     const id=path.slice(quoteCreatePrefix.length,-"/quotation".length);
     return createQuotation(request,env,user,id);
+  }
+  if(request.method==="POST"&&path==="/api/admin/quotations"){
+    if(!user.is_owner)return json({error:"forbidden"},403);
+    return createStandaloneQuotation(request,env,user);
   }
   const quotationActionParts=path.startsWith("/api/quotations/")?path.slice("/api/quotations/".length).split("/") : [];
   if(request.method==="POST"&&quotationActionParts.length===2&&/^[a-f0-9-]{16,64}$/i.test(quotationActionParts[0])&&["accept","reject"].includes(quotationActionParts[1]))return respondToQuotation(request,env,user,quotationActionParts[0],quotationActionParts[1]==="accept");
