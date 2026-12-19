@@ -113,6 +113,19 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
     if(draft.items.length>1)patchDraft(inquiry,{items:draft.items.filter(item=>item.key!==key)});
   };
   const quoteTotal = (draft: QuoteDraft) => draft.items.reduce((sum,item)=>sum+(Number(item.quantity)||0)*(Number(item.unitPrice)||0),0);
+  const patchStandaloneDraft=(patch:Partial<QuoteDraft>)=>setStandaloneDraft(current=>({...current,...patch}));
+  const patchStandaloneLine=(key:string,patch:Partial<QuoteLineDraft>)=>setStandaloneDraft(current=>({...current,items:current.items.map(item=>item.key===key?{...item,...patch}:item)}));
+  const addStandaloneLine=()=>setStandaloneDraft(current=>({...current,items:[...current.items,{key:crypto.randomUUID(),description:'',quantity:'1',unitPrice:''}]}));
+  const removeStandaloneLine=(key:string)=>setStandaloneDraft(current=>current.items.length>1?{...current,items:current.items.filter(item=>item.key!==key)}:current);
+  const issueStandalone=async()=>{
+    const items=standaloneDraft.items.map(item=>({description:item.description.trim(),quantity:Number(item.quantity),unitPrice:Number(item.unitPrice)}));
+    if(!standaloneCustomerId||!items.length||items.some(item=>!item.description||item.description.length>200||!Number.isFinite(item.quantity)||item.quantity<=0||!Number.isFinite(item.unitPrice)||item.unitPrice<0))return;
+    await runAction('standalone-quote',async()=>{
+      await createStandaloneQuotation(standaloneCustomerId,{items,currency:standaloneDraft.currency,validUntil:standaloneDraft.validUntil||undefined,notes:standaloneDraft.notes});
+      setStandaloneDraft({...emptyQuote,items:[{key:'base',description:'',quantity:'1',unitPrice:''}]});
+    });
+  };
+
   const issueQuote = async (inquiry: PriceInquiry) => {
     const draft=draftFor(inquiry);
     const quoteItems=draft.items.map(item=>({description:item.description.trim(),quantity:Number(item.quantity),unitPrice:Number(item.unitPrice)}));
