@@ -57,8 +57,10 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
               setOwnerMap(new Map(users.map((item) => [item.user_id, item])));
               setConsultations(requests);
             }
-          } catch {
-            // Project access remains available even if the admin user list cannot be loaded.
+          } catch (error) {
+            if (active) {
+              setProfileError(error instanceof Error ? error.message : (lang === 'fa' ? 'دریافت اطلاعات مدیریت کاربران و درخواست‌های مشاوره ناموفق بود.' : 'Could not load admin users and consultation requests.'));
+            }
           }
         }
         setLoadState('ready');
