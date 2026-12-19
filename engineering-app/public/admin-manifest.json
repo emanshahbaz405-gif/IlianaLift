@@ -18,7 +18,7 @@
   "icons": [
     {
       "src": "/images/brand/official-logo.webp",
-      "sizes": "512x512",
+      "sizes": "384x384",
       "type": "image/webp",
       "purpose": "any maskable"
     }
