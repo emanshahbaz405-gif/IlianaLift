@@ -1133,6 +1133,11 @@ export async function handle(request,env) {
     const id=path.slice(consultationStatusPrefix.length,-"/status".length);
     return updateConsultationStatus(request,env,user,id);
   }
+  if (request.method==="GET" && path==="/api/admin/customers") {
+    if (!user.is_owner) return json({error:"forbidden"},403);
+    const rows=await env.DB.prepare("SELECT id AS user_id,full_name,email,phone,created_at FROM users WHERE role='customer' ORDER BY full_name COLLATE NOCASE,email LIMIT 1000").all();
+    return json({customers:rows.results||[]});
+  }
   if (request.method==="GET" && path==="/api/admin/users") {
     if (!user.is_owner) return json({error:"forbidden"},403);
     const rows=await env.DB.prepare("SELECT u.id AS user_id,u.email,u.full_name,u.phone,u.role,u.is_admin,u.created_at,pa.status AS partner_status FROM users u LEFT JOIN partner_applications pa ON pa.user_id=u.id ORDER BY u.created_at DESC").all();
