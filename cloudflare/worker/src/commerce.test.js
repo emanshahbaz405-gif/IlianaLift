@@ -25,14 +25,14 @@ function makeEnv(){
     return null;
    },
    async all(){
-    if(sql.includes("FROM price_inquiries"))return {results:[...inquiries.values()]};
+    if(sql.includes("FROM price_inquiries")){const rows=[...inquiries.values()];return {results:sql.includes("COALESCE(p.is_internal,0)=0")||sql.includes("COALESCE(is_internal,0)=0")?rows.filter(row=>!row.is_internal):rows};}
     if(sql.includes("FROM quotations"))return {results:[...quotations.values()]};
     if(sql.includes("FROM orders"))return {results:[...orders.values()]};
     if(sql.includes("FROM after_sales_services"))return {results:[...afterSales.values()]};
     return {results:[]};
    },
    async run(){
-    if(sql.startsWith("INSERT INTO price_inquiries")){const [id,userId,category,specsJson,message]=args;inquiries.set(id,{id,user_id:userId,category,specs_json:specsJson,message,status:"new"});return {meta:{changes:1}};}
+    if(sql.startsWith("INSERT INTO price_inquiries")){const [id,userId,category,specsJson,message]=args;inquiries.set(id,{id,user_id:userId,category,specs_json:specsJson,message,status:"new",is_internal:/is_internal/.test(sql)?1:0});return {meta:{changes:1}};}
     if(sql.startsWith("INSERT INTO quotations")){const [id,inquiryId,customerId,quoteNumber,revision,itemsJson,total,currency,validUntil,notes,createdBy]=args;quotations.set(id,{id,inquiry_id:inquiryId,customer_id:customerId,quote_number:quoteNumber,revision,items_json:itemsJson,total_amount:total,currency,valid_until:validUntil,notes,status:"sent",created_by:createdBy});return {meta:{changes:1}};}
     if(sql.startsWith("UPDATE price_inquiries")){const r=inquiries.get(args[0]);if(!r)return {meta:{changes:0}};r.status="quoted";return {meta:{changes:1}};}
     if(sql.startsWith("UPDATE quotations SET status=?")){const [status,id,customerId]=args;const r=quotations.get(id);if(!r||r.customer_id!==customerId||r.status!=="sent")return {meta:{changes:0}};r.status=status;return {meta:{changes:1}};}
@@ -81,6 +81,11 @@ describe("commercial workflow API",()=>{
   const quote=[...env.DB.quotations.values()][0];
   expect(quote.customer_id).toBe("customer-id");
   expect(quote.inquiry_id).toBeTruthy();
+  expect(env.DB.inquiries.get(quote.inquiry_id).is_internal).toBe(1);
+  const adminInquiryList=await handle(await authedRequest(env,"admin-id","/api/admin/price-inquiries",undefined,"GET"),env);
+  expect((await adminInquiryList.json()).inquiries).toHaveLength(0);
+  const customerInquiryList=await handle(await authedRequest(env,"customer-id","/api/price-inquiries",undefined,"GET"),env);
+  expect((await customerInquiryList.json()).inquiries).toHaveLength(0);
   const denied=await handle(await authedRequest(env,"customer-id","/api/admin/quotations",{customerId:"partner-id",items:[{description:"x",quantity:1,unitPrice:1}]}),env);
   expect(denied.status).toBe(403);
  });

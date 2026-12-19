@@ -616,7 +616,7 @@ async function createQuotation(request,env,user,inquiryId) {
 async function createStandaloneQuotation(request,env,user) {
   if(!user.is_owner)return json({error:"forbidden"},403);
   const data=await bodyJson(request),customerId=String(data?.customerId||"");
-  if(!/^[a-f0-9-]{16,64}$/i.test(customerId))return json({error:"invalid_customer"},400);
+  if(!customerId.trim()||customerId.length>128)return json({error:"invalid_customer"},400);
   const customer=await env.DB.prepare("SELECT id FROM users WHERE id=? AND role='customer'").bind(customerId).first();
   if(!customer)return json({error:"customer_not_found"},404);
   const inquiryId=crypto.randomUUID();
