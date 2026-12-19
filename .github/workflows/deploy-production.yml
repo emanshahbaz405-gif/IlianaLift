@@ -47,7 +47,27 @@ jobs:
             exit 1
           }
 
+      - name: Detect unapplied production D1 migrations
+        id: d1-migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$D1_DATABASE_ID/query"
+          headers=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json")
+          payload="$(jq -cn --arg sql "SELECT name FROM d1_migrations ORDER BY name" '{sql:$sql}')"
+          response="$(curl --fail --silent --show-error "$endpoint" "${headers[@]}" --data "$payload")"
+          jq -er '.result[0].results[].name' <<< "$response" | sort -u > /tmp/applied-migrations.txt
+          pending=0
+          while IFS= read -r migration; do
+            if ! grep -Fxq "$migration" /tmp/applied-migrations.txt; then
+              echo "Pending D1 migration: $migration"
+              pending=1
+            fi
+          done < <(find cloudflare/worker/migrations -maxdepth 1 -type f -name '*.sql' -print | sed 's#^.*/##' | sort -u)
+          echo "apply=$pending" >> "$GITHUB_OUTPUT"
+
       - name: Apply pending production D1 migrations with Wrangler
+        if: steps.d1-migrations.outputs.apply == '1'
         working-directory: cloudflare/worker
         shell: bash
         run: |
