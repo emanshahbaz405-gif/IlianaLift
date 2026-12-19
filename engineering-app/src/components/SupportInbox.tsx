@@ -4,7 +4,7 @@ import { apiUrl } from '@/lib/api';
 import { listQuotations, type Quotation } from '@/lib/commercial';
 
 type Conversation={id:string;user_id?:string;subject:string;category:string;priority:string;status:string;created_at:string;updated_at:string;full_name?:string;email?:string;phone?:string;last_message?:string;spam_score?:number;peer_name?:string|null;peer_public_id?:string|null};
-type Message={id:string;sender_role:string;sender_user_id?:string;is_mine:boolean;body:string;email_status:string;attachments?:Array<{id:string;attachment_type:string;reference_number:string;document_date:string;total_amount:number;currency:string;document_status:string}>;partAttachments?:Array<{id:string;part_id:string;part_name:string;category:string;brand?:string|null;model?:string|null;quantity:number;specifications?:{detail_fa?:string;detail_en?:string;name_en?:string}}>} ;
+type Message={id:string;sender_role:string;sender_user_id?:string;is_mine:boolean;body:string;email_status:string;created_at:string;attachments?:Array<{id:string;attachment_type:string;reference_number:string;document_date:string;total_amount:number;currency:string;document_status:string}>;partAttachments?:Array<{id:string;part_id:string;part_name:string;category:string;brand?:string|null;model?:string|null;quantity:number;specifications?:{detail_fa?:string;detail_en?:string;name_en?:string}}>} ;
 type CatalogPart={id:string;category:string;name_fa:string;name_en:string;detail_fa?:string;detail_en?:string;brand?:string|null;model?:string|null};
 type Log={recipient:string;status:string;error_code?:string|null;attempted_at:string};
 const labels:Record<string,string>={open:'باز',waiting_customer:'در انتظار مشتری',waiting_admin:'در انتظار مدیر',closed:'بسته‌شده',spam:'هرزنامه'};
