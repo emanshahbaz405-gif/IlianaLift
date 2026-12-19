@@ -13,7 +13,7 @@ import {
 interface Props { isAdmin: boolean; isCustomer: boolean; projects: ElevatorProject[] }
 interface QuoteLineDraft { key: string; description: string; quantity: string; unitPrice: string }
 interface QuoteDraft { items: QuoteLineDraft[]; currency: string; validUntil: string; notes: string }
-type EquipmentQuoteItem = { id:string; name_fa:string; quantity:number; brand?:string|null; model?:string|null };
+type EquipmentQuoteItem = { id:string; name_fa:string; name?:string; name_en?:string; quantity:number; brand?:string|null; model?:string|null; detail_fa?:string|null };
 const emptyQuote: QuoteDraft = { items:[{key:'base',description:'Elevator supply and installation',quantity:'1',unitPrice:''}], currency:'IRR', validUntil:'', notes:'' };
 
 export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
