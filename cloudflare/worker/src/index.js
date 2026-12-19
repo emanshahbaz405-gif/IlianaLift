@@ -502,6 +502,37 @@ async function listAdminPublicMessages(request,env) {
     : await env.DB.prepare("SELECT id,name,phone,email,subject,message,status,created_at,updated_at FROM public_messages ORDER BY created_at DESC LIMIT 300").all();
   return json({messages:rows.results||[]});
 }
+async function getAdminPublicMessage(env,id) {
+  if(!/^[a-f0-9-]{16,64}$/i.test(id))return json({error:"invalid_input"},400);
+  const message=await env.DB.prepare("SELECT id,name,phone,email,subject,message,status,created_at,updated_at FROM public_messages WHERE id=?").bind(id).first();
+  if(!message)return json({error:"not_found"},404);
+  const replies=await env.DB.prepare("SELECT id,message_id,admin_user_id,body,email_status,email_message_id,email_error,created_at FROM public_message_replies WHERE message_id=? ORDER BY created_at ASC").bind(id).all();
+  return json({message,replies:replies.results||[]});
+}
+async function replyToAdminPublicMessage(request,env,user,id) {
+  if(!/^[a-f0-9-]{16,64}$/i.test(id))return json({error:"invalid_input"},400);
+  const data=await bodyJson(request),body=typeof data?.body==="string"?data.body.trim():"";
+  if(body.length<1||body.length>10000)return json({error:"invalid_reply"},400);
+  const message=await env.DB.prepare("SELECT id,name,email,subject FROM public_messages WHERE id=?").bind(id).first();
+  if(!message)return json({error:"not_found"},404);
+  const replyId=crypto.randomUUID(),recipient=normalizeEmail(message.email);
+  const ready=EMAIL_RE.test(recipient)&&env.EMAIL&&typeof env.EMAIL.send==="function";
+  let emailStatus=ready?"pending":"failed",emailError=ready?null:(recipient?"email_service_unavailable":"customer_email_missing"),emailMessageId=null;
+  await env.DB.prepare("INSERT INTO public_message_replies(id,message_id,admin_user_id,body,email_status,email_error) VALUES(?,?,?,?,?,?)").bind(replyId,id,user.id,body,emailStatus,emailError).run();
+  if(ready) {
+    try {
+      const subject=("پاسخ ایلیانا لیفت: "+String(message.subject||"پیام شما")).replace(/[\\r\\n\\x00-\\x1f\\x7f]/g," ").slice(0,180);
+      const result=await env.EMAIL.send({from:{email:"info@ilianalift.ir",name:"IlianaLift"},to:recipient,replyTo:"info@ilianalift.ir",subject,text:"سلام "+String(message.name||"")+"،\n\nپاسخ ایلیانا لیفت به پیام شما:\n\n"+body+"\n\nبا احترام،\nایلیانا لیفت",html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif;color:#092b46;max-width:640px;margin:auto;line-height:2\"><h2>ایلیانا لیفت</h2><p>سلام "+escapeHtml(message.name||"")+"،</p><p>پاسخ ما به پیام شما:</p><div>"+escapeHtml(body).replace(/\\n/g,"<br>")+"</div><p>با احترام،<br>تیم ایلیانا لیفت</p><p><a href=\"https://ilianalift.ir\">ilianalift.ir</a></p></div>"});
+      const delivered=Array.isArray(result?.delivered)?result.delivered.map(normalizeEmail).includes(recipient):true;
+      emailStatus=delivered?"sent":"failed";emailMessageId=result?.messageId||null;emailError=delivered?null:"recipient_not_confirmed";
+    } catch(error) { console.error("public_message_reply_email_failed",{replyId,name:String(error?.name||"Error")});emailStatus="failed";emailError="email_send_failed"; }
+    await env.DB.prepare("UPDATE public_message_replies SET email_status=?,email_message_id=?,email_error=? WHERE id=?").bind(emailStatus,emailMessageId,emailError,replyId).run();
+  }
+  await env.DB.prepare("UPDATE public_messages SET status='replied',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(id).run();
+  await env.DB.prepare("INSERT INTO business_audit_log(actor_id,entity_type,entity_id,action,old_value,new_value) VALUES(?,?,?,?,?,?)").bind(user.id,"public_message",id,"reply_sent",null,emailStatus).run();
+  const reply=await env.DB.prepare("SELECT id,message_id,admin_user_id,body,email_status,email_message_id,email_error,created_at FROM public_message_replies WHERE id=?").bind(replyId).first();
+  return json({ok:true,reply,email:{status:emailStatus,error:emailError}},201);
+}
 async function updatePublicMessageStatus(request,env,user,id) {
   if(!/^[a-f0-9-]{16,64}$/i.test(id))return json({error:"invalid_input"},400);
   const data=await bodyJson(request),status=String(data?.status||"");
@@ -1048,6 +1079,16 @@ export async function handle(request,env) {
   if (request.method==="GET" && path==="/api/admin/public-messages") {
     if(!user.is_owner)return json({error:"forbidden"},403);
     return listAdminPublicMessages(request,env);
+  }
+  const publicMessageDetailMatch=path.match(/^\/api\/admin\/public-messages\/([a-f0-9-]{16,64})$/i);
+  if(request.method==="GET"&&publicMessageDetailMatch) {
+    if(!user.is_owner)return json({error:"forbidden"},403);
+    return getAdminPublicMessage(env,publicMessageDetailMatch[1]);
+  }
+  const publicMessageReplyMatch=path.match(/^\/api\/admin\/public-messages\/([a-f0-9-]{16,64})\/replies$/i);
+  if(request.method==="POST"&&publicMessageReplyMatch) {
+    if(!user.is_owner)return json({error:"forbidden"},403);
+    return replyToAdminPublicMessage(request,env,user,publicMessageReplyMatch[1]);
   }
   const publicMessagePrefix="/api/admin/public-messages/";
   if(request.method==="POST" && path.startsWith(publicMessagePrefix) && path.endsWith("/status")) {
