@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Download, FileSpreadsheet, FileText, Plus, Share2, Trash2 } from 'lucide-react';
-import { downloadQuotationCsv, downloadQuotationHtml, printQuotation, shareQuotation } from '@/lib/quotationDocument';
+import { downloadQuotationXlsx, downloadQuotationHtml, printQuotation, shareQuotation } from '@/lib/quotationDocument';
 import { useLanguage } from '@/i18n/useLanguage';
 import type { ElevatorProject } from '@/lib/projects';
 import {
@@ -249,7 +249,7 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={()=>printQuotation(quote,fa)} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#102d3e] px-3 py-2 text-xs font-bold text-white"><FileText className="h-4 w-4"/>{fa?'چاپ / ذخیره PDF':'Print / Save PDF'}</button>
               <button type="button" onClick={()=>downloadQuotationHtml(quote,fa)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700"><Download className="h-4 w-4"/>HTML</button>
-              <button type="button" onClick={()=>downloadQuotationCsv(quote,fa)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700"><FileSpreadsheet className="h-4 w-4"/>CSV / Excel</button>
+              <button type="button" onClick={()=>downloadQuotationXlsx(quote,fa)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700"><FileSpreadsheet className="h-4 w-4"/>XLSX</button>
               <button type="button" onClick={()=>void shareQuotation(quote,fa)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700"><Share2 className="h-4 w-4"/>{fa?'اشتراک‌گذاری':'Share'}</button>
             </div>
             <div className="grid gap-1 text-xs text-slate-500 sm:grid-cols-3"><span>{fa?'نام متقاضی:':'Applicant:'} {quote.customer_name||'—'}</span><span>{fa?'تلفن:':'Phone:'} {quote.customer_phone||'—'}</span><span>{fa?'ایمیل:':'Email:'} {quote.customer_email||'—'}</span></div>
