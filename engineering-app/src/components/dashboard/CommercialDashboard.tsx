@@ -63,7 +63,7 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
       .catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : 'Unable to load commercial records'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [reloadKey]);
+  }, [reloadKey, isCustomer]);
 
   useEffect(()=>{
     if(!isAdmin)return;
@@ -172,7 +172,7 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
 
   return (
     <div className="space-y-8">
-      {(isAdmin || isCustomer) && <InvoiceDashboard isAdmin={isAdmin} isCustomer={isCustomer} />}
+      {(isAdmin || isCustomer) && <InvoiceDashboard isAdmin={isAdmin} />}
       {error && <p role="alert" className="rounded-xl bg-error-50 px-4 py-3 text-sm text-error-700">{error}</p>}
       {isCustomer && (
         <section className="card p-6">
