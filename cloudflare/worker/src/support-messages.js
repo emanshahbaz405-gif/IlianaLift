@@ -75,7 +75,7 @@ async function conversationMessages(env,id){
   return messages.map(message=>({...message,attachments:grouped.get(message.id)||[],partAttachments:partsGrouped.get(message.id)||[]}));
 }
 async function userList(env,user){
-  const rows=await env.DB.prepare("SELECT c.id,c.subject,c.category,c.priority,c.status,c.created_at,c.updated_at,(SELECT COUNT(*) FROM support_messages m WHERE m.conversation_id=c.id AND m.sender_role='admin') AS admin_replies,(SELECT body FROM support_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message FROM support_conversations c WHERE c.user_id=? ORDER BY c.updated_at DESC LIMIT 100").bind(user.id).all();
+  const rows=await env.DB.prepare("SELECT c.id,c.subject,c.category,c.priority,c.status,c.created_at,c.updated_at,(SELECT COUNT(*) FROM support_messages m WHERE m.conversation_id=c.id AND m.sender_role='admin') AS admin_replies,(SELECT body FROM support_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message FROM support_conversations c JOIN support_conversation_members cm ON cm.conversation_id=c.id WHERE cm.user_id=? ORDER BY c.updated_at DESC LIMIT 100").bind(user.id).all();
   return json({conversations:rows.results||[]});
 }
 export async function handleSupportMessages(request,env,user,path){
@@ -92,6 +92,8 @@ export async function handleSupportMessages(request,env,user,path){
     const id=crypto.randomUUID(),score=spamScore(message,Number(count?.n||0));
     const status=score>=70?"spam":"open";
     await env.DB.prepare("INSERT INTO support_conversations(id,user_id,subject,category,status,spam_score) VALUES(?,?,?,?,?,?)").bind(id,user.id,subject,category,status,score).run();
+    const memberRole=user.role==="partner"?"partner":"customer";
+    await env.DB.prepare("INSERT INTO support_conversation_members(conversation_id,user_id,member_role) VALUES(?,?,?)").bind(id,user.id,memberRole).run();
     const messageId=await addMessage(env,id,user.id,"customer",message);
     await saveQuotationAttachments(env,messageId,quotes);
     await savePartAttachments(env,messageId,parts);
@@ -100,13 +102,13 @@ export async function handleSupportMessages(request,env,user,path){
   }
   const userMatch=path.match(/^\/api\/messages\/([a-f0-9-]{16,64})$/i);
   if(userMatch&&request.method==="GET"){
-    const row=await env.DB.prepare("SELECT id,user_id,subject,category,priority,status,created_at,updated_at FROM support_conversations WHERE id=? AND user_id=?").bind(userMatch[1],user.id).first();
+    const row=await env.DB.prepare("SELECT c.id,c.user_id,c.subject,c.category,c.priority,c.status,c.created_at,c.updated_at FROM support_conversations c WHERE c.id=? AND EXISTS (SELECT 1 FROM support_conversation_members cm WHERE cm.conversation_id=c.id AND cm.user_id=?)").bind(userMatch[1],user.id).first();
     if(!row)return json({error:"not_found"},404);
     return json({conversation:row,messages:await conversationMessages(env,row.id)});
   }
   const userReply=path.match(/^\/api\/messages\/([a-f0-9-]{16,64})\/replies$/i);
   if(userReply&&request.method==="POST"){
-    const row=await env.DB.prepare("SELECT id FROM support_conversations WHERE id=? AND user_id=? AND status!='spam'").bind(userReply[1],user.id).first();
+    const row=await env.DB.prepare("SELECT c.id FROM support_conversations c WHERE c.id=? AND c.status!='spam' AND EXISTS (SELECT 1 FROM support_conversation_members cm WHERE cm.conversation_id=c.id AND cm.user_id=?)").bind(userReply[1],user.id).first();
     if(!row)return json({error:"not_found"},404);
     const data=await body(request),text=clean(data?.message);
     if(text.length<1||text.length>10000)return json({error:"invalid_input"},400);
