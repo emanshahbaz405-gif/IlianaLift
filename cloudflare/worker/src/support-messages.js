@@ -38,6 +38,19 @@ async function saveQuotationAttachments(env,messageId,quotes){
   await env.DB.batch(quotes.map(quote=>env.DB.prepare("INSERT INTO support_message_attachments(id,message_id,attachment_type,quotation_id,reference_number,document_date,total_amount,currency,document_status) VALUES(?,?,'quotation',?,?,?,?,?,?)")
     .bind(crypto.randomUUID(),messageId,quote.id,quote.quote_number,quote.created_at,quote.total_amount,quote.currency,quote.status)));
 }
+async function ownedQuoteRequests(env,userId,ids){
+  if(!Array.isArray(ids)||ids.length>10||ids.some(id=>typeof id!=="string"||!/^[a-f0-9-]{16,64}$/i.test(id)))return null;
+  if(!ids.length)return [];
+  const unique=[...new Set(ids)],placeholders=unique.map(()=>"?").join(",");
+  const rows=await env.DB.prepare("SELECT id,status,created_at,customer_note,items_json FROM equipment_quote_requests WHERE user_id=? AND id IN ("+placeholders+")").bind(userId,...unique).all();
+  if((rows.results||[]).length!==unique.length)return null;
+  return rows.results||[];
+}
+async function saveQuoteRequestAttachments(env,messageId,requests){
+  if(!requests.length)return;
+  await env.DB.batch(requests.map(request=>env.DB.prepare("INSERT INTO support_message_quote_request_attachments(id,message_id,quote_request_id,reference_number,document_date,request_status,customer_note,items_json) VALUES(?,?,?,?,?,?,?,?)")
+    .bind(crypto.randomUUID(),messageId,request.id,"REQ-"+request.id.slice(0,8).toUpperCase(),request.created_at,request.status,request.customer_note||"",request.items_json||"[]")));
+}
 async function ownedParts(env,items){
   if(!Array.isArray(items)||items.length>20||items.some(item=>!item||typeof item.id!=="string"||!/^[a-zA-Z0-9._-]{1,120}$/.test(item.id)||!Number.isInteger(Number(item.quantity))||Number(item.quantity)<1||Number(item.quantity)>999))return null;
   if(!items.length)return [];
@@ -59,20 +72,25 @@ async function conversationMessages(env,id,viewerId,canViewAll=false){
   const messages=rows.results||[];
   if(!messages.length)return messages;
   const placeholders=messages.map(()=>"?").join(",");
-  const [attachments,partRows]=await Promise.all([
+  const [attachments,requestRows,partRows]=await Promise.all([
     env.DB.prepare("SELECT a.id,a.message_id,a.attachment_type,a.quotation_id,a.reference_number,a.document_date,a.total_amount,a.currency,a.document_status FROM support_message_attachments a WHERE a.message_id IN ("+placeholders+") AND (?=1 OR a.quotation_id IN (SELECT q.id FROM quotations q WHERE q.customer_id=?)) ORDER BY a.document_date ASC").bind(...messages.map(m=>m.id),canViewAll?1:0,viewerId).all(),
+    env.DB.prepare("SELECT id,message_id,quote_request_id,reference_number,document_date,request_status,customer_note,items_json FROM support_message_quote_request_attachments WHERE message_id IN ("+placeholders+") AND (?=1 OR quote_request_id IN (SELECT id FROM equipment_quote_requests WHERE user_id=?)) ORDER BY document_date ASC").bind(...messages.map(m=>m.id),canViewAll?1:0,viewerId).all(),
     env.DB.prepare("SELECT id,message_id,part_id,part_name,category,brand,model,quantity,specifications_json FROM support_message_part_attachments WHERE message_id IN ("+placeholders+") ORDER BY part_name ASC").bind(...messages.map(m=>m.id)).all()
   ]);
-  const grouped=new Map(),partsGrouped=new Map();
+  const grouped=new Map(),requestsGrouped=new Map(),partsGrouped=new Map();
   for(const attachment of attachments.results||[]){
     const list=grouped.get(attachment.message_id)||[];
     list.push(attachment);grouped.set(attachment.message_id,list);
+  }
+  for(const request of requestRows.results||[]){
+    const list=requestsGrouped.get(request.message_id)||[];
+    list.push({...request,items:JSON.parse(request.items_json||"[]")});requestsGrouped.set(request.message_id,list);
   }
   for(const part of partRows.results||[]){
     const list=partsGrouped.get(part.message_id)||[];
     list.push({...part,specifications:JSON.parse(part.specifications_json||"{}")});partsGrouped.set(part.message_id,list);
   }
-  return messages.map(message=>({...message,is_mine:message.sender_user_id===viewerId,attachments:grouped.get(message.id)||[],partAttachments:partsGrouped.get(message.id)||[]}));
+  return messages.map(message=>({...message,is_mine:message.sender_user_id===viewerId,attachments:grouped.get(message.id)||[],quoteRequestAttachments:requestsGrouped.get(message.id)||[],partAttachments:partsGrouped.get(message.id)||[]}));
 }
 async function userList(env,user){
   const rows=await env.DB.prepare("SELECT c.id,c.subject,c.category,c.priority,c.status,c.created_at,c.updated_at,(SELECT COUNT(*) FROM support_messages m WHERE m.conversation_id=c.id AND m.sender_role='admin') AS admin_replies,(SELECT body FROM support_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message,(SELECT u.full_name FROM support_conversation_members peer JOIN users u ON u.id=peer.user_id WHERE peer.conversation_id=c.id AND peer.user_id<>? LIMIT 1) AS peer_name,(SELECT u.public_id FROM support_conversation_members peer JOIN users u ON u.id=peer.user_id WHERE peer.conversation_id=c.id AND peer.user_id<>? LIMIT 1) AS peer_public_id FROM support_conversations c JOIN support_conversation_members cm ON cm.conversation_id=c.id WHERE cm.user_id=? ORDER BY c.updated_at DESC LIMIT 100").bind(user.id,user.id,user.id).all();
@@ -103,8 +121,11 @@ export async function handleSupportMessages(request,env,user,path){
       if(!recipient)return json({error:"recipient_not_found"},404);
     }
     const quotes=await ownedQuotations(env,user.id,data?.quotationIds||[]);
+    const quoteRequests=await ownedQuoteRequests(env,user.id,data?.quoteRequestIds||[]);
     const parts=await ownedParts(env,data?.parts||[]);
     if(!quotes)return json({error:"invalid_quotation_attachment"},400);
+    if(!quoteRequests)return json({error:"invalid_quote_request_attachment"},400);
+    if(recipient&&quoteRequests.length)return json({error:"quote_request_attachment_requires_management_conversation"},400);
     if(recipient&&quotes.length)return json({error:"quotation_attachment_requires_management_conversation"},400);
     if(!parts)return json({error:"invalid_part_attachment"},400);
     const count=await env.DB.prepare("SELECT COUNT(*) AS n FROM support_conversations WHERE user_id=? AND created_at>=datetime('now','-1 hour')").bind(user.id).first();
@@ -118,6 +139,7 @@ export async function handleSupportMessages(request,env,user,path){
     await env.DB.batch(memberStatements);
     const messageId=await addMessage(env,id,user.id,"customer",message);
     await saveQuotationAttachments(env,messageId,quotes);
+    await saveQuoteRequestAttachments(env,messageId,quoteRequests);
     await savePartAttachments(env,messageId,parts);
     if(status==="spam")await env.DB.prepare("UPDATE support_conversations SET status='spam' WHERE id=?").bind(id).run();
     return json({ok:true,id,status},201);
@@ -143,12 +165,15 @@ export async function handleSupportMessages(request,env,user,path){
     const data=await body(request),text=clean(data?.message);
     if(text.length<1||text.length>10000)return json({error:"invalid_input"},400);
     const quotes=await ownedQuotations(env,user.id,data?.quotationIds||[]);
+    const quoteRequests=await ownedQuoteRequests(env,user.id,data?.quoteRequestIds||[]);
     const parts=await ownedParts(env,data?.parts||[]);
     if(!quotes)return json({error:"invalid_quotation_attachment"},400);
-    if(Number(row.member_count||0)>1&&quotes.length)return json({error:"quotation_attachment_requires_management_conversation"},400);
+    if(!quoteRequests)return json({error:"invalid_quote_request_attachment"},400);
+    if(Number(row.member_count||0)>1&&(quotes.length||quoteRequests.length))return json({error:"quotation_attachment_requires_management_conversation"},400);
     if(!parts)return json({error:"invalid_part_attachment"},400);
     const id=await addMessage(env,row.id,user.id,"customer",text);
     await saveQuotationAttachments(env,id,quotes);
+    await saveQuoteRequestAttachments(env,id,quoteRequests);
     await savePartAttachments(env,id,parts);
     return json({ok:true,id},201);
   }
