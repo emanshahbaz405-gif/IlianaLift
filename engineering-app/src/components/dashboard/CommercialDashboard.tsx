@@ -92,7 +92,33 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
       setServiceDescription('');
     });
   };
-  const equipmentItemsFor = (inquiry:PriceInquiry):EquipmentQuoteItem[] => Array.isArray(inquiry.specs.equipmentItems) ? inquiry.specs.equipmentItems as EquipmentQuoteItem[] : [];
+  const equipmentItemsFor = (inquiry:PriceInquiry):EquipmentQuoteItem[] => {
+    const findItems = (value:unknown, depth=0):unknown[] => {
+      if(depth>4||!value||typeof value!=='object')return [];
+      if(Array.isArray(value))return value;
+      const record=value as Record<string,unknown>;
+      for(const key of ['equipmentItems','equipment_items','items']){
+        const candidate=record[key];
+        if(Array.isArray(candidate))return candidate;
+        if(typeof candidate==='string'){try{const parsed=JSON.parse(candidate);if(Array.isArray(parsed))return parsed;}catch{/* ignore malformed legacy data */}}
+      }
+      for(const nested of Object.values(record)){const found=findItems(nested,depth+1);if(found.length)return found;}
+      return [];
+    };
+    const raw=findItems(inquiry.specs);
+    return raw.filter((item):item is EquipmentQuoteItem=>Boolean(item&&typeof item==='object'&&'id' in item)).map(item=>({
+      ...item,
+      id:String(item.id||''),
+      name_fa:String(item.name_fa||item.name||item.name_en||item.id||'قطعه'),
+      quantity:Math.max(1,Number(item.quantity)||1),
+    }));
+  };
+  const inquirySpecDetails = (inquiry:PriceInquiry):Array<[string,string]> => {
+    const specs=inquiry.specs&&typeof inquiry.specs==='object'?inquiry.specs as Record<string,unknown>:{};
+    const labels:Record<string,string>={requestType:'نوع درخواست',capacity:'ظرفیت',floors:'تعداد توقف',speed:'سرعت',travelHeight:'ارتفاع مسیر'};
+    return Object.entries(specs).filter(([key,value])=>!['equipmentItems','equipment_items','items'].includes(key)&&value!==null&&value!==undefined&&typeof value!=='object')
+      .map(([key,value])=>[labels[key]||key,String(value)]);
+  };
   const draftFor = (inquiry: PriceInquiry): QuoteDraft => quoteDrafts[inquiry.id] || {
     ...emptyQuote,
     items: equipmentItemsFor(inquiry).length
@@ -220,7 +246,7 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
               const draft = draftFor(inquiry);
               return <div key={inquiry.id} className="space-y-4 p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div><div className="font-semibold text-primary-950">{inquiry.full_name || inquiry.email || inquiry.user_id}</div><div className="text-xs text-slate-500">{inquiry.category} · {formatDate(inquiry.created_at)}</div>{equipmentItemsFor(inquiry).length>0?<div className="mt-2 space-y-1 text-xs text-slate-600">{equipmentItemsFor(inquiry).map(item=><p key={item.id}>{item.name_fa} · {item.id} · تعداد {item.quantity}</p>)}</div>:<pre className="mt-2 whitespace-pre-wrap text-xs text-slate-500">{JSON.stringify(inquiry.specs,null,2)}</pre>}{inquiry.message && <p className="mt-2 text-sm text-slate-600">{inquiry.message}</p>}</div>
+                  <div><div className="font-semibold text-primary-950">{inquiry.full_name || inquiry.email || inquiry.user_id}</div><div className="text-xs text-slate-500">{inquiry.category} · {formatDate(inquiry.created_at)}</div>{equipmentItemsFor(inquiry).length>0?<div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="border-b bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700">{fa?'اقلام درخواستی مشتری':'Requested equipment'}</div><div className="divide-y divide-slate-100">{equipmentItemsFor(inquiry).map((item,index)=><div key={`${item.id}-${index}`} className="grid grid-cols-[1fr_auto] gap-3 px-3 py-3 text-xs"><div className="min-w-0"><div className="font-semibold text-slate-800">{item.name_fa}</div><div className="mt-1 text-slate-500">{[item.id,item.brand,item.model].filter(Boolean).join(' · ')}</div>{item.detail_fa&&<p className="mt-1 leading-6 text-slate-500">{item.detail_fa}</p>}</div><div className="self-start rounded-lg bg-slate-100 px-2 py-1 font-bold text-slate-700">{fa?'تعداد':'Qty'}: {item.quantity}</div></div>)}</div></div>:<div className="mt-3 grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-2">{inquirySpecDetails(inquiry).map(([label,value])=><div key={label} className="flex justify-between gap-3"><span className="text-slate-500">{label}</span><strong className="text-slate-800">{value}</strong></div>)}</div>}{inquiry.message && <p className="mt-2 text-sm text-slate-600">{inquiry.message}</p>}</div>
                   <select value={inquiry.status} disabled={busy === 'inquiry-status:'+inquiry.id} onChange={(e) => void runAction('inquiry-status:'+inquiry.id,()=>updatePriceInquiryStatus(inquiry.id,e.target.value as InquiryStatus))} className="rounded-lg border border-slate-200 px-3 py-2 text-sm">
                     <option value="new">{inquiryStatusLabel('new')}</option><option value="quoted">{inquiryStatusLabel('quoted')}</option><option value="closed">{inquiryStatusLabel('closed')}</option>
                   </select>
