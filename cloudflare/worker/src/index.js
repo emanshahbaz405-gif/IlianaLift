@@ -609,6 +609,7 @@ async function createQuotation(request,env,user,inquiryId) {
   const totalAmount=Number(normalized.reduce((sum,item)=>sum+item.lineTotal,0).toFixed(2));
   await env.DB.prepare("INSERT INTO quotations(id,inquiry_id,customer_id,quote_number,revision,items_json,total_amount,currency,valid_until,notes,status,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,'sent',?)").bind(id,inquiryId,inquiry.user_id,quoteNumber,revision,JSON.stringify(normalized),totalAmount,currency,validUntil,notes,user.id).run();
   await env.DB.prepare("UPDATE price_inquiries SET status='quoted',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(inquiryId).run();
+  await env.DB.prepare("UPDATE equipment_quote_requests SET status='quoted',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(inquiryId).run();
   await env.DB.prepare("INSERT INTO business_audit_log(actor_id,entity_type,entity_id,action,old_value,new_value) VALUES(?,?,?,?,?,?)").bind(user.id,"quotation",id,"created",null,"sent").run();
   return json({ok:true,id,quoteNumber,revision,totalAmount,currency,status:"sent"},201);
 }

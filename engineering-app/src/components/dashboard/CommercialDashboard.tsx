@@ -2,10 +2,10 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useLanguage } from '@/i18n/useLanguage';
 import type { ElevatorProject } from '@/lib/projects';
 import {
-  createAfterSalesService, createPriceInquiry, createQuotation, listAfterSalesServices,
+  createAfterSalesService, createPriceInquiry, createQuotation, listAfterSalesServices, listEquipmentQuoteRequests,
   listOrders, listPriceInquiries, listQuotations, respondToQuotation, updateAfterSalesStatus,
   updateOrderStatus, updatePriceInquiryStatus, type AfterSalesService, type AfterSalesStatus,
-  type CustomerOrder, type InquiryStatus, type OrderStatus, type PriceInquiry, type Quotation,
+  type CustomerOrder, type EquipmentQuoteRequest, type InquiryStatus, type OrderStatus, type PriceInquiry, type Quotation,
 } from '@/lib/commercial';
 
 interface Props { isAdmin: boolean; isCustomer: boolean; projects: ElevatorProject[] }
@@ -20,6 +20,7 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [services, setServices] = useState<AfterSalesService[]>([]);
+  const [equipmentRequests,setEquipmentRequests]=useState<EquipmentQuoteRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -42,13 +43,14 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    Promise.all([listPriceInquiries(), listQuotations(), listOrders(), listAfterSalesServices()])
-      .then(([nextInquiries, nextQuotes, nextOrders, nextServices]) => {
+    Promise.all([listPriceInquiries(), listQuotations(), listOrders(), listAfterSalesServices(), isCustomer ? listEquipmentQuoteRequests() : Promise.resolve([] as EquipmentQuoteRequest[])])
+      .then(([nextInquiries, nextQuotes, nextOrders, nextServices, nextEquipmentRequests]) => {
         if (!active) return;
         setInquiries(nextInquiries);
         setQuotations(nextQuotes);
         setOrders(nextOrders);
         setServices(nextServices);
+        setEquipmentRequests(nextEquipmentRequests);
         setError('');
       })
       .catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : 'Unable to load commercial records'); })
@@ -117,6 +119,12 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
             <label className="text-sm text-slate-600 sm:col-span-2 lg:col-span-3">{fa ? 'توضیحات تکمیلی' : 'Additional details'}<textarea value={inquiryMessage} onChange={(e) => setInquiryMessage(e.target.value)} rows={3} maxLength={2000} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
             <div className="sm:col-span-2 lg:col-span-3"><button disabled={busy === 'inquiry'} className="btn-primary disabled:opacity-60" type="submit">{fa ? 'ثبت استعلام قیمت' : 'Submit price inquiry'}</button></div>
           </form>
+        </section>
+      )}
+      {isCustomer && (
+        <section className="card overflow-hidden">
+          <div className="border-b border-slate-200 px-6 py-5"><h2 className="text-lg font-bold text-primary-950">{fa?'درخواست‌های پیش‌فاکتور قطعات من':'My equipment quotation requests'}</h2><p className="mt-1 text-xs text-slate-500">{fa?'درخواست‌ها و وضعیت صدور پیش‌فاکتور را از اینجا پیگیری کنید.':'Track requests and quotation issuance here.'}</p></div>
+          <div className="divide-y divide-slate-100">{equipmentRequests.map(request=><article key={request.id} className="space-y-2 px-6 py-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{request.quote_number?(fa?'پیش‌فاکتور ':'Quotation ')+request.quote_number:(fa?'درخواست ثبت‌شده':'Submitted request')}</strong><span className="rounded-full bg-slate-100 px-3 py-1 text-xs">{({new:fa?'جدید':'New',reviewing:fa?'در حال بررسی':'Reviewing',quoted:fa?'پیش‌فاکتور صادر شد':'Quoted',closed:fa?'بسته‌شده':'Closed'} as Record<string,string>)[request.status]||request.status}</span></div><p className="text-xs text-slate-500">{formatDate(request.created_at)}</p><div className="space-y-1 text-sm">{request.items.map(item=><p key={item.id}>{item.name_fa} · {item.id} × {item.quantity}</p>)}</div>{request.customer_note&&<p className="text-xs text-slate-500">{request.customer_note}</p>}{request.quote_number&&<p className="text-xs font-semibold text-emerald-700">{fa?'پیش‌فاکتور در بخش پیش‌فاکتورهای حساب شما نیز در دسترس است.':'The issued quotation is also available in your account quotations.'}</p>}</article>)}{equipmentRequests.length===0&&<p className="px-6 py-8 text-center text-sm text-slate-500">{fa?'هنوز درخواست قطعه‌ای ثبت نکرده‌اید.':'No equipment requests yet.'}</p>}</div>
         </section>
       )}
       {isCustomer && (
