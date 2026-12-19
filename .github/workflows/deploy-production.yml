@@ -113,7 +113,7 @@ jobs:
           {
             echo "## IlianaLift production deployment"
             echo "- Commit: \`${GITHUB_SHA}\`"
-            echo "- API Worker: `ilianalift-api`"
-            echo "- Frontend Worker: `ilianalift-site`"
+            echo "- API Worker: ilianalift-api"
+            echo "- Frontend Worker: ilianalift-site"
             echo "- D1 migrations: not executed by this workflow"
           } >> "$GITHUB_STEP_SUMMARY"
