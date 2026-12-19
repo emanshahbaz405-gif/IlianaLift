@@ -194,7 +194,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
             ['#admin-equipment', lang === 'fa' ? `قطعات و قیمت‌ها${pendingPriceCount ? ` · ${formatNumber(pendingPriceCount)} در انتظار` : ''}` : `Equipment & pricing${pendingPriceCount ? ` · ${pendingPriceCount} pending` : ''}`],
             ['#admin-partners', lang === 'fa' ? 'همکاران' : 'Partners'],
             ['#admin-commercial', lang === 'fa' ? 'امور تجاری' : 'Commercial'],
-          ].map(([href, label]) => <a key={href} href={href} onClick={() => { const target = document.getElementById(href.slice(1)); if (target instanceof HTMLDetailsElement) target.open = true; }} className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-primary-800 transition hover:bg-primary-50">{label}</a>)}
+          ].map(([targetId, label]) => <button key={targetId} type="button" aria-controls={targetId} onClick={() => { const target = document.getElementById(targetId); if (target instanceof HTMLDetailsElement) target.open = true; window.requestAnimationFrame(() => { target?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }); }} className="min-h-11 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-primary-800 transition hover:bg-primary-50">{label}</button>)}
         </nav>
       )}
       {isAdmin && (
