@@ -15,7 +15,7 @@ export type CadGeometryDefinition = {
   revolveAngleDeg?: number;
   revolveAxis?: { point: { x: number; y: number; z: number }; direction: { x: number; y: number; z: number } };
 };
-export type CadDimension = { id: string; entityId: string; kind: "length" | "radius" | "diameter"; value: number; driving: boolean; segmentIndex?: number };
+export type CadDimension = { id: string; entityId: string; secondEntityId?: string; kind: "length" | "radius" | "diameter" | "distance" | "horizontal-distance" | "vertical-distance" | "angle"; value: number; driving: boolean; segmentIndex?: number; secondSegmentIndex?: number; pointIndex?: number; secondPointIndex?: number };
 export type CadJoint = {
   id: string;
   kind: "fixed" | "revolute" | "slider" | "distance" | "cylindrical" | "screw" | "gear" | "belt" | "planar" | "ball";
@@ -377,6 +377,16 @@ function constraintResiduals(sketch: CadKernelSketch): number[] {
       if(entity.kind!=="circle"&&entity.kind!=="ellipse"&&entity.kind!=="arc"){invalid();continue;}
       const radius=entity.radius||0;
       values.push((dimension.kind==="diameter"?radius*2:radius)-dimension.value);
+    }else if(dimension.kind==="angle"){
+      const second=dimension.secondEntityId?byId.get(dimension.secondEntityId):undefined;
+      const firstSegment=directionSegmentAt(entity,dimension.segmentIndex),secondSegment=second?directionSegmentAt(second,dimension.secondSegmentIndex):null;
+      if(firstSegment&&secondSegment)values.push(wrapAngle(Math.atan2(secondSegment[1].y-secondSegment[0].y,secondSegment[1].x-secondSegment[0].x)-Math.atan2(firstSegment[1].y-firstSegment[0].y,firstSegment[1].x-firstSegment[0].x)-dimension.value*Math.PI/180));else invalid();
+    }else if(dimension.kind==="distance"||dimension.kind==="horizontal-distance"||dimension.kind==="vertical-distance"){
+      const second=dimension.secondEntityId?byId.get(dimension.secondEntityId):entity;
+      const firstPoint=constraintPointAt(entity,dimension.pointIndex),secondPoint=second?constraintPointAt(second,dimension.secondPointIndex):undefined;
+      if(!firstPoint||!secondPoint){invalid();continue;}
+      const measured=dimension.kind==="distance"?distance(firstPoint,secondPoint):dimension.kind==="horizontal-distance"?secondPoint.x-firstPoint.x:secondPoint.y-firstPoint.y;
+      values.push(measured-dimension.value);
     }else{
       const segment=dimension.segmentIndex===undefined&&(entity.kind==="arc"||entity.kind==="spline")?null:segmentAt(entity,dimension.segmentIndex);
       const measured=segment?distance(segment[0],segment[1]):sampledLength(entity);
