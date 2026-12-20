@@ -115,11 +115,11 @@ function request(path, token, method = 'GET', body) {
 }
 
 describe('legacy project route compatibility', () => {
-  it('keeps the legacy project list and hides unsupported legacy detail routes', async () => {
+  it('keeps the legacy project list and allows a customer to load their own project detail', async () => {
     const env = await makeEnv();
     const legacyDetail = await handle(request('/api/projects/project-a', env.tokens['user-a']), env);
     const legacyList = await handle(request('/api/projects', env.tokens['user-a']), env);
-    expect(legacyDetail.status).toBe(404);
+    expect(legacyDetail.status).toBe(200);
     expect(legacyList.status).toBe(200);
   });
 
