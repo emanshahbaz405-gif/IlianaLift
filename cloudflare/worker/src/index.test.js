@@ -131,7 +131,7 @@ describe('legacy project route compatibility', () => {
     const adminUpdate = await handle(request('/api/projects/project-a', env.tokens['admin-other'], 'PUT', {
       name: 'Unauthorized change', category: 'passenger', specs: { stops: 8 }, schemaVersion: 1, expectedRevision: 1,
     }), env);
-    expect(adminUpdate.status).toBe(409);
+    expect(adminUpdate.status).toBe(404);
     expect(env.DB.projects.get('project-a').name).toBe('Lift A');
 
     const adminDelete = await handle(request('/api/projects/project-a', env.tokens['admin-other'], 'DELETE'), env);
