@@ -566,7 +566,7 @@ describe("CAD kernel deterministic regression cases", () => {
     expect(result.solverStatus?.converged).toBe(true);
     expect(diagnostics).toHaveLength(4);
     expect(diagnostics.every(item => item.state === "satisfied" || item.state === "redundant")).toBe(true);
-    expect(diagnostics.every(item => item.residual).toBeLessThanOrEqual(1e-5)).toBe(true);
+    expect(diagnostics.every(item => item.residual <= 1e-5)).toBe(true);
   });
 
   it("drives the total rational spline length rather than a sampled chord", () => {
