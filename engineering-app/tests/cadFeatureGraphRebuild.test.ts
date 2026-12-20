@@ -72,4 +72,45 @@ describe("dependent Feature graph rebuild regression", () => {
     expect(result.completed).toEqual(["z-upstream", "a-downstream"]);
     expect(result.parts.find(part => part.id === "output-a")?.width).toBe(15);
   });
+  it("reports preserved legacy snapshots separately and still replays their downstream dependents", async () => {
+    const project = projectWithChain([1, 2]);
+    const result = await recomputeEngineeringFeatureGraph(project, async (item, inputs) => {
+      if (item.id === "feature-1") return {
+        parts: [{ ...inputs[0], id: item.outputPartId || inputs[0].id }],
+        disposition: "preserved",
+        message: "legacy snapshot"
+      };
+      return executeParametricStep(item, inputs);
+    });
+    expect(result.rolledBack).toBe(false);
+    expect(result.preserved).toEqual(["feature-1"]);
+    expect(result.completed).toEqual(["feature-2"]);
+    expect(result.parts.find(part => part.id === "output-2")?.width).toBe(12);
+  });
+
+  it("discards results when the project revision changes during an asynchronous replay", async () => {
+    const project = projectWithChain([1, 2]);
+    let current = true;
+    const before = deriveEngineeringProject(project).parts;
+    const result = await recomputeEngineeringFeatureGraph(project, async (item, inputs) => {
+      const output = await executeParametricStep(item, inputs);
+      current = false;
+      return output;
+    }, () => current);
+    expect(result.stale).toBe(true);
+    expect(result.rolledBack).toBe(true);
+    expect(result.completed).toEqual([]);
+    expect(result.parts).toEqual(before);
+    expect(result.failed[0].message).toContain("نسخه پروژه");
+  });
+
+  it("blocks downstream features when an upstream feature is suppressed", async () => {
+    const project = projectWithChain([1, 2]);
+    project.featureHistory![0] = { ...project.featureHistory![0], status: "suppressed" };
+    const result = await recomputeEngineeringFeatureGraph(project, executeParametricStep);
+    expect(result.rolledBack).toBe(false);
+    expect(result.blocked).toEqual(["feature-1", "feature-2"]);
+    expect(result.completed).toEqual([]);
+  });
+
 });

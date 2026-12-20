@@ -35,5 +35,6 @@ export function useEngineeringProjectHistory(initial: () => EngineeringProjectMo
     setProjectState(next);
     refresh(value => value + 1);
   };
-  return { project, setProject, undo, redo, canUndo: past.current.length > 0, canRedo: future.current.length > 0, historyLimit: 30 };
+  const getCurrentProject = () => projectRef.current;
+  return { project, setProject, getCurrentProject, undo, redo, canUndo: past.current.length > 0, canRedo: future.current.length > 0, historyLimit: 30 };
 }

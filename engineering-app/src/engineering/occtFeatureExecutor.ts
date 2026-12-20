@@ -1,4 +1,5 @@
 import type { EngineeringFeatureRecord, EngineeringPart, EngineeringProjectModel } from "./engineeringProjectModel";
+import type { FeatureExecutionResult } from "./cadFeatureGraph";
 import { reconcilePersistentTopologyNames } from "./persistentTopology";
 import { OCCT_CAD_WORKER_URL } from "./occtRuntime";
 
@@ -45,7 +46,7 @@ function bounds(positions: number[]) {
 }
 
 export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
-  return async (feature: EngineeringFeatureRecord, inputs: EngineeringPart[]): Promise<EngineeringPart[]> => {
+  return async (feature: EngineeringFeatureRecord, inputs: EngineeringPart[]): Promise<FeatureExecutionResult> => {
     const stored = (feature.parameters || {}) as FeatureParameters;
     const params = stored.operationParameters || {};
     const snapshot = stored.partSnapshot;
@@ -76,8 +77,12 @@ export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
     } else if (workerType === "primitive-solid") {
       payload = { ...params, type: workerType };
     } else {
-      // Legacy records retain their original exact B-rep snapshot until a replay definition exists.
-      return [{ ...snapshot, id: feature.outputPartId || snapshot.id }];
+      // Preserve legacy geometry for compatibility, but never report it as a true replay.
+      return {
+        parts: [{ ...snapshot, id: feature.outputPartId || snapshot.id }],
+        disposition: "preserved",
+        message: "تعریف بازاجرای این نوع Feature موجود نیست؛ Snapshot قبلی حفظ شد."
+      };
     }
 
     const response = await fetch(WORKER_URL);
@@ -122,7 +127,7 @@ export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
         )
       }
     };
-    return [rebuilt];
+    return { parts: [rebuilt], disposition: "rebuilt" };
   };
 }
 
