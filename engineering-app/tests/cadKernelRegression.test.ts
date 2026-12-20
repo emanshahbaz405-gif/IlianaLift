@@ -411,6 +411,60 @@ describe("CAD kernel deterministic regression cases", () => {
     });
   });
 
+  it("flags duplicate driving dimensions as redundant without losing convergence", () => {
+    const source = lineSketch([]);
+    source.dimensions = [
+      { id: "length-primary", entityId: "line-1", kind: "length", value: 10, driving: true },
+      { id: "length-duplicate", entityId: "line-1", kind: "length", value: 10, driving: true },
+    ];
+    const result = solveSketchNumerically(source);
+    expect(result.solverStatus?.converged).toBe(true);
+    expect(result.solverStatus?.state).toBe("over-constrained");
+    expect(result.solverStatus?.dimensionDiagnostics?.find(item => item.dimensionId === "length-duplicate")?.state).toBe("redundant");
+  });
+
+  it("reports incompatible driving dimensions on the same segment as inconsistent", () => {
+    const source = lineSketch([]);
+    source.dimensions = [
+      { id: "length-10", entityId: "line-1", kind: "length", value: 10, driving: true },
+      { id: "length-20", entityId: "line-1", kind: "length", value: 20, driving: true },
+    ];
+    const result = solveSketchNumerically(source);
+    expect(result.solverStatus?.state).toBe("inconsistent");
+    expect(result.solverStatus?.converged).toBe(false);
+    expect(result.solverStatus?.dimensionDiagnostics?.every(item => item.state === "violated")).toBe(true);
+  });
+
+  it("keeps near-parallel angular dimensions numerically finite and deterministic", () => {
+    const source: CadKernelSketch = {
+      id: "near-parallel-angle", name: "Near parallel angle", plane: "XY",
+      entities: [
+        { id: "base", kind: "polyline", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] },
+        { id: "sloped", kind: "polyline", points: [{ x: 0, y: 0 }, { x: 100, y: 0.01 }] },
+      ],
+      constraints: [],
+      dimensions: [{ id: "small-angle", entityId: "base", secondEntityId: "sloped", kind: "angle", value: 0.00572957795, driving: true, segmentIndex: 0, secondSegmentIndex: 0 }],
+    };
+    const first = solveSketchNumerically(source);
+    const second = solveSketchNumerically(source);
+    expect(Number.isFinite(first.solverStatus?.residual)).toBe(true);
+    expect(first.solverStatus).toEqual(second.solverStatus);
+    expect(first.solverStatus?.dimensionDiagnostics?.[0]?.state).toBe("satisfied");
+  });
+
+  it("reports a driving dimension with a missing second entity as invalid", () => {
+    const source = lineSketch([]);
+    source.dimensions = [{
+      id: "missing-second-entity", entityId: "line-1", secondEntityId: "missing-line",
+      kind: "distance", value: 10, driving: true, pointIndex: 0, secondPointIndex: 0,
+    }];
+    const result = solveSketchNumerically(source);
+    expect(result.solverStatus?.state).toBe("inconsistent");
+    expect(result.solverStatus?.dimensionDiagnostics?.[0]).toMatchObject({
+      dimensionId: "missing-second-entity", state: "invalid",
+    });
+  });
+
   it("uses analytic arc length and closed-curve perimeter for driving dimensions", () => {
     const source: CadKernelSketch = {
       id: "curve-dimensions", name: "Curve dimensions", plane: "XY",
