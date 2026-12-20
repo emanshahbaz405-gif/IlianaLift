@@ -1,5 +1,5 @@
 /* global describe, expect, it */
-import { detectMeshInterferences, detectSweptMeshInterferences, solveAssemblyKinematics, solveSketchNumerically, validateCadJoints, type CadJoint, type CadKernelSketch } from "../src/engineering/cadKernel";
+import { detectMeshInterferences, detectSweptMeshInterferences, sampleSketchEntity, solveAssemblyKinematics, solveSketchNumerically, validateCadJoints, type CadJoint, type CadKernelSketch } from "../src/engineering/cadKernel";
 import * as THREE from "three";
 import { buildGroupTransformPatches, getGroupTransformAnchorPartId, getRigidAssemblyPartIds, getUniformGroupScaleFactor, translateEngineeringParts } from "../src/engineering/cadAdvanced";
 import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
@@ -544,6 +544,76 @@ describe("CAD kernel deterministic regression cases", () => {
     expect(firstLength).toBeCloseTo(12, 3);
     expect(secondLength).toBeCloseTo(15, 3);
     expect(result.solverStatus?.dimensionDiagnostics?.every(item => item.state === "satisfied")).toBe(true);
+  });
+
+  it("preserves endpoint coincidence and tangent continuity across a three-arc chain", () => {
+    const source: CadKernelSketch = {
+      id: "three-arc-chain", name: "Three arc continuity", plane: "XY",
+      entities: [
+        { id: "arc-1", kind: "arc", points: [{ x: 0, y: 0 }], radius: 10, startAngleRad: 0, endAngleRad: Math.PI / 2 },
+        { id: "arc-2", kind: "arc", points: [{ x: 0, y: 20 }], radius: 10, startAngleRad: -Math.PI / 2, endAngleRad: 0 },
+        { id: "arc-3", kind: "arc", points: [{ x: 20, y: 20 }], radius: 10, startAngleRad: Math.PI, endAngleRad: Math.PI * 1.5 },
+      ],
+      constraints: [
+        { id: "join-1", kind: "coincident", entityIds: ["arc-1", "arc-2"], pointIndex: 1, secondPointIndex: 0 },
+        { id: "tangent-1", kind: "tangent", entityIds: ["arc-1", "arc-2"] },
+        { id: "join-2", kind: "coincident", entityIds: ["arc-2", "arc-3"], pointIndex: 1, secondPointIndex: 0 },
+        { id: "tangent-2", kind: "tangent", entityIds: ["arc-2", "arc-3"] },
+      ],
+    };
+    const result = solveSketchNumerically(source);
+    const diagnostics = result.solverStatus?.constraintDiagnostics || [];
+    expect(result.solverStatus?.converged).toBe(true);
+    expect(diagnostics).toHaveLength(4);
+    expect(diagnostics.every(item => item.state === "satisfied" || item.state === "redundant")).toBe(true);
+    expect(diagnostics.every(item => item.residual).toBeLessThanOrEqual(1e-5)).toBe(true);
+  });
+
+  it("drives the total rational spline length rather than a sampled chord", () => {
+    const spline = {
+      id: "dimensioned-rational-spline", kind: "spline" as const,
+      points: [{ x: 0, y: 0 }, { x: 5, y: 10 }, { x: 10, y: 0 }],
+      degree: 2, weights: [1, 1, 1], knots: [0, 0, 0, 1, 1, 1],
+    };
+    const initial = sampleSketchEntity(spline, 2048);
+    const initialLength = initial.slice(1).reduce((sum, point, index) =>
+      sum + Math.hypot(point.x - initial[index].x, point.y - initial[index].y), 0);
+    const targetLength = initialLength * 1.08;
+    const source: CadKernelSketch = {
+      id: "spline-total-length", name: "Spline total length", plane: "XY",
+      entities: [spline], constraints: [],
+      dimensions: [{ id: "spline-total-length-dimension", entityId: spline.id, kind: "length", value: targetLength, driving: true }],
+    };
+    const result = solveSketchNumerically(source);
+    const solved = sampleSketchEntity(result.entities[0], 2048);
+    const solvedLength = solved.slice(1).reduce((sum, point, index) =>
+      sum + Math.hypot(point.x - solved[index].x, point.y - solved[index].y), 0);
+    expect(result.solverStatus?.converged).toBe(true);
+    expect(result.solverStatus?.dimensionDiagnostics?.[0]?.state).toBe("satisfied");
+    expect(solvedLength).toBeCloseTo(targetLength, 2);
+  });
+
+  it("solves a combined arc endpoint, tangency, radius, and line-length constraint set", () => {
+    const source: CadKernelSketch = {
+      id: "combined-arc-line-constraints", name: "Combined arc and line", plane: "XY",
+      entities: [
+        { id: "arc", kind: "arc", points: [{ x: 0, y: 0 }], radius: 4, startAngleRad: -Math.PI / 2, endAngleRad: Math.PI / 2 },
+        { id: "line", kind: "polyline", points: [{ x: 0, y: 4 }, { x: 10, y: 4 }] },
+      ],
+      constraints: [
+        { id: "arc-line-join", kind: "coincident", entityIds: ["arc", "line"], pointIndex: 1, secondPointIndex: 0 },
+        { id: "arc-line-tangent", kind: "tangent", entityIds: ["line", "arc"], segmentIndex: 0 },
+      ],
+      dimensions: [
+        { id: "arc-radius-4", entityId: "arc", kind: "radius", value: 4, driving: true },
+        { id: "line-length-10", entityId: "line", kind: "length", segmentIndex: 0, value: 10, driving: true },
+      ],
+    };
+    const result = solveSketchNumerically(source);
+    expect(result.solverStatus?.converged).toBe(true);
+    expect(result.solverStatus?.constraintDiagnostics?.every(item => item.state === "satisfied" || item.state === "redundant")).toBe(true);
+    expect(result.solverStatus?.dimensionDiagnostics?.every(item => item.state === "satisfied" || item.state === "redundant")).toBe(true);
+    expect(result.solverStatus?.residual).toBeLessThanOrEqual(1e-5);
   });
 
 });
