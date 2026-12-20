@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Download, FileSpreadsheet, FileText, Plus, Share2, Trash2 } from 'lucide-react';
+import { Download, Eye, FileSpreadsheet, FileText, Plus, Share2, Trash2, X } from 'lucide-react';
 import { InvoiceDashboard } from './InvoiceDashboard';
 import { downloadQuotationXlsx, downloadQuotationHtml, printQuotation, shareQuotation } from '@/lib/quotationDocument';
 import { useLanguage } from '@/i18n/useLanguage';
@@ -22,6 +22,7 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
   const fa = lang === 'fa';
   const [inquiries, setInquiries] = useState<PriceInquiry[]>([]);
   const [quotations, setQuotations] = useState<Quotation[]>([]);
+  const [selectedQuotation, setSelectedQuotation] = useState<Quotation | null>(null);
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [services, setServices] = useState<AfterSalesService[]>([]);
   const [equipmentRequests,setEquipmentRequests]=useState<EquipmentQuoteRequest[]>([]);
@@ -297,7 +298,7 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
         <div className="border-b border-slate-200 px-6 py-5"><h2 className="text-lg font-bold text-primary-950">{fa?'پیش‌فاکتورهای صادرشده':'Issued quotations'}</h2><p className="mt-1 text-xs text-slate-500">{fa?'نمایش، دانلود، چاپ و اشتراک‌گذاری نسخه رسمی پیش‌فاکتور.':'View, download, print and share the formal quotation document.'}</p></div>
         <div className="divide-y divide-slate-100">
           {quotations.map(quote=><article key={quote.id} className="space-y-3 px-6 py-5">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="font-bold text-primary-950">{fa?'پیش‌فاکتور':'Quotation'} {quote.quote_number} · Rev {quote.revision}</div><div className="mt-1 text-sm text-slate-600">{quote.customer_name||quote.customer_email||quote.customer_id} · {formatNumber(quote.total_amount)} {quote.currency} · {quote.status}</div><div className="mt-1 text-xs text-slate-500">{fa?'تاریخ صدور':'Issued'}: {formatDate(quote.created_at)}{quote.valid_until?' · '+(fa?'اعتبار تا':'Valid until')+': '+formatDate(quote.valid_until):''}</div></div>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><button type="button" onClick={()=>setSelectedQuotation(quote)} className="text-start font-bold text-primary-950 underline decoration-dotted underline-offset-4 hover:text-accent-700">{fa?'پیش‌فاکتور':'Quotation'} {quote.quote_number} · Rev {quote.revision}</button><div className="mt-1 text-sm text-slate-600">{quote.customer_name||quote.customer_email||quote.customer_id} · {formatNumber(quote.total_amount)} {quote.currency} · {quote.status}</div><div className="mt-1 text-xs text-slate-500">{fa?'تاریخ صدور':'Issued'}: {formatDate(quote.created_at)}{quote.valid_until?' · '+(fa?'اعتبار تا':'Valid until')+': '+formatDate(quote.valid_until):''}</div></div>
               {isCustomer&&quote.status==='sent'&&<div className="flex gap-2"><button type="button" disabled={busy==='quote-response:'+quote.id} onClick={()=>void runAction('quote-response:'+quote.id,()=>respondToQuotation(quote.id,'accept'))} className="btn-primary">{fa?'پذیرش':'Accept'}</button><button type="button" disabled={busy==='quote-response:'+quote.id} onClick={()=>void runAction('quote-response:'+quote.id,()=>respondToQuotation(quote.id,'reject'))} className="btn-ghost">{fa?'رد':'Reject'}</button></div>}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -312,6 +313,30 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
           {quotations.length===0&&<p className="px-6 py-8 text-center text-sm text-slate-500">{fa?'پیش‌فاکتوری وجود ندارد.':'No quotations yet.'}</p>}
         </div>
       </section>
+      {selectedQuotation && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-3 sm:p-6" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setSelectedQuotation(null);}}>
+          <section role="dialog" aria-modal="true" aria-labelledby="quotation-detail-title" className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
+            <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b bg-white px-5 py-4">
+              <div><h2 id="quotation-detail-title" className="font-black text-primary-950">{fa?'جزئیات پیش‌فاکتور':'Quotation details'}</h2><p className="mt-1 text-xs text-slate-500" dir="ltr">{selectedQuotation.quote_number} · Rev {selectedQuotation.revision}</p></div>
+              <button type="button" onClick={()=>setSelectedQuotation(null)} aria-label={fa?'بستن':'Close'} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-slate-100"><X className="h-5 w-5"/></button>
+            </header>
+            <div className="space-y-5 p-5">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl bg-slate-50 p-3"><span className="text-xs text-slate-500">{fa?'نام مشتری':'Customer'}</span><p className="mt-1 font-bold">{selectedQuotation.customer_name||selectedQuotation.customer_email||'—'}</p></div>
+                <div className="rounded-xl bg-slate-50 p-3"><span className="text-xs text-slate-500">{fa?'وضعیت':'Status'}</span><p className="mt-1 font-bold">{selectedQuotation.status}</p></div>
+                <div className="rounded-xl bg-slate-50 p-3"><span className="text-xs text-slate-500">{fa?'تاریخ صدور':'Issue date'}</span><p className="mt-1 font-bold">{formatDate(selectedQuotation.created_at)}</p></div>
+                <div className="rounded-xl bg-slate-50 p-3"><span className="text-xs text-slate-500">{fa?'اعتبار تا':'Valid until'}</span><p className="mt-1 font-bold">{selectedQuotation.valid_until?formatDate(selectedQuotation.valid_until):'—'}</p></div>
+                <div className="rounded-xl bg-slate-50 p-3"><span className="text-xs text-slate-500">{fa?'شماره تماس':'Phone'}</span><p className="mt-1 font-bold" dir="ltr">{selectedQuotation.customer_phone||'—'}</p></div>
+                <div className="rounded-xl bg-slate-50 p-3"><span className="text-xs text-slate-500">{fa?'ایمیل':'Email'}</span><p className="mt-1 break-all font-bold">{selectedQuotation.customer_email||'—'}</p></div>
+              </div>
+              <div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[560px] text-sm"><thead className="bg-[#102d3e] text-white"><tr><th className="p-3 text-start">#</th><th className="p-3 text-start">{fa?'شرح قطعه / خدمات':'Description'}</th><th className="p-3 text-end">{fa?'تعداد':'Qty'}</th><th className="p-3 text-end">{fa?'قیمت واحد':'Unit price'}</th><th className="p-3 text-end">{fa?'مبلغ':'Amount'}</th></tr></thead><tbody className="divide-y">{selectedQuotation.items.map((item,index)=><tr key={index}><td className="p-3">{formatNumber(index+1)}</td><td className="p-3">{item.description}</td><td className="p-3 text-end">{formatNumber(item.quantity)}</td><td className="p-3 text-end">{formatNumber(item.unitPrice)} {selectedQuotation.currency}</td><td className="p-3 text-end font-semibold">{formatNumber(item.lineTotal)} {selectedQuotation.currency}</td></tr>)}</tbody></table></div>
+              <div className="rounded-xl bg-primary-50 p-4 text-end"><span className="text-sm text-slate-600">{fa?'مبلغ نهایی':'Grand total'}</span><p className="mt-1 text-xl font-black text-primary-950">{formatNumber(selectedQuotation.total_amount)} {selectedQuotation.currency}</p></div>
+              {selectedQuotation.notes&&<div className="rounded-xl border p-4"><h3 className="text-sm font-bold">{fa?'توضیحات و شرایط':'Notes and terms'}</h3><p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-600">{selectedQuotation.notes}</p></div>}
+              <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>printQuotation(selectedQuotation,fa)} className="btn-primary"><FileText className="mr-2 inline h-4 w-4"/>{fa?'چاپ / ذخیره PDF':'Print / Save PDF'}</button><button type="button" onClick={()=>downloadQuotationHtml(selectedQuotation,fa)} className="btn-ghost"><Download className="mr-2 inline h-4 w-4"/>HTML</button><button type="button" onClick={()=>void shareQuotation(selectedQuotation,fa)} className="btn-ghost"><Share2 className="mr-2 inline h-4 w-4"/>{fa?'اشتراک‌گذاری':'Share'}</button></div>
+            </div>
+          </section>
+        </div>
+      )}
       <section className="card overflow-hidden">
         <div className="border-b border-slate-200 px-6 py-5"><h2 className="text-lg font-bold text-primary-950">{fa?'سفارش‌ها':'Orders'}</h2></div>
         <div className="divide-y divide-slate-100">
