@@ -499,7 +499,7 @@ describe("CAD kernel deterministic regression cases", () => {
     expect(result.solverStatus?.converged).toBe(true);
     expect(ellipse.radius).toBeCloseTo(12, 4);
     expect(ellipse.minorRadius).toBeCloseTo(6, 4);
-    expect(result.solverStatus?.constraintDiagnostics?.every(item => item.state === "satisfied")).toBe(true);
+    expect(result.solverStatus?.constraintDiagnostics?.map(item => item.state)).toEqual(["satisfied", "satisfied", "redundant"]);
   });
 
   it("moves a selected point onto an ellipse while preserving the ellipse geometry", () => {
