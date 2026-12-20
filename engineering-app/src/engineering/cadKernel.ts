@@ -947,11 +947,53 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
     }
   };
 }
+export type CadSweptSamplingDiagnostics = {
+  requestedSteps: number;
+  usedSteps: number;
+  maxSamples: number;
+  capped: boolean;
+  maxStepMm: number;
+  maxAngularStepRad: number;
+};
+
+export function getSweptMeshSamplingDiagnostics(
+  previousParts: EngineeringPart[],
+  currentParts: EngineeringPart[],
+  options: { maxStepMm?: number; maxAngularStepRad?: number; maxSamples?: number } = {},
+): CadSweptSamplingDiagnostics {
+  const previousById = new Map(previousParts.map(part => [part.id, part]));
+  const common = currentParts.filter(part => previousById.has(part.id));
+  const maxSamples = Math.max(1, Math.min(512, Math.floor(options.maxSamples || 256)));
+  let maxPathDistance = 0, maxAngle = 0, minFeature = Infinity, maxDimensionChange = 0;
+  for (const current of common) {
+    const previous = previousById.get(current.id)!;
+    const dx = current.x - previous.x, dy = current.y - previous.y, dz = current.z - previous.z;
+    const q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(previous.rotationX || 0, previous.rotationY || 0, previous.rotationZ || 0, "XYZ"));
+    const q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(current.rotationX || 0, current.rotationY || 0, current.rotationZ || 0, "XYZ"));
+    const angle = q0.angleTo(q1);
+    const radius = 0.5 * Math.max(
+      Math.hypot(previous.width, previous.depth, previous.height),
+      Math.hypot(current.width, current.depth, current.height),
+    );
+    maxPathDistance = Math.max(maxPathDistance, Math.hypot(dx, dy, dz) + angle * radius);
+    maxAngle = Math.max(maxAngle, angle);
+    minFeature = Math.min(minFeature, previous.width, previous.depth, previous.height, current.width, current.depth, current.height);
+    maxDimensionChange = Math.max(maxDimensionChange,
+      Math.abs(current.width - previous.width), Math.abs(current.depth - previous.depth), Math.abs(current.height - previous.height));
+  }
+  if (!common.length) return { requestedSteps: 0, usedSteps: 0, maxSamples, capped: false, maxStepMm: options.maxStepMm ?? 1, maxAngularStepRad: options.maxAngularStepRad ?? Math.PI / 36 };
+  const maxStepMm = Math.max(0.1, options.maxStepMm ?? Math.max(0.5, Math.min(5, minFeature * 0.5)));
+  const maxAngularStepRad = Math.max(0.005, options.maxAngularStepRad ?? Math.PI / 36);
+  const requestedSteps = Math.max(1, Math.ceil(maxPathDistance / maxStepMm), Math.ceil(maxAngle / maxAngularStepRad), Math.ceil(maxDimensionChange / maxStepMm));
+  const usedSteps = Math.min(maxSamples, requestedSteps);
+  return { requestedSteps, usedSteps, maxSamples, capped: requestedSteps > maxSamples, maxStepMm, maxAngularStepRad };
+}
+
 export type CadMotionFrame = {
   index: number;
   driverValue: number;
   parts: EngineeringPart[];
-  status: CadKinematicStatus & { residual: number; iterations: number; jacobianRank: number; degreesOfFreedom: number; motionContinuityDelta?: number; collisionPairs?: Array<{ firstId: string; secondId: string; method: "mesh-bvh" | "mesh-containment" }>; collisionCount?: number; sweptCollisionPairs?: CadSweptCollisionPair[]; degreesOfFreedomDelta?: number };
+  status: CadKinematicStatus & { residual: number; iterations: number; jacobianRank: number; degreesOfFreedom: number; motionContinuityDelta?: number; motionAngularContinuityDelta?: number; sweptSamplingDiagnostics?: CadSweptSamplingDiagnostics; motionFailure?: boolean; collisionPairs?: Array<{ firstId: string; secondId: string; method: "mesh-bvh" | "mesh-containment" }>; collisionCount?: number; sweptCollisionPairs?: CadSweptCollisionPair[]; degreesOfFreedomDelta?: number };
 };
 
 
@@ -1040,13 +1082,21 @@ export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoin
       if (!previous || previous.id !== part.id) return sum;
       return sum + (part.x-previous.x)**2 + (part.y-previous.y)**2 + (part.z-previous.z)**2;
     }, 0));
+    const angularContinuity = index === 0 ? 0 : Math.max(0, ...solved.parts.map((part, partIndex) => {
+      const previous = seed[partIndex];
+      if (!previous || previous.id !== part.id) return 0;
+      const previousQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(previous.rotationX || 0, previous.rotationY || 0, previous.rotationZ || 0, "XYZ"));
+      const currentQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(part.rotationX || 0, part.rotationY || 0, part.rotationZ || 0, "XYZ"));
+      return previousQ.angleTo(currentQ);
+    }));
+    const sweptSamplingDiagnostics = index > 0 ? getSweptMeshSamplingDiagnostics(seed, solved.parts) : undefined;
     const frameCollisions = detectMeshInterferences(solved.parts);
     const collisionPairs = frameCollisions.map(pair => ({ firstId: pair.first.id, secondId: pair.second.id, method: pair.method }));
     const sweptCollisionPairs = index > 0 && solved.status.solved
       ? detectSweptMeshInterferences(seed, solved.parts)
       : collisionPairs.map(pair => ({ ...pair, sampleAlpha: 1 }));
     const degreesOfFreedomDelta = index > 0 ? solved.status.degreesOfFreedom - (frames[index - 1].status.degreesOfFreedom || 0) : 0;
-    const frameStatus = { ...solved.status, motionContinuityDelta: continuity, collisionPairs, collisionCount: collisionPairs.length, sweptCollisionPairs, degreesOfFreedomDelta, ...(failedAt === null && !solved.status.solved ? { motionFailure: true } : {}) };
+    const frameStatus = { ...solved.status, motionContinuityDelta: continuity, motionAngularContinuityDelta: angularContinuity, sweptSamplingDiagnostics, collisionPairs, collisionCount: collisionPairs.length, sweptCollisionPairs, degreesOfFreedomDelta, ...(failedAt === null && !solved.status.solved ? { motionFailure: true } : {}) };
     if (!solved.status.solved && failedAt === null) failedAt = index;
     frames.push({ index, driverValue, parts: solved.parts.map(part => ({ ...part })), status: frameStatus });
     if (solved.status.solved) seed = solved.parts;

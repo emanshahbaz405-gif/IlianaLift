@@ -1,5 +1,5 @@
 /* global describe, expect, it */
-import { detectMeshInterferences, detectSweptMeshInterferences, sampleSketchEntity, solveAssemblyKinematics, solveSketchNumerically, validateCadJoints, type CadJoint, type CadKernelSketch } from "../src/engineering/cadKernel";
+import { detectMeshInterferences, detectSweptMeshInterferences, getSweptMeshSamplingDiagnostics, sampleSketchEntity, solveAssemblyKinematics, solveSketchNumerically, validateCadJoints, type CadJoint, type CadKernelSketch } from "../src/engineering/cadKernel";
 import * as THREE from "three";
 import { createRationalBSplineEvaluator, measureAdaptiveCurveLength } from "../src/engineering/sketchCurves";
 import { buildGroupTransformPatches, getGroupTransformAnchorPartId, getRigidAssemblyPartIds, getUniformGroupScaleFactor, translateEngineeringParts } from "../src/engineering/cadAdvanced";
@@ -289,6 +289,16 @@ describe("CAD kernel deterministic regression cases", () => {
     expect(result.solverStatus?.constraintDiagnostics?.[0]?.state).toBe("satisfied");
     expect(result.entities[0].points[1].x).toBeCloseTo(result.entities[1].points[0].x, 4);
     expect(result.entities[0].points[1].y).toBeCloseTo(result.entities[1].points[0].y, 4);
+  });
+
+  it("reports when swept collision sampling reaches its configured safety cap", () => {
+    const start = [part("fast-moving", 0, 10)];
+    const end = [part("fast-moving", 100, 10)];
+    const diagnostics = getSweptMeshSamplingDiagnostics(start, end, { maxStepMm: 0.1, maxSamples: 2 });
+    expect(diagnostics.requestedSteps).toBeGreaterThan(2);
+    expect(diagnostics.usedSteps).toBe(2);
+    expect(diagnostics.maxSamples).toBe(2);
+    expect(diagnostics.capped).toBe(true);
   });
 
   it("detects a mesh collision that occurs between clear motion endpoints", () => {
