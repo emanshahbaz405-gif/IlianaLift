@@ -6,11 +6,11 @@ type Item={id:string;category:string;name_fa:string;name_en:string;detail_fa:str
 type Quote={id:string;full_name:string;email:string;phone:string;customer_note:string;items:Array<{id:string;name_fa:string;name_en:string;brand:string|null;model:string|null;quantity:number;detail_fa?:string;detail_en?:string}>;created_at:string;status:string};
 
 const equipmentCategories = [
- ['all','همه دسته‌ها','All categories'],['motor','موتور','Motors'],['cabin','کابین','Cabins'],['door','درب','Doors'],
+ ['all','همه دسته‌ها','All categories'],['motor','موتور','Motors'],['cabin','کابین','Cabins'],['door','درب و متعلقات','Doors & accessories'],
  ['pushbutton','شستی و نمایشگر','Buttons & displays'],['controller','تابلو فرمان و درایو','Controllers & drives'],
  ['safety','ایمنی','Safety'],['rail','ریل','Rails'],['rope','سیم‌بکسل و تعلیق','Ropes & suspension'],
- ['mechanical','مکانیکی','Mechanical'],['electrical','الکتریکی','Electrical'],['hydraulic','هیدرولیک','Hydraulic'],
- ['communication','ارتباط و نجات','Communication & rescue'],['accessories','متعلقات','Accessories'],
+ ['mechanical','قطعات مکانیکال','Mechanical parts'],['electrical','راه‌اندازی و تجهیزات برقی','Startup & electrical'],['hydraulic','هیدرولیک','Hydraulic'],
+ ['communication','ارتباط و نجات','Communication & rescue'],['accessories','متعلقات و تزئینات کابین','Cabin accessories & trim'],
 ] as const;
 
 const blank=():Item=>({id:'',category:'motor',name_fa:'',name_en:'',detail_fa:'',detail_en:'',brand:'',model:'',price_toman:null,show_price:0,active:1,sort_order:0,image_url:'',image_source_url:'',image_verified:0,image_kind:'official'});
@@ -32,7 +32,7 @@ export function EquipmentPricingAdmin(){
   <button type="button" onClick={()=>document.getElementById('admin-dashboard-top')?.scrollIntoView({behavior:'smooth',block:'start'})} className="fixed bottom-24 end-4 z-40 inline-flex min-h-11 items-center gap-2 rounded-full bg-primary-950 px-4 py-3 text-xs font-bold text-white shadow-xl hover:bg-primary-800">{fa?'↑ بازگشت به مدیریت':'↑ Back to management'}</button>
   {error&&<p role="alert" className="text-sm text-error-700">{error}</p>}
   {draft&&<div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
-   <select className="input-field" value={draft.category} onChange={e=>setDraft({...draft,category:e.target.value,image_verified:0})}>{[['motor','موتور'],['cabin','کابین و سازندگان'],['door','درب کابین و طبقه'],['pushbutton','شستی و نمایشگر'],['controller','تابلو فرمان و درایو'],['safety','ایمنی'],['rail','ریل و متعلقات'],['rope','سیم‌بکسل و تعلیق'],['mechanical','قطعات مکانیکی'],['electrical','قطعات الکتریکی'],['hydraulic','هیدرولیک'],['communication','ارتباط و نجات'],['accessories','متعلقات و تزئینات']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
+   <select className="input-field" value={draft.category} onChange={e=>setDraft({...draft,category:e.target.value,image_verified:0})}>{[['motor','موتور'],['cabin','کابین و سازندگان'],['door','درب و متعلقات'],['pushbutton','شستی و نمایشگر'],['controller','تابلو فرمان و درایو'],['safety','ایمنی'],['rail','ریل و متعلقات'],['rope','سیم‌بکسل و تعلیق'],['mechanical','قطعات مکانیکال'],['electrical','راه‌اندازی و تجهیزات برقی'],['hydraulic','هیدرولیک'],['communication','ارتباط و نجات'],['accessories','متعلقات و تزئینات کابین']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
    <input className="input-field" placeholder="نام فارسی" value={draft.name_fa} onChange={e=>setDraft({...draft,name_fa:e.target.value,image_verified:0})}/>
    <input className="input-field" placeholder="English name" value={draft.name_en} onChange={e=>setDraft({...draft,name_en:e.target.value,image_verified:0})}/>
    <input className="input-field" placeholder="برند" value={draft.brand||''} onChange={e=>setDraft({...draft,brand:e.target.value,image_verified:0})}/>
