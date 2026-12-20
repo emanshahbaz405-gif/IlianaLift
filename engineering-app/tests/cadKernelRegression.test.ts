@@ -195,6 +195,36 @@ describe("CAD kernel deterministic regression cases", () => {
     expect(result.solverStatus?.dimensionDiagnostics?.every(item => item.state === "satisfied")).toBe(true);
   });
 
+  it("solves a concentric relation between two circular entities", () => {
+    const source: CadKernelSketch = {
+      id: "concentric-circles", name: "Concentric circles", plane: "XY",
+      entities: [
+        { id: "outer", kind: "circle", points: [{ x: 0, y: 0 }], radius: 20 },
+        { id: "inner", kind: "circle", points: [{ x: 4, y: 3 }], radius: 10 },
+      ],
+      constraints: [{ id: "concentric-centers", kind: "concentric", entityIds: ["outer", "inner"] }],
+    };
+    const result = solveSketchNumerically(source);
+    expect(result.solverStatus?.constraintDiagnostics?.[0]?.state).toBe("satisfied");
+    expect(result.entities[0].points[0].x).toBeCloseTo(result.entities[1].points[0].x, 4);
+    expect(result.entities[0].points[0].y).toBeCloseTo(result.entities[1].points[0].y, 4);
+  });
+
+  it("solves a selected point-to-point coincidence relation", () => {
+    const source: CadKernelSketch = {
+      id: "coincident-selected-points", name: "Coincident points", plane: "XY",
+      entities: [
+        { id: "first-line", kind: "polyline", points: [{ x: 0, y: 0 }, { x: 10, y: 0 }] },
+        { id: "second-line", kind: "polyline", points: [{ x: 12, y: 5 }, { x: 20, y: 5 }] },
+      ],
+      constraints: [{ id: "selected-coincidence", kind: "coincident", entityIds: ["first-line", "second-line"], pointIndex: 1, secondPointIndex: 0 }],
+    };
+    const result = solveSketchNumerically(source);
+    expect(result.solverStatus?.constraintDiagnostics?.[0]?.state).toBe("satisfied");
+    expect(result.entities[0].points[1].x).toBeCloseTo(result.entities[1].points[0].x, 4);
+    expect(result.entities[0].points[1].y).toBeCloseTo(result.entities[1].points[0].y, 4);
+  });
+
   it("detects a mesh collision that occurs between clear motion endpoints", () => {
     const start = [part("moving", 0, 10), part("obstacle", 50, 10)];
     const end = [part("moving", 100, 10), part("obstacle", 50, 10)];
