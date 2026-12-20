@@ -8,7 +8,7 @@ type Quote={id:string;full_name:string;email:string;phone:string;customer_note:s
 const equipmentCategories = [
  ['all','همه دسته‌ها','All categories'],['motor','موتور','Motors'],['cabin','کابین','Cabins'],['door','درب و متعلقات','Doors & accessories'],
  ['pushbutton','شستی و نمایشگر','Buttons & displays'],['controller','تابلو فرمان و درایو','Controllers & drives'],
- ['safety','ایمنی','Safety'],['rail','ریل','Rails'],['rope','سیم‌بکسل و تعلیق','Ropes & suspension'],
+ ['safety','ایمنی','Safety'],['rail','ریل و متعلقات','Rails & accessories'],['rope','سیم‌بکسل و تعلیق','Ropes & suspension'],
  ['mechanical','قطعات مکانیکال','Mechanical parts'],['electrical','راه‌اندازی و تجهیزات برقی','Startup & electrical'],['hydraulic','هیدرولیک','Hydraulic'],
  ['communication','ارتباط و نجات','Communication & rescue'],['accessories','متعلقات و تزئینات کابین','Cabin accessories & trim'],
 ] as const;
