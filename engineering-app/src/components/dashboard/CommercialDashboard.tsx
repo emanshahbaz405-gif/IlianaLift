@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Download, Eye, FileSpreadsheet, FileText, Plus, Share2, Trash2, X } from 'lucide-react';
+import { Download, FileSpreadsheet, FileText, Plus, Share2, Trash2, X } from 'lucide-react';
 import { InvoiceDashboard } from './InvoiceDashboard';
 import { downloadQuotationXlsx, downloadQuotationHtml, printQuotation, shareQuotation } from '@/lib/quotationDocument';
 import { useLanguage } from '@/i18n/useLanguage';
