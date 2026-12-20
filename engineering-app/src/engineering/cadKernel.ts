@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { MeshBVH } from "three-mesh-bvh";
 import type { EngineeringPart } from "./engineeringProjectModel";
-import { sampleArcCurve, sampleRationalBSpline } from "./sketchCurves";
+import { createRationalBSplineEvaluator, measureAdaptiveCurveLength, sampleArcCurve, sampleRationalBSpline } from "./sketchCurves";
 
 export type CadPoint = { x: number; y: number };
 export type CadGeometryDefinition = {
@@ -80,14 +80,25 @@ const sampledLength = (entity:SketchEntity,segments=128):number => {
     if(entity.closed&&points.length>2)length+=distance(points[points.length-1],points[0]);
     return length;
   }
-  let previous=0,current=0;
-  for(const count of [Math.max(32,segments/4),Math.max(64,segments/2),Math.max(128,segments),256,512]){
-    const points=sampleSketchEntity(entity,count);
-    current=points.slice(1).reduce((sum,point,index)=>sum+distance(points[index],point),0);
-    if(previous>0&&Math.abs(current-previous)<=Math.max(1e-8,current*1e-7))break;
-    previous=current;
+  if(entity.kind==="spline"){
+    if(entity.points.length<2)return 0;
+    const rational=createRationalBSplineEvaluator(entity as import("./sketchCurves").SketchCurveDefinition);
+    const evaluate=rational?.evaluate??((parameter:number):CadPoint=>{
+      const points=entity.points;
+      const scaled=Math.max(0,Math.min(1,parameter))*(points.length-1);
+      const index=Math.min(points.length-2,Math.floor(scaled));
+      const t=scaled-index,t2=t*t,t3=t2*t;
+      const at=(i:number)=>points[Math.max(0,Math.min(points.length-1,i))];
+      const p0=at(index-1),p1=at(index),p2=at(index+1),p3=at(index+2);
+      return {
+        x:0.5*((2*p1.x)+(-p0.x+p2.x)*t+(2*p0.x-5*p1.x+4*p2.x-p3.x)*t2+(-p0.x+3*p1.x-3*p2.x+p3.x)*t3),
+        y:0.5*((2*p1.y)+(-p0.y+p2.y)*t+(2*p0.y-5*p1.y+4*p2.y-p3.y)*t2+(-p0.y+3*p1.y-3*p2.y+p3.y)*t3),
+      };
+    });
+    const breakpoints=rational?.breakpoints??Array.from({length:entity.points.length-2},(_,index)=>(index+1)/(entity.points.length-1));
+    return measureAdaptiveCurveLength(evaluate,breakpoints).length;
   }
-  return current;
+  return 0;
 };
 function sketchEntityMidpoint(entity: SketchEntity, segmentIndex?: number): CadPoint | null {
   if ((entity.kind === "arc" || entity.kind === "spline") && segmentIndex === undefined) {

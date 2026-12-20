@@ -1,6 +1,7 @@
 /* global describe, expect, it */
 import { detectMeshInterferences, detectSweptMeshInterferences, sampleSketchEntity, solveAssemblyKinematics, solveSketchNumerically, validateCadJoints, type CadJoint, type CadKernelSketch } from "../src/engineering/cadKernel";
 import * as THREE from "three";
+import { createRationalBSplineEvaluator, measureAdaptiveCurveLength } from "../src/engineering/sketchCurves";
 import { buildGroupTransformPatches, getGroupTransformAnchorPartId, getRigidAssemblyPartIds, getUniformGroupScaleFactor, translateEngineeringParts } from "../src/engineering/cadAdvanced";
 import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
 
@@ -679,7 +680,56 @@ describe("CAD kernel deterministic regression cases", () => {
     }
   });
 
-  it.todo("drives non-uniform-knot NURBS length to an adaptive high-accuracy reference; the current fixed 512-sample ceiling can under-estimate this case beyond solver tolerance");
+  it("measures a non-uniform weighted NURBS adaptively within its explicit error tolerance", () => {
+    const spline = {
+      kind: "spline" as const,
+      points: [{ x: 0, y: 0 }, { x: 2, y: 20 }, { x: 4, y: -10 }, { x: 8, y: 15 }, { x: 10, y: 0 }],
+      degree: 3,
+      knots: [0, 0, 0, 0, 0.1, 1, 1, 1, 1],
+      weights: [1, 0.3, 2, 0.5, 1],
+    };
+    const evaluator = createRationalBSplineEvaluator(spline)!;
+    const measured = measureAdaptiveCurveLength(evaluator.evaluate, evaluator.breakpoints, {
+      absoluteTolerance: 1e-9, relativeTolerance: 1e-9,
+    });
+    const fixed = sampleSketchEntity(spline, 512);
+    const fixedLength = fixed.slice(1).reduce((sum, point, index) =>
+      sum + Math.hypot(point.x - fixed[index].x, point.y - fixed[index].y), 0);
+    expect(evaluator.breakpoints).toEqual([0.1 / 1]);
+    expect(measured.converged).toBe(true);
+    expect(measured.estimatedError).toBeLessThanOrEqual(1e-7);
+    expect(measured.length).toBeCloseTo(31.5517336, 4);
+    expect(Math.abs(measured.length - 31.5517336)).toBeLessThan(Math.abs(fixedLength - 31.5517336));
+    expect(fixedLength).toBeLessThan(measured.length - 0.001);
+  });
+
+  it("converges to the analytic length of a rational quarter-circle with uniform knots", () => {
+    const spline = {
+      kind: "spline" as const,
+      points: [{ x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }],
+      degree: 2, weights: [1, Math.SQRT1_2, 1], knots: [0, 0, 0, 1, 1, 1],
+    };
+    const evaluator = createRationalBSplineEvaluator(spline)!;
+    const measured = measureAdaptiveCurveLength(evaluator.evaluate, evaluator.breakpoints, {
+      absoluteTolerance: 1e-10, relativeTolerance: 1e-10,
+    });
+    expect(measured.converged).toBe(true);
+    expect(measured.length).toBeCloseTo(5 * Math.PI, 7);
+    expect(measured.estimatedError).toBeLessThan(1e-8);
+  });
+
+  it("keeps adaptive NURBS length deterministic across repeated evaluations", () => {
+    const spline = {
+      kind: "spline" as const,
+      points: [{ x: 0, y: 0 }, { x: 2, y: 20 }, { x: 4, y: -10 }, { x: 8, y: 15 }, { x: 10, y: 0 }],
+      degree: 3, weights: [1, 0.3, 2, 0.5, 1], knots: [0, 0, 0, 0, 0.1, 1, 1, 1, 1],
+    };
+    const evaluator = createRationalBSplineEvaluator(spline)!;
+    const first = measureAdaptiveCurveLength(evaluator.evaluate, evaluator.breakpoints);
+    const second = measureAdaptiveCurveLength(evaluator.evaluate, evaluator.breakpoints);
+    expect(first).toEqual(second);
+    expect(first.converged).toBe(true);
+  });
 
   it("reports near-singular but independent length and horizontal dimensions deterministically", () => {
     const source: CadKernelSketch = {
