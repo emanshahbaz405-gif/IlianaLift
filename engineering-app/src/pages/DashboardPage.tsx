@@ -26,7 +26,8 @@ type LoadState = 'loading' | 'ready' | 'error';
 
 export function DashboardPage({ onNavigate }: DashboardPageProps) {
   const { t, formatNumber } = useLanguage();
-  const { isAdmin, user } = useAuth();
+  const { isAdmin, user, profile } = useAuth();
+  const isOwner = Boolean(profile?.is_owner);
   const { lang, formatDate } = useLanguage();
   const [projects, setProjects] = useState<ElevatorProject[]>([]);
   const [loadState, setLoadState] = useState<LoadState>('loading');
@@ -49,7 +50,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
       .then(async (rows) => {
         if (!active) return;
         setProjects(rows);
-        if (isAdmin) {
+        if (isOwner) {
           try {
             const [users, requests] = await Promise.all([listProfiles(), listConsultations()]);
             if (active) {
@@ -72,10 +73,10 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
     return () => {
       active = false;
     };
-  }, [reloadKey, isAdmin]);
+  }, [reloadKey, isOwner]);
 
   useEffect(() => {
-    if (!isAdmin) { setPendingPriceCount(0); return; }
+    if (!isOwner) { setPendingPriceCount(0); return; }
     let active = true;
     const refreshPendingPrices = () => {
       fetch(apiUrl('/api/admin/pricing'), { credentials: 'include', headers: { Accept: 'application/json' } })
@@ -89,7 +90,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
     refreshPendingPrices();
     window.addEventListener('iliana:pricing-updated', refreshPendingPrices);
     return () => { active = false; window.removeEventListener('iliana:pricing-updated', refreshPendingPrices); };
-  }, [isAdmin]);
+  }, [isOwner]);
 
   const reload = useCallback(() => {
     setLoadState('loading');
@@ -186,7 +187,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         </button>}
       </div>
 
-      {isAdmin && (
+      {isOwner && (
         <nav aria-label={lang === 'fa' ? 'دسترسی سریع مدیریت' : 'Admin quick navigation'} className="sticky top-2 z-30 mb-8 flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur">
           {[
             ['#admin-users', lang === 'fa' ? 'کاربران' : 'Users'],
@@ -199,7 +200,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
           ].map(([targetHash, label]) => { const targetId = targetHash.slice(1); return <button key={targetId} type="button" aria-controls={targetId} onClick={() => { const target = document.getElementById(targetId); if (target instanceof HTMLDetailsElement) target.open = true; window.requestAnimationFrame(() => { target?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }); }} className="min-h-11 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-primary-800 transition hover:bg-primary-50">{label}</button>; })}
         </nav>
       )}
-      {isAdmin && (
+      {isOwner && (
         <details id="admin-users" className="mb-6">
           <summary className="cursor-pointer list-none rounded-xl border border-slate-200 bg-white px-6 py-4 font-bold text-primary-950 shadow-sm">
             {lang === 'fa' ? 'مدیریت کاربران و نقش‌ها' : 'User and role management'} <span className="ms-2 text-xs font-normal text-slate-500">{formatNumber(profiles.length)} {lang === 'fa' ? 'حساب · برای مشاهده باز کنید' : 'accounts · Expand to view'}</span>
@@ -259,7 +260,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         </details>
       )}
 
-      {isAdmin && (
+      {isOwner && (
         <details id="admin-consultations" className="mb-6">
           <summary className="cursor-pointer list-none rounded-xl border border-slate-200 bg-white px-6 py-4 font-bold text-primary-950 shadow-sm">
             {lang === 'fa' ? 'درخواست‌های مشاوره' : 'Consultation requests'} <span className="ms-2 text-xs font-normal text-slate-500">{formatNumber(consultations.length)} {lang === 'fa' ? 'درخواست · برای مشاهده باز کنید' : 'requests · Expand to view'}</span>
@@ -319,26 +320,26 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
 
       {isAdmin && <details id="admin-messages" className="card mb-6 p-4">
         <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'ایمیل‌ها و صندوق پیام‌های مشتریان' : 'Email and customer message inbox'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
-        <div className="mt-5 space-y-6"><AdminEmailPanel /><SupportInbox admin /><AdminPublicMessages /></div>
+        <div className="mt-5 space-y-6">{isOwner && <><AdminEmailPanel /><AdminPublicMessages /></>}<SupportInbox admin /></div>
       </details>}
-      {isAdmin && <details id="admin-engineering" className="card mb-6 p-4">
+      {isOwner && <details id="admin-engineering" className="card mb-6 p-4">
         <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'پروژه‌های مهندسی و نمایش مدل سه‌بعدی' : 'Engineering projects and 3D model viewer'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
         <div className="mt-5"><AdminEngineeringProjects /></div>
       </details>}
-      {isAdmin && <details id="admin-equipment" className="card mb-6 p-4">
+      {isOwner && <details id="admin-equipment" className="card mb-6 p-4">
         <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'مدیریت کاتالوگ قطعات، تصاویر و قیمت‌ها' : 'Equipment catalogue, images and pricing'} {pendingPriceCount > 0 && <span className="ms-2 inline-flex rounded-full bg-amber-100 px-2 py-1 text-xs font-black text-amber-900">{formatNumber(pendingPriceCount)} {lang === 'fa' ? 'قیمت در انتظار تأیید' : 'pending prices'}</span>} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
         <div className="mt-5 space-y-6"><SmartPricingAdmin /><EquipmentPricingAdmin /></div>
       </details>}
-      {isAdmin && <details id="admin-partners" className="card mb-6 p-4">
+      {isOwner && <details id="admin-partners" className="card mb-6 p-4">
         <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'مدیریت همکاران و تخصیص پروژه' : 'Partner approvals and project assignments'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
         <div className="mt-5"><PartnerWorkflowPanel projects={projects} /></div>
       </details>}
-      {user?.role !== 'partner' && (isAdmin ? (
+      {user?.role === 'customer' ? <CommercialDashboard isAdmin={false} isCustomer projects={projects} /> : isOwner ? (
         <details id="admin-commercial" className="card mb-6 p-4">
           <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'امور تجاری، استعلام‌ها، پیش‌فاکتورها و سفارش‌ها' : 'Commercial operations, inquiries, quotes and orders'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
-          <div className="mt-5"><CommercialDashboard isAdmin={isAdmin} isCustomer={false} projects={projects} /></div>
+          <div className="mt-5"><CommercialDashboard isAdmin isCustomer={false} projects={projects} /></div>
         </details>
-      ) : <CommercialDashboard isAdmin={false} isCustomer={user?.role === 'customer'} projects={projects} />)}
+      ) : null}
 
       {actionError && (
         <p role="alert" className="mb-6 rounded-xl bg-error-50 px-4 py-3 text-sm text-error-700">
@@ -387,7 +388,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                 project={project}
                 index={index}
                 busy={busyId === project.id}
-                ownerName={isAdmin ? ownerMap.get(project.user_id)?.full_name : undefined}
+                ownerName={isOwner ? ownerMap.get(project.user_id)?.full_name : undefined}
                 onOpen={() => onNavigate({ name: 'designer', target: { mode: 'edit', projectId: project.id } })}
                 onDuplicate={() => handleDuplicate(project)}
                 onDelete={() => setPendingDelete(project)}
