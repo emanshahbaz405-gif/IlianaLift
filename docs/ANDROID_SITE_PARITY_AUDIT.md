@@ -50,13 +50,14 @@ The buttons open the corresponding `<details>` element and call `scrollIntoView`
 
 ## 4. Initial risks and gaps
 
-1. **No complete functional parity proof exists.** CI/build success verifies compilation and configured tests, not the end-to-end behavior of every website feature inside Android WebView.
-2. **Native authentication needs device validation.** Cookie/session behavior, Google external-browser handoff, deep-link cold start, and post-login role routing must be tested on a physical Android device.
-3. **Mobile admin navigation needs reproduction.** Seven target IDs exist and the current handlers open/scroll to them, but the reported defect cannot be closed from source inspection alone.
-4. **Shared React code does not guarantee shared live data.** Every API request must be checked for correct credentials, role authorization, response shape, loading/error handling, and D1 persistence.
-5. **Large engineering/CAD views need Android profiling.** Three.js/OCCT loading, file import/export, memory pressure, and orientation/viewport behavior are not covered by ordinary CI.
-6. **Public consultation requires SMS verification.** The form does not require account registration, but it does require phone OTP before submission; SMS provider delivery must be tested.
-7. **Invoices and quotations are separate workflows.** Verify that both use the same customer identity/history, allow standalone customer names where intended, and that PDF/print/share outputs work in Android.
+1. **Admin shortcut target lifecycle — fixed in source, validation pending.** Four admin targets (engineering, equipment, partners, commercial) were conditionally mounted only after the projects API completed successfully, while their shortcut buttons were visible earlier. A failed or slow projects request therefore left visible shortcuts pointing to missing DOM targets. Commit `1c097868a01e84c24a4d1d6611c9fda63d281e5f` removes this unnecessary dependency; each panel now remains mounted and loads its own data. CI/device validation is pending.
+2. **No complete functional parity proof exists.** CI/build success verifies compilation and configured tests, not the end-to-end behavior of every website feature inside Android WebView.
+3. **Native authentication needs device validation.** Cookie/session behavior, Google external-browser handoff, deep-link cold start, and post-login role routing must be tested on a physical Android device.
+4. **Mobile admin navigation needs reproduction.** Seven target IDs exist and the current handlers open/scroll to them, but the reported defect cannot be closed from source inspection alone.
+5. **Shared React code does not guarantee shared live data.** Every API request must be checked for correct credentials, role authorization, response shape, loading/error handling, and D1 persistence.
+6. **Large engineering/CAD views need Android profiling.** Three.js/OCCT loading, file import/export, memory pressure, and orientation/viewport behavior are not covered by ordinary CI.
+7. **Public consultation requires SMS verification.** The form does not require account registration, but it does require phone OTP before submission; SMS provider delivery must be tested.
+8. **Invoices and quotations are separate workflows.** Verify that both use the same customer identity/history, allow standalone customer names where intended, and that PDF/print/share outputs work in Android.
 
 ## 5. Required completion gates
 
