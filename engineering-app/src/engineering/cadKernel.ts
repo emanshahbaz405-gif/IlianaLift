@@ -66,7 +66,7 @@ const cloneSketch = <T extends CadKernelSketch>(sketch: T): T => ({
   dimensions: (sketch.dimensions || []).map(d => ({ ...d })),
 });
 const distance = (a: CadPoint, b: CadPoint) => Math.hypot(b.x-a.x,b.y-a.y);
-const sampledLength = (entity:SketchEntity,segments=128):number => {
+const sampledLength = (entity:SketchEntity):number => {
   if(entity.kind==="arc")return Math.abs((entity.endAngleRad??Math.PI)-(entity.startAngleRad||0))*Math.max(0,entity.radius||0);
   if(entity.kind==="circle")return 2*Math.PI*Math.max(0,entity.radius||0);
   if(entity.kind==="ellipse"){

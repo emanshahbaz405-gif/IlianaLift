@@ -695,12 +695,31 @@ describe("CAD kernel deterministic regression cases", () => {
     const fixed = sampleSketchEntity(spline, 512);
     const fixedLength = fixed.slice(1).reduce((sum, point, index) =>
       sum + Math.hypot(point.x - fixed[index].x, point.y - fixed[index].y), 0);
-    expect(evaluator.breakpoints).toEqual([0.1 / 1]);
+    expect(evaluator.breakpoints).toEqual([0.1]);
     expect(measured.converged).toBe(true);
     expect(measured.estimatedError).toBeLessThanOrEqual(1e-7);
     expect(measured.length).toBeCloseTo(31.5517336, 4);
     expect(Math.abs(measured.length - 31.5517336)).toBeLessThan(Math.abs(fixedLength - 31.5517336));
     expect(fixedLength).toBeLessThan(measured.length - 0.001);
+  });
+
+  it("uses adaptive NURBS length when evaluating a driving sketch dimension", () => {
+    const spline = {
+      id: "adaptive-length-driving-spline", kind: "spline" as const,
+      points: [{ x: 0, y: 0 }, { x: 2, y: 20 }, { x: 4, y: -10 }, { x: 8, y: 15 }, { x: 10, y: 0 }],
+      degree: 3, weights: [1, 0.3, 2, 0.5, 1], knots: [0, 0, 0, 0, 0.1, 1, 1, 1, 1],
+    };
+    const result = solveSketchNumerically({
+      id: "adaptive-length-dimension", name: "Adaptive spline dimension", plane: "XY",
+      entities: [spline], constraints: [],
+      dimensions: [{
+        id: "adaptive-spline-length", entityId: spline.id, kind: "length",
+        value: 31.5517337799, driving: true,
+      }],
+    });
+    expect(result.solverStatus?.converged).toBe(true);
+    expect(result.solverStatus?.dimensionDiagnostics?.[0]?.state).toBe("satisfied");
+    expect(result.solverStatus?.dimensionDiagnostics?.[0]?.residual).toBeLessThanOrEqual(1e-5);
   });
 
   it("converges to the analytic length of a rational quarter-circle with uniform knots", () => {
