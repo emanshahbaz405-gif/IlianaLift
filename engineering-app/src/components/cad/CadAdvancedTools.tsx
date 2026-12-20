@@ -513,7 +513,7 @@ const runExactInterferenceCheck=async()=>{
       }else if(["distance","horizontal-distance","vertical-distance"].includes(d.kind)){
        firstPoint=sketchPoint(entity,d.pointIndex);secondPoint=sketchPoint(second,d.secondPointIndex);
       }else if(d.kind==="radius"||d.kind==="diameter"){
-       const center=entity.points[0];if(center){const radius=entity.radius||0;firstPoint={x:center.x-radius,y:center.y};secondPoint={x:center.x+radius,y:center.y};}
+       const center=entity.points[0];if(center){const radius=entity.radius||0;firstPoint=d.kind==="radius"?center:{x:center.x-radius,y:center.y};secondPoint={x:center.x+radius,y:center.y};}
       }else{
        const segment=sketchSegment(entity,d.segmentIndex);
        if(segment){firstPoint=segment[0];secondPoint=segment[1];}
@@ -521,6 +521,8 @@ const runExactInterferenceCheck=async()=>{
        else{const points=sampleSketchEntity(entity,64);if(points.length>1){firstPoint=points[0];secondPoint=points[points.length-1];}}
       }
       if(!firstPoint||!secondPoint)return null;
+      if(d.kind==="horizontal-distance")secondPoint={x:secondPoint.x,y:firstPoint.y};
+      if(d.kind==="vertical-distance")secondPoint={x:firstPoint.x,y:secondPoint.y};
       const dx=secondPoint.x-firstPoint.x,dy=secondPoint.y-firstPoint.y,length=Math.hypot(dx,dy)||1,nx=-dy/length,ny=dx/length;
       const offset=isAngle?18:12+(d.segmentIndex||0)%3*5,labelPoint={x:(firstPoint.x+secondPoint.x)/2+nx*offset,y:(firstPoint.y+secondPoint.y)/2+ny*offset};
       const valueLabel=isAngle?d.value.toFixed(1)+"°":d.value.toFixed(2)+" mm";
