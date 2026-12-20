@@ -31,6 +31,71 @@ const part = (id: string, x: number, width: number, y = 0, z = 0, depth = 10, he
   editable: true,
 });
 
+describe("Assembly joint input validation", () => {
+  const parts = [part("joint-parent", 0, 10), part("joint-child", 20, 10)];
+  const makeTestJoint = (patch: Partial<CadJoint> = {}): CadJoint => ({
+    id: "joint-valid",
+    kind: "revolute",
+    parentPartId: "joint-parent",
+    childPartId: "joint-child",
+    offset: { x: 0, y: 0, z: 0 },
+    childOffset: { x: 0, y: 0, z: 0 },
+    axis: "z",
+    value: 0,
+    rotationOffset: { x: 0, y: 0, z: 0 },
+    ...patch,
+  });
+
+  it("accepts a complete finite revolute joint without changing its input", () => {
+    const source = makeTestJoint();
+    expect(validateCadJoints(parts, [source])).toEqual([]);
+    expect(source.value).toBe(0);
+  });
+
+  it("reports invalid axis, missing references, self-links and non-finite offsets with distinct codes", () => {
+    const invalid = makeTestJoint({
+      axis: "q" as CadJoint["axis"],
+      parentPartId: "missing",
+      childOffset: { x: Number.NaN, y: 0, z: 0 },
+      offset: { x: 0, y: Number.POSITIVE_INFINITY, z: 0 },
+    });
+    const codes = validateCadJoints(parts, [invalid]).map(issue => issue.code);
+    expect(codes).toContain("missing-part");
+    expect(codes).toContain("invalid-axis");
+    expect(codes).toContain("non-finite-offset");
+    expect(codes).toContain("non-finite-child-offset");
+    expect(validateCadJoints([parts[0]], [makeTestJoint({ childPartId: "joint-parent" })]).map(issue => issue.code)).toContain("self-link");
+  });
+
+  it("validates all optional motion values, gear ratios, screw pitch and rotation offsets", () => {
+    const invalid = makeTestJoint({
+      kind: "gear",
+      value: Number.NaN,
+      secondaryValue: Number.NaN,
+      tertiaryValue: Number.NaN,
+      ratio: 0,
+      rotationOffset: { x: 0, y: Number.NaN, z: 0 },
+    });
+    const codes = validateCadJoints(parts, [invalid]).map(issue => issue.code);
+    expect(codes).toContain("non-finite-value");
+    expect(codes).toContain("non-finite-secondary-value");
+    expect(codes).toContain("non-finite-tertiary-value");
+    expect(codes).toContain("zero-ratio");
+    expect(codes).toContain("non-finite-rotation-offset");
+    expect(validateCadJoints(parts, [makeTestJoint({ kind: "screw", pitchMm: 0 })]).map(issue => issue.code)).toContain("invalid-pitch");
+  });
+
+  it("rejects every duplicate joint ID before the kinematic solver receives the joints", () => {
+    const duplicateA = makeTestJoint();
+    const duplicateB = makeTestJoint({ parentPartId: "joint-child", childPartId: "joint-parent" });
+    const issues = validateCadJoints(parts, [duplicateA, duplicateB]);
+    expect(issues.some(issue => issue.code === "duplicate-id")).toBe(true);
+    const solved = solveAssemblyKinematics(parts, [duplicateA, duplicateB], "joint-parent");
+    expect(solved.status.issues.some(issue => issue.code === "duplicate-id")).toBe(true);
+    expect(solved.status.jointCount).toBe(0);
+  });
+});
+
 describe("CAD kernel deterministic regression cases", () => {
   it("reports the exact degrees of freedom for an unconstrained two-point line", () => {
     const source = lineSketch([]);

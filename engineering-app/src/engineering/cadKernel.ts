@@ -611,39 +611,53 @@ export function solveSketchNumerically<T extends CadKernelSketch>(source:T,maxIt
   return {...sketch,solverStatus:{state,converged,degreesOfFreedom,equationCount:residuals.length,jacobianRank:rank,residual:maxResidual,iterations:iteration,redundantEquations,singularity,conditionRatio,linearSolver:"householder-qr-pivoted",rankMethod:"one-sided-jacobi-svd",constraintDiagnostics,dimensionDiagnostics,message:messages[state]}} as T;
 }
 
-export type CadJointIssue = { jointId: string; code: "missing-part" | "self-link" | "duplicate-parent" | "cycle"; message: string };
+export type CadJointIssue = {
+  jointId: string;
+  code:
+    | "invalid-id" | "duplicate-id" | "invalid-kind" | "missing-part" | "self-link"
+    | "invalid-axis" | "non-finite-offset" | "non-finite-child-offset"
+    | "non-finite-value" | "non-finite-secondary-value" | "non-finite-tertiary-value"
+    | "non-finite-ratio" | "zero-ratio" | "invalid-pitch" | "non-finite-rotation-offset";
+  message: string;
+};
+
+const CAD_JOINT_KINDS = new Set<CadJoint["kind"]>([
+  "fixed", "revolute", "slider", "distance", "cylindrical", "screw",
+  "gear", "belt", "planar", "ball",
+]);
 
 export function validateCadJoints(parts: EngineeringPart[], joints: CadJoint[]): CadJointIssue[] {
   const partIds = new Set(parts.map(part => part.id));
   const issues: CadJointIssue[] = [];
   const seenIds = new Set<string>();
+  const add = (joint: CadJoint, code: CadJointIssue["code"], message: string) => {
+    issues.push({ jointId: typeof joint.id === "string" ? joint.id : "", code, message });
+  };
   for (const joint of joints) {
-    if (!partIds.has(joint.parentPartId) || !partIds.has(joint.childPartId)) {
-      issues.push({ jointId: joint.id, code: "missing-part", message: "قطعه والد یا فرزند اتصال در مدل موجود نیست." });
-      continue;
-    }
-    if (joint.parentPartId === joint.childPartId) {
-      issues.push({ jointId: joint.id, code: "self-link", message: "یک قطعه نمی‌تواند به خودش متصل شود." });
-      continue;
-    }
-    if (seenIds.has(joint.id)) {
-      issues.push({ jointId: joint.id, code: "duplicate-parent", message: "شناسه اتصال تکراری است و باید یکتا باشد." });
-      continue;
-    }
+    if (typeof joint.id !== "string" || !joint.id.trim()) add(joint, "invalid-id", "شناسه اتصال خالی یا نامعتبر است.");
+    if (seenIds.has(joint.id)) add(joint, "duplicate-id", "شناسه اتصال تکراری است؛ همه اتصال‌های دارای این شناسه نامعتبرند.");
     seenIds.add(joint.id);
-    if (![joint.offset.x, joint.offset.y, joint.offset.z].every(Number.isFinite)) {
-      issues.push({ jointId: joint.id, code: "duplicate-parent", message: "مختصات آفست اتصال باید عددی و متناهی باشد." });
-    }
-    if (joint.childOffset && ![joint.childOffset.x, joint.childOffset.y, joint.childOffset.z].every(Number.isFinite)) {
-      issues.push({ jointId: joint.id, code: "duplicate-parent", message: "مختصات آفست محور روی قطعه فرزند باید عددی و متناهی باشد." });
-    }
-    if (joint.value !== undefined && !Number.isFinite(joint.value)) {
-      issues.push({ jointId: joint.id, code: "duplicate-parent", message: "پارامتر حرکتی اتصال معتبر نیست." });
-    }
+
+    if (!CAD_JOINT_KINDS.has(joint.kind)) add(joint, "invalid-kind", "نوع اتصال در مدل مهندسی پشتیبانی نمی‌شود.");
+    if (!partIds.has(joint.parentPartId) || !partIds.has(joint.childPartId)) add(joint, "missing-part", "قطعه والد یا فرزند اتصال در مدل موجود نیست.");
+    if (joint.parentPartId === joint.childPartId) add(joint, "self-link", "یک قطعه نمی‌تواند به خودش متصل شود.");
+    if (!["x", "y", "z"].includes(joint.axis)) add(joint, "invalid-axis", "محور اتصال باید یکی از X، Y یا Z باشد.");
+
+    const finiteVector = (value: { x: number; y: number; z: number } | undefined) =>
+      Boolean(value) && [value!.x, value!.y, value!.z].every(Number.isFinite);
+    if (!finiteVector(joint.offset)) add(joint, "non-finite-offset", "آفست والد باید سه مختصات عددی و متناهی داشته باشد.");
+    if (joint.childOffset !== undefined && !finiteVector(joint.childOffset)) add(joint, "non-finite-child-offset", "آفست فرزند باید سه مختصات عددی و متناهی داشته باشد.");
+    if (joint.value !== undefined && !Number.isFinite(joint.value)) add(joint, "non-finite-value", "مقدار اصلی اتصال باید عددی و متناهی باشد.");
+    if (joint.secondaryValue !== undefined && !Number.isFinite(joint.secondaryValue)) add(joint, "non-finite-secondary-value", "مقدار دوم اتصال باید عددی و متناهی باشد.");
+    if (joint.tertiaryValue !== undefined && !Number.isFinite(joint.tertiaryValue)) add(joint, "non-finite-tertiary-value", "مقدار سوم اتصال باید عددی و متناهی باشد.");
+    if (joint.ratio !== undefined && !Number.isFinite(joint.ratio)) add(joint, "non-finite-ratio", "نسبت انتقال باید عددی و متناهی باشد.");
+    else if ((joint.kind === "gear" || joint.kind === "belt") && joint.ratio !== undefined && Math.abs(joint.ratio) < 1e-12) add(joint, "zero-ratio", "نسبت انتقال چرخ‌دنده یا تسمه نمی‌تواند صفر باشد.");
+    if (joint.pitchMm !== undefined && !Number.isFinite(joint.pitchMm)) add(joint, "invalid-pitch", "گام پیچ باید عددی و متناهی باشد.");
+    else if (joint.kind === "screw" && (!Number.isFinite(joint.pitchMm) || Math.abs(joint.pitchMm || 0) < 1e-12)) add(joint, "invalid-pitch", "اتصال پیچی به گام غیرصفر و متناهی نیاز دارد.");
+    if (joint.rotationOffset !== undefined && !finiteVector(joint.rotationOffset)) add(joint, "non-finite-rotation-offset", "آفست چرخش باید سه زاویه عددی و متناهی داشته باشد.");
   }
-  // Closed loops and multiple constraints between the same pair are intentionally
-  // retained for the numerical solver; rank and residual diagnostics decide whether
-  // they are redundant, solvable, or contradictory.
+  // Closed loops and multiple constraints between the same pair remain valid inputs:
+  // the existing numerical solver determines redundancy, convergence and conflicts.
   return issues;
 }
 
@@ -751,18 +765,9 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
   const result = parts.map(part => ({ ...part }));
   if (!result.length) return { parts: result, status: { solved: true, jointCount: 0, movableDof: 0, issues: [], residual: 0, iterations: 0, jacobianRank: 0, degreesOfFreedom: 0, message: "مونتاژ خالی است." } };
   const byId = new Map(result.map(part => [part.id, part]));
-  const issues: CadJointIssue[] = [];
-  const valid = joints.filter(joint => {
-    if (!byId.has(joint.parentPartId) || !byId.has(joint.childPartId)) {
-      issues.push({ jointId: joint.id, code: "missing-part", message: "قطعه والد یا فرزند اتصال در مدل موجود نیست." });
-      return false;
-    }
-    if (joint.parentPartId === joint.childPartId) {
-      issues.push({ jointId: joint.id, code: "self-link", message: "یک قطعه نمی‌تواند به خودش متصل شود." });
-      return false;
-    }
-    return true;
-  });
+  const issues = validateCadJoints(result, joints);
+  const invalidJointIds = new Set(issues.map(issue => issue.jointId));
+  const valid = joints.filter(joint => !invalidJointIds.has(joint.id));
   const rootId = anchorPartId && byId.has(anchorPartId) ? anchorPartId : result[0].id;
   type PoseVariable = { partId: string; axis: "x" | "y" | "z" | "rx" | "ry" | "rz" };
   const variables: PoseVariable[] = [];
