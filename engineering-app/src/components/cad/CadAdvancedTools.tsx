@@ -505,11 +505,19 @@ const runExactInterferenceCheck=async()=>{
     <svg viewBox="0 0 600 360" role="img" aria-label="صفحه ترسیم اسکچ" onClick={draw} className="w-full cursor-crosshair rounded border bg-slate-50"><defs><pattern id="cad-sketch-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#dbe3eb"/></pattern></defs><rect width="600" height="360" fill="url(#cad-sketch-grid)"/>{active.entities.map(v=>v.kind==="circle"?<circle key={v.id} cx={v.points[0]?.x} cy={v.points[0]?.y} r={v.radius} fill="none" stroke="#b7791f" strokeWidth="2"/>:v.kind==="ellipse"?<ellipse key={v.id} cx={v.points[0]?.x} cy={v.points[0]?.y} rx={v.radius} ry={v.minorRadius||v.radius} fill="none" stroke="#0f766e" strokeWidth="2"/>:<polyline key={v.id} points={sampleSketchEntity(v,96).map(p=>p.x+","+p.y).join(" ")+(v.closed&&v.points.length?" "+sampleSketchEntity(v,96)[0].x+","+sampleSketchEntity(v,96)[0].y:"")} fill="none" stroke={v.kind==="arc"?"#b45309":v.kind==="spline"?"#7c3aed":"#2563eb"} strokeWidth="2"/>)}{active.entities.flatMap(entity=>entity.kind==="arc"?(()=>{const pts=sampleSketchEntity(entity,128);return pts.length?[{entityId:entity.id,index:0,point:pts[0]},{entityId:entity.id,index:1,point:pts[pts.length-1]}]:[];})():entity.points.map((point,index)=>({entityId:entity.id,index,point}))).map(item=><circle key={item.entityId+"-point-"+item.index} cx={item.point.x} cy={item.point.y} r="3.5" fill="#ffffff" stroke="#0f172a" strokeWidth="1.2"/>)}{pickedPointOne&&<circle cx={pickedPointOne.x} cy={pickedPointOne.y} r="7" fill="none" stroke="#16a34a" strokeWidth="2"/>}{pickedPointTwo&&<circle cx={pickedPointTwo.x} cy={pickedPointTwo.y} r="7" fill="none" stroke="#d97706" strokeWidth="2"/>}{pickedSegmentOne&&<line x1={pickedSegmentOne.start.x} y1={pickedSegmentOne.start.y} x2={pickedSegmentOne.end.x} y2={pickedSegmentOne.end.y} stroke="#16a34a" strokeWidth="4"/>}{pickedSegmentTwo&&<line x1={pickedSegmentTwo.start.x} y1={pickedSegmentTwo.start.y} x2={pickedSegmentTwo.end.x} y2={pickedSegmentTwo.end.y} stroke="#d97706" strokeWidth="4"/>}{(active.dimensions||[]).map(d=>{
       const entity=active.entities.find(item=>item.id===d.entityId),second=d.secondEntityId?active.entities.find(item=>item.id===d.secondEntityId):entity;
       if(!entity)return null;
-      let firstPoint:{x:number;y:number}|undefined,secondPoint:{x:number;y:number}|undefined;
+      let firstPoint:{x:number;y:number}|undefined,secondPoint:{x:number;y:number}|undefined,angleArcPath:string|undefined,angleLabelPoint:{x:number;y:number}|undefined;
       const isAngle=d.kind==="angle";
       if(isAngle){
        const a=sketchSegment(entity,d.segmentIndex),b=sketchSegment(second,d.secondSegmentIndex);
-       if(a&&b){firstPoint={x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};secondPoint={x:(b[0].x+b[1].x)/2,y:(b[0].y+b[1].y)/2};}
+       if(a&&b){
+        const pairs=[{i:0,j:0},{i:0,j:1},{i:1,j:0},{i:1,j:1}].map(pair=>({...pair,distance:Math.hypot(a[pair.i].x-b[pair.j].x,a[pair.i].y-b[pair.j].y)})).sort((left,right)=>left.distance-right.distance);
+        const nearest=pairs[0],center={x:(a[nearest.i].x+b[nearest.j].x)/2,y:(a[nearest.i].y+b[nearest.j].y)/2},aEnd=a[1-nearest.i],bEnd=b[1-nearest.j];
+        const startAngle=Math.atan2(aEnd.y-center.y,aEnd.x-center.x),endAngle=Math.atan2(bEnd.y-center.y,bEnd.x-center.x);
+        let sweep=endAngle-startAngle;while(sweep>Math.PI)sweep-=Math.PI*2;while(sweep< -Math.PI)sweep+=Math.PI*2;
+        const radius=18,start={x:center.x+Math.cos(startAngle)*radius,y:center.y+Math.sin(startAngle)*radius},end={x:center.x+Math.cos(startAngle+sweep)*radius,y:center.y+Math.sin(startAngle+sweep)*radius};
+        firstPoint=start;secondPoint=end;angleArcPath="M "+start.x+" "+start.y+" A "+radius+" "+radius+" 0 "+(Math.abs(sweep)>Math.PI?1:0)+" "+(sweep>=0?1:0)+" "+end.x+" "+end.y;
+        angleLabelPoint={x:center.x+Math.cos(startAngle+sweep/2)*(radius+11),y:center.y+Math.sin(startAngle+sweep/2)*(radius+11)};
+       }
       }else if(["distance","horizontal-distance","vertical-distance"].includes(d.kind)){
        firstPoint=sketchPoint(entity,d.pointIndex);secondPoint=sketchPoint(second,d.secondPointIndex);
       }else if(d.kind==="radius"||d.kind==="diameter"){
@@ -524,11 +532,11 @@ const runExactInterferenceCheck=async()=>{
       if(d.kind==="horizontal-distance")secondPoint={x:secondPoint.x,y:firstPoint.y};
       if(d.kind==="vertical-distance")secondPoint={x:firstPoint.x,y:secondPoint.y};
       const dx=secondPoint.x-firstPoint.x,dy=secondPoint.y-firstPoint.y,length=Math.hypot(dx,dy)||1,nx=-dy/length,ny=dx/length;
-      const offset=isAngle?18:12+(d.segmentIndex||0)%3*5,labelPoint={x:(firstPoint.x+secondPoint.x)/2+nx*offset,y:(firstPoint.y+secondPoint.y)/2+ny*offset};
+      const offset=isAngle?18:12+(d.segmentIndex||0)%3*5,labelPoint=angleLabelPoint||{x:(firstPoint.x+secondPoint.x)/2+nx*offset,y:(firstPoint.y+secondPoint.y)/2+ny*offset};
       const valueLabel=isAngle?d.value.toFixed(1)+"°":d.value.toFixed(2)+" mm";
       const diag=active.solverStatus?.dimensionDiagnostics?.find(item=>item.dimensionId===d.id);
       const color=diag?.state==="violated"||diag?.state==="invalid"?"#dc2626":diag?.state==="redundant"?"#d97706":"#0f766e";
-      return <g key={"dimension-"+d.id} pointerEvents="none"><line x1={firstPoint.x} y1={firstPoint.y} x2={secondPoint.x} y2={secondPoint.y} stroke={color} strokeWidth="1.2" strokeDasharray={isAngle?"3 2":"none"}/><line x1={firstPoint.x} y1={firstPoint.y} x2={firstPoint.x+nx*offset} y2={firstPoint.y+ny*offset} stroke={color} strokeWidth=".8"/><line x1={secondPoint.x} y1={secondPoint.y} x2={secondPoint.x+nx*offset} y2={secondPoint.y+ny*offset} stroke={color} strokeWidth=".8"/><rect x={labelPoint.x-34} y={labelPoint.y-10} width="68" height="19" rx="4" fill="#ffffff" stroke={color} strokeWidth=".9"/><text x={labelPoint.x} y={labelPoint.y+3.5} textAnchor="middle" fontSize="9" fontWeight="600" fill={color}>{valueLabel}</text></g>;
+      return <g key={"dimension-"+d.id} pointerEvents="none">{angleArcPath?<path d={angleArcPath} fill="none" stroke={color} strokeWidth="1.4"/>:<line x1={firstPoint.x} y1={firstPoint.y} x2={secondPoint.x} y2={secondPoint.y} stroke={color} strokeWidth="1.2"/>}<line x1={firstPoint.x} y1={firstPoint.y} x2={firstPoint.x+nx*offset} y2={firstPoint.y+ny*offset} stroke={color} strokeWidth=".8"/><line x1={secondPoint.x} y1={secondPoint.y} x2={secondPoint.x+nx*offset} y2={secondPoint.y+ny*offset} stroke={color} strokeWidth=".8"/><rect x={labelPoint.x-34} y={labelPoint.y-10} width="68" height="19" rx="4" fill="#ffffff" stroke={color} strokeWidth=".9"/><text x={labelPoint.x} y={labelPoint.y+3.5} textAnchor="middle" fontSize="9" fontWeight="600" fill={color}>{valueLabel}</text></g>;
      })}{active.constraints.map((constraint,index)=>{
       const first=active.entities.find(entity=>entity.id===constraint.entityIds[0]),second=active.entities.find(entity=>entity.id===constraint.entityIds[1]);
       if(!first)return null;
