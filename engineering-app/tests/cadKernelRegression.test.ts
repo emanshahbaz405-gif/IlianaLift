@@ -164,6 +164,37 @@ describe("CAD kernel deterministic regression cases", () => {
   });
 
 
+  it("solves an angular driving dimension between two selected sketch segments", () => {
+    const source: CadKernelSketch = {
+      id: "angular-driving-dimension", name: "Angular dimension", plane: "XY",
+      entities: [
+        { id: "horizontal", kind: "polyline", points: [{ x: 0, y: 0 }, { x: 10, y: 0 }] },
+        { id: "vertical", kind: "polyline", points: [{ x: 0, y: 0 }, { x: 0, y: 10 }] },
+      ],
+      constraints: [],
+      dimensions: [{ id: "angle-90", entityId: "horizontal", secondEntityId: "vertical", kind: "angle", value: 90, driving: true, segmentIndex: 0, secondSegmentIndex: 0 }],
+    };
+    const result = solveSketchNumerically(source);
+    expect(result.solverStatus?.dimensionDiagnostics?.[0]).toMatchObject({ dimensionId: "angle-90", state: "satisfied", residual: 0 });
+  });
+
+  it("solves a point-to-point driving distance dimension", () => {
+    const source = lineSketch([]);
+    source.dimensions = [{ id: "point-distance-10", entityId: "line-1", kind: "distance", value: 10, driving: true, pointIndex: 0, secondPointIndex: 1 }];
+    const result = solveSketchNumerically(source);
+    expect(result.solverStatus?.dimensionDiagnostics?.[0]).toMatchObject({ dimensionId: "point-distance-10", state: "satisfied", residual: 0 });
+  });
+
+  it("solves horizontal and vertical point-to-point driving dimensions", () => {
+    const source = lineSketch([]);
+    source.dimensions = [
+      { id: "x-distance-10", entityId: "line-1", kind: "horizontal-distance", value: 10, driving: true, pointIndex: 0, secondPointIndex: 1 },
+      { id: "y-distance-0", entityId: "line-1", kind: "vertical-distance", value: 0, driving: true, pointIndex: 0, secondPointIndex: 1 },
+    ];
+    const result = solveSketchNumerically(source);
+    expect(result.solverStatus?.dimensionDiagnostics?.every(item => item.state === "satisfied")).toBe(true);
+  });
+
   it("detects a mesh collision that occurs between clear motion endpoints", () => {
     const start = [part("moving", 0, 10), part("obstacle", 50, 10)];
     const end = [part("moving", 100, 10), part("obstacle", 50, 10)];
