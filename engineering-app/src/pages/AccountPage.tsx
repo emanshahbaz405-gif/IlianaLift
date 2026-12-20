@@ -4,9 +4,26 @@ import { apiUrl } from '@/lib/api';
 import { useLanguage } from '@/i18n/useLanguage';
 import { Mail, Phone, ShieldCheck, UserRound } from 'lucide-react';
 import { SupportInbox } from '@/components/SupportInbox';
+import { CommercialDashboard } from '@/components/dashboard/CommercialDashboard';
+import { listProjects, type ElevatorProject } from '@/lib/projects';
 
 export function AccountPage() {
   const { user, profile } = useAuth();
+  const [projects, setProjects] = useState<ElevatorProject[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(false);
+  const [projectsError, setProjectsError] = useState('');
+  const isCustomer = (profile?.role || user?.role || 'customer') === 'customer';
+
+  useEffect(() => {
+    if (!isCustomer) return;
+    let active = true;
+    setProjectsLoading(true);
+    listProjects()
+      .then(rows => { if (active) setProjects(rows); })
+      .catch(error => { if (active) setProjectsError(error instanceof Error ? error.message : 'دریافت پروژه‌ها ناموفق بود'); })
+      .finally(() => { if (active) setProjectsLoading(false); });
+    return () => { active = false; };
+  }, [isCustomer]);
   const { lang } = useLanguage();
   const fa = lang === 'fa';
   const name = profile?.full_name || user?.full_name || (fa ? 'کاربر ایلیانا لیفت' : 'IlianaLift user');
@@ -81,7 +98,20 @@ export function AccountPage() {
           </div>
         </dl>
       </section>
-      <section className="mt-8"><SupportInbox /></section>
+      {isCustomer && (
+        <section className="mt-8 space-y-4" aria-labelledby="account-commercial-heading">
+          <div>
+            <h2 id="account-commercial-heading" className="text-xl font-black text-primary-950">{fa ? 'امور تجاری من' : 'My commercial workspace'}</h2>
+            <p className="mt-1 text-sm text-slate-500">{fa ? 'درخواست‌های قیمت، پیش‌فاکتورها، سفارش‌ها و فاکتورهای شما در این بخش قرار دارند.' : 'Your price requests, quotations, orders and invoices are managed here.'}</p>
+          </div>
+          {projectsError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{projectsError}</p>}
+          {projectsLoading ? <p role="status" className="text-sm text-slate-500">{fa ? 'در حال دریافت اطلاعات…' : 'Loading your records…'}</p> : <CommercialDashboard isAdmin={false} isCustomer projects={projects} />}
+        </section>
+      )}
+      <section className="mt-8" aria-label={fa ? 'پیام‌ها و گفت‌وگوها' : 'Messages and conversations'}>
+        <h2 className="mb-4 text-xl font-black text-primary-950">{fa ? 'پیام‌ها و گفت‌وگوها' : 'Messages and conversations'}</h2>
+        <SupportInbox />
+      </section>
     </main>
   );
 }
