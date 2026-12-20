@@ -482,4 +482,68 @@ describe("CAD kernel deterministic regression cases", () => {
     expect(result.solverStatus?.converged).toBe(true);
     expect(result.solverStatus?.residual).toBeLessThanOrEqual(1e-5);
   });
+
+
+  it("solves independent major and minor ellipse radii and ratio constraints together", () => {
+    const source: CadKernelSketch = {
+      id: "ellipse-radii", name: "Ellipse radii", plane: "XY",
+      entities: [{ id: "ellipse", kind: "ellipse", points: [{ x: 0, y: 0 }], radius: 10, minorRadius: 4 }],
+      constraints: [
+        { id: "ellipse-major", kind: "radius", entityIds: ["ellipse"], value: 12 },
+        { id: "ellipse-minor", kind: "minor-radius", entityIds: ["ellipse"], value: 6 },
+        { id: "ellipse-ratio", kind: "ellipse-ratio", entityIds: ["ellipse"], value: 0.5 },
+      ],
+    };
+    const result = solveSketchNumerically(source);
+    const ellipse = result.entities[0];
+    expect(result.solverStatus?.converged).toBe(true);
+    expect(ellipse.radius).toBeCloseTo(12, 4);
+    expect(ellipse.minorRadius).toBeCloseTo(6, 4);
+    expect(result.solverStatus?.constraintDiagnostics?.every(item => item.state === "satisfied")).toBe(true);
+  });
+
+  it("moves a selected point onto an ellipse while preserving the ellipse geometry", () => {
+    const ellipse = { id: "ellipse", kind: "ellipse" as const, points: [{ x: 0, y: 0 }], radius: 10, minorRadius: 5 };
+    const point = { id: "point", kind: "polyline" as const, points: [{ x: 0, y: 8 }] };
+    const source: CadKernelSketch = {
+      id: "point-on-ellipse", name: "Point on ellipse", plane: "XY",
+      entities: [ellipse, point],
+      constraints: [
+        { id: "fix-ellipse", kind: "fixed", entityIds: ["ellipse"], reference: {
+          points: [{ x: 0, y: 0 }], radius: 10, minorRadius: 5,
+        } },
+        { id: "point-on-ellipse", kind: "point-on-ellipse", entityIds: ["ellipse", "point"], secondPointIndex: 0 },
+      ],
+    };
+    const result = solveSketchNumerically(source);
+    const solvedPoint = result.entities.find(entity => entity.id === "point")!.points[0];
+    expect(result.solverStatus?.converged).toBe(true);
+    expect(solvedPoint.x).toBeCloseTo(0, 4);
+    expect(Math.abs(solvedPoint.y)).toBeCloseTo(5, 3);
+    expect(result.entities.find(entity => entity.id === "ellipse")?.minorRadius).toBeCloseTo(5, 5);
+  });
+
+  it("solves multiple driving dimensions on separate segments of one multi-segment profile", () => {
+    const source: CadKernelSketch = {
+      id: "multi-segment-driving", name: "Multi segment dimensions", plane: "XY",
+      entities: [{
+        id: "profile", kind: "polyline",
+        points: [{ x: 0, y: 0 }, { x: 8, y: 1 }, { x: 9, y: 9 }],
+      }],
+      constraints: [],
+      dimensions: [
+        { id: "first-segment-length", entityId: "profile", kind: "length", value: 12, driving: true, segmentIndex: 0 },
+        { id: "second-segment-length", entityId: "profile", kind: "length", value: 15, driving: true, segmentIndex: 1 },
+      ],
+    };
+    const result = solveSketchNumerically(source);
+    const points = result.entities[0].points;
+    const firstLength = Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
+    const secondLength = Math.hypot(points[2].x - points[1].x, points[2].y - points[1].y);
+    expect(result.solverStatus?.converged).toBe(true);
+    expect(firstLength).toBeCloseTo(12, 3);
+    expect(secondLength).toBeCloseTo(15, 3);
+    expect(result.solverStatus?.dimensionDiagnostics?.every(item => item.state === "satisfied")).toBe(true);
+  });
+
 });
