@@ -50,17 +50,30 @@ export function CommercialDashboard({ isAdmin, isCustomer, projects }: Props) {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    Promise.all([listPriceInquiries(), listQuotations(), listOrders(), listAfterSalesServices(), isCustomer ? listEquipmentQuoteRequests() : Promise.resolve([] as EquipmentQuoteRequest[])])
-      .then(([nextInquiries, nextQuotes, nextOrders, nextServices, nextEquipmentRequests]) => {
+    const requests = [
+      listPriceInquiries(),
+      listQuotations(),
+      listOrders(),
+      listAfterSalesServices(),
+      isCustomer ? listEquipmentQuoteRequests() : Promise.resolve([] as EquipmentQuoteRequest[]),
+    ] as const;
+    Promise.allSettled(requests)
+      .then((results) => {
         if (!active) return;
-        setInquiries(nextInquiries);
-        setQuotations(nextQuotes);
-        setOrders(nextOrders);
-        setServices(nextServices);
-        setEquipmentRequests(nextEquipmentRequests);
-        setError('');
+        const failures: string[] = [];
+        const [inquiryResult, quotationResult, orderResult, serviceResult, equipmentResult] = results;
+        if (inquiryResult.status === 'fulfilled') setInquiries(inquiryResult.value);
+        else failures.push(inquiryResult.reason instanceof Error ? inquiryResult.reason.message : 'Price inquiries could not be loaded');
+        if (quotationResult.status === 'fulfilled') setQuotations(quotationResult.value);
+        else failures.push(quotationResult.reason instanceof Error ? quotationResult.reason.message : 'Quotations could not be loaded');
+        if (orderResult.status === 'fulfilled') setOrders(orderResult.value);
+        else failures.push(orderResult.reason instanceof Error ? orderResult.reason.message : 'Orders could not be loaded');
+        if (serviceResult.status === 'fulfilled') setServices(serviceResult.value);
+        else failures.push(serviceResult.reason instanceof Error ? serviceResult.reason.message : 'After-sales records could not be loaded');
+        if (equipmentResult.status === 'fulfilled') setEquipmentRequests(equipmentResult.value);
+        else failures.push(equipmentResult.reason instanceof Error ? equipmentResult.reason.message : 'Equipment requests could not be loaded');
+        setError(failures.join(' · '));
       })
-      .catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : 'Unable to load commercial records'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [reloadKey, isCustomer]);
