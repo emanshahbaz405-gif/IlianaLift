@@ -616,4 +616,89 @@ describe("CAD kernel deterministic regression cases", () => {
     expect(result.solverStatus?.residual).toBeLessThanOrEqual(1e-5);
   });
 
+  it("keeps a four-arc tangent chain stable across reversed and major sweeps", () => {
+    const arcs = [
+      { id: "arc-a", kind: "arc" as const, points: [{ x: 0, y: 0 }], radius: 10, startAngleRad: -Math.PI / 2, endAngleRad: 0 },
+      { id: "arc-b", kind: "arc" as const, points: [{ x: 20, y: 0 }], radius: 10, startAngleRad: Math.PI, endAngleRad: Math.PI / 2 },
+      { id: "arc-c", kind: "arc" as const, points: [{ x: 20, y: 20 }], radius: 10, startAngleRad: -Math.PI / 2, endAngleRad: Math.PI },
+      { id: "arc-d", kind: "arc" as const, points: [{ x: 0, y: 20 }], radius: 10, startAngleRad: 0, endAngleRad: -Math.PI / 2 },
+    ];
+    const source: CadKernelSketch = {
+      id: "four-arc-major-sweep-chain", name: "Four arc tangent chain", plane: "XY",
+      entities: arcs,
+      constraints: [
+        ...arcs.map(arc => ({
+          id: `fix-${arc.id}`, kind: "fixed", entityIds: [arc.id],
+          reference: { points: arc.points.map(point => ({ ...point })), radius: arc.radius, startAngleRad: arc.startAngleRad, endAngleRad: arc.endAngleRad },
+        })),
+        { id: "join-a-b", kind: "coincident", entityIds: ["arc-a", "arc-b"], pointIndex: 1, secondPointIndex: 0 },
+        { id: "tangent-a-b", kind: "tangent", entityIds: ["arc-a", "arc-b"] },
+        { id: "join-b-c", kind: "coincident", entityIds: ["arc-b", "arc-c"], pointIndex: 1, secondPointIndex: 0 },
+        { id: "tangent-b-c", kind: "tangent", entityIds: ["arc-b", "arc-c"] },
+        { id: "join-c-d", kind: "coincident", entityIds: ["arc-c", "arc-d"], pointIndex: 1, secondPointIndex: 0 },
+        { id: "tangent-c-d", kind: "tangent", entityIds: ["arc-c", "arc-d"] },
+      ],
+    };
+    const result = solveSketchNumerically(source, 0);
+    const diagnostics = result.solverStatus?.constraintDiagnostics || [];
+    expect(result.solverStatus?.converged).toBe(true);
+    expect(diagnostics).toHaveLength(10);
+    expect(diagnostics.every(item => item.residual <= 1e-5)).toBe(true);
+    expect(diagnostics.filter(item => item.constraintId.startsWith("tangent-")).every(item => item.state === "redundant")).toBe(true);
+    expect(result.entities.map(entity => [entity.startAngleRad, entity.endAngleRad])).toEqual(
+      arcs.map(arc => [arc.startAngleRad, arc.endAngleRad]),
+    );
+  });
+
+  it("measures rational splines with circular and strongly weighted curvature within solver tolerance", () => {
+    const splines = [
+      {
+        id: "rational-quarter-circle", kind: "spline" as const,
+        points: [{ x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }],
+        degree: 2, weights: [1, Math.SQRT1_2, 1], knots: [0, 0, 0, 1, 1, 1],
+      },
+      {
+        id: "weighted-cubic", kind: "spline" as const,
+        points: [{ x: 0, y: 0 }, { x: 0.5, y: 3 }, { x: 1, y: -3 }, { x: 1.5, y: 0 }],
+        degree: 3, weights: [1, 0.15, 0.15, 1], knots: [0, 0, 0, 0, 1, 1, 1, 1],
+      },
+    ];
+    for (const spline of splines) {
+      const reference = sampleSketchEntity(spline, 8192);
+      const referenceLength = reference.slice(1).reduce((sum, point, index) =>
+        sum + Math.hypot(point.x - reference[index].x, point.y - reference[index].y), 0);
+      const source: CadKernelSketch = {
+        id: `length-${spline.id}`, name: "Rational spline length", plane: "XY",
+        entities: [spline], constraints: [],
+        dimensions: [{ id: `dimension-${spline.id}`, entityId: spline.id, kind: "length", value: referenceLength, driving: true }],
+      };
+      const result = solveSketchNumerically(source);
+      expect(result.solverStatus?.converged).toBe(true);
+      expect(result.solverStatus?.dimensionDiagnostics?.[0]?.state).toBe("satisfied");
+      expect(result.solverStatus?.dimensionDiagnostics?.[0]?.residual).toBeLessThanOrEqual(1e-5);
+    }
+  });
+
+  it.todo("drives non-uniform-knot NURBS length to an adaptive high-accuracy reference; the current fixed 512-sample ceiling can under-estimate this case beyond solver tolerance");
+
+  it("reports near-singular but independent length and horizontal dimensions deterministically", () => {
+    const source: CadKernelSketch = {
+      id: "near-singular-length-horizontal", name: "Near singular dimensions", plane: "XY",
+      entities: [{ id: "almost-horizontal", kind: "polyline", points: [{ x: 0, y: 0 }, { x: 100, y: 0.001 }] }],
+      constraints: [],
+      dimensions: [
+        { id: "almost-horizontal-length", entityId: "almost-horizontal", kind: "length", value: Math.hypot(100, 0.001), driving: true },
+        { id: "horizontal-projection", entityId: "almost-horizontal", kind: "horizontal-distance", value: 100, driving: true, pointIndex: 0, secondPointIndex: 1 },
+      ],
+    };
+    const first = solveSketchNumerically(source);
+    const second = solveSketchNumerically(source);
+    expect(first.solverStatus).toEqual(second.solverStatus);
+    expect(first.solverStatus?.converged).toBe(true);
+    expect(first.solverStatus?.redundantEquations).toBe(0);
+    expect(first.solverStatus?.singularity).toBe("near-singular");
+    expect(first.solverStatus?.conditionRatio).toBeGreaterThan(1e-8);
+    expect(first.solverStatus?.conditionRatio).toBeLessThan(1e-5);
+  });
+
 });
