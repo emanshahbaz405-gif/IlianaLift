@@ -321,19 +321,19 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'ایمیل‌ها و صندوق پیام‌های مشتریان' : 'Email and customer message inbox'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
         <div className="mt-5 space-y-6"><AdminEmailPanel /><SupportInbox admin /><AdminPublicMessages /></div>
       </details>}
-      {isAdmin && loadState === 'ready' && <details id="admin-engineering" className="card mb-6 p-4">
+      {isAdmin && <details id="admin-engineering" className="card mb-6 p-4">
         <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'پروژه‌های مهندسی و نمایش مدل سه‌بعدی' : 'Engineering projects and 3D model viewer'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
         <div className="mt-5"><AdminEngineeringProjects /></div>
       </details>}
-      {isAdmin && loadState === 'ready' && <details id="admin-equipment" className="card mb-6 p-4">
+      {isAdmin && <details id="admin-equipment" className="card mb-6 p-4">
         <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'مدیریت کاتالوگ قطعات، تصاویر و قیمت‌ها' : 'Equipment catalogue, images and pricing'} {pendingPriceCount > 0 && <span className="ms-2 inline-flex rounded-full bg-amber-100 px-2 py-1 text-xs font-black text-amber-900">{formatNumber(pendingPriceCount)} {lang === 'fa' ? 'قیمت در انتظار تأیید' : 'pending prices'}</span>} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
         <div className="mt-5 space-y-6"><SmartPricingAdmin /><EquipmentPricingAdmin /></div>
       </details>}
-      {isAdmin && loadState === 'ready' && <details id="admin-partners" className="card mb-6 p-4">
+      {isAdmin && <details id="admin-partners" className="card mb-6 p-4">
         <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'مدیریت همکاران و تخصیص پروژه' : 'Partner approvals and project assignments'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
         <div className="mt-5"><PartnerWorkflowPanel projects={projects} /></div>
       </details>}
-      {loadState === 'ready' && user?.role !== 'partner' && (isAdmin ? (
+      {user?.role !== 'partner' && (isAdmin ? (
         <details id="admin-commercial" className="card mb-6 p-4">
           <summary className="cursor-pointer list-none font-bold text-primary-950">{lang === 'fa' ? 'امور تجاری، استعلام‌ها، پیش‌فاکتورها و سفارش‌ها' : 'Commercial operations, inquiries, quotes and orders'} <span className="ms-2 text-xs font-normal text-slate-500">{lang === 'fa' ? 'برای مشاهده باز کنید' : 'Expand to view'}</span></summary>
           <div className="mt-5"><CommercialDashboard isAdmin={isAdmin} isCustomer={false} projects={projects} /></div>
