@@ -188,16 +188,37 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
       </div>
 
       {isOwner && (
-        <nav aria-label={lang === 'fa' ? 'دسترسی سریع مدیریت' : 'Admin quick navigation'} className="sticky top-2 z-30 mb-8 flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur">
+        <nav aria-label={lang === 'fa' ? 'دسته‌بندی بخش‌های مدیریت' : 'Admin workspace groups'} className="sticky top-2 z-30 mb-8 grid gap-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-sm backdrop-blur md:grid-cols-3">
           {[
-            ['#admin-users', lang === 'fa' ? 'کاربران' : 'Users'],
-            ['#admin-consultations', lang === 'fa' ? 'مشاوره‌ها' : 'Consultations'],
-            ['#admin-messages', lang === 'fa' ? 'پیام‌ها' : 'Messages'],
-            ['#admin-engineering', lang === 'fa' ? 'پروژه‌های مهندسی' : 'Engineering'],
-            ['#admin-equipment', lang === 'fa' ? `قطعات و قیمت‌ها${pendingPriceCount ? ` · ${formatNumber(pendingPriceCount)} در انتظار` : ''}` : `Equipment & pricing${pendingPriceCount ? ` · ${pendingPriceCount} pending` : ''}`],
-            ['#admin-partners', lang === 'fa' ? 'همکاران' : 'Partners'],
-            ['#admin-commercial', lang === 'fa' ? 'امور تجاری' : 'Commercial'],
-          ].map(([targetHash, label]) => { const targetId = targetHash.slice(1); return <button key={targetId} type="button" aria-controls={targetId} onClick={() => { const target = document.getElementById(targetId); if (target instanceof HTMLDetailsElement) target.open = true; window.requestAnimationFrame(() => { target?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }); }} className="min-h-11 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-primary-800 transition hover:bg-primary-50">{label}</button>; })}
+            { title: lang === 'fa' ? 'مشتری و ارتباطات' : 'Customer relations', items: [
+              ['admin-consultations', lang === 'fa' ? 'درخواست‌های مشاوره' : 'Consultations'],
+              ['admin-messages', lang === 'fa' ? 'پیام‌ها و گفت‌وگوها' : 'Messages & conversations'],
+            ] },
+            { title: lang === 'fa' ? 'فروش و امور مالی' : 'Sales & finance', items: [
+              ['admin-commercial', lang === 'fa' ? 'استعلام، پیش‌فاکتور، سفارش و فاکتور' : 'Inquiries, quotations & orders'],
+            ] },
+            { title: lang === 'fa' ? 'مدیریت سامانه و عملیات' : 'Platform & operations', items: [
+              ['admin-users', lang === 'fa' ? 'کاربران و نقش‌ها' : 'Users & roles'],
+              ['admin-equipment', lang === 'fa' ? 'کاتالوگ و قیمت‌ها' : 'Catalogue & pricing'],
+              ['admin-partners', lang === 'fa' ? 'همکاران و پروژه‌ها' : 'Partners & projects'],
+              ['admin-engineering', lang === 'fa' ? 'پروژه‌های مهندسی' : 'Engineering'],
+            ] },
+          ].map(group => (
+            <section key={group.title} className="min-w-0">
+              <h2 className="mb-2 text-xs font-black text-slate-500">{group.title}</h2>
+              <div className="flex flex-wrap gap-2">
+                {group.items.map(([targetId, label]) => (
+                  <button key={targetId} type="button" aria-controls={targetId} onClick={() => {
+                    const target = document.getElementById(targetId);
+                    if (target instanceof HTMLDetailsElement) target.open = true;
+                    window.requestAnimationFrame(() => {
+                      target?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+                    });
+                  }} className="min-h-11 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-primary-800 transition hover:bg-primary-50">{label}</button>
+                ))}
+              </div>
+            </section>
+          ))}
         </nav>
       )}
       {isOwner && (
