@@ -3,6 +3,57 @@ import type { EngineeringPart } from "./engineeringProjectModel";
 import { detectMeshInterferences, solveSketchNumerically, type CadKernelSketch, type CadJoint } from "./cadKernel";
 
 export type CadAssembly = { id: string; name: string; partIds: string[]; parentAssemblyId?: string };
+export type CadAssemblyIssue = {
+  assemblyId: string;
+  code: "invalid-id" | "duplicate-id" | "missing-parent" | "self-parent" | "cycle" | "missing-part" | "duplicate-part";
+  message: string;
+};
+
+export function validateCadAssemblies(parts: EngineeringPart[], assemblies: CadAssembly[]): CadAssemblyIssue[] {
+  const issues: CadAssemblyIssue[] = [];
+  const partIds = new Set(parts.map(part => part.id));
+  const assemblyIds = new Set<string>();
+  const byId = new Map<string, CadAssembly>();
+  const add = (assembly: CadAssembly, code: CadAssemblyIssue["code"], message: string) =>
+    issues.push({ assemblyId: typeof assembly.id === "string" ? assembly.id : "", code, message });
+
+  for (const assembly of assemblies) {
+    if (typeof assembly.id !== "string" || !assembly.id.trim()) add(assembly, "invalid-id", "شناسه مونتاژ خالی یا نامعتبر است.");
+    if (assemblyIds.has(assembly.id)) add(assembly, "duplicate-id", "شناسه مونتاژ تکراری است.");
+    assemblyIds.add(assembly.id);
+    byId.set(assembly.id, assembly);
+    if (assembly.parentAssemblyId === assembly.id) add(assembly, "self-parent", "مونتاژ نمی‌تواند والد خودش باشد.");
+    if (assembly.parentAssemblyId && !assemblies.some(item => item.id === assembly.parentAssemblyId)) {
+      add(assembly, "missing-parent", "مونتاژ والد در ساختار پروژه وجود ندارد.");
+    }
+    const seenParts = new Set<string>();
+    for (const partId of Array.isArray(assembly.partIds) ? assembly.partIds : []) {
+      if (!partIds.has(partId)) add(assembly, "missing-part", "یکی از قطعات ارجاع‌شده در این مونتاژ وجود ندارد: " + partId);
+      if (seenParts.has(partId)) add(assembly, "duplicate-part", "یک قطعه بیش از یک بار در همین مونتاژ ثبت شده است: " + partId);
+      seenParts.add(partId);
+    }
+  }
+
+  const state = new Map<string, "visiting" | "visited">();
+  const visit = (id: string) => {
+    const current = state.get(id);
+    if (current === "visited") return;
+    if (current === "visiting") {
+      const assembly = byId.get(id);
+      if (assembly) add(assembly, "cycle", "چرخه در ارجاع والدهای مونتاژ شناسایی شد.");
+      return;
+    }
+    const assembly = byId.get(id);
+    if (!assembly) return;
+    state.set(id, "visiting");
+    if (assembly.parentAssemblyId && byId.has(assembly.parentAssemblyId)) visit(assembly.parentAssemblyId);
+    state.set(id, "visited");
+  };
+  for (const id of byId.keys()) visit(id);
+  return issues;
+}
+
+
 export type SketchEntity = { id: string; kind: "polyline" | "circle" | "ellipse" | "arc" | "spline"; points: Array<{ x: number; y: number }>; radius?: number; minorRadius?: number; startAngleRad?: number; endAngleRad?: number; degree?: number; weights?: number[]; knots?: number[]; dimensionMm?: number; closed?: boolean };
 export type SketchConstraintKind = "horizontal" | "vertical" | "parallel" | "perpendicular" | "coincident" | "equal" | "equal-radius" | "concentric" | "tangent" | "distance" | "radius" | "minor-radius" | "ellipse-ratio" | "angle" | "horizontal-distance" | "vertical-distance" | "midpoint" | "point-on-line" | "point-on-curve" | "point-on-circle" | "point-on-ellipse" | "fixed" | "point-distance" | "x-distance" | "y-distance" | "lock-point";
 export type SketchConstraint = { id: string; kind: SketchConstraintKind; entityIds: string[]; value?: number; segmentIndex?: number; secondSegmentIndex?: number; pointIndex?: number; secondPointIndex?: number; reference?: { points: Array<{x:number;y:number}>; radius?: number; minorRadius?: number; startAngleRad?: number; endAngleRad?: number } };

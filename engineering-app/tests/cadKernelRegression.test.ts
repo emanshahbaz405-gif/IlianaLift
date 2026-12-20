@@ -2,7 +2,7 @@
 import { detectMeshInterferences, detectSweptMeshInterferences, getSweptMeshSamplingDiagnostics, sampleSketchEntity, solveAssemblyKinematics, solveSketchNumerically, validateCadJoints, type CadJoint, type CadKernelSketch } from "../src/engineering/cadKernel";
 import * as THREE from "three";
 import { createRationalBSplineEvaluator, measureAdaptiveCurveLength } from "../src/engineering/sketchCurves";
-import { buildGroupTransformPatches, getGroupTransformAnchorPartId, getRigidAssemblyPartIds, getUniformGroupScaleFactor, translateEngineeringParts } from "../src/engineering/cadAdvanced";
+import { buildGroupTransformPatches, getGroupTransformAnchorPartId, getRigidAssemblyPartIds, getUniformGroupScaleFactor, translateEngineeringParts, validateCadAssemblies } from "../src/engineering/cadAdvanced";
 import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
 
 const lineSketch = (constraints: CadKernelSketch["constraints"]): CadKernelSketch => ({
@@ -29,6 +29,38 @@ const part = (id: string, x: number, width: number, y = 0, z = 0, depth = 10, he
   height,
   material: "test",
   editable: true,
+});
+
+describe("Assembly graph validation", () => {
+  const parts = [part("assembly-part-a", 0, 10), part("assembly-part-b", 20, 10)];
+  it("accepts a valid nested assembly tree with unique existing part references", () => {
+    const assemblies = [
+      { id: "root-assembly", name: "Root", partIds: ["assembly-part-a"] },
+      { id: "child-assembly", name: "Child", partIds: ["assembly-part-b"], parentAssemblyId: "root-assembly" },
+    ];
+    expect(validateCadAssemblies(parts, assemblies)).toEqual([]);
+  });
+
+  it("reports missing parent, missing part and duplicate membership", () => {
+    const assemblies = [
+      { id: "invalid-assembly", name: "Invalid", partIds: ["missing-part", "assembly-part-a", "assembly-part-a"], parentAssemblyId: "missing-parent" },
+    ];
+    const codes = validateCadAssemblies(parts, assemblies).map(issue => issue.code);
+    expect(codes).toContain("missing-parent");
+    expect(codes).toContain("missing-part");
+    expect(codes).toContain("duplicate-part");
+  });
+
+  it("detects self-parenting and cycles in nested assembly references", () => {
+    const assemblies = [
+      { id: "cycle-a", name: "A", partIds: ["assembly-part-a"], parentAssemblyId: "cycle-b" },
+      { id: "cycle-b", name: "B", partIds: ["assembly-part-b"], parentAssemblyId: "cycle-a" },
+      { id: "self-parent", name: "Self", partIds: [], parentAssemblyId: "self-parent" },
+    ];
+    const codes = validateCadAssemblies(parts, assemblies).map(issue => issue.code);
+    expect(codes).toContain("cycle");
+    expect(codes).toContain("self-parent");
+  });
 });
 
 describe("Assembly joint input validation", () => {
