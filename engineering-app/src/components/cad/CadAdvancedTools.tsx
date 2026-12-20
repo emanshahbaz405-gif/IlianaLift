@@ -365,7 +365,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   if(dimensionKind==="length"&&!["polyline","arc","spline"].includes(target.kind))return;
   if((dimensionKind==="radius"||dimensionKind==="diameter")&&!["circle","ellipse","arc"].includes(target.kind))return;
   const dimension:CadDimension={id:createCadId(),entityId:target.id,kind:dimensionKind,value:Math.max(0.001,dimensionMm),driving:true,
-   ...(dimensionKind==="length"&&pickedSegmentOne?.entityId===target.id?{segmentIndex:pickedSegmentOne.index}:{}),
+   ...(dimensionKind==="length"&&target.kind==="polyline"&&pickedSegmentOne?.entityId===target.id?{segmentIndex:pickedSegmentOne.index}:{}),
    ...(needsSegments?{segmentIndex:pickedSegmentOne!.index,secondEntityId:pickedSegmentTwo!.entityId,secondSegmentIndex:pickedSegmentTwo!.index}:{}),
    ...(needsPoints?{pointIndex:pickedPointOne!.index,secondEntityId:pickedPointTwo!.entityId,secondPointIndex:pickedPointTwo!.index}:{})};
   const solved=solveSketchConstraints({...active,dimensions:[...(active.dimensions||[]),dimension]});
