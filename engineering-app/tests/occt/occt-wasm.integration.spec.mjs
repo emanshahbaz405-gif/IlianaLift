@@ -56,6 +56,9 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
       results: value.results,
       pairDiagnostics: value.pairDiagnostics,
       brepLength: typeof value.brep === "string" ? value.brep.length : null,
+      positionCount: value.positions?.length ?? null,
+      normalCount: value.normals?.length ?? null,
+      indexCount: value.indices?.length ?? null,
       first: value.first,
       second: value.second,
       staleCount: value.staleCount,
@@ -87,6 +90,9 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
     Number(result.volumeMm3) > 0 &&
     typeof result.brep === "string" &&
     result.brep.length > 100 &&
+    Number(result.positions?.length) > 0 &&
+    result.normals?.length === result.positions?.length &&
+    Number(result.indices?.length) > 0 &&
     (result.topology?.solid ?? 0) >= 1;
 
   let box;
