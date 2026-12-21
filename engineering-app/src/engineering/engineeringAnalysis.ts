@@ -102,7 +102,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    const areaM2=Math.PI*Math.pow(boreMm/2000,2),movingMass=p.carMassKg+ratedLoad;
    const forcePerCylinderN=movingMass*g/(cylinderCount*ropingRatio),pressurePa=forcePerCylinderN/Math.max(1e-9,areaM2),pressureBar=pressurePa/100000;
    const pistonSpeed=p.speedMs*ropingRatio,flowM3s=areaM2*cylinderCount*pistonSpeed,flowLMin=flowM3s*60000;
-   const powerW=pressurePa*flowM3s/pumpEfficiency,omega=2*Math.PI*rpm/60,motorTorque=powerW/omega,strokeMm=p.travelMm/ropingRatio;
+   const powerW=pressurePa*flowM3s/pumpEfficiency,omega=2*Math.PI*rpm/60,motorTorque=powerW/omega;
    const pumpDisplacementCcRev=flowLMin*1000/rpm,pressureMarginBar=maxPressureBar-pressureBar;
    if(pressureBar>maxPressureBar)warnings.push("فشار محاسبه‌شده از حد فشار ورودی اعلام‌شده برای مجموعه هیدرولیک بیشتر است؛ انتخاب سیلندر، پمپ، شیر و لوله باید بازنگری شود.");
    if(p.carMassKg<=0)warnings.push("جرم خالی کابین برای محاسبه نیروی سیلندر باید با داده واقعی تکمیل شود.");
