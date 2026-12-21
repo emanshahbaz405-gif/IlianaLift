@@ -381,7 +381,8 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
  const addArcEntity=()=>{if(!active)return;const entity:SketchEntity={id:createCadId(),kind:"arc",points:[{x:300,y:180}],radius:Math.max(1,radius),startAngleRad:arcStartDeg*Math.PI/180,endAngleRad:arcEndDeg*Math.PI/180,closed:false};onSketchesChange(sketches.map(s=>s.id===active.id?{...s,entities:[...s.entities,entity]}:s));};
  const addSplineEntity=()=>{if(!active)return;try{
   const parsed=JSON.parse(splineControlText),definition=Array.isArray(parsed)?{points:parsed}:parsed;
-  const points=definition?.points,degree=Math.floor(Number(definition?.degree??3));
+  const points=definition?.points;
+  const degree=Math.floor(Number(definition?.degree??Math.min(3,Math.max(1,(Array.isArray(points)?points.length:2)-1))));
   if(!Array.isArray(points)||points.length<2||points.some(point=>!Number.isFinite(Number(point?.x))||!Number.isFinite(Number(point?.y)))||!Number.isInteger(degree)||degree<1||degree>=points.length)throw new Error();
   const weights=definition.weights===undefined?undefined:definition.weights;
   const knots=definition.knots===undefined?undefined:definition.knots;
