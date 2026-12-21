@@ -31,12 +31,36 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(result.averageFloorRiseMm).toBe(3600);
     expect(result.counterweightMassEstimateKg).toBe(1170);
     expect(result.steadyStatePowerEstimateKw).toBeCloseTo(4.04524, 3);
-    expect(result.calculationModelVersion).toBe("preliminary-1");
+    expect(result.calculationModelVersion).toBe("preliminary-2");
+    expect(result.ratedLoadBasis).toBe("persons-x-75");
   });
 
   it("keeps rated capacity on whole-person increments of 75 kg", () => {
     expect(liftDesignEngine({ ...base, ratedPersons: 10 }).ratedLoadKg).toBe(750);
     expect(liftDesignEngine({ ...base, ratedPersons: 10.5 }).valid).toBe(false);
+  });
+
+  it("uses explicit kg capacity for freight instead of rounding it to passenger increments", () => {
+    const result = liftDesignEngine({ ...base, system: "freight", ratedPersons: 27, ratedLoadKg: 2000 });
+    expect(result.valid).toBe(true);
+    expect(result.ratedLoadKg).toBe(2000);
+    expect(result.ratedLoadBasis).toBe("explicit-load");
+  });
+
+  it("uses the worst full-load or empty-car traction imbalance", () => {
+    const result = liftDesignEngine({ ...base, balanceFactor: 0.6 });
+    expect(result.effectiveMovingMassKg).toBe(360);
+    expect(result.steadyStatePowerEstimateKw).toBeCloseTo(360 * 9.80665 / 0.8 / 1000, 8);
+  });
+
+  it("uses car plus rated load for hydraulic preliminary power and does not invent a counterweight", () => {
+    const result = liftDesignEngine({ ...base, system: "home", drive: "hydraulic", ratedPersons: 4 });
+    expect(result.ratedLoadKg).toBe(300);
+    expect(result.effectiveMovingMassKg).toBe(1200);
+    expect(result.counterweightMassEstimateKg).toBe(0);
+    expect(result.steadyStatePowerEstimateKw).toBeCloseTo(1200 * 9.80665 / 0.8 / 1000, 8);
+    expect(result.warnings.some(warning => warning.includes("cylinder force"))).toBe(false);
+    expect(result.warnings.some(warning => warning.includes("dedicated hydraulic analysis"))).toBe(true);
   });
 
   it("rejects impossible inputs and reports envelope warnings", () => {
