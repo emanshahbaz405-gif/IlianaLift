@@ -7,7 +7,8 @@ import { buildLiftCadModel, type LiftCadModel, type CadPart } from "./liftCadCor
 import type { EscalatorInput, EscalatorReport } from "./escalatorDesignEngine";
 import { calculateEscalator, renderEscalatorSvg } from "./escalatorDesignEngine";
 import type { CadAssembly, CadSketch } from "./cadAdvanced";
-import type { CadGeometryDefinition, CadJoint } from "./cadKernel";
+import type { CadAssemblyToleranceSettings, CadGeometryDefinition, CadJoint, CadMotionDriverSettings } from "./cadKernel";
+import { DEFAULT_CAD_ASSEMBLY_TOLERANCES, DEFAULT_CAD_MOTION_SETTINGS } from "./cadKernel";
 import { solveAssemblyKinematics, refreshSketchDrivenParts } from "./cadKernel";
 import { evaluateEngineeringParameters, type EngineeringExpressionIssue, type EngineeringExpressionResult, type EngineeringParameterDefinition } from "./parametricExpressions";
 import type { ManufacturerEvidence } from "./manufacturerEvidence";
@@ -120,6 +121,8 @@ export type EngineeringProjectModel = {
   assemblies?: CadAssembly[];
   sketches?: CadSketch[];
   joints?: CadJoint[];
+  assemblyMotionSettings?: CadMotionDriverSettings;
+  assemblyToleranceSettings?: CadAssemblyToleranceSettings;
   featureHistory?: EngineeringFeatureRecord[];
   analysisInputs?: Record<string, number>;
   parametricDefinitions?: EngineeringParameterDefinition[];
@@ -175,7 +178,7 @@ export function createEngineeringProject(
   return {
     schemaVersion: 2, id: makeId(), name, equipmentType, revision: 1, units: "mm",
     parameters: { ...(parameters || defaults) } as EngineeringParameters,
-    partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [], joints: [], featureHistory: [], designReviews,
+    partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [], joints: [], assemblyMotionSettings: { ...DEFAULT_CAD_MOTION_SETTINGS }, assemblyToleranceSettings: { ...DEFAULT_CAD_ASSEMBLY_TOLERANCES }, featureHistory: [], designReviews,
     legacyDesign: equipmentType === "elevator" ? { category: "passenger", specs: buildDefaultSpecs("passenger") } : undefined,
     updatedAt: new Date().toISOString(),
   };
@@ -323,6 +326,14 @@ export function updateEngineeringSketches(project: EngineeringProjectModel, sket
 
 export function updateEngineeringJoints(project: EngineeringProjectModel, joints: CadJoint[]): EngineeringProjectModel {
   return { ...project, joints, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+}
+
+export function updateEngineeringMotionSettings(project: EngineeringProjectModel, settings: CadMotionDriverSettings): EngineeringProjectModel {
+  return { ...project, assemblyMotionSettings: { ...settings }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+}
+
+export function updateEngineeringToleranceSettings(project: EngineeringProjectModel, settings: CadAssemblyToleranceSettings): EngineeringProjectModel {
+  return { ...project, assemblyToleranceSettings: { ...settings }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
 export function updateEngineeringFeatureOutputs(project: EngineeringProjectModel, parts: EngineeringPart[]): EngineeringProjectModel {
