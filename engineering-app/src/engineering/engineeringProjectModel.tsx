@@ -13,6 +13,7 @@ import { solveAssemblyKinematics, refreshSketchDrivenParts } from "./cadKernel";
 import { evaluateEngineeringParameters, type EngineeringExpressionIssue, type EngineeringExpressionResult, type EngineeringParameterDefinition } from "./parametricExpressions";
 import type { ManufacturerEvidence } from "./manufacturerEvidence";
 import { reconcilePersistentTopologyNames, type TopologyIdentity, type TopologyEvolutionRecord } from "./persistentTopology";
+import { evaluateToleranceStack, type EngineeringToleranceStack } from "./toleranceStack";
 
 export type EngineeringEquipmentType = "elevator" | "escalator";
 export type EngineeringParameters = LiftDesignInput | EscalatorInput;
@@ -125,6 +126,7 @@ export type EngineeringProjectModel = {
   joints?: CadJoint[];
   assemblyMotionSettings?: CadMotionDriverSettings;
   assemblyToleranceSettings?: CadAssemblyToleranceSettings;
+  toleranceStacks?: EngineeringToleranceStack[];
   featureHistory?: EngineeringFeatureRecord[];
   analysisInputs?: Record<string, number>;
   analysisInputEvidence?: Record<string, EngineeringInputEvidence>;
@@ -181,7 +183,7 @@ export function createEngineeringProject(
   return {
     schemaVersion: 2, id: makeId(), name, equipmentType, revision: 1, units: "mm",
     parameters: { ...(parameters || defaults) } as EngineeringParameters,
-    partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [], joints: [], assemblyMotionSettings: { ...DEFAULT_CAD_MOTION_SETTINGS }, assemblyToleranceSettings: { ...DEFAULT_CAD_ASSEMBLY_TOLERANCES }, featureHistory: [], designReviews,
+    partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [], joints: [], assemblyMotionSettings: { ...DEFAULT_CAD_MOTION_SETTINGS }, assemblyToleranceSettings: { ...DEFAULT_CAD_ASSEMBLY_TOLERANCES }, toleranceStacks: [], featureHistory: [], designReviews,
     legacyDesign: equipmentType === "elevator" ? { category: "passenger", specs: buildDefaultSpecs("passenger") } : undefined,
     updatedAt: new Date().toISOString(),
   };
@@ -342,6 +344,17 @@ export function updateEngineeringJoints(project: EngineeringProjectModel, joints
 export function updateEngineeringMotionSettings(project: EngineeringProjectModel, settings: CadMotionDriverSettings): EngineeringProjectModel {
   if (typeof settings.driverJointId !== "string" || !Number.isFinite(settings.from) || !Number.isFinite(settings.to) || !Number.isInteger(settings.frameCount) || settings.frameCount < 2 || settings.frameCount > 180 || !["spatial","planar"].includes(settings.mode)) throw new Error("تنظیمات محرک حرکت یا تعداد فریم معتبر نیست.");
   return { ...project, assemblyMotionSettings: { ...settings }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+}
+
+export function updateEngineeringToleranceStacks(project: EngineeringProjectModel, stacks: EngineeringToleranceStack[]): EngineeringProjectModel {
+  const ids = stacks.map(stack => String(stack.id || "").trim());
+  if (ids.some(id => !id) || new Set(ids).size !== ids.length) throw new Error("شناسه زنجیره‌های تلرانس باید یکتا و غیرخالی باشد.");
+  for (const stack of stacks) {
+    if (!String(stack.name || "").trim()) throw new Error("نام زنجیره تلرانس الزامی است.");
+    if (!Array.isArray(stack.dimensions) || stack.dimensions.length === 0) throw new Error("هر زنجیره تلرانس باید حداقل یک بُعد داشته باشد.");
+    evaluateToleranceStack(stack.dimensions);
+  }
+  return { ...project, toleranceStacks: stacks.map(stack => ({ ...stack, dimensions: stack.dimensions.map(dimension => ({ ...dimension })) })), revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
 export function updateEngineeringToleranceSettings(project: EngineeringProjectModel, settings: CadAssemblyToleranceSettings): EngineeringProjectModel {
