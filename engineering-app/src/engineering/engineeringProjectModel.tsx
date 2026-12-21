@@ -249,7 +249,8 @@ function validateProjectParameterTarget(target:string,value:number):string|undef
   if(target==="floors"&&(!Number.isInteger(value)||value<2))return "تعداد طبقات باید عدد صحیح و حداقل دو باشد.";
   if(target==="ratedPersons"&&(!Number.isInteger(value)||value<1))return "ظرفیت نفرات باید عدد صحیح و حداقل یک نفر باشد.";
   if((target==="horizontalStepsTop"||target==="horizontalStepsBottom")&&(!Number.isInteger(value)||value<0))return "تعداد پله‌های افقی باید عدد صحیح و نامنفی باشد.";
-  if((target==="balanceFactor"||target==="efficiency")&&(value<0||value>1))return "این نسبت باید بین صفر و یک باشد.";
+  if(target==="balanceFactor"&&(value<0||value>1))return "ضریب تعادل باید بین صفر و یک باشد.";
+  if(target==="efficiency"&&(value<=0||value>1))return "بازده باید بزرگ‌تر از صفر و حداکثر یک باشد.";
   if(target==="inclinationDeg"&&(value<=0||value>=45))return "زاویه شیب پله‌برقی باید بین صفر و ۴۵ درجه باشد.";
   if(["pitMm","overheadMm","pitDepthMm","carMassKg"].includes(target)&&value<0)return "این مقدار نمی‌تواند منفی باشد.";
   if(!["pitMm","overheadMm","pitDepthMm","carMassKg","balanceFactor","efficiency","horizontalStepsTop","horizontalStepsBottom"].includes(target)&&value<=0)return "این پارامتر باید بزرگ‌تر از صفر باشد.";
