@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useEngineeringProjectHistory } from "../engineering/engineeringHistory";
-import { createEngineeringProject, deriveEngineeringProject, addEngineeringPart, updateEngineeringParts, updateEngineeringPart, updateEngineeringAssemblies, updateEngineeringSketches, updateEngineeringJoints, updateEngineeringMotionSettings, updateEngineeringToleranceSettings, updateEngineeringConstraints, updateEngineeringFeatureOutputs, updateEngineeringReview, toggleEngineeringFeature, updateEngineeringFeatureLabel, removeEngineeringPart, updateEngineeringParameters, updateLegacyDesignProfile, updateElevatorParametersAndLegacyDesign, type EngineeringPart } from "../engineering/engineeringProjectModel";
+import { createEngineeringProject, deriveEngineeringProject, addEngineeringPart, updateEngineeringParts, updateEngineeringPart, updateEngineeringAssemblies, updateEngineeringSketches, updateEngineeringJoints, updateEngineeringMotionSettings, updateEngineeringToleranceSettings, updateEngineeringAnalysisEvidence, updateEngineeringConstraints, updateEngineeringFeatureOutputs, updateEngineeringReview, toggleEngineeringFeature, updateEngineeringFeatureLabel, removeEngineeringPart, updateEngineeringParameters, updateLegacyDesignProfile, updateElevatorParametersAndLegacyDesign, type EngineeringPart } from "../engineering/engineeringProjectModel";
 import { recomputeEngineeringFeatureGraph } from "../engineering/cadFeatureGraph";
 import { createOcctFeatureExecutor } from "../engineering/occtFeatureExecutor";
 import { solveAssemblyKinematics, validateCadJoints, type CadGeometryDefinition, type CadJoint } from "../engineering/cadKernel";
@@ -113,7 +113,7 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator"}:{onBack:(
    <EquipmentGroupConfigurator equipmentType={project.equipmentType} project={project} parts={parts} onGenerate={generated=>history.setProject(current=>generated.reduce((next,part)=>addEngineeringPart(next,part),current))}/>
    <EngineeringCatalogPanel equipmentType={project.equipmentType} parts={parts} onAdd={addPart}/>
    <EngineeringParameterExpressionPanel project={project} onChange={next=>history.setProject(next)}/>
-   <EngineeringAnalysisPanel project={project} onChange={patch=>history.setProject(current=>({...current,analysisInputs:{...(current.analysisInputs||{}),...patch},revision:current.revision+1,updatedAt:new Date().toISOString()}))}/>
+   <EngineeringAnalysisPanel project={project} onChange={patch=>history.setProject(current=>({...current,analysisInputs:{...(current.analysisInputs||{}),...patch},revision:current.revision+1,updatedAt:new Date().toISOString()}))} onEvidenceChange={(key,evidence)=>history.setProject(current=>updateEngineeringAnalysisEvidence(current,key,evidence))}/>
    <EngineeringDesignReviewPanel project={project} onUpdate={(id,patch)=>history.setProject(current=>updateEngineeringReview(current,id,patch))}/>
    <SheetMetalPanelTool/>
    <CadInterchangePanel project={project} parts={parts} sketches={(project.sketches||[]) as CadSketch[]} drawings={derived.drawings} onImportPart={addPart} onImportSketches={sketches=>history.setProject(current=>updateEngineeringSketches(current,[...(current.sketches||[]),...sketches]))} onImportProject={next=>history.setProject(next)}/>
