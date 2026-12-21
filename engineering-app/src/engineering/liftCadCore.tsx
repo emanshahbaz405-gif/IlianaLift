@@ -56,15 +56,25 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
   const carW = Math.max(1, input.carWidthMm), carD = Math.max(1, input.carDepthMm);
   const carX = (shaftW - carW) / 2, carY = (shaftD - carD) / 2;
   const carHeight = Number.isFinite(input.carHeightMm) && (input.carHeightMm ?? 0) > 0 ? input.carHeightMm! : 2200;
-  const railOffset = 90;
+  const railOffset = input.railOffsetMm ?? 90;
+  const railWidth = input.railWidthMm ?? 70;
+  const railDepth = input.railDepthMm ?? 50;
+  const doorThickness = input.doorThicknessMm ?? 35;
+  const doorHeight = Math.min(input.doorHeightMm ?? 2100, carHeight);
+  const counterweightWidth = input.counterweightWidthMm ?? 140;
+  const counterweightDepth = input.counterweightDepthMm ?? 420;
+  const counterweightHeight = input.counterweightHeightMm ?? 1900;
+  const bufferWidth = input.bufferWidthMm ?? 200;
+  const bufferDepth = input.bufferDepthMm ?? 200;
+  const bufferHeight = input.bufferHeightMm ?? 300;
   const parts: CadPart[] = [
     { id: "shaft-main", kind: "shaft", name: "Shaft envelope", x: 0, y: 0, z: -input.pitMm, width: shaftW, depth: shaftD, height: input.travelMm + input.pitMm + input.overheadMm, material: "boundary", editable: false },
     { id: "car-main", kind: "car", name: "Elevator car", x: carX, y: carY, z: input.travelMm * 0.45, width: carW, depth: carD, height: carHeight, material: "assembly", editable: true },
-    { id: "door-main", kind: "door", name: "Car entrance", x: (shaftW - Math.max(0, input.doorWidthMm)) / 2, y: carY + carD - 35, z: input.travelMm * 0.45, width: Math.max(0, input.doorWidthMm), depth: 35, height: Math.min(2100, carHeight), material: "unspecified", editable: true },
-    { id: "rail-left", kind: "guide-rail", name: "Guide rail L", x: carX - railOffset, y: carY + 45, z: 0, width: 70, depth: 50, height: input.travelMm, material: "not-selected", editable: true },
-    { id: "rail-right", kind: "guide-rail", name: "Guide rail R", x: carX + carW + railOffset - 70, y: carY + 45, z: 0, width: 70, depth: 50, height: input.travelMm, material: "not-selected", editable: true },
-    { id: "counterweight-main", kind: "counterweight", name: "Counterweight envelope", x: input.drive === "traction" ? shaftW - 180 : 40, y: carY + (carD - 420) / 2, z: input.travelMm * 0.45, width: 140, depth: 420, height: 1900, material: "not-selected", editable: true },
-    { id: "buffer-car", kind: "buffer", name: "Car buffer set", x: carX + carW / 2 - 100, y: carY + carD / 2 - 100, z: -input.pitMm, width: 200, depth: 200, height: 300, material: "not-selected", editable: true },
+    { id: "door-main", kind: "door", name: "Car entrance", x: (shaftW - Math.max(0, input.doorWidthMm)) / 2, y: carY + carD - 35, z: input.travelMm * 0.45, width: Math.max(0, input.doorWidthMm), depth: doorThickness, height: doorHeight, material: "unspecified", editable: true },
+    { id: "rail-left", kind: "guide-rail", name: "Guide rail L", x: carX - railOffset, y: carY + 45, z: 0, width: railWidth, depth: railDepth, height: input.travelMm, material: "not-selected", editable: true },
+    { id: "rail-right", kind: "guide-rail", name: "Guide rail R", x: carX + carW + railOffset - railWidth, y: carY + 45, z: 0, width: railWidth, depth: railDepth, height: input.travelMm, material: "not-selected", editable: true },
+    { id: "counterweight-main", kind: "counterweight", name: "Counterweight envelope", x: input.drive === "traction" ? shaftW - 180 : 40, y: carY + (carD - 420) / 2, z: input.travelMm * 0.45, width: counterweightWidth, depth: counterweightDepth, height: counterweightHeight, material: "not-selected", editable: true },
+    { id: "buffer-car", kind: "buffer", name: "Car buffer set", x: carX + carW / 2 - 100, y: carY + carD / 2 - 100, z: -input.pitMm, width: bufferWidth, depth: bufferDepth, height: bufferHeight, material: "not-selected", editable: true },
   ];
   return { schemaVersion: 1, units: "mm", revision, parameters: { ...input }, parts, bounds: { width: shaftW, depth: shaftD, height: input.travelMm + input.pitMm + input.overheadMm } };
 }
