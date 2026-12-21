@@ -2,7 +2,7 @@ import React from "react";
 import type { EngineeringInputEvidence, EngineeringProjectModel } from "../helpers/engineeringProjectModel";
 import { resolveProjectParameterValues } from "../helpers/engineeringProjectModel";
 import { isPersonRatedLiftSystem, resolveLiftRatedLoad, type LiftDesignInput } from "../helpers/liftDesignEngine";
-import type { EscalatorInput } from "../helpers/escalatorDesignEngine";
+import type { EscalatorInput } from "../../engineering/escalatorDesignEngine";
 import { DEFAULT_ADVANCED_ANALYSIS_INPUTS, calculateAdvancedEngineering } from "../helpers/engineeringAnalysis";
 import { useLanguage } from "../helpers/i18n";
 
