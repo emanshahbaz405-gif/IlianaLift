@@ -1,6 +1,6 @@
 import type { EngineeringFeatureRecord, EngineeringPart, EngineeringProjectModel } from "./engineeringProjectModel";
 import type { FeatureExecutionResult } from "./cadFeatureGraph";
-import { reconcilePersistentTopologyNames } from "./persistentTopology";
+import { reconcilePersistentTopologyNames, resolvePersistentTopologyIndex } from "./persistentTopology";
 import { OCCT_CAD_WORKER_URL } from "./occtRuntime";
 
 const WORKER_URL = OCCT_CAD_WORKER_URL;
@@ -70,7 +70,18 @@ export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
       payload = { type: workerType, operation: params.operation, firstBrep: inputBReps[0], secondBrep: inputBReps[1] };
     } else if (workerType === "hole-solid" || workerType === "offset-solid" || workerType === "edge-modifier" || workerType === "shell-solid" || workerType === "pattern-solid" || workerType === "transform-solid") {
       if (inputBReps.length !== 1 || !inputBReps[0]) throw new Error("این عملیات برای بازسازی به یک B-rep ورودی نیاز دارد.");
-      payload = { ...params, type: workerType, brep: inputBReps[0] };
+      const sourceIdentity = inputs[0]?.occtMesh?.topologyIdentity;
+      if (workerType === "shell-solid" && typeof params.facePersistentId === "string") {
+        const faceIndex = resolvePersistentTopologyIndex(sourceIdentity, "face", params.facePersistentId);
+        if (faceIndex === undefined) throw new Error("شناسه پایدار سطح انتخاب‌شده پس از بازسازی ورودی قابل بازیابی نیست؛ انتخاب سطح باید دوباره انجام شود.");
+        payload = { ...params, faceIndex, type: workerType, brep: inputBReps[0] };
+      } else if (workerType === "edge-modifier" && typeof params.edgePersistentId === "string") {
+        const edgeIndex = resolvePersistentTopologyIndex(sourceIdentity, "edge", params.edgePersistentId);
+        if (edgeIndex === undefined) throw new Error("شناسه پایدار یال انتخاب‌شده پس از بازسازی ورودی قابل بازیابی نیست؛ انتخاب یال باید دوباره انجام شود.");
+        payload = { ...params, edgeIndices: [edgeIndex], type: workerType, brep: inputBReps[0] };
+      } else {
+        payload = { ...params, type: workerType, brep: inputBReps[0] };
+      }
     } else if (workerType === "sweep-solid") {
       if (!params.profile || !Array.isArray(params.path)) throw new Error("پروفیل یا مسیر Sweep در تاریخچه موجود نیست.");
       payload = { ...params, type: workerType };
