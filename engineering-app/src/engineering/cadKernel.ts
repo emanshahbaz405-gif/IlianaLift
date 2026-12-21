@@ -677,17 +677,26 @@ export function evaluateCadJointTolerances(parts: EngineeringPart[], joints: Cad
     if (!parent || !child || parent.id === child.id || !finiteVector(joint.offset) || !finiteVector(joint.childOffset || {x:0,y:0,z:0})) return { jointId: joint.id, linearResidualMm: Infinity, angularToleranceDeg, linearToleranceMm, state: "invalid" as const };
     const parentQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(parent.rotationX||0,parent.rotationY||0,parent.rotationZ||0,"XYZ"));
     const childQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(child.rotationX||0,child.rotationY||0,child.rotationZ||0,"XYZ"));
-    const parentPivot = new THREE.Vector3(parent.x,parent.y,parent.z).add(new THREE.Vector3(joint.offset.x,joint.offset.y,joint.offset.z).applyQuaternion(parentQ));
+    const parentOrigin = new THREE.Vector3(parent.x,parent.y,parent.z);
+    const parentPivot = parentOrigin.clone().add(new THREE.Vector3(joint.offset.x,joint.offset.y,joint.offset.z).applyQuaternion(parentQ));
     const childOffset = joint.childOffset || {x:0,y:0,z:0};
     const childPivot = new THREE.Vector3(child.x,child.y,child.z).add(new THREE.Vector3(childOffset.x,childOffset.y,childOffset.z).applyQuaternion(childQ));
-    const pivotDistance = parentPivot.distanceTo(childPivot);
-    const linearResidualMm = joint.kind === "distance" ? Math.abs(pivotDistance - (joint.value || 0)) : pivotDistance;
+    const worldAxis = axisVector(joint.axis).applyQuaternion(parentQ).normalize();
+    const pivotDelta = childPivot.clone().sub(parentPivot);
+    let linearResidualMm: number;
+    if (joint.kind === "distance") linearResidualMm = Math.abs(parentOrigin.distanceTo(childPivot) - (joint.value || 0));
+    else if (joint.kind === "slider" || joint.kind === "cylindrical") linearResidualMm = pivotDelta.addScaledVector(worldAxis, -pivotDelta.dot(worldAxis)).length();
+    else if (joint.kind === "planar") linearResidualMm = Math.abs(pivotDelta.dot(worldAxis));
+    else if (joint.kind === "screw") {
+      const expectedPivot = parentPivot.clone().addScaledVector(worldAxis, (joint.pitchMm || 0) * (joint.value || 0) / (2 * Math.PI));
+      linearResidualMm = expectedPivot.distanceTo(childPivot);
+    } else linearResidualMm = pivotDelta.length();
     let angularResidualDeg: number | undefined;
     if (joint.kind === "fixed") {
       const offsetQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(joint.rotationOffset?.x||0,joint.rotationOffset?.y||0,joint.rotationOffset?.z||0,"XYZ"));
       angularResidualDeg = parentQ.clone().multiply(offsetQ).angleTo(childQ) * 180 / Math.PI;
     } else if (!["ball","distance"].includes(joint.kind)) {
-      angularResidualDeg = axisVector(joint.axis).applyQuaternion(parentQ).angleTo(axisVector(joint.axis).applyQuaternion(childQ)) * 180 / Math.PI;
+      angularResidualDeg = worldAxis.angleTo(axisVector(joint.axis).applyQuaternion(childQ).normalize()) * 180 / Math.PI;
     }
     const state = linearResidualMm <= linearToleranceMm && (angularResidualDeg === undefined || angularResidualDeg <= angularToleranceDeg) ? "within-tolerance" as const : "exceeded" as const;
     return { jointId: joint.id, linearResidualMm, angularResidualDeg, linearToleranceMm, angularToleranceDeg, state };
