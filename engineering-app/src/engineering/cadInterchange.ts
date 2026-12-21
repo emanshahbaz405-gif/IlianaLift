@@ -7,7 +7,7 @@ const n = (value: number) => Number.isFinite(value) ? Number(value.toFixed(5)).t
 const csv = (value: unknown) => '"' + String(value ?? "").replace(/"/g,'""') + '"';
 
 export function exportProjectDxf(parts: EngineeringPart[], view: "plan" | "elevation" = "plan"): string {
-  const out: string[] = ["0","SECTION","2","HEADER","9","$ACADVER","1","AC1015","9","$INSUNITS","70","4","0","ENDSEC","0","SECTION","2","TABLES","0","TABLE","2","LAYER","70","4"];
+  const out: string[] = ["0","SECTION","2","HEADER","9","$ACADVER","1","AC1015","9","$INSUNITS","70","4","0","ENDSEC","0","SECTION","2","TABLES","0","TABLE","2","LAYER","70","3"];
   for (const [name,color] of [["ENVELOPES",7],["ANNOTATION",2],["DIMENSIONS",4]] as Array<[string,number]>) out.push("0","LAYER","2",name,"70","0","62",String(color),"6","CONTINUOUS");
   out.push("0","ENDTAB","0","ENDSEC","0","SECTION","2","ENTITIES");
   for (const part of parts) {
@@ -233,7 +233,7 @@ export function exportProjectIfc4(project:EngineeringProjectModel,parts:Engineer
 export function exportProjectObj(parts:EngineeringPart[]):string {
   const lines=["# IlianaLift mesh exchange · units: mm"];let offset=1;
   for(const part of parts){
-    const mesh=part.occtMesh?.positions?.length&&part.occtMesh?.indices?.length?{positions:part.occtMesh.positions,indices:part.occtMesh.indices}:boxMesh(part);
+    const mesh=placedMesh(part);
     lines.push("o "+String(part.name).replace(/[^a-zA-Z0-9_]+/g,"_"));
     for(let i=0;i<mesh.positions.length;i+=3)lines.push("v "+n(mesh.positions[i])+" "+n(mesh.positions[i+1])+" "+n(mesh.positions[i+2]));
     for(let i=0;i<mesh.indices.length;i+=3)lines.push("f "+(mesh.indices[i]+offset)+" "+(mesh.indices[i+1]+offset)+" "+(mesh.indices[i+2]+offset));
