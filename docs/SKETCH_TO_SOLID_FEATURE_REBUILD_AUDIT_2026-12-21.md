@@ -34,7 +34,7 @@ No Sketch solver rewrite, CAD viewport replacement, OCCT runtime replacement, or
 
 ## Regression coverage added
 
-- Real browser/OCCT fixtures build an extruded circle, a native circular-arc D-profile, a weighted rational quadratic NURBS quarter-circle, and a square profile with a contained circular hole. Each is checked against its independently calculated volume and must return a valid solid.
+- Real browser/OCCT fixtures build an extruded circle, a native circular-arc D-profile, a weighted rational quadratic NURBS quarter-circle arc closed by its chord, and a square profile with a contained circular hole. Each is checked against its independently calculated volume and must return a valid solid.
 - A separate fixture verifies that disjoint outer profiles are rejected with a clear diagnostic.
 - The browser suite now exercises the complete Feature graph → OCCT executor → Worker path, edits the source Sketch, verifies stale dependency detection, rebuilds the exact solid from the changed radius, and confirms that the source revision is refreshed only after successful replay.
 - Unit tests cover source Sketch registration, per-Sketch revision increments, stale dependency detection, missing Sketch blocking, and provenance refresh after replay.
