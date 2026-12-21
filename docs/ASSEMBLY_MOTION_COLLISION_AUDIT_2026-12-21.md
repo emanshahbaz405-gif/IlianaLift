@@ -1,3 +1,7 @@
+# Status update — 2026-12-21
+
+The initial findings in this audit have been partly addressed by subsequent commits. See the current implementation and remaining gaps in [ASSEMBLY_ENGINEERING_STAGE_2026-12-21.md](./ASSEMBLY_ENGINEERING_STAGE_2026-12-21.md). The original observations below are retained as historical audit context and must not be read as the current implementation status.
+
 # Assembly, Kinematics, Motion and Collision Audit — 2026-12-21
 
 ## Scope and preservation rule
