@@ -665,6 +665,17 @@ export type CadJointResidual = { jointId: string; residual: number; state: "sati
 export type CadLoopDiagnostic = { jointIds: string[]; residual: number; state: "satisfied" | "inconsistent" };
 export type CadKinematicStatus = { solved: boolean; jointCount: number; movableDof: number; issues: CadJointIssue[]; message: string; equationCount?: number; redundantEquations?: number; constraintState?: "under-constrained" | "fully-constrained" | "redundant" | "inconsistent"; jointDiagnostics?: CadJointResidual[]; referenceMobility?: { expected: number; observed: number; matches: boolean; jointKind: CadJoint["kind"] }; mechanismDiagnostics?: { componentCount: number; independentLoopCount: number; loops: CadLoopDiagnostic[]; fourBarCandidates: Array<{ partIds: string[]; jointIds: string[]; expectedPlanarDof: number; observedDof: number; matches: boolean }> }; singularity?: { state: "regular" | "near-singular" | "singular" | "indeterminate"; currentRank: number; perturbedRank: number; rankDrop: number; conditionRatio: number } };
 
+function signedJointAxisTwist(rotation: THREE.Quaternion, axis: THREE.Vector3): number {
+  const unitAxis = axis.clone().normalize();
+  const projected = rotation.x * unitAxis.x + rotation.y * unitAxis.y + rotation.z * unitAxis.z;
+  const magnitude = Math.hypot(projected, rotation.w);
+  if (magnitude < 1e-12) return 0;
+  return 2 * Math.atan2(projected / magnitude, rotation.w / magnitude);
+}
+function ratioForJoint(joint: CadJoint): number {
+  return Number.isFinite(joint.ratio) ? Number(joint.ratio) : 1;
+}
+
 export function applyCadJoints(parts: EngineeringPart[], joints: CadJoint[]): EngineeringPart[] {
   const result = parts.map(part => ({ ...part }));
   const byId = new Map(result.map(part => [part.id, part]));
@@ -705,10 +716,12 @@ export function applyCadJoints(parts: EngineeringPart[], joints: CadJoint[]): En
       childQ = parentQ.clone().multiply(ballRotation).multiply(localRotation);
     }
     if (joint.kind === "gear" || joint.kind === "belt") {
-      const parentEuler = new THREE.Euler().setFromQuaternion(parentQ, "XYZ");
-      const parentAngle = joint.axis === "x" ? parentEuler.x : joint.axis === "y" ? parentEuler.y : parentEuler.z;
-      const ratio = Number.isFinite(joint.ratio) ? Number(joint.ratio) : 1;
-      childQ = new THREE.Quaternion().setFromAxisAngle(axis, -ratio * parentAngle + (joint.value || 0)).multiply(localRotation);
+      // The coupling is expressed in absolute shaft angles:
+      // childAngle + ratio * parentAngle = phase. Convert that target to
+      // the child rotation relative to the parent's local joint frame.
+      const parentAngle = signedJointAxisTwist(parentQ, axis);
+      const relativeAngle = -(ratioForJoint(joint) + 1) * parentAngle + (joint.value || 0);
+      childQ = parentQ.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axis, relativeAngle)).multiply(localRotation);
     }
     child.x = childPosition.x; child.y = childPosition.y; child.z = childPosition.z;
     const euler = new THREE.Euler().setFromQuaternion(childQ, "XYZ");
@@ -834,14 +847,12 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
         const alignment = new THREE.Vector3().crossVectors(worldAxis, childAxis);
         if (!(planarMode && joint.kind === "revolute")) values.push(alignment.x * 200, alignment.y * 200, alignment.z * 200);
         if (joint.kind === "gear" || joint.kind === "belt" || joint.kind === "screw") {
-          const relative = parentQ.clone().invert().multiply(childQ).normalize();
-          const projection = new THREE.Vector3(relative.x, relative.y, relative.z).dot(localAxis);
-          const childAngle = 2 * Math.atan2(projection, relative.w);
+          const localRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(joint.rotationOffset?.x || 0, joint.rotationOffset?.y || 0, joint.rotationOffset?.z || 0, "XYZ"));
+          const relative = parentQ.clone().invert().multiply(childQ).multiply(localRotation.clone().invert()).normalize();
+          const childAngle = signedJointAxisTwist(relative, localAxis);
           if (joint.kind === "gear" || joint.kind === "belt") {
-            const parentEuler = new THREE.Euler().setFromQuaternion(parentQ, "XYZ");
-            const parentAngle = joint.axis === "x" ? parentEuler.x : joint.axis === "y" ? parentEuler.y : parentEuler.z;
-            const ratio = Number.isFinite(joint.ratio) ? Number(joint.ratio) : 1;
-            values.push((childAngle + ratio * parentAngle - (joint.value || 0)) * 100);
+            const parentAngle = signedJointAxisTwist(parentQ, localAxis);
+            values.push((childAngle + (ratioForJoint(joint) + 1) * parentAngle - (joint.value || 0)) * 100);
           } else {
             values.push((childAngle - (joint.value || 0)) * 100);
           }
