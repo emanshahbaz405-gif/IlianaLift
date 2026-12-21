@@ -107,6 +107,8 @@ export const ENGINEERING_COMPONENT_LIBRARY: ReadonlyArray<EngineeringComponentDe
 export type EngineeringReviewStatus = "open" | "evidence" | "reviewed" | "not-applicable";
 export type EngineeringReviewItem = { id:string; category:string; title:string; reference?:string; edition?:string; status:EngineeringReviewStatus; evidenceUrl?:string; notes?:string; reviewedAt?:string };
 
+export type EngineeringInputEvidence = ManufacturerEvidence & { verifiedValue?: number };
+
 export type EngineeringProjectModel = {
   schemaVersion: 2;
   id: string;
@@ -125,6 +127,7 @@ export type EngineeringProjectModel = {
   assemblyToleranceSettings?: CadAssemblyToleranceSettings;
   featureHistory?: EngineeringFeatureRecord[];
   analysisInputs?: Record<string, number>;
+  analysisInputEvidence?: Record<string, EngineeringInputEvidence>;
   parametricDefinitions?: EngineeringParameterDefinition[];
   designReviews?: EngineeringReviewItem[];
   legacyDesign?: { category: ElevatorCategory; specs: Specs };
@@ -292,6 +295,10 @@ export function resolveProjectParameterValues(project:EngineeringProjectModel):E
 
 export function updateEngineeringAnalysisInputs(project: EngineeringProjectModel, patch: Record<string, number>): EngineeringProjectModel {
   return { ...project, analysisInputs: { ...(project.analysisInputs || {}), ...patch }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+}
+
+export function updateEngineeringAnalysisEvidence(project: EngineeringProjectModel, key: string, evidence: EngineeringInputEvidence): EngineeringProjectModel {
+  return { ...project, analysisInputEvidence: { ...(project.analysisInputEvidence || {}), [key]: { ...evidence } }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
 export function updateEngineeringParameters<T extends EngineeringProjectModel>(
