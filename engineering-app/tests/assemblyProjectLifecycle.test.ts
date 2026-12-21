@@ -79,7 +79,14 @@ describe("assembly project lifecycle and persistence", () => {
     expect(() => updateEngineeringToleranceSettings(project, { meshBroadphaseMm: -1, occtDistanceMm: 0, occtVolumeMm3: 0, exactMotionSamples: 12 })).toThrow();
   });
 
-  it("rejects malformed or duplicate tolerance stack records", () => {\n    const project = createEngineeringProject("elevator");\n    const stack: EngineeringToleranceStack = { id: "stack", name: "Stack", dimensions: [{ id: "d", label: "Dimension", nominalMm: 10, lowerDeviationMm: -0.1, upperDeviationMm: 0.1, direction: 1 }] };\n    expect(() => updateEngineeringToleranceStacks(project, [stack, stack])).toThrow("یکتا");\n    expect(() => updateEngineeringToleranceStacks(project, [{ ...stack, dimensions: [] }])).toThrow("حداقل یک بُعد");\n  });\n\n  it("builds reference assembly trees from actual elevator and escalator component models without claiming certification", () => {
+  it("rejects malformed or duplicate tolerance stack records", () => {
+    const project = createEngineeringProject("elevator");
+    const stack: EngineeringToleranceStack = { id: "stack", name: "Stack", dimensions: [{ id: "d", label: "Dimension", nominalMm: 10, lowerDeviationMm: -0.1, upperDeviationMm: 0.1, direction: 1 }] };
+    expect(() => updateEngineeringToleranceStacks(project, [stack, stack])).toThrow("یکتا");
+    expect(() => updateEngineeringToleranceStacks(project, [{ ...stack, dimensions: [] }])).toThrow("حداقل یک بُعد");
+  });
+
+  it("builds reference assembly trees from actual elevator and escalator component models without claiming certification", () => {
     const elevator = deriveEngineeringProject(createEngineeringProject("elevator", "Elevator reference mechanism"));
     const elevatorIds = new Set(elevator.parts.map(part => part.id));
     expect(["shaft-main","car-main","door-main","rail-left","rail-right","counterweight-main","buffer-car"].every(id => elevatorIds.has(id))).toBe(true);
