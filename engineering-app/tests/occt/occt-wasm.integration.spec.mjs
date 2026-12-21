@@ -121,7 +121,7 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
     {
       name: "sketch-weighted-nurbs-extrusion-native-curve",
       sketch: { id: "nurbs-sketch", name: "Rational quarter-circle profile", plane: "XY", entities: [{ id: "nurbs-profile", kind: "spline", points: [{ x: 5, y: 0 }, { x: 5, y: 5 }, { x: 0, y: 5 }], degree: 2, knots: [0, 0, 0, 1, 1, 1], weights: [1, Math.SQRT1_2, 1], closed: true }], constraints: [] },
-      expectedVolume: Math.PI * 25 / 4 * 10,
+      expectedVolume: (Math.PI * 25 / 4 - 25 / 2) * 10,
       tolerance: 0.05,
     },
   ];
