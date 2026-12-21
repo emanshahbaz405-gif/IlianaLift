@@ -110,7 +110,7 @@ describe("advanced engineering calculation regression", () => {
     const html = exportEngineeringAnalysisHtml(project, result);
     expect(html).toContain("Report &lt;fixture&gt;");
     expect(html).toContain("نسخه مدل مرکزی");
-    expect(html).toContain("بار نامی نفرمحور");
+    expect(html).toContain("تعداد نفرات × ۷۵ کیلوگرم");
     expect(html).toContain("گواهی طراحی");
     expect(html).toContain("ورودی‌های تحلیل و وضعیت مدرک");
   });
