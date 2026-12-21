@@ -391,6 +391,44 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   );
   if (typeof loft?.brep === "string") brepArtifacts["loft-frustum-r5-r10-h10.brep"] = loft.brep;
 
+  const invalidLoftCases = [
+    {
+      name: "loft-rejects-self-intersecting-section",
+      sections: [circleSection(5, 0), {
+        id: "invalid-loft-section", name: "Bow tie", plane: "XY", offsetMm: 10,
+        entities: [{ id: "bowtie-loft", kind: "polyline", points: [{x:0,y:0},{x:20,y:20},{x:0,y:20},{x:20,y:0}], closed: true }],
+      }],
+      expectedMessage: "خودمتقاطع",
+    },
+    {
+      name: "loft-rejects-duplicate-section-offset",
+      sections: [circleSection(5, 0), circleSection(8, 0)],
+      expectedMessage: "آفست مقاطع Loft",
+    },
+    {
+      name: "loft-rejects-mixed-section-planes",
+      sections: [circleSection(5, 0), { ...circleSection(8, 10), plane: "XZ" }],
+      expectedMessage: "صفحه‌های موازی",
+    },
+    {
+      name: "loft-rejects-ambiguous-loop-correspondence",
+      sections: [circleSection(5, 0), {
+        id: "loft-polyline-section", name: "Square section", plane: "XY", offsetMm: 10,
+        entities: [{ id: "square-section", kind: "polyline", points: [{x:-8,y:-8},{x:8,y:-8},{x:8,y:8},{x:-8,y:8}], closed: true }],
+      }],
+      expectedMessage: "تطبیق حلقه‌ها مبهم",
+    },
+  ];
+  for (const item of invalidLoftCases) {
+    await execute(
+      item.name,
+      { type: "loft-solid", sections: item.sections.map(section => ({ id: section.id, plane: section.plane, offsetMm: section.offsetMm })) },
+      { error: item.expectedMessage },
+      () => runWorker({ type: "loft-solid", sections: item.sections, ruled: false }),
+      result => result?.type === "occt-solid-error" && String(result.message || "").includes(item.expectedMessage),
+    );
+  }
+
   const loftThenFillet = loft?.brep ? await execute(
     "loft-then-fillet-chained-rebuild",
     { type: "edge-modifier", operation: "fillet", source: "loft-frustum", edgeIndices: [0], value: 0.5 },
