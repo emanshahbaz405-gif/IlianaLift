@@ -14,21 +14,23 @@ export const DEFAULT_ADVANCED_ANALYSIS_INPUTS:Record<string,number>={
 const g=9.80665;
 const metric=(label:string,value:number,unit:string,precision=2,note?:string):EngineeringMetric=>({label,value:Number.isFinite(value)?value:0,unit,precision,note});
 
-function readInput(inputs:Record<string,number>,key:string,warnings:string[],min:number,max:number,integer=false):number{
+function readInput(inputs:Record<string,number>,key:string,warnings:string[],min:number,max:number,integer=false,invalidKeys?:Set<string>):number{
  const fallback=DEFAULT_ADVANCED_ANALYSIS_INPUTS[key]??0,raw=inputs[key];
  if(raw===undefined||raw===null)return fallback;
  const value=Number(raw);
  if(!Number.isFinite(value)||value<min||value>max||(integer&&!Number.isInteger(value))){
   warnings.push("ورودی "+key+" خارج از محدوده معتبر است؛ مقدار پیش‌فرض صرفاً برای برآورد مقدماتی استفاده شد.");
+  invalidKeys?.add(key);
   return fallback;
  }
  return value;
 }
 
-function buildEvidenceSummary(project:EngineeringProjectModel,values:Record<string,number>):EngineeringEvidenceSummary{
+function buildEvidenceSummary(project:EngineeringProjectModel,values:Record<string,number>,invalidKeys:Set<string>):EngineeringEvidenceSummary{
  const entries=Object.entries(values),summary:EngineeringEvidenceSummary={total:entries.length,verified:0,unverified:0,stale:0,rejected:0,unverifiedKeys:[]};
  for(const [key,value] of entries){
   const evidence=project.analysisInputEvidence?.[key] as EngineeringInputEvidence|undefined;
+  if(invalidKeys.has(key)){summary.unverified++;summary.unverifiedKeys.push(key);continue;}
   if(evidence?.status==="rejected"){summary.rejected++;summary.unverifiedKeys.push(key);continue;}
   if(evidence?.status==="verified"&&evidence.verifiedValue!==value){summary.stale++;summary.unverifiedKeys.push(key);continue;}
   if(isManufacturerEvidenceVerified(evidence)&&evidence?.verifiedValue===value){summary.verified++;continue;}
@@ -59,8 +61,8 @@ function evidenceValuesForEscalator(p:EscalatorInput,inputs:Record<string,number
  return values;
 }
 
-function finalize(project:EngineeringProjectModel,metrics:EngineeringMetric[],warnings:string[],assumptions:string[],evidenceValues:Record<string,number>):EngineeringAnalysis{
- const evidenceSummary=buildEvidenceSummary(project,evidenceValues);
+function finalize(project:EngineeringProjectModel,metrics:EngineeringMetric[],warnings:string[],assumptions:string[],evidenceValues:Record<string,number>,invalidKeys:Set<string>):EngineeringAnalysis{
+ const evidenceSummary=buildEvidenceSummary(project,evidenceValues,invalidKeys);
  if(evidenceSummary.unverified>0||evidenceSummary.stale>0||evidenceSummary.rejected>0)warnings.push("مدارک منبع برای "+evidenceSummary.verified+" از "+evidenceSummary.total+" ورودی محاسباتی با مقدار فعلی تطبیق و تأیید نشده‌اند؛ خروجی‌ها مقدماتی باقی می‌مانند.");
  if(evidenceSummary.stale>0)warnings.push(evidenceSummary.stale+" مدرک پس از تغییر مقدار ورودی منسوخ شده است و باید دوباره بازبینی شود.");
  if(evidenceSummary.rejected>0)warnings.push(evidenceSummary.rejected+" ورودی دارای مدرک ردشده است و نباید مبنای طراحی قرار گیرد.");
@@ -69,7 +71,8 @@ function finalize(project:EngineeringProjectModel,metrics:EngineeringMetric[],wa
 }
 
 export function calculateAdvancedEngineering(project:EngineeringProjectModel):EngineeringAnalysis{
- const inputs=project.analysisInputs||{},warnings:string[]=[],assumptions:string[]=[];
+ const inputs=project.analysisInputs||{},warnings:string[]=[],assumptions:string[]=[],invalidInputKeys=new Set<string>();
+ const read=(key:string,min:number,max:number,integer=false)=>readInput(inputs,key,warnings,min,max,integer,invalidInputKeys);
  const parameterIssues=getProjectParameterIssues(project);
  for(const issue of parameterIssues)warnings.push("پارامتر "+issue.parameter+" اعمال نشد: "+issue.message);
  assumptions.push("خروجی این تحلیل از نسخه "+project.revision+" مدل مرکزی و پارامترهای حل‌شده همان نسخه مشتق شده است.");
@@ -80,7 +83,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   for(const warning of baseValidation.warnings)if(!(p.drive==="hydraulic"&&warning.includes("dedicated hydraulic analysis")))warnings.push(warning);
   const ratedLoad=resolveLiftRatedLoad(p).ratedLoadKg,travel=p.travelMm/1000,efficiency=Math.max(.01,Math.min(1,p.efficiency));
   const personRated=isPersonRatedLiftSystem(p.system);
-  const population=personRated?readInput(inputs,"populationServed",warnings,1,1000000,true):0,peakDemand=personRated?readInput(inputs,"peakDemandPercent",warnings,0,1):0,loadFactor=personRated?readInput(inputs,"carLoadFactor",warnings,.1,1):0;
+  const population=personRated?read("populationServed",warnings,1,1000000,true):0,peakDemand=personRated?readInput(inputs,"peakDemandPercent",warnings,0,1):0,loadFactor=personRated?readInput(inputs,"carLoadFactor",warnings,.1,1):0;
   const doorCycle=personRated?readInput(inputs,"doorCycleSeconds",warnings,0,120):0,transfer=personRated?readInput(inputs,"passengerTransferSeconds",warnings,0,60):0,stopTime=personRated?readInput(inputs,"floorStopTimeSeconds",warnings,0,60):0,liftCount=personRated?readInput(inputs,"numberOfLifts",warnings,1,100,true):1;
   const rpm=readInput(inputs,"motorRpm",warnings,1,10000),acc=readInput(inputs,"accelerationMs2",warnings,.01,10),decel=readInput(inputs,"decelerationMs2",warnings,.01,10);
   const accelDistance=p.speedMs*p.speedMs/(2*acc),stopDistance=p.speedMs*p.speedMs/(2*decel);
@@ -116,7 +119,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
     metric("کورس نظری سیلندر",p.travelMm*ropingRatio,"mm",0),metric("مسافت توقف نظری",stopDistance,"m",2),...trafficMetrics
    ];
    assumptions.push("این خروجی برآورد مقدماتی فشار، دبی و توان است؛ محاسبه کامل ایمنی هیدرولیک، شیر ترکیدگی، پاراشوت، جک تلسکوپی، پایداری ستون، کمانش، نشتی و الزامات استاندارد نیست.");
-   return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(p,inputs,true));
+   return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(p,inputs,true),invalidInputKeys);
   }
   const ropeCount=readInput(inputs,"ropeCount",warnings,1,24,true),ropeLinear=readInput(inputs,"ropeLinearMassKgPerM",warnings,0,50),mbl=readInput(inputs,"ropeMinBreakingLoadKN",warnings,.1,500);
   const sheave=readInput(inputs,"sheaveDiameterMm",warnings,50,3000),mu=readInput(inputs,"frictionCoefficient",warnings,0,1.5),wrap=readInput(inputs,"wrapAngleDeg",warnings,1,360)*Math.PI/180;
@@ -147,7 +150,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    metric("ظرفیت اصطکاک ساده‌شده",tractionCapacity,"—",2),metric("حاشیه نسبت کشش ساده‌شده",tractionReserve,"—",2),
    metric("مسافت شتاب‌گیری تا سرعت نامی",accelDistance,"m",2),metric("مسافت توقف با کاهش سرعت ورودی",stopDistance,"m",2),...trafficMetrics
   ];
-  return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(p,inputs,false));
+  return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(p,inputs,false),invalidInputKeys);
  }
  const p=resolveProjectParameterValues(project) as EscalatorInput;
  const baseValidation=calculateEscalator(p);
@@ -170,5 +173,5 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   metric("گشتاور موتور در RPM ورودی",torque,"N·m",1),metric("مسافت توقف نظری",stopDistance,"m",2),
   metric("اختلاف سرعت هندریل و پله",handrailSpeed-p.speedMs,"m/s",3),metric("ظرفیت نظری عبور نفرات",theoreticalCapacity,"persons/h",0),metric("ظرفیت عبور با ضریب اشغال",practicalCapacity,"persons/h",0),metric("تعداد نفر نظری در دقیقه",p.speedMs/pitch*personsPerStep,"persons/min",1)
  ];
- return finalize(project,metrics,warnings,assumptions,evidenceValuesForEscalator(p,inputs));
+ return finalize(project,metrics,warnings,assumptions,evidenceValuesForEscalator(p,inputs),invalidInputKeys);
 }
