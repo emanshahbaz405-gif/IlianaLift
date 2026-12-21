@@ -35,7 +35,7 @@ export type LiftDesignInput = {
 export const LIFT_CALCULATION_ASSUMPTIONS = [
   { id: "rated-load-per-person", value: "75 kg/person", scope: "passenger, home and panoramic rated load", limitation: "Preliminary project assumption; explicit kg capacity is used for freight, hospital, vehicle and industrial systems." },
   { id: "ideal-travel-time", value: "travel distance / rated speed", scope: "ideal travel time", limitation: "Excludes acceleration, deceleration, leveling, stops and door time." },
-  { id: "steady-state-power", value: "load imbalance × gravity × speed / efficiency", scope: "steady-state power estimate", limitation: "Excludes acceleration, friction, rope mass, sheave losses, duty cycle and safety factors." },
+  { id: "steady-state-power", value: "traction: worst full/empty load imbalance × gravity × speed / efficiency; hydraulic: car plus rated load × gravity × speed / efficiency", scope: "steady-state power estimate", limitation: "Excludes acceleration, friction, rope mass, sheave losses, hydraulic pressure losses, duty cycle and safety factors." },
   { id: "counterweight-estimate", value: "car mass + rated load × balance factor", scope: "counterweight mass estimate", limitation: "Does not replace manufacturer-specific suspension and balance calculations." },
   { id: "shaft-clearance-envelope", value: "shaft dimensions − car dimensions", scope: "nominal envelope clearance", limitation: "Does not check rails, brackets, counterweight, buffers, doors or installation tolerances." },
 ] as const;
@@ -115,7 +115,7 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   if (input.drive === "hydraulic") warnings.push("This base model does not calculate cylinder force, hydraulic pressure, pump flow, oil temperature or valve/braking behaviour; use the dedicated hydraulic analysis inputs.");
   if (input.carMassKg === 0) warnings.push("Enter the measured or manufacturer-specified empty car mass before using the drive-load estimate.");
   if (personRatedSystem) warnings.push("The 75 kg/person value is a preliminary project assumption, not a code-approved capacity or car-area rule.");
-  warnings.push("Power is a steady-state imbalance estimate only; acceleration, friction, sheave losses, rope mass, duty cycle and safety factors are excluded.");
+  warnings.push(input.drive === "hydraulic" ? "Hydraulic power is a simplified car-plus-load estimate; pressure losses, pump flow, cylinder geometry, oil temperature, valve behaviour, duty cycle and safety factors are excluded." : "Traction power is a steady-state worst-case imbalance estimate; acceleration, friction, sheave losses, rope mass, duty cycle and safety factors are excluded.");
   warnings.push("Shaft clearances are envelope differences only; guide rails, brackets, counterweight, buffers, doors and installation tolerances are not checked.");
 
   return { calculationModelVersion: "preliminary-2", assumptions: LIFT_CALCULATION_ASSUMPTIONS, valid: errors.length === 0, errors, warnings, ratedLoadKg, ratedLoadBasis: ratedLoad.basis, effectiveMovingMassKg, carAreaM2, shaftAreaM2, widthClearanceMm, depthClearanceMm, averageFloorRiseMm, idealTravelSeconds, counterweightMassEstimateKg, steadyStatePowerEstimateKw };
