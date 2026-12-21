@@ -244,6 +244,18 @@ const PROJECT_PARAMETER_DIMENSIONS:Record<string,{dimension:string;factor:number
   carMassKg:{dimension:"mass",factor:1},speedMs:{dimension:"speed",factor:1000},inclinationDeg:{dimension:"angle",factor:Math.PI/180},floors:{dimension:"scalar",factor:1},ratedPersons:{dimension:"scalar",factor:1},balanceFactor:{dimension:"scalar",factor:1},efficiency:{dimension:"scalar",factor:1},horizontalStepsTop:{dimension:"scalar",factor:1},horizontalStepsBottom:{dimension:"scalar",factor:1}
 };
 
+function validateProjectParameterTarget(target:string,value:number):string|undefined {
+  if(!Number.isFinite(value))return "مقدار پارامتر باید عدد متناهی باشد.";
+  if(target==="floors"&&(!Number.isInteger(value)||value<2))return "تعداد طبقات باید عدد صحیح و حداقل دو باشد.";
+  if(target==="ratedPersons"&&(!Number.isInteger(value)||value<1))return "ظرفیت نفرات باید عدد صحیح و حداقل یک نفر باشد.";
+  if((target==="horizontalStepsTop"||target==="horizontalStepsBottom")&&(!Number.isInteger(value)||value<0))return "تعداد پله‌های افقی باید عدد صحیح و نامنفی باشد.";
+  if((target==="balanceFactor"||target==="efficiency")&&(value<0||value>1))return "این نسبت باید بین صفر و یک باشد.";
+  if(target==="inclinationDeg"&&(value<=0||value>=45))return "زاویه شیب پله‌برقی باید بین صفر و ۴۵ درجه باشد.";
+  if(["pitMm","overheadMm","pitDepthMm","carMassKg"].includes(target)&&value<0)return "این مقدار نمی‌تواند منفی باشد.";
+  if(!["pitMm","overheadMm","pitDepthMm","carMassKg","balanceFactor","efficiency","horizontalStepsTop","horizontalStepsBottom"].includes(target)&&value<=0)return "این پارامتر باید بزرگ‌تر از صفر باشد.";
+  return undefined;
+}
+
 export function getProjectParameterIssues(project:EngineeringProjectModel):EngineeringExpressionIssue[] {
   const evaluated=evaluateProjectParameters(project);
   const issues=[...evaluated.issues];
@@ -252,7 +264,10 @@ export function getProjectParameterIssues(project:EngineeringProjectModel):Engin
     const target=PROJECT_PARAMETER_DIMENSIONS[definition.targetParameter];
     if(!target){issues.push({parameter:definition.name,code:"unsupported-target",message:"پارامتر مقصد در مدل مرکزی پشتیبانی نمی‌شود: "+definition.targetParameter});continue;}
     const quantity=evaluated.values[definition.name];
-    if(quantity&&quantity.dimension!==target.dimension)issues.push({parameter:definition.name,code:"dimension",message:"بُعد عبارت با پارامتر مقصد "+definition.targetParameter+" سازگار نیست."});
+    if(!quantity)continue;
+    if(quantity.dimension!==target.dimension){issues.push({parameter:definition.name,code:"dimension",message:"بُعد عبارت با پارامتر مقصد "+definition.targetParameter+" سازگار نیست."});continue;}
+    const invalid=validateProjectParameterTarget(definition.targetParameter,quantity.value/target.factor);
+    if(invalid)issues.push({parameter:definition.name,code:"invalid-value",message:invalid});
   }
   return issues;
 }
@@ -260,9 +275,10 @@ export function getProjectParameterIssues(project:EngineeringProjectModel):Engin
 export function resolveProjectParameterValues(project:EngineeringProjectModel):EngineeringParameters {
   const values={...project.parameters} as unknown as Record<string,number|string>;
   const evaluated=evaluateProjectParameters(project);
+  const invalidDefinitions=new Set(getProjectParameterIssues(project).map(issue=>issue.parameter));
   for(const definition of project.parametricDefinitions||[]){
     const target=definition.targetParameter;const quantity=evaluated.values[definition.name];const spec=target?PROJECT_PARAMETER_DIMENSIONS[target]:undefined;
-    if(!target||!quantity||!spec||quantity.dimension!==spec.dimension)continue;
+    if(!target||!quantity||!spec||quantity.dimension!==spec.dimension||invalidDefinitions.has(definition.name))continue;
     values[target]=quantity.value/spec.factor;
   }
   return values as EngineeringParameters;
