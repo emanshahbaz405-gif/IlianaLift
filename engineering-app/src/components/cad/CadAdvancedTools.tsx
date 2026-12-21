@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useState} from "react";
+import React,{useEffect,useMemo,useRef,useState} from "react";
 import * as THREE from "three";
 import type {EngineeringPart} from "../helpers/engineeringProjectModel";
 import type {CadAssembly,CadSketch,SketchConstraintKind,SketchEntity,CadJoint} from "../helpers/cadAdvanced";
@@ -36,6 +36,8 @@ const relations:Array<{value:SketchConstraintKind;label:string}>=[
 export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPartsChange,onMotionPreview,projectRevision,onAssembliesChange,onSketchesChange,onJointsChange,onCreateSolid,onCreateOcctSolid,onCreateOcctPart}:Props){
  const { tr, direction } = useLanguage();
  useEffect(()=>{setMotionFrames([]);setMotionFrameIndex(0);setMotionBaselineParts(null);onMotionPreview(null);},[projectRevision,onMotionPreview]);
+ const projectRevisionRef=useRef(projectRevision);
+ projectRevisionRef.current=projectRevision;
  const [selected,setSelected]=useState<string[]>([]),[name,setName]=useState(tr("مونتاژ جدید")),[delta,setDelta]=useState({x:0,y:0,z:0}),[parentAssemblyId,setParentAssemblyId]=useState("");
  const [jointKind,setJointKind]=useState<CadJoint["kind"]>("fixed"),[jointValue,setJointValue]=useState(0),[jointSecondaryValue,setJointSecondaryValue]=useState(0),[jointTertiaryValue,setJointTertiaryValue]=useState(0),[jointRatio,setJointRatio]=useState(1),[jointPitchMm,setJointPitchMm]=useState(10),[edgeModifierValue,setEdgeModifierValue]=useState(2),[shellFaceIndex,setShellFaceIndex]=useState(0),[edgeIndex,setEdgeIndex]=useState(-1),[selectedFacePersistentId,setSelectedFacePersistentId]=useState(""),[selectedEdgePersistentId,setSelectedEdgePersistentId]=useState(""),[topologyReport,setTopologyReport]=useState<OcctWorkerResult | null>(null),[materialDensity,setMaterialDensity]=useState(7850),[patternCount,setPatternCount]=useState(3),[patternSpacing,setPatternSpacing]=useState(100),[patternAxis,setPatternAxis]=useState<"x"|"y"|"z">("x"),[patternAngleDeg,setPatternAngleDeg]=useState(360),[loftSketchIds,setLoftSketchIds]=useState<string[]>([]),[loftRuled,setLoftRuled]=useState(false),[sweepPathText,setSweepPathText]=useState("[{\"x\":0,\"y\":0,\"z\":0},{\"x\":0,\"y\":0,\"z\":500},{\"x\":250,\"y\":0,\"z\":750}]"),[primitiveSize,setPrimitiveSize]=useState({width:100,depth:100,height:100,radius:50}),[primitiveType,setPrimitiveType]=useState<"box"|"cylinder">("box"),[offsetDistance,setOffsetDistance]=useState(2),[transformOperation,setTransformOperation]=useState<"translate"|"rotate"|"mirror"|"scale">("translate"),[transformValue,setTransformValue]=useState(100),[transformAxis,setTransformAxis]=useState<"x"|"y"|"z">("x");
  const [kinematicMode,setKinematicMode]=useState<"spatial"|"planar">("spatial");
@@ -57,6 +59,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
  const constraintSecondEntity=active?.entities.find(entity=>entity.id===constraintSecondEntityId&&entity.id!==constraintFirstEntity?.id)||active?.entities.find(entity=>entity.id!==constraintFirstEntity?.id);
  const makeOcctSolid=async()=>{
   if(!active)return;
+  const requestRevision=projectRevisionRef.current;
   const closed=[...active.entities].filter(e=>e.closed);
   if(!closed.length){setOcctMessage(tr("حداقل یک پروفیل بسته برای ساخت حجم لازم است."));return;}
   const area=(e:SketchEntity)=>{const pts=sampleSketchEntity(e,96);return Math.abs(pts.reduce((sum,p,i)=>{const n=pts[(i+1)%pts.length];return sum+p.x*n.y-n.x*p.y;},0)/2);};
@@ -79,6 +82,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
      const data=event.data;
      if(data?.type==="occt-solid-error"){cleanup();reject(new Error(data.message||"خطای OCCT"));return;}
      if(data?.type==="occt-solid-result"){
+      if(projectRevisionRef.current!==requestRevision){cleanup();reject(new Error("نسخه پروژه هنگام ساخت حجم تغییر کرد؛ خروجی منسوخ اعمال نشد."));return;}
       cleanup();
       const plane=active.plane;
       const axis=plane==="XY"?{point:{x:0,y:0,z:0},direction:{x:0,y:1,z:0}}:{point:{x:0,y:0,z:0},direction:{x:0,y:0,z:1}};
@@ -97,6 +101,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
  };
  const makeLoftOperation=async()=>{
+  const requestRevision=projectRevisionRef.current;
   const sections=loftSketchIds.map(id=>sketches.find(s=>s.id===id)).filter((s):s is CadSketch=>Boolean(s));
   if(sections.length<2){setOcctMessage(tr("برای Loft حداقل دو اسکچ مقطع انتخاب کنید."));return;}
   if(sections.some(s=>!s.entities.some(e=>e.closed))){setOcctMessage(tr("هر اسکچ انتخاب‌شده برای Loft باید یک پروفیل بسته داشته باشد."));return;}
@@ -113,6 +118,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
      const data=event.data;
      if(data?.type==="occt-solid-error"){cleanup();reject(new Error(data.message||"خطای Loft OCCT"));return;}
      if(data?.type==="occt-loft-result"){
+      if(projectRevisionRef.current!==requestRevision){cleanup();reject(new Error("نسخه پروژه هنگام ساخت Loft تغییر کرد؛ خروجی منسوخ اعمال نشد."));return;}
       cleanup();
       onCreateOcctPart("حجم Loft · "+sections.length+" مقطع",{
        positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3),faceGroups:data.faceGroups?Array.from(data.faceGroups as Int32Array):undefined,faceGroupsIndexed:data.faceGroupsIndexed?Array.from(data.faceGroupsIndexed as Int32Array):undefined,topologyIdentity:data.topologyIdentity,topologyEvolution:data.topologyEvolution
@@ -219,6 +225,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
  };
  const runOcctFeature=async(payload:Record<string,unknown>,resultType:string,partName:string)=>{
+  const requestRevision=projectRevisionRef.current;
   setOcctBusy(true);setOcctMessage(tr("در حال اجرای عملیات دقیق OCCT…"));
   let worker:Worker|undefined,blobUrl:string|undefined;
   try{
@@ -232,6 +239,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
     current.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker OCCT"));};
     current.postMessage(payload);
    });
+   if(projectRevisionRef.current!==requestRevision)throw new Error("نسخه پروژه هنگام اجرای عملیات OCCT تغییر کرد؛ خروجی منسوخ اعمال نشد.");
    onCreateOcctPart(partName,{positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3),faceGroups:data.faceGroups?Array.from(data.faceGroups as Int32Array):undefined,faceGroupsIndexed:data.faceGroupsIndexed?Array.from(data.faceGroupsIndexed as Int32Array):undefined,topologyIdentity:data.topologyIdentity,topologyEvolution:data.topologyEvolution},Array.isArray(payload.sourcePartIds)?payload.sourcePartIds as string[]:[],{workerType:String(payload.type),parameters:Object.fromEntries(Object.entries(payload).filter(([key])=>!["type","brep","firstBrep","secondBrep","sourcePartIds"].includes(key))),sourceSketchId:typeof payload.sourceSketchId==="string"?payload.sourceSketchId:undefined});
    setOcctMessage(partName+" ساخته شد · حجم "+Number(data.volumeMm3).toLocaleString("fa-IR")+" mm³");
   }catch(error){setOcctMessage(error instanceof Error?error.message:String(error));}
