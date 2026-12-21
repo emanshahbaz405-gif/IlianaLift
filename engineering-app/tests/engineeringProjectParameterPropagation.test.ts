@@ -1,0 +1,59 @@
+/* global describe, expect, it */
+import {
+  createEngineeringProject,
+  deriveEngineeringProject,
+  getProjectParameterIssues,
+  updateEngineeringParameterDefinitions,
+} from "../src/engineering/engineeringProjectModel";
+import { calculateAdvancedEngineering } from "../src/engineering/engineeringAnalysis";
+
+describe("central engineering parameter propagation", () => {
+  it("propagates elevator expressions into geometry, rated load, analysis and drawings", () => {
+    const project = createEngineeringProject("elevator");
+    const updated = updateEngineeringParameterDefinitions(project, [
+      { id: "shaft-width", name: "shaftWidth", expression: "2000 mm", dimension: "length", targetParameter: "shaftWidthMm" },
+      { id: "car-height", name: "carHeight", expression: "2500 mm", dimension: "length", targetParameter: "carHeightMm" },
+      { id: "rated-persons", name: "ratedPersons", expression: "10", dimension: "scalar", targetParameter: "ratedPersons" },
+    ]);
+    const derived = deriveEngineeringProject(updated);
+    const analysis = calculateAdvancedEngineering(updated);
+
+    expect(derived.sourceRevision).toBe(updated.revision);
+    expect(derived.parameterIssues).toHaveLength(0);
+    expect(derived.parts.find(part => part.id === "shaft-main")?.width).toBe(2000);
+    expect(derived.parts.find(part => part.id === "car-main")?.height).toBe(2500);
+    expect((derived.calculation as { ratedLoadKg: number }).ratedLoadKg).toBe(750);
+    expect(analysis.sourceRevision).toBe(updated.revision);
+    expect(analysis.metrics.find(item => item.label === "بار نامی تخمینی")?.value).toBe(750);
+    expect(derived.drawings.plan).not.toBe(deriveEngineeringProject(project).drawings.plan);
+  });
+
+  it("propagates escalator expressions to its calculation, component envelopes and drawings", () => {
+    const project = createEngineeringProject("escalator");
+    const updated = updateEngineeringParameterDefinitions(project, [
+      { id: "rise", name: "rise", expression: "6000 mm", dimension: "length", targetParameter: "riseMm" },
+      { id: "width", name: "stepWidth", expression: "800 mm", dimension: "length", targetParameter: "stepWidthMm" },
+    ]);
+    const derived = deriveEngineeringProject(updated);
+    const report = derived.calculation as { horizontalProjectionMm: number };
+
+    expect(derived.parameterIssues).toHaveLength(0);
+    expect(derived.parts.find(part => part.id === "truss-main")?.height).toBe(6000);
+    expect(derived.parts.find(part => part.id === "truss-main")?.depth).toBe(800);
+    expect(derived.parts.find(part => part.id === "truss-main")?.width).toBe(report.horizontalProjectionMm);
+    expect(derived.drawings.elevation).not.toBe(deriveEngineeringProject(project).drawings.elevation);
+  });
+
+  it("reports invalid target dimensions instead of silently treating them as applied", () => {
+    const project = createEngineeringProject("elevator");
+    const updated = updateEngineeringParameterDefinitions(project, [
+      { id: "bad-shaft", name: "badShaft", expression: "1800 kg", dimension: "mass", targetParameter: "shaftWidthMm" },
+    ]);
+    const issues = getProjectParameterIssues(updated);
+    const derived = deriveEngineeringProject(updated);
+
+    expect(issues.some(issue => issue.parameter === "badShaft" && issue.code === "dimension")).toBe(true);
+    expect(derived.parameterIssues.some(issue => issue.parameter === "badShaft")).toBe(true);
+    expect(derived.parts.find(part => part.id === "shaft-main")?.width).toBe(1800);
+  });
+});
