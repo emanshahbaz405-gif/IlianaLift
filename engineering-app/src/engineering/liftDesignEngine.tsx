@@ -4,6 +4,8 @@ export type LiftDesignInput = {
   floors: number;
   travelMm: number;
   ratedPersons: number;
+  /** Explicit capacity for freight, hospital, vehicle and industrial systems; passenger systems use persons × 75 kg. */
+  ratedLoadKg?: number;
   carWidthMm: number;
   carDepthMm: number;
   /** Optional clear internal car height; defaults to the established 2200 mm envelope. */
@@ -45,6 +47,8 @@ export type LiftDesignResult = {
   errors: string[];
   warnings: string[];
   ratedLoadKg: number;
+  ratedLoadBasis: "persons-x-75" | "explicit-load" | "legacy-fallback";
+  effectiveMovingMassKg: number;
   carAreaM2: number;
   shaftAreaM2: number;
   widthClearanceMm: number;
@@ -55,6 +59,16 @@ export type LiftDesignResult = {
   steadyStatePowerEstimateKw: number;
 };
 
+export function isPersonRatedLiftSystem(system: LiftDesignInput["system"]): boolean {
+  return system === "passenger" || system === "home" || system === "panoramic";
+}
+
+export function resolveLiftRatedLoad(input: LiftDesignInput): { ratedLoadKg: number; basis: LiftDesignResult["ratedLoadBasis"] } {
+  if (isPersonRatedLiftSystem(input.system)) return { ratedLoadKg: input.ratedPersons * 75, basis: "persons-x-75" };
+  if (Number.isFinite(input.ratedLoadKg) && (input.ratedLoadKg || 0) > 0) return { ratedLoadKg: input.ratedLoadKg as number, basis: "explicit-load" };
+  return { ratedLoadKg: input.ratedPersons * 75, basis: "legacy-fallback" };
+}
+
 export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -62,8 +76,10 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   if (numeric.some(([, value]) => !Number.isFinite(value))) errors.push("All numeric parameters must be finite numbers.");
   if (input.floors < 2) errors.push("At least two floors are required.");
   if (input.travelMm <= 0) errors.push("Travel height must be greater than zero.");
-  if (input.ratedPersons <= 0) errors.push("Rated passenger count must be greater than zero.");
-  if (!Number.isInteger(input.ratedPersons)) errors.push("Rated passenger count must be a whole number of persons.");
+  const personRatedSystem = isPersonRatedLiftSystem(input.system);
+  if (personRatedSystem && input.ratedPersons <= 0) errors.push("Rated passenger count must be greater than zero.");
+  if (personRatedSystem && !Number.isInteger(input.ratedPersons)) errors.push("Rated passenger count must be a whole number of persons.");
+  if (!personRatedSystem && input.ratedLoadKg !== undefined && (!Number.isFinite(input.ratedLoadKg) || input.ratedLoadKg <= 0)) errors.push("Explicit rated load must be a finite value greater than zero for this lift system.");
   if ([input.carWidthMm, input.carDepthMm, input.shaftWidthMm, input.shaftDepthMm, input.doorWidthMm].some(value => value <= 0)) errors.push("Car, shaft and door dimensions must be greater than zero.");
   if (input.carHeightMm !== undefined && (!Number.isFinite(input.carHeightMm) || input.carHeightMm <= 0)) errors.push("Car clear height must be a finite value greater than zero.");
   const optionalDimensions = [input.doorHeightMm,input.doorThicknessMm,input.railOffsetMm,input.railWidthMm,input.railDepthMm,input.counterweightWidthMm,input.counterweightDepthMm,input.counterweightHeightMm,input.bufferWidthMm,input.bufferDepthMm,input.bufferHeightMm];
@@ -73,15 +89,19 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   if (input.balanceFactor < 0 || input.balanceFactor > 1) errors.push("Balance factor must be between 0 and 1.");
   if (input.efficiency <= 0 || input.efficiency > 1) errors.push("Drive efficiency must be greater than 0 and at most 1.");
 
-  const ratedLoadKg = input.ratedPersons * 75;
+  const ratedLoad = resolveLiftRatedLoad(input);
+  const ratedLoadKg = ratedLoad.ratedLoadKg;
+  if (ratedLoad.basis === "legacy-fallback") warnings.push("Explicit rated load is missing for this non-passenger system; the legacy persons × 75 kg fallback is used only for continuity.");
+  if (personRatedSystem && input.ratedLoadKg !== undefined && Math.abs(input.ratedLoadKg-ratedLoadKg)>0.001) warnings.push("Passenger capacity is derived from rated persons × 75 kg; the separate ratedLoadKg value is not used.");
   const carAreaM2 = input.carWidthMm * input.carDepthMm / 1_000_000;
   const shaftAreaM2 = input.shaftWidthMm * input.shaftDepthMm / 1_000_000;
   const widthClearanceMm = input.shaftWidthMm - input.carWidthMm;
   const depthClearanceMm = input.shaftDepthMm - input.carDepthMm;
   const averageFloorRiseMm = input.travelMm / Math.max(1, input.floors - 1);
   const idealTravelSeconds = input.speedMs > 0 ? input.travelMm / 1000 / input.speedMs : 0;
-  const counterweightMassEstimateKg = input.carMassKg + ratedLoadKg * input.balanceFactor;
-  const steadyStatePowerEstimateKw = input.efficiency > 0 ? Math.abs(ratedLoadKg * (1 - input.balanceFactor) * 9.80665 * input.speedMs / input.efficiency) / 1000 : 0;
+  const counterweightMassEstimateKg = input.drive === "hydraulic" ? 0 : input.carMassKg + ratedLoadKg * input.balanceFactor;
+  const effectiveMovingMassKg = input.drive === "hydraulic" ? input.carMassKg + ratedLoadKg : ratedLoadKg * Math.max(input.balanceFactor, 1 - input.balanceFactor);
+  const steadyStatePowerEstimateKw = input.efficiency > 0 ? Math.abs(effectiveMovingMassKg * 9.80665 * input.speedMs / input.efficiency) / 1000 : 0;
 
   if (widthClearanceMm <= 0 || depthClearanceMm <= 0) warnings.push("The entered car envelope does not fit inside the entered shaft envelope.");
   if (input.doorWidthMm >= input.carWidthMm) warnings.push("Door width is equal to or greater than car width; review the entrance geometry.");
@@ -91,10 +111,11 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   if (input.system === "car_lift") warnings.push("Vehicle platform dimensions, axle loads, vehicle envelope and loading geometry are not evaluated by this passenger-car model.");
   if (input.system === "industrial") warnings.push("Industrial lift duty, impact loads, goods handling and environmental conditions require application-specific calculations.");
   if (input.drive === "hydraulic" && input.speedMs > 1) warnings.push("Hydraulic drive speed selection needs specialist review for the selected duty and system architecture.");
+  if (input.drive === "hydraulic") warnings.push("This base model does not calculate cylinder force, hydraulic pressure, pump flow, oil temperature or valve/braking behaviour; use the dedicated hydraulic analysis inputs.");
   if (input.carMassKg === 0) warnings.push("Enter the measured or manufacturer-specified empty car mass before using the drive-load estimate.");
   warnings.push("The 75 kg/person value is a preliminary project assumption, not a code-approved capacity or car-area rule.");
   warnings.push("Power is a steady-state imbalance estimate only; acceleration, friction, sheave losses, rope mass, duty cycle and safety factors are excluded.");
   warnings.push("Shaft clearances are envelope differences only; guide rails, brackets, counterweight, buffers, doors and installation tolerances are not checked.");
 
-  return { calculationModelVersion: "preliminary-1", assumptions: LIFT_CALCULATION_ASSUMPTIONS, valid: errors.length === 0, errors, warnings, ratedLoadKg, carAreaM2, shaftAreaM2, widthClearanceMm, depthClearanceMm, averageFloorRiseMm, idealTravelSeconds, counterweightMassEstimateKg, steadyStatePowerEstimateKw };
+  return { calculationModelVersion: "preliminary-2", assumptions: LIFT_CALCULATION_ASSUMPTIONS, valid: errors.length === 0, errors, warnings, ratedLoadKg, ratedLoadBasis: ratedLoad.basis, effectiveMovingMassKg, carAreaM2, shaftAreaM2, widthClearanceMm, depthClearanceMm, averageFloorRiseMm, idealTravelSeconds, counterweightMassEstimateKg, steadyStatePowerEstimateKw };
 }
