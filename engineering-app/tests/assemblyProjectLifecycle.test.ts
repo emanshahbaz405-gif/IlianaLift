@@ -1,0 +1,101 @@
+/* global describe, expect, it */
+import {
+  createEngineeringProject,
+  deriveEngineeringProject,
+  updateEngineeringAssemblies,
+  updateEngineeringJoints,
+  updateEngineeringMotionSettings,
+  updateEngineeringToleranceSettings,
+} from "../src/engineering/engineeringProjectModel";
+import { buildCadAssemblyTreeRows, validateCadAssemblies, type CadAssembly } from "../src/engineering/cadAdvanced";
+import { validateCadJoints, type CadJoint } from "../src/engineering/cadKernel";
+import { deserializeEngineeringModel, serializeEngineeringModel } from "../src/lib/engineeringProjects";
+
+const joint = (parentPartId: string, childPartId: string, kind: CadJoint["kind"], axis: "x"|"y"|"z" = "z"): CadJoint => ({
+  id: parentPartId + "->" + childPartId,
+  kind,
+  parentPartId,
+  childPartId,
+  offset: { x: 0, y: 0, z: 0 },
+  childOffset: { x: 0, y: 0, z: 0 },
+  axis,
+  value: 0,
+  ratio: 1,
+  pitchMm: 10,
+});
+
+describe("assembly project lifecycle and persistence", () => {
+  it("persists nested assemblies, joint links, motion driver settings and collision tolerances", () => {
+    let project = createEngineeringProject("elevator", "Assembly lifecycle fixture");
+    const parts = [
+      { id: "shaft", kind: "shaft", name: "Shaft", x: 0, y: 0, z: 0, width: 2000, depth: 1800, height: 20000, material: "boundary", editable: false },
+      { id: "car", kind: "car", name: "Car", x: 400, y: 300, z: 0, width: 1100, depth: 1400, height: 2200, material: "steel", editable: true },
+      { id: "door", kind: "door", name: "Door", x: 400, y: 1665, z: 0, width: 900, depth: 35, height: 2100, material: "steel", editable: true },
+      { id: "counterweight", kind: "counterweight", name: "Counterweight", x: 1500, y: 700, z: 0, width: 140, depth: 420, height: 1900, material: "steel", editable: true },
+    ];
+    const assemblies: CadAssembly[] = [
+      { id: "root", name: "Elevator", partIds: ["shaft"] },
+      { id: "car-group", name: "Car group", partIds: ["car", "door"], parentAssemblyId: "root" },
+      { id: "counterweight-group", name: "Counterweight group", partIds: ["counterweight"], parentAssemblyId: "root" },
+    ];
+    const joints = [
+      joint("shaft", "car", "slider", "z"),
+      joint("car", "door", "slider", "x"),
+      joint("shaft", "counterweight", "slider", "z"),
+    ];
+    project = updateEngineeringAssemblies(project, assemblies);
+    project = updateEngineeringJoints(project, joints);
+    project = updateEngineeringMotionSettings(project, { driverJointId: joints[0].id, from: 0, to: 2500, frameCount: 48, mode: "spatial" });
+    project = updateEngineeringToleranceSettings(project, { meshBroadphaseMm: 0.02, occtDistanceMm: 0.003, occtVolumeMm3: 0.005, exactMotionSamples: 16 });
+
+    const restored = deserializeEngineeringModel(serializeEngineeringModel(project));
+    expect(restored.assemblies).toEqual(assemblies);
+    expect(restored.joints).toEqual(joints);
+    expect(restored.assemblyMotionSettings).toEqual({ driverJointId: joints[0].id, from: 0, to: 2500, frameCount: 48, mode: "spatial" });
+    expect(restored.assemblyToleranceSettings).toEqual({ meshBroadphaseMm: 0.02, occtDistanceMm: 0.003, occtVolumeMm3: 0.005, exactMotionSamples: 16 });
+    expect(buildCadAssemblyTreeRows(restored.assemblies || []).map(row => [row.assembly.id, row.depth])).toEqual([["root",0],["car-group",1],["counterweight-group",1]]);
+    expect(validateCadAssemblies(parts, restored.assemblies || [])).toHaveLength(0);
+    expect(validateCadJoints(parts, restored.joints || [])).toHaveLength(0);
+  });
+
+  it("builds reference assembly trees from actual elevator and escalator component models without claiming certification", () => {
+    const elevator = deriveEngineeringProject(createEngineeringProject("elevator", "Elevator reference mechanism"));
+    const elevatorIds = new Set(elevator.parts.map(part => part.id));
+    expect(["shaft-main","car-main","door-main","rail-left","rail-right","counterweight-main","buffer-car"].every(id => elevatorIds.has(id))).toBe(true);
+    const elevatorAssemblies: CadAssembly[] = [
+      { id: "elevator-root", name: "Elevator", partIds: ["shaft-main"] },
+      { id: "elevator-car", name: "Car and entrance", partIds: ["car-main","door-main"], parentAssemblyId: "elevator-root" },
+      { id: "elevator-guide", name: "Guide rails", partIds: ["rail-left","rail-right"], parentAssemblyId: "elevator-root" },
+      { id: "elevator-counterweight", name: "Counterweight and buffer", partIds: ["counterweight-main","buffer-car"], parentAssemblyId: "elevator-root" },
+    ];
+    const elevatorJoints = [
+      joint("rail-left","car-main","slider","z"),
+      joint("car-main","door-main","slider","x"),
+      joint("rail-right","counterweight-main","slider","z"),
+      joint("shaft-main","buffer-car","fixed","z"),
+    ];
+    expect(validateCadAssemblies(elevator.parts,elevatorAssemblies)).toHaveLength(0);
+    expect(validateCadJoints(elevator.parts,elevatorJoints)).toHaveLength(0);
+    expect(buildCadAssemblyTreeRows(elevatorAssemblies)).toHaveLength(4);
+
+    const escalator = deriveEngineeringProject(createEngineeringProject("escalator", "Escalator reference topology"));
+    const escalatorIds = new Set(escalator.parts.map(part => part.id));
+    expect(["truss-main","landing-bottom","landing-top","step-run","handrail-left","handrail-right"].every(id => escalatorIds.has(id))).toBe(true);
+    const escalatorAssemblies: CadAssembly[] = [
+      { id: "escalator-root", name: "Escalator", partIds: ["truss-main"] },
+      { id: "escalator-landings", name: "Landings", partIds: ["landing-bottom","landing-top"], parentAssemblyId: "escalator-root" },
+      { id: "escalator-step-path", name: "Conceptual step path", partIds: ["step-run"], parentAssemblyId: "escalator-root" },
+      { id: "escalator-handrails", name: "Handrails", partIds: ["handrail-left","handrail-right"], parentAssemblyId: "escalator-root" },
+    ];
+    const escalatorJoints = [
+      joint("truss-main","landing-bottom","fixed"),
+      joint("truss-main","landing-top","fixed"),
+      joint("truss-main","step-run","slider","x"),
+      joint("truss-main","handrail-left","fixed"),
+      joint("truss-main","handrail-right","fixed"),
+    ];
+    expect(validateCadAssemblies(escalator.parts,escalatorAssemblies)).toHaveLength(0);
+    expect(validateCadJoints(escalator.parts,escalatorJoints)).toHaveLength(0);
+    expect(buildCadAssemblyTreeRows(escalatorAssemblies)).toHaveLength(4);
+  });
+});
