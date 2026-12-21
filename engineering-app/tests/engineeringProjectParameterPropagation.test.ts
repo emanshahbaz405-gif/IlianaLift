@@ -54,6 +54,16 @@ describe("central engineering parameter propagation", () => {
     expect(derived.drawings.elevation).not.toBe(deriveEngineeringProject(project).drawings.elevation);
   });
 
+  it("does not apply fractional passenger counts to the 75 kg rated-load calculation", () => {
+    const project = createEngineeringProject("elevator");
+    const updated = updateEngineeringParameterDefinitions(project, [
+      { id: "fractional-persons", name: "fractionalPersons", expression: "10.5", dimension: "scalar", targetParameter: "ratedPersons" },
+    ]);
+    const derived = deriveEngineeringProject(updated);
+    expect(derived.parameterIssues.some(issue => issue.code === "invalid-value")).toBe(true);
+    expect((derived.calculation as { ratedLoadKg: number }).ratedLoadKg).toBe(600);
+  });
+
   it("reports invalid target dimensions instead of silently treating them as applied", () => {
     const project = createEngineeringProject("elevator");
     const updated = updateEngineeringParameterDefinitions(project, [
