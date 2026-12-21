@@ -619,7 +619,8 @@ export type CadJointIssue = {
     | "invalid-id" | "duplicate-id" | "invalid-kind" | "missing-part" | "self-link"
     | "invalid-axis" | "non-finite-offset" | "non-finite-child-offset"
     | "non-finite-value" | "non-finite-secondary-value" | "non-finite-tertiary-value"
-    | "non-finite-ratio" | "zero-ratio" | "invalid-pitch" | "non-finite-rotation-offset";
+    | "non-finite-ratio" | "zero-ratio" | "invalid-pitch" | "non-finite-rotation-offset"
+    | "invalid-linear-tolerance" | "invalid-angular-tolerance";
   message: string;
 };
 
