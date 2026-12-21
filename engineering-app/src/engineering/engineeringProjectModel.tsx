@@ -329,10 +329,12 @@ export function updateEngineeringJoints(project: EngineeringProjectModel, joints
 }
 
 export function updateEngineeringMotionSettings(project: EngineeringProjectModel, settings: CadMotionDriverSettings): EngineeringProjectModel {
+  if (typeof settings.driverJointId !== "string" || !Number.isFinite(settings.from) || !Number.isFinite(settings.to) || !Number.isInteger(settings.frameCount) || settings.frameCount < 2 || settings.frameCount > 180 || !["spatial","planar"].includes(settings.mode)) throw new Error("تنظیمات محرک حرکت یا تعداد فریم معتبر نیست.");
   return { ...project, assemblyMotionSettings: { ...settings }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
 export function updateEngineeringToleranceSettings(project: EngineeringProjectModel, settings: CadAssemblyToleranceSettings): EngineeringProjectModel {
+  if (![settings.meshBroadphaseMm,settings.occtDistanceMm,settings.occtVolumeMm3].every(Number.isFinite) || settings.meshBroadphaseMm < 0 || settings.meshBroadphaseMm > 10 || settings.occtDistanceMm <= 0 || settings.occtDistanceMm > 10 || settings.occtVolumeMm3 < 0 || settings.occtVolumeMm3 > 1000000 || !Number.isInteger(settings.exactMotionSamples) || settings.exactMotionSamples < 2 || settings.exactMotionSamples > 24) throw new Error("تلرانس‌های مونتاژ یا تعداد نمونه‌های مسیر خارج از محدوده مجاز است.");
   return { ...project, assemblyToleranceSettings: { ...settings }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
