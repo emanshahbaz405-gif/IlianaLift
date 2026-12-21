@@ -41,7 +41,7 @@ export const LIFT_CALCULATION_ASSUMPTIONS = [
 ] as const;
 
 export type LiftDesignResult = {
-  calculationModelVersion: "preliminary-1";
+  calculationModelVersion: "preliminary-2";
   assumptions: typeof LIFT_CALCULATION_ASSUMPTIONS;
   valid: boolean;
   errors: string[];
