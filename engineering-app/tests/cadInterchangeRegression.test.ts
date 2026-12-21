@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   exportEngineeringBomCsv,
   exportProjectDxf,
+  exportEngineeringDrawingSheetHtml,
   exportProjectIfc4,
   exportProjectObj,
 } from "../src/engineering/cadInterchange";
@@ -76,6 +77,15 @@ describe("engineering exchange exports", () => {
     expect(dxf).toContain("20 mm");
     expect(dxf).toContain("10 mm");
     expect(dxf).toContain("LWPOLYLINE");
+  });
+
+  it("exports a printable multi-view drawing sheet with revision and explicit manufacturing limitations", () => {
+    const html = exportEngineeringDrawingSheetHtml({ ...project, name: "Drawing <fixture>", revision: 7 }, { plan: "<svg xmlns=\\\"http://www.w3.org/2000/svg\\\"><text>Plan</text></svg>", elevation: "<svg>Elevation</svg>", isometric: "<svg>Isometric</svg>" });
+    expect(html).toContain("Drawing &lt;fixture&gt;");
+    expect(html).toContain("نسخه مدل: 7");
+    expect(html).toContain("data:image/svg+xml");
+    expect(html).toContain("تلرانس ساخت");
+    expect(html).toContain("پلان");
   });
 
   it("keeps BOM quantities separate when source evidence differs and declares volume basis", () => {
