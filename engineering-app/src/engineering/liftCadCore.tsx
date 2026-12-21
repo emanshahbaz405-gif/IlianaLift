@@ -55,18 +55,19 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
   const shaftW = Math.max(1, input.shaftWidthMm), shaftD = Math.max(1, input.shaftDepthMm);
   const carW = Math.max(1, input.carWidthMm), carD = Math.max(1, input.carDepthMm);
   const carX = (shaftW - carW) / 2, carY = (shaftD - carD) / 2;
-  const carHeight = Number.isFinite(input.carHeightMm) && (input.carHeightMm ?? 0) > 0 ? input.carHeightMm! : 2200;
-  const railOffset = input.railOffsetMm ?? 90;
-  const railWidth = input.railWidthMm ?? 70;
-  const railDepth = input.railDepthMm ?? 50;
-  const doorThickness = input.doorThicknessMm ?? 35;
-  const doorHeight = Math.min(input.doorHeightMm ?? 2100, carHeight);
-  const counterweightWidth = input.counterweightWidthMm ?? 140;
-  const counterweightDepth = input.counterweightDepthMm ?? 420;
-  const counterweightHeight = input.counterweightHeightMm ?? 1900;
-  const bufferWidth = input.bufferWidthMm ?? 200;
-  const bufferDepth = input.bufferDepthMm ?? 200;
-  const bufferHeight = input.bufferHeightMm ?? 300;
+  const positiveDimension = (value: number | undefined, fallback: number) => value !== undefined && Number.isFinite(value) && value > 0 ? value : fallback;
+  const carHeight = positiveDimension(input.carHeightMm, 2200);
+  const railOffset = positiveDimension(input.railOffsetMm, 90);
+  const railWidth = positiveDimension(input.railWidthMm, 70);
+  const railDepth = positiveDimension(input.railDepthMm, 50);
+  const doorThickness = positiveDimension(input.doorThicknessMm, 35);
+  const doorHeight = Math.min(positiveDimension(input.doorHeightMm, 2100), carHeight);
+  const counterweightWidth = positiveDimension(input.counterweightWidthMm, 140);
+  const counterweightDepth = positiveDimension(input.counterweightDepthMm, 420);
+  const counterweightHeight = positiveDimension(input.counterweightHeightMm, 1900);
+  const bufferWidth = positiveDimension(input.bufferWidthMm, 200);
+  const bufferDepth = positiveDimension(input.bufferDepthMm, 200);
+  const bufferHeight = positiveDimension(input.bufferHeightMm, 300);
   const parts: CadPart[] = [
     { id: "shaft-main", kind: "shaft", name: "Shaft envelope", x: 0, y: 0, z: -input.pitMm, width: shaftW, depth: shaftD, height: input.travelMm + input.pitMm + input.overheadMm, material: "boundary", editable: false },
     { id: "car-main", kind: "car", name: "Elevator car", x: carX, y: carY, z: input.travelMm * 0.45, width: carW, depth: carD, height: carHeight, material: "assembly", editable: true },
