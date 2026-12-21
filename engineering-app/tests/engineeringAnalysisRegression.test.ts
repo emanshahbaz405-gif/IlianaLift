@@ -76,6 +76,44 @@ describe("advanced engineering calculation regression", () => {
     expect(changed.warnings.some(warning => warning.includes("منسوخ"))).toBe(true);
   });
 
+  it("calculates a documented elevator guide-rail beam screening check", () => {
+    let project = createEngineeringProject("elevator");
+    project = updateEngineeringAnalysisInputs(project, { railSupportSpacingMm: 1500, railDesignLateralLoadN: 1000, railSectionModulusMm3: 10000, railSecondMomentMm4: 500000, railElasticModulusMPa: 210000, railYieldStrengthMPa: 250, railAllowableDeflectionMm: 3 });
+    const result = calculateAdvancedEngineering(project);
+    expect(value(result, "تنش خمشی غربالگری ریل راهنما")).toBeCloseTo(37.5, 6);
+    expect(value(result, "خیز نظری ریل راهنما")).toBeGreaterThan(0);
+    expect(result.warnings.some(warning => warning.includes("بررسی سازه‌ای ریل راهنما انجام نشد"))).toBe(false);
+  });
+
+  it("calculates Euler buckling screening for a hydraulic cylinder only with documented geometry and material inputs", () => {
+    let project = createEngineeringProject("elevator");
+    project = updateEngineeringParameters(project, { system: "home", drive: "hydraulic", ratedPersons: 4, carMassKg: 900 });
+    project = updateEngineeringAnalysisInputs(project, { hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100, hydraulicCylinderOuterDiameterMm: 130, hydraulicCylinderUnsupportedLengthMm: 3000, hydraulicCylinderEndConditionFactor: 1, hydraulicCylinderElasticModulusMPa: 210000, hydraulicCylinderYieldStrengthMPa: 250 });
+    const result = calculateAdvancedEngineering(project);
+    expect(value(result, "بار بحرانی اویلر هر جک")).toBeGreaterThan(0);
+    expect(value(result, "نسبت بار بحرانی به نیروی جک")).toBeGreaterThan(1);
+    expect(result.warnings.some(warning => warning.includes("کمانش جک هیدرولیک محاسبه نشد"))).toBe(false);
+  });
+
+  it("calculates an escalator truss beam screening check from supplied section and load data", () => {
+    let project = createEngineeringProject("escalator");
+    project = updateEngineeringAnalysisInputs(project, { trussSupportSpanMm: 6000, trussDesignLoadN: 50000, trussSectionModulusMm3: 500000, trussSecondMomentMm4: 100000000, trussElasticModulusMPa: 210000, trussYieldStrengthMPa: 250, trussAllowableDeflectionMm: 10 });
+    const result = calculateAdvancedEngineering(project);
+    expect(value(result, "تنش خمشی غربالگری خرپای پله‌برقی")).toBeCloseTo(150, 6);
+    expect(value(result, "خیز نظری خرپای پله‌برقی")).toBeGreaterThan(0);
+    expect(result.warnings.some(warning => warning.includes("بررسی سازه‌ای خرپای پله‌برقی انجام نشد"))).toBe(false);
+  });
+
+  it("does not accept evidence for a raw input that failed range validation", () => {
+    let project = createEngineeringProject("elevator");
+    project = updateEngineeringAnalysisInputs(project, { ropeCount: 0 });
+    project = updateEngineeringAnalysisEvidence(project, "ropeCount", verifiedEvidence(0));
+    const result = calculateAdvancedEngineering(project);
+    expect(result.evidenceSummary.verified).toBe(0);
+    expect(result.evidenceSummary.unverifiedKeys).toContain("ropeCount");
+    expect(result.warnings.some(warning => warning.includes("ropeCount") && warning.includes("محدوده معتبر"))).toBe(true);
+  });
+
   it("rejects out-of-range escalator occupancy rather than silently clamping it", () => {
     let project = createEngineeringProject("escalator");
     project = updateEngineeringAnalysisInputs(project, { stepOccupancyFactor: 1.2 });
