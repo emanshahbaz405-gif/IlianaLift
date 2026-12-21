@@ -222,7 +222,7 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
       const staleCount = graph.buildEngineeringFeatureGraph(edited).staleSketches.length;
       const second = await graph.recomputeEngineeringFeatureGraph(edited, executorModule.createOcctFeatureExecutor(edited));
       const secondPart = second.parts.find(part => part.id === snapshot.id);
-      const committed = model.updateEngineeringFeatureOutputs(edited, second.parts);
+      const committed = model.updateEngineeringFeatureOutputs(edited, second.parts, second.completed);
       return {
         type: "feature-replay-diagnostics",
         first: { rolledBack: first.rolledBack, completed: first.completed, failed: first.failed, volumeMm3: firstPart?.occtMesh?.volumeMm3 },
@@ -279,7 +279,7 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
       const staleCount = graph.buildEngineeringFeatureGraph(edited).staleSketches.length;
       const second = await graph.recomputeEngineeringFeatureGraph(edited, executorModule.createOcctFeatureExecutor(edited));
       const secondPart = second.parts.find(part => part.id === snapshot.id);
-      const committed = model.updateEngineeringFeatureOutputs(edited, second.parts);
+      const committed = model.updateEngineeringFeatureOutputs(edited, second.parts, second.completed);
       return {
         type: "feature-replay-diagnostics",
         first: { rolledBack: first.rolledBack, completed: first.completed, failed: first.failed, volumeMm3: firstPart?.occtMesh?.volumeMm3 },
@@ -444,7 +444,7 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
       const staleCount = graph.buildEngineeringFeatureGraph(edited).staleSketches.length;
       const second = await graph.recomputeEngineeringFeatureGraph(edited, executorModule.createOcctFeatureExecutor(edited));
       const secondPart = second.parts.find(part => part.id === snapshot.id);
-      const committed = model.updateEngineeringFeatureOutputs(edited, second.parts);
+      const committed = model.updateEngineeringFeatureOutputs(edited, second.parts, second.completed);
       return {
         type: "feature-replay-diagnostics",
         first: { rolledBack: first.rolledBack, completed: first.completed, failed: first.failed, blocked: first.blocked, volumeMm3: firstPart?.occtMesh?.volumeMm3 },
