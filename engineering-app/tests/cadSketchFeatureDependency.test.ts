@@ -1,0 +1,65 @@
+/* global describe, expect, it */
+import {
+  addEngineeringPart,
+  createEngineeringProject,
+  updateEngineeringFeatureOutputs,
+  updateEngineeringSketches,
+  type EngineeringPart,
+} from "../src/engineering/engineeringProjectModel";
+import { buildEngineeringFeatureGraph } from "../src/engineering/cadFeatureGraph";
+
+const sketch = (revision?: number) => ({
+  id: "profile-sketch",
+  name: "Profile sketch",
+  plane: "XY" as const,
+  entities: [{ id: "profile", kind: "polyline" as const, points: [{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 10 }, { x: 0, y: 10 }], closed: true }],
+  constraints: [],
+  revision,
+});
+
+const solid = (): EngineeringPart => ({
+  id: "sketch-driven-solid",
+  kind: "cad-solid",
+  name: "Sketch-driven solid",
+  x: 0, y: 0, z: 0, width: 20, depth: 10, height: 10,
+  material: "test",
+  editable: true,
+  cadGeometry: { kind: "extrude", plane: "XY", profile: [{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 10 }, { x: 0, y: 10 }], depthMm: 10, sourceSketchId: "profile-sketch" },
+  occtMesh: { positions: [0,0,0, 20,0,0, 20,10,10], normals: [0,0,1, 0,0,1, 0,0,1], indices: [0,1,2], brep: "valid-test-brep-payload", volumeMm3: 2000 },
+});
+
+describe("Sketch-to-Feature provenance and revision tracking", () => {
+  it("records the source sketch and its revision when a sketch-driven solid is created", () => {
+    const initial = updateEngineeringSketches(createEngineeringProject("elevator"), [sketch()]);
+    const project = addEngineeringPart(initial, solid());
+    const feature = project.featureHistory?.[0];
+
+    expect(feature?.sourceSketchIds).toEqual(["profile-sketch"]);
+    expect(feature?.sourceSketchRevisions).toEqual({ "profile-sketch": 1 });
+    expect(buildEngineeringFeatureGraph(project).missingSketches).toHaveLength(0);
+    expect(buildEngineeringFeatureGraph(project).staleSketches).toHaveLength(0);
+  });
+
+  it("marks downstream sketch features stale when the source sketch changes and refreshes provenance after replay", () => {
+    const initial = updateEngineeringSketches(createEngineeringProject("elevator"), [sketch()]);
+    const withSolid = addEngineeringPart(initial, solid());
+    const changedSketch = { ...sketch(), entities: [{ ...sketch().entities[0], points: [{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 10 }, { x: 0, y: 10 }] }] };
+    const edited = updateEngineeringSketches(withSolid, [changedSketch]);
+    const stale = buildEngineeringFeatureGraph(edited);
+
+    expect(edited.sketches?.[0].revision).toBe(2);
+    expect(stale.staleSketches).toEqual([{ featureId: withSolid.featureHistory![0].id, sketchId: "profile-sketch", recordedRevision: 1, currentRevision: 2 }]);
+
+    const replayed = updateEngineeringFeatureOutputs(edited, [solid()]);
+    expect(buildEngineeringFeatureGraph(replayed).staleSketches).toHaveLength(0);
+  });
+
+  it("blocks recompute preflight when a referenced source sketch is missing", () => {
+    const initial = updateEngineeringSketches(createEngineeringProject("elevator"), [sketch()]);
+    const withSolid = addEngineeringPart(initial, solid());
+    const missing = updateEngineeringSketches(withSolid, []);
+    const graph = buildEngineeringFeatureGraph(missing);
+
+    expect(graph.missingSketches).toEqual([{ featureId: withSolid.featureHistory![0].id, sketchId: "profile-sketch" }]);
+  });
+});
