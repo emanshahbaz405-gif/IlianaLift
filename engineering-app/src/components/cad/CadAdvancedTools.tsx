@@ -87,7 +87,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
      }
     };
     currentWorker.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker OCCT"));};
-    currentWorker.postMessage({type:"build-sketch-solid",sketch:{...active,entities:active.entities.map(entity=>entity.kind==="arc"||entity.kind==="spline"?{...entity,kind:"polyline",points:sampleSketchEntity(entity,96)}:entity)},operation:solidOperation,depthMm:solidDepth,revolveAngleDeg:360});
+    currentWorker.postMessage({type:"build-sketch-solid",sketch:active,operation:solidOperation,depthMm:solidDepth,revolveAngleDeg:360});
    });
   }catch(error){setOcctMessage(error instanceof Error?error.message:String(error));}
   finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
@@ -117,7 +117,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
      }
     };
     current.onerror=(event:ErrorEvent)=>{cleanup();reject(new Error(event.message||"خطای Worker OCCT"));};
-    current.postMessage({type:"loft-solid",sections:sections.map(section=>({...section,entities:section.entities.map(entity=>entity.kind==="arc"||entity.kind==="spline"?{...entity,kind:"polyline",points:sampleSketchEntity(entity,96)}:entity)})),ruled:loftRuled});
+    current.postMessage({type:"loft-solid",sections,ruled:loftRuled});
    });
   }catch(error){setOcctMessage(error instanceof Error?error.message:String(error));}
   finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
