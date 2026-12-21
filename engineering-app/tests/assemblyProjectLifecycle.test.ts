@@ -58,6 +58,12 @@ describe("assembly project lifecycle and persistence", () => {
     expect(validateCadJoints(parts, restored.joints || [])).toHaveLength(0);
   });
 
+  it("rejects invalid motion and tolerance values instead of persisting unsafe settings", () => {
+    const project = createEngineeringProject("elevator");
+    expect(() => updateEngineeringMotionSettings(project, { driverJointId: "j1", from: 0, to: 90, frameCount: 1, mode: "spatial" })).toThrow();
+    expect(() => updateEngineeringToleranceSettings(project, { meshBroadphaseMm: -1, occtDistanceMm: 0, occtVolumeMm3: 0, exactMotionSamples: 12 })).toThrow();
+  });
+
   it("builds reference assembly trees from actual elevator and escalator component models without claiming certification", () => {
     const elevator = deriveEngineeringProject(createEngineeringProject("elevator", "Elevator reference mechanism"));
     const elevatorIds = new Set(elevator.parts.map(part => part.id));
