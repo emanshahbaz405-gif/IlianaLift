@@ -4,7 +4,7 @@ import { validateShaftWizard, type ShaftWizardStep } from "../../engineering/sha
 import { useLanguage } from "../helpers/i18n";
 
 type Props = { value: LiftDesignInput; onApply: (patch: Partial<LiftDesignInput>) => void };
-type NumericKey = keyof Pick<LiftDesignInput, "floors"|"travelMm"|"ratedPersons"|"carWidthMm"|"carDepthMm"|"shaftWidthMm"|"shaftDepthMm"|"doorWidthMm"|"pitMm"|"overheadMm"|"speedMs"|"carMassKg"|"balanceFactor"|"efficiency">;
+type NumericKey = keyof Pick<LiftDesignInput, "floors"|"travelMm"|"ratedPersons"|"carWidthMm"|"carDepthMm"|"carHeightMm"|"shaftWidthMm"|"shaftDepthMm"|"doorWidthMm"|"pitMm"|"overheadMm"|"speedMs"|"carMassKg"|"balanceFactor"|"efficiency">;
 const STEPS = [
   { title:"سیستم، ظرفیت و حرکت", description:"نوع کاربری، محرکه، ظرفیت و داده‌های اولیه حرکت" },
   { title:"هندسه چاه و کابین", description:"ابعاد پاکت چاه، کابین و بازشوی درب" },
@@ -19,7 +19,7 @@ export default function ShaftWizard({ value, onApply }: Props) {
   const validation=useMemo(()=>validateShaftWizard(draft),[draft]);
   const fields:Record<ShaftWizardStep,Array<{key:NumericKey;title:string;unit:string;step?:number}>>={
     0:[{key:"floors",title:"تعداد توقف",unit:"طبقه",step:1},{key:"ratedPersons",title:"ظرفیت اسمی",unit:"نفر",step:1},{key:"speedMs",title:"سرعت نامی",unit:"m/s",step:.1},{key:"carMassKg",title:"جرم خالی کابین",unit:"kg"},{key:"balanceFactor",title:"ضریب تعادل",unit:"0–1",step:.01},{key:"efficiency",title:"بازده محرکه",unit:"0–1",step:.01}],
-    1:[{key:"shaftWidthMm",title:"عرض چاه",unit:"mm"},{key:"shaftDepthMm",title:"عمق چاه",unit:"mm"},{key:"carWidthMm",title:"عرض کابین",unit:"mm"},{key:"carDepthMm",title:"عمق کابین",unit:"mm"},{key:"doorWidthMm",title:"عرض درب",unit:"mm"}],
+    1:[{key:"shaftWidthMm",title:"عرض چاه",unit:"mm"},{key:"shaftDepthMm",title:"عمق چاه",unit:"mm"},{key:"carWidthMm",title:"عرض کابین",unit:"mm"},{key:"carDepthMm",title:"عمق کابین",unit:"mm"},{key:"carHeightMm",title:"ارتفاع مفید کابین",unit:"mm"},{key:"doorWidthMm",title:"عرض درب",unit:"mm"}],
     2:[{key:"travelMm",title:"طول مسیر حرکت",unit:"mm"},{key:"pitMm",title:"عمق چاهک",unit:"mm"},{key:"overheadMm",title:"ارتفاع بالاسری",unit:"mm"}]
   };
   const renderField=(item:{key:NumericKey;title:string;unit:string;step?:number})=><label key={item.key} className="grid gap-1 text-xs">{tr(item.title)} · {item.unit}<input className="min-h-10 rounded border px-2" type="number" step={item.step??1} value={Number(draft[item.key])} onChange={event=>setDraft(old=>({...old,[item.key]:event.target.value===""?0:Number(event.target.value)}))}/></label>;
