@@ -56,6 +56,11 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
       results: value.results,
       pairDiagnostics: value.pairDiagnostics,
       brepLength: typeof value.brep === "string" ? value.brep.length : null,
+      first: value.first,
+      second: value.second,
+      staleCount: value.staleCount,
+      staleAfterReplay: value.staleAfterReplay,
+      error: value.error,
     };
   };
 
@@ -380,9 +385,10 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
       const secondPart = second.parts.find(part => part.id === snapshot.id);
       const committed = model.updateEngineeringFeatureOutputs(edited, second.parts);
       return {
-        first: { rolledBack: first.rolledBack, completed: first.completed, volumeMm3: firstPart?.occtMesh?.volumeMm3 },
+        type: "feature-replay-diagnostics",
+        first: { rolledBack: first.rolledBack, completed: first.completed, failed: first.failed, blocked: first.blocked, volumeMm3: firstPart?.occtMesh?.volumeMm3 },
         staleCount,
-        second: { rolledBack: second.rolledBack, completed: second.completed, volumeMm3: secondPart?.occtMesh?.volumeMm3 },
+        second: { rolledBack: second.rolledBack, completed: second.completed, failed: second.failed, blocked: second.blocked, volumeMm3: secondPart?.occtMesh?.volumeMm3 },
         staleAfterReplay: graph.buildEngineeringFeatureGraph(committed).staleSketches.length,
       };
     }),
