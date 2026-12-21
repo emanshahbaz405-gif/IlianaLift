@@ -66,8 +66,8 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
  useEffect(()=>{if(!motionPlaying||!motionFrames.length)return;const timer=window.setInterval(()=>setMotionFrameIndex(index=>Math.min(index+1,motionFrames.length-1)),1000/24);return()=>window.clearInterval(timer);},[motionPlaying,motionFrames.length]);
  useEffect(()=>{if(!motionFrames.length)return;const frame=motionFrames[motionFrameIndex];if(frame)onMotionPreview(frame.parts);},[motionFrameIndex,motionFrames,onMotionPreview]);
  useEffect(()=>{if(motionPlaying&&motionFrames.length>0&&motionFrameIndex>=motionFrames.length-1)setMotionPlaying(false);},[motionPlaying,motionFrameIndex,motionFrames.length]);
- const persistMotionSettings=(patch:Partial<CadMotionDriverSettings>)=>onMotionSettingsChange?.({driverJointId:motionJointId,from:motionFrom,to:motionTo,frameCount:motionSteps,mode:kinematicMode,...patch});
- const persistToleranceSettings=(patch:Partial<CadAssemblyToleranceSettings>)=>onToleranceSettingsChange?.({meshBroadphaseMm,occtDistanceMm,occtVolumeMm3,exactMotionSamples,...patch});
+ const updateMotionSettings=(patch:Partial<CadMotionDriverSettings>)=>{const next={driverJointId:motionJointId,from:motionFrom,to:motionTo,frameCount:motionSteps,mode:kinematicMode,...patch};setMotionJointId(next.driverJointId);setMotionFrom(next.from);setMotionTo(next.to);setMotionSteps(next.frameCount);setKinematicMode(next.mode);onMotionSettingsChange?.(next);};
+ const updateToleranceSettings=(patch:Partial<CadAssemblyToleranceSettings>)=>{const next={meshBroadphaseMm,occtDistanceMm,occtVolumeMm3,exactMotionSamples,...patch};setMeshBroadphaseMm(next.meshBroadphaseMm);setOcctDistanceMm(next.occtDistanceMm);setOcctVolumeMm3(next.occtVolumeMm3);setExactMotionSamples(next.exactMotionSamples);onToleranceSettingsChange?.(next);};
  const motionDriverJoint=joints.find(joint=>joint.id===motionJointId);
  const motionDriverAngular=motionDriverJoint?.kind==="revolute"||motionDriverJoint?.kind==="screw";
  const assemblyTreeRows=useMemo(()=>buildCadAssemblyTreeRows(assemblies),[assemblies]);
