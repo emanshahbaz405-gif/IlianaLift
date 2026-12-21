@@ -133,6 +133,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
  };
  const makePatternOperation=async(operation:"linear"|"circular")=>{
+  const requestRevision=projectRevisionRef.current;
   const selectedSolids=selected.map(id=>parts.find(p=>p.id===id)).filter((p):p is EngineeringPart=>Boolean(p?.occtMesh?.brep));
   if(selectedSolids.length!==1){setOcctMessage(tr("برای الگو، دقیقاً یک قطعه ساخته‌شده با OCCT را انتخاب کنید."));return;}
   setOcctBusy(true);setOcctMessage(tr("در حال تولید الگوی دقیق در OCCT…"));
@@ -148,6 +149,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
      const data=event.data;
      if(data?.type==="occt-solid-error"){cleanup();reject(new Error(data.message||"خطای الگوی OCCT"));return;}
      if(data?.type==="occt-pattern-result"){
+      if(projectRevisionRef.current!==requestRevision){cleanup();reject(new Error("نسخه پروژه هنگام ساخت Pattern تغییر کرد؛ خروجی منسوخ اعمال نشد."));return;}
       cleanup();
       onCreateOcctPart("الگوی "+(operation==="linear"?"خطی":"دایره‌ای")+" · "+patternCount+" نمونه",{
        positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3),faceGroups:data.faceGroups?Array.from(data.faceGroups as Int32Array):undefined,faceGroupsIndexed:data.faceGroupsIndexed?Array.from(data.faceGroupsIndexed as Int32Array):undefined,topologyIdentity:data.topologyIdentity,topologyEvolution:data.topologyEvolution
@@ -162,6 +164,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
  };
  const makeShellOperation=async()=>{
+  const requestRevision=projectRevisionRef.current;
   const selectedSolids=selected.map(id=>parts.find(p=>p.id===id)).filter((p):p is EngineeringPart=>Boolean(p?.occtMesh?.brep));
   if(selectedSolids.length!==1){setOcctMessage(tr("برای پوسته‌سازی، دقیقاً یک قطعه ساخته‌شده با OCCT را انتخاب کنید."));return;}
   const resolvedFaceIndex=persistentFaceNames.length>0?(selectedFacePersistentId?resolvePersistentTopologyIndex(selectedSolids[0].occtMesh?.topologyIdentity,"face",selectedFacePersistentId):undefined):shellFaceIndex;
@@ -179,6 +182,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
      const data=event.data;
      if(data?.type==="occt-solid-error"){cleanup();reject(new Error(data.message||"خطای پوسته‌سازی OCCT"));return;}
      if(data?.type==="occt-modifier-result"){
+      if(projectRevisionRef.current!==requestRevision){cleanup();reject(new Error("نسخه پروژه هنگام Shell تغییر کرد؛ خروجی منسوخ اعمال نشد."));return;}
       cleanup();
       onCreateOcctPart("پوسته توخالی",{
        positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3),faceGroups:data.faceGroups?Array.from(data.faceGroups as Int32Array):undefined,faceGroupsIndexed:data.faceGroupsIndexed?Array.from(data.faceGroupsIndexed as Int32Array):undefined,topologyIdentity:data.topologyIdentity,topologyEvolution:data.topologyEvolution
@@ -193,6 +197,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
   finally{worker?.terminate();if(blobUrl)URL.revokeObjectURL(blobUrl);setOcctBusy(false);}
  };
  const makeEdgeModifier=async(operation:"fillet"|"chamfer")=>{
+  const requestRevision=projectRevisionRef.current;
   const selectedSolids=selected.map(id=>parts.find(p=>p.id===id)).filter((p):p is EngineeringPart=>Boolean(p?.occtMesh?.brep));
   if(selectedSolids.length!==1){setOcctMessage(tr("برای فیلتِر یا پخ، دقیقاً یک قطعه ساخته‌شده با OCCT را انتخاب کنید."));return;}
   const resolvedEdgeIndex=selectedEdgePersistentId?resolvePersistentTopologyIndex(selectedSolids[0].occtMesh?.topologyIdentity,"edge",selectedEdgePersistentId):undefined;
@@ -211,6 +216,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,onPar
      const data=event.data;
      if(data?.type==="occt-solid-error"){cleanup();reject(new Error(data.message||"خطای عملیات لبه OCCT"));return;}
      if(data?.type==="occt-modifier-result"){
+      if(projectRevisionRef.current!==requestRevision){cleanup();reject(new Error("نسخه پروژه هنگام Fillet/Chamfer تغییر کرد؛ خروجی منسوخ اعمال نشد."));return;}
       cleanup();
       onCreateOcctPart("قطعه "+(operation==="fillet"?"لبه‌گرد":"پخ‌خورده"),{
        positions:Array.from(data.positions as Float32Array),normals:Array.from(data.normals as Float32Array),indices:Array.from(data.indices as Uint32Array),brep:String(data.brep),volumeMm3:Number(data.volumeMm3),faceGroups:data.faceGroups?Array.from(data.faceGroups as Int32Array):undefined,faceGroupsIndexed:data.faceGroupsIndexed?Array.from(data.faceGroupsIndexed as Int32Array):undefined,topologyIdentity:data.topologyIdentity,topologyEvolution:data.topologyEvolution
