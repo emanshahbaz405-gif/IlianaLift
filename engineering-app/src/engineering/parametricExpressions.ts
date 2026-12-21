@@ -1,7 +1,7 @@
 export type EngineeringDimension = "scalar" | "length" | "area" | "volume" | "mass" | "time" | "angle" | "speed" | "force" | "power" | "frequency";
 export type EngineeringQuantity = { value: number; dimension: EngineeringDimension };
 export type EngineeringParameterDefinition = { id: string; name: string; expression: string; dimension?: EngineeringDimension; unit?: string; targetParameter?: string; description?: string };
-export type EngineeringExpressionIssue = { parameter: string; code: "syntax" | "unknown-parameter" | "cycle" | "dimension" | "division-by-zero" | "non-finite"; message: string };
+export type EngineeringExpressionIssue = { parameter: string; code: "syntax" | "unknown-parameter" | "cycle" | "dimension" | "division-by-zero" | "non-finite" | "unsupported-target"; message: string };
 export type EngineeringExpressionResult = { values: Record<string, EngineeringQuantity>; issues: EngineeringExpressionIssue[] };
 
 type Token = { type: "number" | "identifier" | "operator" | "left" | "right"; value: string };
