@@ -136,6 +136,93 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
     if (result?.brep) brepArtifacts[item.name + ".brep"] = result.brep;
   }
 
+  const revolveSketch = {
+    id: "revolve-torus-sketch",
+    name: "Circular revolve profile",
+    plane: "XY",
+    entities: [{ id: "revolve-circle", kind: "circle", points: [{ x: 5, y: 0 }], radius: 2, closed: true }],
+    constraints: [],
+  };
+  await execute(
+    "sketch-revolve-full-turn-native-brep",
+    { type: "build-sketch-solid", operation: "revolve", revolveAngleDeg: 360, sourceSketch: revolveSketch.id },
+    { valid: true, volumeMm3: 40 * Math.PI * Math.PI },
+    () => runWorker({ type: "build-sketch-solid", sketch: revolveSketch, operation: "revolve", revolveAngleDeg: 360 }),
+    result => isSolidResult(result, "occt-solid-result") && closeTo(result.volumeMm3, 40 * Math.PI * Math.PI, 0.1),
+  );
+
+  const sweepSketch = {
+    id: "sweep-profile-sketch",
+    name: "Sweep circular profile",
+    plane: "XY",
+    offsetMm: 0,
+    entities: [{ id: "sweep-circle", kind: "circle", points: [{ x: 0, y: 0 }], radius: 2, closed: true }],
+    constraints: [],
+  };
+  await execute(
+    "sketch-sweep-straight-path-native-brep",
+    { type: "sweep-solid", sourceSketch: sweepSketch.id, pathLengthMm: 10 },
+    { valid: true, volumeMm3: Math.PI * 4 * 10 },
+    () => runWorker({ type: "sweep-solid", profile: sweepSketch.entities[0], profilePlane: "XY", profileOffsetMm: 0, path: [{x:0,y:0,z:0},{x:0,y:0,z:10}] }),
+    result => isSolidResult(result, "occt-sweep-result") && closeTo(result.volumeMm3, Math.PI * 4 * 10, 0.05),
+  );
+
+  const sweepReplay = await execute(
+    "feature-graph-sweep-replay-uses-edited-source-profile",
+    { sourceSketch: sweepSketch.id, initialRadius: 2, editedRadius: 3, pathLengthMm: 10 },
+    { initialVolumeMm3: Math.PI * 4 * 10, editedVolumeMm3: Math.PI * 9 * 10, staleDependencyDetected: true, provenanceRefreshed: true },
+    () => page.evaluate(async () => {
+      const model = await import("/src/engineering/engineeringProjectModel.tsx");
+      const graph = await import("/src/engineering/cadFeatureGraph.ts");
+      const executorModule = await import("/src/engineering/occtFeatureExecutor.ts");
+      const sourceSketch = {
+        id: "sweep-source", name: "Sweep replay profile", plane: "XY", offsetMm: 0,
+        entities: [{ id: "sweep-profile", kind: "circle", points: [{x:0,y:0}], radius: 2, closed: true }],
+        constraints: [],
+      };
+      let project = model.updateEngineeringSketches(model.createEngineeringProject("elevator", "OCCT sweep replay fixture"), [sourceSketch]);
+      const snapshot = {
+        id: "sweep-replay-solid", kind: "cad-solid", name: "Sweep replay solid",
+        x: 0, y: 0, z: 0, width: 4, depth: 4, height: 10,
+        material: "test", editable: true,
+      };
+      const operationParameters = {
+        profile: sourceSketch.entities[0], profilePlane: "XY", profileOffsetMm: 0,
+        path: [{x:0,y:0,z:0},{x:0,y:0,z:10}], sourceSketchId: sourceSketch.id,
+      };
+      project = {
+        ...project, additionalParts: [snapshot],
+        featureHistory: [{
+          id: "feature-sweep-replay", operation: "sweep-solid", label: "Sketch-driven sweep",
+          outputPartId: snapshot.id, inputPartIds: [], sourceSketchIds: [sourceSketch.id],
+          sourceSketchRevisions: { [sourceSketch.id]: 1 },
+          parameters: { recordVersion: 1, workerType: "sweep-solid", sourceSketchId: sourceSketch.id, operationParameters, partSnapshot: snapshot },
+          createdAt: "2026-12-21T00:00:00.000Z", status: "active",
+        }],
+      };
+      const first = await graph.recomputeEngineeringFeatureGraph(project, executorModule.createOcctFeatureExecutor(project));
+      const firstPart = first.parts.find(part => part.id === snapshot.id);
+      const changedSketch = { ...sourceSketch, entities: [{ ...sourceSketch.entities[0], radius: 3 }] };
+      const edited = model.updateEngineeringSketches(project, [changedSketch]);
+      const staleCount = graph.buildEngineeringFeatureGraph(edited).staleSketches.length;
+      const second = await graph.recomputeEngineeringFeatureGraph(edited, executorModule.createOcctFeatureExecutor(edited));
+      const secondPart = second.parts.find(part => part.id === snapshot.id);
+      const committed = model.updateEngineeringFeatureOutputs(edited, second.parts);
+      return {
+        first: { rolledBack: first.rolledBack, completed: first.completed, volumeMm3: firstPart?.occtMesh?.volumeMm3 },
+        staleCount,
+        second: { rolledBack: second.rolledBack, completed: second.completed, volumeMm3: secondPart?.occtMesh?.volumeMm3 },
+        staleAfterReplay: graph.buildEngineeringFeatureGraph(committed).staleSketches.length,
+      };
+    }),
+    result => !result.first.rolledBack && result.first.completed.includes("feature-sweep-replay") &&
+      closeTo(result.first.volumeMm3, Math.PI * 4 * 10, 0.05) &&
+      result.staleCount === 1 &&
+      !result.second.rolledBack && result.second.completed.includes("feature-sweep-replay") &&
+      closeTo(result.second.volumeMm3, Math.PI * 9 * 10, 0.08) &&
+      result.staleAfterReplay === 0,
+  );
+
   const nestedHoleSketch = {
     id: "outer-with-hole",
     name: "Outer profile with one inner hole",
