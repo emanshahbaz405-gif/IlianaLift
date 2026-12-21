@@ -155,8 +155,8 @@ function composeSourceMaps(
     }
     return { source, maps, crossMaps: emptyCrossKindMaps(), deleted: [] as Array<{ kind: TopologyKind; sourceIndex: number }> };
   });
-  if (!evolution.length) return tracked.map(item => ({ ...item, maps: emptySourceMaps(), crossMaps: emptyCrossKindMaps(), deleted: [] }));
-  evolution.forEach((record, evolutionIndex) => {
+  if (!history.length) return tracked.map(item => ({ ...item, maps: emptySourceMaps(), crossMaps: emptyCrossKindMaps(), deleted: [] }));
+  history.forEach((record, evolutionIndex) => {
     const mapsByInput = stepMaps(record);
     const crossRecords: Array<{ flat: number[] | undefined; sourceKind: TopologyKind; relation: IndexedMapEntry["relation"] }> = [
       { flat: record.modifiedIndexed, sourceKind: "face", relation: "modified" },
@@ -278,7 +278,8 @@ export function reconcilePersistentTopologyNames(
 ): TopologyIdentity | undefined {
   if (!current) return current;
   const oldRegistry = previous?.persistentNames;
-  const sourceMaps = composeSourceMaps(inputSources, evolution || []);
+  const history = evolution || [];
+  const sourceMaps = composeSourceMaps(inputSources, history);
   type ParentEntry = { id: string; relation: IndexedMapEntry["relation"]; sourceKind: TopologyKind; sourceIndex: number; partId: string };
   const parentMap: Record<TopologyKind, Map<number, ParentEntry[]>> = { face: new Map(), edge: new Map(), vertex: new Map() };
   const addParent = (targetKind: TopologyKind, targetIndex: number, entry: ParentEntry) => {
