@@ -32,7 +32,7 @@ describe("traceable manufacturer reference catalog", () => {
   });
 
   it("does not mark catalogue-only references as manufacturer-verified or native CAD imports", () => {
-    expect(MANUFACTURER_REFERENCE_CATALOG.every(item => item.sourceRevision === null)).toBe(true);
+    expect(MANUFACTURER_REFERENCE_CATALOG.every(item => item.sourceStatus === "catalogue-reference-needs-current-revision-review")).toBe(true);
     expect(MANUFACTURER_REFERENCE_CATALOG.every(item => item.geometryStatus !== "native-cad-import")).toBe(true);
   });
 });
