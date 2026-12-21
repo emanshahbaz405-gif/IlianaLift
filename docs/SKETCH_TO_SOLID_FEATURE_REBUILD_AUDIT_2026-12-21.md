@@ -36,6 +36,7 @@ No Sketch solver rewrite, CAD viewport replacement, OCCT runtime replacement, or
 
 - Real browser/OCCT fixtures build an extruded circle, a native circular-arc D-profile, a weighted rational quadratic NURBS quarter-circle, and a square profile with a contained circular hole. Each is checked against its independently calculated volume and must return a valid solid.
 - A separate fixture verifies that disjoint outer profiles are rejected with a clear diagnostic.
+- The browser suite now exercises the complete Feature graph → OCCT executor → Worker path, edits the source Sketch, verifies stale dependency detection, rebuilds the exact solid from the changed radius, and confirms that the source revision is refreshed only after successful replay.
 - Unit tests cover source Sketch registration, per-Sketch revision increments, stale dependency detection, missing Sketch blocking, and provenance refresh after replay.
 - Interactive OCCT operations are guarded against stale project revisions before adding generated geometry.
 - Persistent topology tests verify stable ID-to-current-index resolution and that unresolved identities are never mapped by hash or stale array position.
@@ -44,7 +45,7 @@ No Sketch solver rewrite, CAD viewport replacement, OCCT runtime replacement, or
 ## Remaining work before this phase can be accepted as complete
 
 - Add explicit geometric tests for self-intersections, loop orientation, tangent/near-touching hole boundaries, and duplicate/zero-length edges. Disjoint outer loops and nested/overlapping holes are now explicitly rejected rather than interpreted as holes.
-- Expand real OCCT replay fixtures across Sketch edits followed by Extrude/Revolve, Boolean, Fillet/Chamfer, Shell, Pattern, Sweep and Loft, including rollback and persistent-name split/merge cases.
+- Expand real OCCT replay fixtures across Sketch edits followed by Revolve, Boolean, Fillet/Chamfer, Shell, Pattern, Sweep and Loft, including rollback and persistent-name split/merge cases. The full Sketch → Extrude replay/edit/rebuild path is now covered.
 - Complete persistent-ID selection for every topology-dependent command and connect viewport picking to stable face/edge identities; the current increment covers the existing Fillet/Chamfer and Shell selectors.
 - Validate STEP/IGES import/export interoperability against independent CAD readers, unit conversion, assemblies, and repeated save/load. Existing browser fixture evidence is not a substitute for independent CAD application validation.
 - Extend feature provenance to imported files and manufacturer part sources. A geometrically valid B-rep is not automatically a manufacturer-verified part.
