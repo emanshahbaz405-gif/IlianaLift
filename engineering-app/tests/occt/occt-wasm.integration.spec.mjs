@@ -239,6 +239,63 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
       result.staleAfterReplay === 0,
   );
 
+  await execute(
+    "feature-graph-extrusion-replay-uses-edited-source-sketch",
+    { sourceSketch: "extrusion-replay-source", initialWidthMm: 10, editedWidthMm: 20, depthMm: 10 },
+    { initialVolumeMm3: 1000, editedVolumeMm3: 2000, staleDependencyDetected: true, provenanceRefreshed: true },
+    () => page.evaluate(async () => {
+      const model = await import("/src/engineering/engineeringProjectModel.tsx");
+      const graph = await import("/src/engineering/cadFeatureGraph.ts");
+      const executorModule = await import("/src/engineering/occtFeatureExecutor.ts");
+      const sourceSketch = {
+        id: "extrusion-replay-source", name: "Parametric extrusion source", plane: "XY", offsetMm: 0,
+        entities: [{ id: "extrusion-profile", kind: "polyline", points: [{x:0,y:0},{x:10,y:0},{x:10,y:10},{x:0,y:10}], closed: true }],
+        constraints: [],
+      };
+      let project = model.updateEngineeringSketches(model.createEngineeringProject("elevator", "OCCT extrusion replay fixture"), [sourceSketch]);
+      const snapshot = {
+        id: "extrusion-replay-solid", kind: "cad-solid", name: "Sketch extrusion",
+        x: 0, y: 0, z: 0, width: 10, depth: 10, height: 10,
+        material: "test", editable: true,
+      };
+      project = {
+        ...project, additionalParts: [snapshot],
+        featureHistory: [{
+          id: "feature-extrusion-replay", operation: "build-sketch-solid", label: "Sketch extrusion",
+          outputPartId: snapshot.id, inputPartIds: [], sourceSketchIds: [sourceSketch.id],
+          sourceSketchRevisions: { [sourceSketch.id]: 1 },
+          parameters: {
+            recordVersion: 1, workerType: "build-sketch-solid", sourceSketchId: sourceSketch.id,
+            operationParameters: { operation: "extrude", depthMm: 10, sourceSketchId: sourceSketch.id },
+            partSnapshot: snapshot,
+          },
+          createdAt: "2026-12-21T00:00:00.000Z", status: "active",
+        }],
+      };
+      const first = await graph.recomputeEngineeringFeatureGraph(project, executorModule.createOcctFeatureExecutor(project));
+      const firstPart = first.parts.find(part => part.id === snapshot.id);
+      const changedSketch = { ...sourceSketch, entities: [{ ...sourceSketch.entities[0], points: [{x:0,y:0},{x:20,y:0},{x:20,y:10},{x:0,y:10}] }] };
+      const edited = model.updateEngineeringSketches(project, [changedSketch]);
+      const staleCount = graph.buildEngineeringFeatureGraph(edited).staleSketches.length;
+      const second = await graph.recomputeEngineeringFeatureGraph(edited, executorModule.createOcctFeatureExecutor(edited));
+      const secondPart = second.parts.find(part => part.id === snapshot.id);
+      const committed = model.updateEngineeringFeatureOutputs(edited, second.parts);
+      return {
+        type: "feature-replay-diagnostics",
+        first: { rolledBack: first.rolledBack, completed: first.completed, failed: first.failed, volumeMm3: firstPart?.occtMesh?.volumeMm3 },
+        staleCount,
+        second: { rolledBack: second.rolledBack, completed: second.completed, failed: second.failed, volumeMm3: secondPart?.occtMesh?.volumeMm3 },
+        staleAfterReplay: graph.buildEngineeringFeatureGraph(committed).staleSketches.length,
+      };
+    }),
+    result => !result.first?.rolledBack && result.first?.completed?.includes("feature-extrusion-replay") &&
+      closeTo(result.first?.volumeMm3, 1000, 0.05) &&
+      result.staleCount === 1 &&
+      !result.second?.rolledBack && result.second?.completed?.includes("feature-extrusion-replay") &&
+      closeTo(result.second?.volumeMm3, 2000, 0.08) &&
+      result.staleAfterReplay === 0,
+  );
+
   const nestedHoleSketch = {
     id: "outer-with-hole",
     name: "Outer profile with one inner hole",
