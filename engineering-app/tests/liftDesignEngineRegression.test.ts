@@ -59,7 +59,7 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(result.effectiveMovingMassKg).toBe(1200);
     expect(result.counterweightMassEstimateKg).toBe(0);
     expect(result.steadyStatePowerEstimateKw).toBeCloseTo(1200 * 9.80665 / 0.8 / 1000, 8);
-    expect(result.warnings.some(warning => warning.includes("cylinder force"))).toBe(false);
+    expect(result.warnings.some(warning => warning.includes("cylinder force"))).toBe(true);
     expect(result.warnings.some(warning => warning.includes("dedicated hydraulic analysis"))).toBe(true);
   });
 
