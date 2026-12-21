@@ -64,6 +64,9 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
       staleCount: value.staleCount,
       staleAfterReplay: value.staleAfterReplay,
       error: value.error,
+      stepLength: typeof value.step === "string" ? value.step.length : null,
+      partCount: Array.isArray(value.parts) ? value.parts.length : null,
+      partCenters: Array.isArray(value.parts) ? value.parts.map(part => part.centerOfMass) : null,
     };
   };
 
@@ -416,6 +419,32 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
       result.topology?.face === 6 && result.topology?.edge === 12,
   );
   if (typeof roundTrip?.brep === "string") brepArtifacts["box-10mm-roundtrip.brep"] = roundTrip.brep;
+
+  const assemblyStep = await execute(
+    "assembly-step-export-includes-current-part-placement",
+    { type: "export-assembly-step", parts: ["reference box at x=0", "reference box at x=25"] },
+    { type: "occt-assembly-step-result", step: "valid AP242 assembly with both component placements" },
+    () => runWorker({
+      type: "export-assembly-step",
+      name: "Placement regression assembly",
+      parts: [
+        { id: "assembly-box-a", name: "Box A", brep: box.brep, x: 0, y: 0, z: 0, width: 10, depth: 10, height: 10 },
+        { id: "assembly-box-b", name: "Box B", brep: box.brep, x: 25, y: 0, z: 0, width: 10, depth: 10, height: 10 },
+      ],
+    }),
+    result => result?.type === "occt-assembly-step-result" && typeof result.step === "string" && result.step.length > 1000,
+  );
+  await execute(
+    "assembly-step-roundtrip-retains-component-placement",
+    { type: "import-xcaf-step", expectedComponentCentersX: [5, 30] },
+    { valid: true, componentCount: 2, componentCentersX: [5, 30] },
+    () => runWorker({ type: "import-xcaf-step", text: assemblyStep.step }),
+    result => {
+      const centers = (result?.parts || []).map(part => Number(part.centerOfMass?.x)).sort((a, b) => a - b);
+      return result?.type === "occt-xcaf-import-result" && centers.length === 2 &&
+        closeTo(centers[0], 5, 0.01) && closeTo(centers[1], 30, 0.01);
+    },
+  );
 
   const inspect = await execute(
     "brep-inspection",
