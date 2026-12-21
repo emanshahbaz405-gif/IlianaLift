@@ -123,7 +123,7 @@ export function importDxfSketches(source: string): CadSketch[] {
   return sketches;
 }
 
-function placedMesh(part:EngineeringPart):{positions:number[];indices:number[]} {
+function placedMesh(part:EngineeringPart):{positions:number[];indices:number[];scale:number} {
   const source=part.occtMesh?.positions?.length&&part.occtMesh?.indices?.length
     ?{positions:part.occtMesh.positions,indices:part.occtMesh.indices}
     :boxMesh(part);
@@ -146,7 +146,7 @@ function placedMesh(part:EngineeringPart):{positions:number[];indices:number[]} 
     nextX=x*Math.cos(angles.z)-y*Math.sin(angles.z);nextY=x*Math.sin(angles.z)+y*Math.cos(angles.z);x=nextX;y=nextY;
     positions[i]=x+target.x;positions[i+1]=y+target.y;positions[i+2]=z+target.z;
   }
-  return {positions,indices};
+  return {positions,indices,scale};
 }
 
 function projectedBounds(part:EngineeringPart,view:"plan"|"elevation"){
@@ -266,7 +266,7 @@ export function exportEngineeringBomCsv(parts:EngineeringPart[]):string {
   }
   const rows:Array<Array<string|number>>=[["Part IDs","Name","Category","Quantity","Material","Manufacturer","Manufacturer Part Number","Source Reference","Certification Reference","Manufacturer Evidence Status","Manufacturer Document Title","Manufacturer Document Revision","Manufacturer Document Date","Evidence Reviewed By","Density kg/m3","Volume per unit mm3","Volume Basis","Estimated Mass per unit kg","Estimated Total Mass kg","Unit Cost","Extended Cost","Currency","Width mm","Depth mm","Height mm"]];
   for(const group of groups.values()){
-    const part=group[0],quantity=group.length,exactVolume=Number(part.occtMesh?.volumeMm3),hasExactVolume=Number.isFinite(exactVolume)&&exactVolume>0,volume=hasExactVolume?exactVolume:part.width*part.depth*part.height,mass=part.densityKgM3?volume/1e9*part.densityKgM3:null,evidence=part.manufacturerEvidence||{};
+    const part=group[0],quantity=group.length,exactVolume=Number(part.occtMesh?.volumeMm3),hasExactVolume=Number.isFinite(exactVolume)&&exactVolume>0,geometry=hasExactVolume?placedMesh(part):null,volume=hasExactVolume?exactVolume*Math.pow(geometry?.scale??1,3):part.width*part.depth*part.height,mass=part.densityKgM3?volume/1e9*part.densityKgM3:null,evidence=part.manufacturerEvidence||{};
     rows.push([group.map(item=>item.id).join(";"),part.name,part.kind,quantity,part.material,part.manufacturer||"",part.manufacturerPartNumber||"",part.sourceReference||"",part.certificationReference||"",evidence.status||"unverified",evidence.documentTitle||"",evidence.documentRevision||"",evidence.documentDate||"",evidence.reviewedBy||"",part.densityKgM3??"",volume,hasExactVolume?"OCCT B-rep volume":"Bounding-box estimate",mass??"",mass===null?"":mass*quantity,part.unitCost??"",part.unitCost===undefined?"":part.unitCost*quantity,part.currency||"",part.width,part.depth,part.height]);
   }
   return "\uFEFF"+rows.map(row=>row.map(csv).join(",")).join("\r\n");
