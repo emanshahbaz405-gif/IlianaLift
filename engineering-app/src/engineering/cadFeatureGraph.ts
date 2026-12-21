@@ -16,6 +16,9 @@ export type FeatureGraphResult = {
   missingInputs: Array<{featureId:string;partId:string}>;
   missingDependencies: Array<{featureId:string;dependencyId:string}>;
   duplicateOutputs: Array<{partId:string;featureIds:string[]}>;
+  missingSketches: Array<{featureId:string;sketchId:string}>;
+  staleSketches: Array<{featureId:string;sketchId:string;recordedRevision:number;currentRevision:number}>;
+  sketchDependencies: Record<string,string[]>;
   downstream: Record<string,string[]>;
   dependencies: Record<string,string[]>;
 };
@@ -35,8 +38,24 @@ export function buildEngineeringFeatureGraph(project:EngineeringProjectModel,kno
   const dependencies=new Map<string,Set<string>>(),downstream:Record<string,string[]>={};
   const missingInputs:Array<{featureId:string;partId:string}>=[];
   const missingDependencies:Array<{featureId:string;dependencyId:string}>=[];
+  const missingSketches:Array<{featureId:string;sketchId:string}>=[];
+  const staleSketches:Array<{featureId:string;sketchId:string;recordedRevision:number;currentRevision:number}>=[];
+  const sketchDependencies:Record<string,string[]>={};
+  const sketches=new Map((project.sketches||[]).map(sketch=>[sketch.id,sketch]));
   for(const feature of features){
     const deps=new Set<string>();
+    const stored=feature.parameters||{};
+    const operationParameters=(stored.operationParameters&&typeof stored.operationParameters==="object"?stored.operationParameters:{}) as Record<string,unknown>;
+    const sectionIds=Array.isArray(operationParameters.sectionSketchIds)?operationParameters.sectionSketchIds.map(String):[];
+    const sourceSketchIds=[...new Set([...(feature.sourceSketchIds||[]),String(feature.sourceSketchId||stored.sourceSketchId||operationParameters.sourceSketchId||"").trim(),...sectionIds].filter(Boolean))];
+    sketchDependencies[feature.id]=sourceSketchIds;
+    for(const sketchId of sourceSketchIds){
+      const sketch=sketches.get(sketchId);
+      if(!sketch){missingSketches.push({featureId:feature.id,sketchId});continue;}
+      const currentRevision=Number(sketch.revision)||1;
+      const recordedRevision=Number(feature.sourceSketchRevisions?.[sketchId])||0;
+      if(recordedRevision!==currentRevision)staleSketches.push({featureId:feature.id,sketchId,recordedRevision,currentRevision});
+    }
     for(const dependencyId of feature.dependencies||[]){
       if(byId.has(dependencyId))deps.add(dependencyId);
       else missingDependencies.push({featureId:feature.id,dependencyId});
@@ -78,7 +97,7 @@ export function buildEngineeringFeatureGraph(project:EngineeringProjectModel,kno
   if(remaining.size&&!cycles.length)cycles.push([...remaining]);
   const dependencyMap:Record<string,string[]>={};
   for(const [id,deps] of dependencies)dependencyMap[id]=Array.from(deps);
-  return {ordered,cycles,missingInputs,missingDependencies,duplicateOutputs,downstream,dependencies:dependencyMap};
+  return {ordered,cycles,missingInputs,missingDependencies,duplicateOutputs,missingSketches,staleSketches,sketchDependencies,downstream,dependencies:dependencyMap};
 }
 
 export async function recomputeEngineeringFeatureGraph(
@@ -90,6 +109,7 @@ export async function recomputeEngineeringFeatureGraph(
   if(graph.cycles.length)throw new Error("Feature graph contains dependency cycles; recompute stopped before changing project data.");
   if(graph.missingInputs.length)throw new Error("Feature graph contains missing input parts; recompute stopped before changing project data.");
   if(graph.missingDependencies.length)throw new Error("Feature graph contains missing dependency references; recompute stopped before changing project data.");
+  if(graph.missingSketches.length)throw new Error("Feature graph contains missing source sketches; recompute stopped before changing project data: "+graph.missingSketches.map(item=>item.sketchId).join(", ")+".");
   if(graph.duplicateOutputs.length)throw new Error("Feature graph contains duplicate output producers; recompute stopped before changing project data.");
   const originalParts=deriveEngineeringProject(project).parts.map(part=>({...part}));
   const featureOutputIds=new Set(graph.ordered.map(feature=>feature.outputPartId).filter((id):id is string=>Boolean(id)));
