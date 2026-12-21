@@ -13,12 +13,16 @@ export function legacySpecsToLiftParameters(
   const carDepthMm = value(category === "car_lift" ? "platformLengthMm" : "cabinDepthMm", 1400);
   const floors = value("stops", 2);
   const loadKg = value("loadKg", 600);
+  const ratedPersons = value("persons", Math.max(1, Math.ceil(loadKg / 75)));
+  const personRatedCategory = category === "passenger" || category === "home";
+  const ratedLoadKg = personRatedCategory ? ratedPersons * 75 : loadKg;
   return {
     system: category,
     drive: specs.driveType === "hydraulic" ? "hydraulic" : "traction",
     floors,
     travelMm: Math.max(0, (floors - 1) * value("floorHeightMm", 3000)),
-    ratedPersons: value("persons", Math.max(1, Math.ceil(loadKg / 75))),
+    ratedPersons,
+    ratedLoadKg,
     carWidthMm,
     carDepthMm,
     shaftWidthMm: carWidthMm + value("shaftClearanceWidthMm", 350),
@@ -37,8 +41,8 @@ export function legacySpecsToLiftParameters(
 /**
  * Synchronize shared elevator dimensions back into the legacy designer profile.
  * Category-specific fields and manufacturer selections are intentionally preserved.
- * Load capacity remains owned by the legacy profile because the central preliminary
- * model currently represents capacity as persons × 75 kg.
+ * Passenger/home capacity is synchronized as persons × 75 kg. Freight, hospital,
+ * vehicle and industrial capacity remains an explicit kg value.
  */
 export function liftParametersToLegacySpecs(
   category: Exclude<ElevatorCategory, "escalator">,
@@ -73,8 +77,8 @@ export function liftParametersToLegacySpecs(
   setExisting("efficiencyPercent", parameters.efficiency * 100);
   if (parameters.drive === "hydraulic") setExisting("driveType", "hydraulic");
   else if (currentSpecs.driveType === "hydraulic") setExisting("driveType", "gearless");
-  if (Object.prototype.hasOwnProperty.call(currentSpecs, "persons")) {
-    next.persons = parameters.ratedPersons;
-  }
+  if (Object.prototype.hasOwnProperty.call(currentSpecs, "persons")) next.persons = parameters.ratedPersons;
+  if (category === "passenger" || category === "home") setExisting("loadKg", parameters.ratedPersons * 75);
+  else if (parameters.ratedLoadKg !== undefined) setExisting("loadKg", parameters.ratedLoadKg);
   return next;
 }
