@@ -8,15 +8,19 @@ const csv = (value: unknown) => '"' + String(value ?? "").replace(/"/g,'""') + '
 
 export function exportProjectDxf(parts: EngineeringPart[], view: "plan" | "elevation" = "plan"): string {
   const out: string[] = ["0","SECTION","2","HEADER","9","$ACADVER","1","AC1015","9","$INSUNITS","70","4","0","ENDSEC","0","SECTION","2","TABLES","0","TABLE","2","LAYER","70","4"];
-  for (const [name,color] of [["PARTS",7],["STRUCTURE",8],["ANNOTATION",2],["DIMENSIONS",4]] as Array<[string,number]>) out.push("0","LAYER","2",name,"70","0","62",String(color),"6","CONTINUOUS");
+  for (const [name,color] of [["ENVELOPES",7],["ANNOTATION",2],["DIMENSIONS",4]] as Array<[string,number]>) out.push("0","LAYER","2",name,"70","0","62",String(color),"6","CONTINUOUS");
   out.push("0","ENDTAB","0","ENDSEC","0","SECTION","2","ENTITIES");
   for (const part of parts) {
-    const x=part.x, y=view==="plan"?part.y:part.z, w=part.width, h=view==="plan"?part.depth:part.height;
-    const points=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
-    out.push("0","LWPOLYLINE","8",part.kind==="shaft"||part.kind==="truss"?"STRUCTURE":"PARTS","90","4","70","1");
+    const bounds=projectedBounds(part,view),{x,y,width:w,height:h}=bounds,points=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+    out.push("0","LWPOLYLINE","8","ENVELOPES","90","4","70","1");
     for(const [px,py] of points)out.push("10",n(px),"20",n(py));
     out.push("0","TEXT","8","ANNOTATION","10",n(x),"20",n(y+h+25),"30","0","40","18","1",clean(part.name));
-    out.push("0","TEXT","8","DIMENSIONS","10",n(x),"20",n(y-25),"40","12","1",clean(view==="plan"?"W "+part.width+" · D "+part.depth+" mm":"W "+part.width+" · H "+part.height+" mm"));
+    const dimY=y-30,dimX=x-30,midX=x+w/2,midY=y+h/2,arrow=4;
+    out.push("0","LINE","8","DIMENSIONS","10",n(x),"20",n(dimY),"11",n(x+w),"21",n(dimY),"0","LINE","8","DIMENSIONS","10",n(x),"20",n(y),"11",n(x),"21",n(dimY+5),"0","LINE","8","DIMENSIONS","10",n(x+w),"20",n(y),"11",n(x+w),"21",n(dimY+5));
+    for(const sign of [-1,1]){out.push("0","LINE","8","DIMENSIONS","10",n(x+ (sign<0?0:w)),"20",n(dimY),"11",n(x+(sign<0?arrow: w-arrow)),"21",n(dimY+arrow/2));}
+    out.push("0","TEXT","8","DIMENSIONS","10",n(midX),"20",n(dimY-12),"40","12","72","1","1",n(w)+" mm");
+    out.push("0","LINE","8","DIMENSIONS","10",n(dimX),"20",n(y),"11",n(dimX),"21",n(y+h),"0","LINE","8","DIMENSIONS","10",n(x),"20",n(y),"11",n(dimX+5),"21",n(y),"0","LINE","8","DIMENSIONS","10",n(x),"20",n(y+h),"11",n(dimX+5),"21",n(y+h));
+    out.push("0","TEXT","8","DIMENSIONS","10",n(dimX-12),"20",n(midY),"40","12","50","90","1",n(h)+" mm");
   }
   out.push("0","ENDSEC","0","EOF");
   return out.join("\n");
@@ -119,6 +123,38 @@ export function importDxfSketches(source: string): CadSketch[] {
   return sketches;
 }
 
+function placedMesh(part:EngineeringPart):{positions:number[];indices:number[]} {
+  const source=part.occtMesh?.positions?.length&&part.occtMesh?.indices?.length
+    ?{positions:part.occtMesh.positions,indices:part.occtMesh.indices}
+    :boxMesh(part);
+  const positions=Array.from(source.positions,Number),indices=Array.from(source.indices,Number);
+  if(positions.length<9||positions.length%3!==0||indices.length<3||indices.length%3!==0||positions.some(value=>!Number.isFinite(value))||indices.some(index=>!Number.isInteger(index)||index<0||index>=positions.length/3))throw new Error("مش قطعه برای خروجی مهندسی معتبر نیست: "+part.name);
+  const min={x:Infinity,y:Infinity,z:Infinity},max={x:-Infinity,y:-Infinity,z:-Infinity};
+  for(let i=0;i<positions.length;i+=3)for(const axis of ["x","y","z"] as const){min[axis]=Math.min(min[axis],positions[i+"xyz".indexOf(axis)]);max[axis]=Math.max(max[axis],positions[i+"xyz".indexOf(axis)]);}
+  const base={x:max.x-min.x,y:max.y-min.y,z:max.z-min.z},desired={x:Number(part.width),y:Number(part.depth),z:Number(part.height)};
+  if(Object.values(base).some(value=>!Number.isFinite(value)||value<=1e-8)||Object.values(desired).some(value=>!Number.isFinite(value)||value<=0))throw new Error("ابعاد قطعه برای خروجی مهندسی معتبر نیست: "+part.name);
+  const factors=[desired.x/base.x,desired.y/base.y,desired.z/base.z];
+  if(factors.some(value=>!Number.isFinite(value)||value<=0)||Math.max(...factors)-Math.min(...factors)>1e-4*Math.max(1,...factors))throw new Error("ابعاد B-rep با ابعاد ثبت‌شده قطعه هم‌خوان نیست؛ ابتدا Feature را بازسازی کنید: "+part.name);
+  const scale=factors.reduce((sum,value)=>sum+value,0)/3,center={x:(min.x+max.x)/2,y:(min.y+max.y)/2,z:(min.z+max.z)/2};
+  const target={x:Number(part.x)+desired.x/2,y:Number(part.y)+desired.y/2,z:Number(part.z)+desired.z/2};
+  const angles={x:Number(part.rotationX||0),y:Number(part.rotationY||0),z:Number(part.rotationZ||0)};
+  if(!Object.values(angles).every(Number.isFinite)||!Object.values(target).every(Number.isFinite))throw new Error("موقعیت یا چرخش قطعه برای خروجی مهندسی معتبر نیست: "+part.name);
+  for(let i=0;i<positions.length;i+=3){
+    let x=(positions[i]-center.x)*scale,y=(positions[i+1]-center.y)*scale,z=(positions[i+2]-center.z)*scale;
+    let nextY=y*Math.cos(angles.x)-z*Math.sin(angles.x),nextZ=y*Math.sin(angles.x)+z*Math.cos(angles.x);y=nextY;z=nextZ;
+    let nextX=x*Math.cos(angles.y)+z*Math.sin(angles.y);nextZ=-x*Math.sin(angles.y)+z*Math.cos(angles.y);x=nextX;z=nextZ;
+    nextX=x*Math.cos(angles.z)-y*Math.sin(angles.z);nextY=x*Math.sin(angles.z)+y*Math.cos(angles.z);x=nextX;y=nextY;
+    positions[i]=x+target.x;positions[i+1]=y+target.y;positions[i+2]=z+target.z;
+  }
+  return {positions,indices};
+}
+
+function projectedBounds(part:EngineeringPart,view:"plan"|"elevation"){
+  const mesh=placedMesh(part),axisY=view==="plan"?1:2,min={x:Infinity,y:Infinity},max={x:-Infinity,y:-Infinity};
+  for(let i=0;i<mesh.positions.length;i+=3){const x=mesh.positions[i],y=mesh.positions[i+axisY];min.x=Math.min(min.x,x);max.x=Math.max(max.x,x);min.y=Math.min(min.y,y);max.y=Math.max(max.y,y);}
+  return {x:min.x,y:min.y,width:max.x-min.x,height:max.y-min.y};
+}
+
 function boxMesh(part:EngineeringPart) {
   const x=part.x,y=part.y,z=part.z,w=part.width,d=part.depth,h=part.height;
   const positions=[x,y,z,x+w,y,z,x+w,y+d,z,x,y+d,z,x,y,z+h,x+w,y,z+h,x+w,y+d,z+h,x,y+d,z+h];
@@ -157,7 +193,7 @@ export function exportProjectIfc4(project:EngineeringProjectModel,parts:Engineer
   add("IFCRELAGGREGATES('"+guid()+"',#"+history+",$,$,#"+building+",(#"+storey+"))");
   const products:number[]=[];
   for(const part of parts){
-    const mesh=part.occtMesh?.positions?.length&&part.occtMesh?.indices?.length?{positions:part.occtMesh.positions,indices:part.occtMesh.indices}:boxMesh(part);
+    const mesh=placedMesh(part);
     const vertexCount=Math.floor(mesh.positions.length/3);if(vertexCount<3||mesh.indices.length<3)continue;
     const coords=Array.from({length:vertexCount},(_,i)=>"("+n(mesh.positions[i*3])+","+n(mesh.positions[i*3+1])+","+n(mesh.positions[i*3+2])+")").join(",");
     const triangles=Array.from({length:Math.floor(mesh.indices.length/3)},(_,i)=>"("+(mesh.indices[i*3]+1)+","+(mesh.indices[i*3+1]+1)+","+(mesh.indices[i*3+2]+1)+")").join(",");
@@ -224,13 +260,14 @@ export function exportProjectUrdf(project:EngineeringProjectModel,parts:Engineer
 export function exportEngineeringBomCsv(parts:EngineeringPart[]):string {
   const groups=new Map<string,EngineeringPart[]>();
   for(const part of parts){
-    const key=JSON.stringify([part.kind,part.material,part.manufacturer||"",part.manufacturerPartNumber||"",part.width,part.depth,part.height,part.densityKgM3??null,part.unitCost??null,part.currency||""]);
+    const evidence=part.manufacturerEvidence||{};
+    const key=JSON.stringify([part.kind,part.material,part.manufacturer||"",part.manufacturerPartNumber||"",part.width,part.depth,part.height,part.densityKgM3??null,part.unitCost??null,part.currency||"",part.sourceReference||"",part.certificationReference||"",evidence.status||"unverified",evidence.documentTitle||"",evidence.documentRevision||"",evidence.documentDate||"",evidence.reviewedBy||""]);
     const list=groups.get(key)||[];list.push(part);groups.set(key,list);
   }
-  const rows:Array<Array<string|number>>=[["Part IDs","Name","Category","Quantity","Material","Manufacturer","Manufacturer Part Number","Source Reference","Certification Reference","Density kg/m3","Volume per unit mm3","Estimated Mass per unit kg","Estimated Total Mass kg","Unit Cost","Extended Cost","Currency","Width mm","Depth mm","Height mm"]];
+  const rows:Array<Array<string|number>>=[["Part IDs","Name","Category","Quantity","Material","Manufacturer","Manufacturer Part Number","Source Reference","Certification Reference","Manufacturer Evidence Status","Manufacturer Document Title","Manufacturer Document Revision","Manufacturer Document Date","Evidence Reviewed By","Density kg/m3","Volume per unit mm3","Volume Basis","Estimated Mass per unit kg","Estimated Total Mass kg","Unit Cost","Extended Cost","Currency","Width mm","Depth mm","Height mm"]];
   for(const group of groups.values()){
-    const part=group[0],quantity=group.length,volume=part.occtMesh?.volumeMm3??part.width*part.depth*part.height,mass=part.densityKgM3?volume/1e9*part.densityKgM3:null;
-    rows.push([group.map(item=>item.id).join(";"),part.name,part.kind,quantity,part.material,part.manufacturer||"",part.manufacturerPartNumber||"",part.sourceReference||"",part.certificationReference||"",part.densityKgM3??"",volume,mass??"",mass===null?"":mass*quantity,part.unitCost??"",part.unitCost===undefined?"":part.unitCost*quantity,part.currency||"",part.width,part.depth,part.height]);
+    const part=group[0],quantity=group.length,exactVolume=Number(part.occtMesh?.volumeMm3),hasExactVolume=Number.isFinite(exactVolume)&&exactVolume>0,volume=hasExactVolume?exactVolume:part.width*part.depth*part.height,mass=part.densityKgM3?volume/1e9*part.densityKgM3:null,evidence=part.manufacturerEvidence||{};
+    rows.push([group.map(item=>item.id).join(";"),part.name,part.kind,quantity,part.material,part.manufacturer||"",part.manufacturerPartNumber||"",part.sourceReference||"",part.certificationReference||"",evidence.status||"unverified",evidence.documentTitle||"",evidence.documentRevision||"",evidence.documentDate||"",evidence.reviewedBy||"",part.densityKgM3??"",volume,hasExactVolume?"OCCT B-rep volume":"Bounding-box estimate",mass??"",mass===null?"":mass*quantity,part.unitCost??"",part.unitCost===undefined?"":part.unitCost*quantity,part.currency||"",part.width,part.depth,part.height]);
   }
   return "\uFEFF"+rows.map(row=>row.map(csv).join(",")).join("\r\n");
 }
