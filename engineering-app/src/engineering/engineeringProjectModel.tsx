@@ -140,7 +140,7 @@ export type EngineeringDerivedModel = {
 
 export const DEFAULT_ELEVATOR_PARAMETERS: LiftDesignInput = {
   system: "passenger", drive: "traction", floors: 6, travelMm: 18000,
-  ratedPersons: 8, carWidthMm: 1100, carDepthMm: 1400, carHeightMm: 2200, shaftWidthMm: 1800,
+  ratedPersons: 8, carWidthMm: 1100, carDepthMm: 1400, carHeightMm: 2200, doorHeightMm: 2100, doorThicknessMm: 35, railOffsetMm: 90, railWidthMm: 70, railDepthMm: 50, counterweightWidthMm: 140, counterweightDepthMm: 420, counterweightHeightMm: 1900, bufferWidthMm: 200, bufferDepthMm: 200, bufferHeightMm: 300, shaftWidthMm: 1800,
   shaftDepthMm: 1900, doorWidthMm: 800, pitMm: 1400, overheadMm: 4200,
   speedMs: 1, carMassKg: 900, balanceFactor: .45, efficiency: .8,
 };
@@ -240,7 +240,7 @@ export function evaluateProjectParameters(project:EngineeringProjectModel):Engin
 }
 
 const PROJECT_PARAMETER_DIMENSIONS:Record<string,{dimension:string;factor:number}>={
-  travelMm:{dimension:"length",factor:1},shaftWidthMm:{dimension:"length",factor:1},shaftDepthMm:{dimension:"length",factor:1},carWidthMm:{dimension:"length",factor:1},carDepthMm:{dimension:"length",factor:1},carHeightMm:{dimension:"length",factor:1},doorWidthMm:{dimension:"length",factor:1},pitMm:{dimension:"length",factor:1},overheadMm:{dimension:"length",factor:1},riseMm:{dimension:"length",factor:1},stepWidthMm:{dimension:"length",factor:1},stepPitchMm:{dimension:"length",factor:1},pitDepthMm:{dimension:"length",factor:1},
+  travelMm:{dimension:"length",factor:1},shaftWidthMm:{dimension:"length",factor:1},shaftDepthMm:{dimension:"length",factor:1},carWidthMm:{dimension:"length",factor:1},carDepthMm:{dimension:"length",factor:1},carHeightMm:{dimension:"length",factor:1},doorHeightMm:{dimension:"length",factor:1},doorThicknessMm:{dimension:"length",factor:1},railOffsetMm:{dimension:"length",factor:1},railWidthMm:{dimension:"length",factor:1},railDepthMm:{dimension:"length",factor:1},counterweightWidthMm:{dimension:"length",factor:1},counterweightDepthMm:{dimension:"length",factor:1},counterweightHeightMm:{dimension:"length",factor:1},bufferWidthMm:{dimension:"length",factor:1},bufferDepthMm:{dimension:"length",factor:1},bufferHeightMm:{dimension:"length",factor:1},doorWidthMm:{dimension:"length",factor:1},pitMm:{dimension:"length",factor:1},overheadMm:{dimension:"length",factor:1},riseMm:{dimension:"length",factor:1},stepWidthMm:{dimension:"length",factor:1},stepPitchMm:{dimension:"length",factor:1},pitDepthMm:{dimension:"length",factor:1},
   carMassKg:{dimension:"mass",factor:1},speedMs:{dimension:"speed",factor:1000},inclinationDeg:{dimension:"angle",factor:Math.PI/180},floors:{dimension:"scalar",factor:1},ratedPersons:{dimension:"scalar",factor:1},balanceFactor:{dimension:"scalar",factor:1},efficiency:{dimension:"scalar",factor:1},horizontalStepsTop:{dimension:"scalar",factor:1},horizontalStepsBottom:{dimension:"scalar",factor:1}
 };
 
