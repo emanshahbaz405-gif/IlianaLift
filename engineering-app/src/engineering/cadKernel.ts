@@ -1015,6 +1015,16 @@ export type CadMotionFrame = {
 
 export type CadSweptCollisionPair = { firstId: string; secondId: string; method: "mesh-bvh" | "mesh-containment"; sampleAlpha: number };
 
+export function selectCadMotionFramesForExactCheck(frames: CadMotionFrame[], maxSamples = 12): CadMotionFrame[] {
+  const solved = frames.filter(frame => frame.status.motionFrameState === "solved" && frame.status.solved);
+  if (!solved.length) return [];
+  const limit = Math.max(2, Math.min(24, Math.floor(Number.isFinite(maxSamples) ? maxSamples : 12)));
+  if (solved.length <= limit) return solved;
+  const indexes = new Set<number>();
+  for (let index = 0; index < limit; index++) indexes.add(Math.round(index * (solved.length - 1) / (limit - 1)));
+  return [...indexes].sort((a,b)=>a-b).map(index=>solved[index]);
+}
+
 export function detectSweptMeshInterferences(
   previousParts: EngineeringPart[],
   currentParts: EngineeringPart[],
