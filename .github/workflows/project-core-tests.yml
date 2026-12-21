@@ -67,6 +67,7 @@ jobs:
           cloudflare/worker/src/commerce.test.js
           cloudflare/worker/src/public-messages.test.js
           engineering-app/tests/cadFeatureGraphRebuild.test.ts
+          engineering-app/tests/cadInterchangeRegression.test.ts
           engineering-app/tests/sketchSingularityReference.test.ts
           cloudflare/worker/src/preview-login-page.test.js
           cloudflare/worker/src/engineering-project-store.test.js
