@@ -7,9 +7,12 @@ export type EngineeringMetric={label:string;value:number;unit:string;precision?:
 export type EngineeringEvidenceSummary={total:number;verified:number;unverified:number;stale:number;rejected:number;unverifiedKeys:string[]};
 export type EngineeringAnalysis={sourceRevision:number;metrics:EngineeringMetric[];warnings:string[];assumptions:string[];evidenceSummary:EngineeringEvidenceSummary};
 export const DEFAULT_ADVANCED_ANALYSIS_INPUTS:Record<string,number>={
- ropeCount:6,ropeLinearMassKgPerM:.5,ropeMinBreakingLoadKN:40,sheaveDiameterMm:400,motorRpm:1500,accelerationMs2:.8,decelerationMs2:1,frictionCoefficient:.1,wrapAngleDeg:180,suspensionRatio:1,
+ ropeCount:6,ropeLinearMassKgPerM:.5,ropeMinBreakingLoadKN:40,sheaveDiameterMm:400,motorRpm:1500,accelerationMs2:.8,decelerationMs2:1,frictionCoefficient:.1,wrapAngleDeg:180,suspensionRatio:1,ropeDynamicFactor:1.5,ropeTerminationEfficiency:.9,
  movingMassKg:2500,driveEfficiency:.85,handrailSpeedMs:.5,populationServed:300,peakDemandPercent:.12,carLoadFactor:.8,doorCycleSeconds:8,passengerTransferSeconds:1.2,floorStopTimeSeconds:2,numberOfLifts:1,stepOccupancyFactor:.65,
- hydraulicCylinderCount:2,hydraulicCylinderBoreMm:100,hydraulicRopingRatio:1,hydraulicPumpEfficiency:.85,hydraulicMaxPressureBar:160
+ hydraulicCylinderCount:2,hydraulicCylinderBoreMm:100,hydraulicRopingRatio:1,hydraulicPumpEfficiency:.85,hydraulicMaxPressureBar:160,
+ railSupportSpacingMm:0,railDesignLateralLoadN:0,railSectionModulusMm3:0,railSecondMomentMm4:0,railElasticModulusMPa:210000,railYieldStrengthMPa:0,railAllowableDeflectionMm:0,
+ hydraulicCylinderOuterDiameterMm:0,hydraulicCylinderUnsupportedLengthMm:0,hydraulicCylinderEndConditionFactor:1,hydraulicCylinderElasticModulusMPa:210000,hydraulicCylinderYieldStrengthMPa:0,
+ trussSupportSpanMm:0,trussDesignLoadN:0,trussSectionModulusMm3:0,trussSecondMomentMm4:0,trussElasticModulusMPa:210000,trussYieldStrengthMPa:0,trussAllowableDeflectionMm:0
 };
 const g=9.80665;
 const metric=(label:string,value:number,unit:string,precision=2,note?:string):EngineeringMetric=>({label,value:Number.isFinite(value)?value:0,unit,precision,note});
@@ -48,8 +51,8 @@ function evidenceValuesForElevator(p:LiftDesignInput,inputs:Record<string,number
  if(!hydraulic)modelValues["model.balanceFactor"]=p.balanceFactor;
  const trafficKeys=isPersonRatedLiftSystem(p.system)?["populationServed","peakDemandPercent","carLoadFactor","doorCycleSeconds","passengerTransferSeconds","floorStopTimeSeconds","numberOfLifts"]:[];
  const keys=hydraulic
-  ?["hydraulicCylinderCount","hydraulicCylinderBoreMm","hydraulicRopingRatio","hydraulicPumpEfficiency","hydraulicMaxPressureBar","motorRpm","accelerationMs2","decelerationMs2",...trafficKeys]
-  :["ropeCount","ropeLinearMassKgPerM","ropeMinBreakingLoadKN","sheaveDiameterMm","motorRpm","accelerationMs2","decelerationMs2","frictionCoefficient","wrapAngleDeg","suspensionRatio",...trafficKeys];
+  ?["hydraulicCylinderCount","hydraulicCylinderBoreMm","hydraulicRopingRatio","hydraulicPumpEfficiency","hydraulicMaxPressureBar","hydraulicCylinderOuterDiameterMm","hydraulicCylinderUnsupportedLengthMm","hydraulicCylinderEndConditionFactor","hydraulicCylinderElasticModulusMPa","hydraulicCylinderYieldStrengthMPa","motorRpm","accelerationMs2","decelerationMs2","railSupportSpacingMm","railDesignLateralLoadN","railSectionModulusMm3","railSecondMomentMm4","railElasticModulusMPa","railYieldStrengthMPa","railAllowableDeflectionMm",...trafficKeys]
+  :["ropeCount","ropeLinearMassKgPerM","ropeMinBreakingLoadKN","sheaveDiameterMm","motorRpm","accelerationMs2","decelerationMs2","frictionCoefficient","wrapAngleDeg","suspensionRatio","ropeDynamicFactor","ropeTerminationEfficiency","railSupportSpacingMm","railDesignLateralLoadN","railSectionModulusMm3","railSecondMomentMm4","railElasticModulusMPa","railYieldStrengthMPa","railAllowableDeflectionMm",...trafficKeys];
  const defaults:Record<string,number>={...DEFAULT_ADVANCED_ANALYSIS_INPUTS};
  for(const key of keys)modelValues[key]=inputs[key]??defaults[key]??0;
  return modelValues;
@@ -57,7 +60,7 @@ function evidenceValuesForElevator(p:LiftDesignInput,inputs:Record<string,number
 
 function evidenceValuesForEscalator(p:EscalatorInput,inputs:Record<string,number>):Record<string,number>{
  const values:Record<string,number>={"model.riseMm":p.riseMm,"model.inclinationDeg":p.inclinationDeg,"model.stepWidthMm":p.stepWidthMm,"model.stepPitchMm":p.stepPitchMm,"model.speedMs":p.speedMs};
- for(const key of ["movingMassKg","driveEfficiency","motorRpm","decelerationMs2","handrailSpeedMs","stepOccupancyFactor"])values[key]=inputs[key]??DEFAULT_ADVANCED_ANALYSIS_INPUTS[key]??0;
+ for(const key of ["movingMassKg","driveEfficiency","motorRpm","decelerationMs2","handrailSpeedMs","stepOccupancyFactor","trussSupportSpanMm","trussDesignLoadN","trussSectionModulusMm3","trussSecondMomentMm4","trussElasticModulusMPa","trussYieldStrengthMPa","trussAllowableDeflectionMm"])values[key]=inputs[key]??DEFAULT_ADVANCED_ANALYSIS_INPUTS[key]??0;
  return values;
 }
 
