@@ -17,15 +17,17 @@ const elevatorMotionFields:Field[]=[["motorRpm","سرعت موتور","rpm",50],
 const elevatorTrafficFields:Field[]=[["populationServed","جمعیت تحت پوشش","نفر",10],["peakDemandPercent","تقاضای اوج پنج‌دقیقه‌ای","نسبت",.01],["carLoadFactor","ضریب بارگیری کابین","نسبت",.05],["doorCycleSeconds","زمان چرخه درب","s",.5],["passengerTransferSeconds","زمان جابه‌جایی هر مسافر","s",.1],["floorStopTimeSeconds","زمان توقف هر طبقه","s",.5],["numberOfLifts","تعداد آسانسورهای گروه","عدد",1]];
 const tractionFields:Field[]=[
  ["ropeCount","تعداد طناب","عدد",1],["ropeLinearMassKgPerM","جرم واحد طول طناب","kg/m",.1],["ropeMinBreakingLoadKN","حداقل نیروی گسیختگی اسمی","kN",1],
- ["sheaveDiameterMm","قطر فلکه","mm",10],["frictionCoefficient","ضریب اصطکاک ورودی","—",.01],["wrapAngleDeg","زاویه تماس طناب","deg",5],["suspensionRatio","نسبت تعلیق ۱:۱ یا ۲:۱","—",1]
+ ["sheaveDiameterMm","قطر فلکه","mm",10],["frictionCoefficient","ضریب اصطکاک ورودی","—",.01],["wrapAngleDeg","زاویه تماس طناب","deg",5],["suspensionRatio","نسبت تعلیق ۱:۱ یا ۲:۱","—",1],["ropeDynamicFactor","ضریب دینامیکی طراحی طناب","—",.05],["ropeTerminationEfficiency","بازده سرطناب","—",.01]
 ];
 const hydraulicFields:Field[]=[
  ["hydraulicCylinderCount","تعداد سیلندر","عدد",1],["hydraulicCylinderBoreMm","قطر داخلی سیلندر","mm",1],["hydraulicRopingRatio","نسبت تعلیق هیدرولیک ۱:۱ یا ۲:۱","—",1],
- ["hydraulicPumpEfficiency","بازده پمپ","—",.01],["hydraulicMaxPressureBar","حد فشار مجاز مجموعه","bar",1]
+ ["hydraulicPumpEfficiency","بازده پمپ","—",.01],["hydraulicMaxPressureBar","حد فشار مجاز مجموعه","bar",1],["hydraulicCylinderOuterDiameterMm","قطر خارجی جک","mm",1],["hydraulicCylinderUnsupportedLengthMm","طول آزاد بدون مهار جک","mm",10],["hydraulicCylinderEndConditionFactor","ضریب شرایط انتهایی جک","—",.1],["hydraulicCylinderElasticModulusMPa","مدول الاستیسیته ماده جک","MPa",1000],["hydraulicCylinderYieldStrengthMPa","تنش تسلیم ماده جک","MPa",10]
 ];
+const railFields:Field[]=[["railSupportSpacingMm","فاصله تکیه‌گاه‌های ریل","mm",10],["railDesignLateralLoadN","بار جانبی طراحی وارد بر هر ریل","N",100],["railSectionModulusMm3","مدول مقطع ریل","mm³",10],["railSecondMomentMm4","ممان دوم سطح ریل","mm⁴",100],["railElasticModulusMPa","مدول الاستیسیته ریل","MPa",1000],["railYieldStrengthMPa","تنش تسلیم ماده ریل","MPa",10],["railAllowableDeflectionMm","حد خیز مجاز پروژه","mm",.1]];
+const trussFields:Field[]=[["trussSupportSpanMm","دهانه تکیه‌گاهی خرپا","mm",10],["trussDesignLoadN","بار معادل طراحی وارد بر خرپا","N",100],["trussSectionModulusMm3","مدول مقطع خرپا","mm³",10],["trussSecondMomentMm4","ممان دوم سطح خرپا","mm⁴",100],["trussElasticModulusMPa","مدول الاستیسیته ماده خرپا","MPa",1000],["trussYieldStrengthMPa","تنش تسلیم ماده خرپا","MPa",10],["trussAllowableDeflectionMm","حد خیز مجاز پروژه","mm",.1]];
 const escalatorFields:Field[]=[
  ["movingMassKg","جرم متحرک کل پله‌برقی","kg",100],["driveEfficiency","بازده محرکه","—",.01],["motorRpm","سرعت موتور","rpm",50],
- ["decelerationMs2","کاهش سرعت توقف","m/s²",.1],["handrailSpeedMs","سرعت هندریل","m/s",.01],["stepOccupancyFactor","ضریب اشغال گام","نسبت",.05]
+ ["decelerationMs2","کاهش سرعت توقف","m/s²",.1],["handrailSpeedMs","سرعت هندریل","m/s",.01],["stepOccupancyFactor","ضریب اشغال گام","نسبت",.05],...trussFields
 ];
 
 function EvidenceEditor({label,value,evidence,onChange}:{label:string;value:number;evidence?:EngineeringInputEvidence;onChange:(next:EngineeringInputEvidence)=>void}){
