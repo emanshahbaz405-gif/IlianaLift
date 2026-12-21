@@ -1,5 +1,6 @@
 import type { EngineeringPart, EngineeringProjectModel } from "./engineeringProjectModel";
 import type { CadSketch } from "./cadAdvanced";
+import type { ManufacturerEvidence } from "./manufacturerEvidence";
 import { sampleSketchEntity } from "./cadKernel";
 
 const clean = (value: unknown) => String(value ?? "").replace(/'/g,"''").replace(/[\r\n]/g," ");
@@ -260,7 +261,7 @@ export function exportProjectUrdf(project:EngineeringProjectModel,parts:Engineer
 export function exportEngineeringBomCsv(parts:EngineeringPart[]):string {
   const groups=new Map<string,EngineeringPart[]>();
   for(const part of parts){
-    const evidence=part.manufacturerEvidence||{};
+    const evidence:ManufacturerEvidence=part.manufacturerEvidence||{status:"unverified"};
     const key=JSON.stringify([part.kind,part.material,part.manufacturer||"",part.manufacturerPartNumber||"",part.width,part.depth,part.height,part.densityKgM3??null,part.unitCost??null,part.currency||"",part.sourceReference||"",part.certificationReference||"",evidence.status||"unverified",evidence.documentTitle||"",evidence.documentRevision||"",evidence.documentDate||"",evidence.reviewedBy||""]);
     const list=groups.get(key)||[];list.push(part);groups.set(key,list);
   }
