@@ -31,7 +31,7 @@ describe("advanced engineering calculation regression", () => {
     const result = calculateAdvancedEngineering(project);
     expect(value(result, "بار نامی")).toBe(600);
     expect(value(result, "عدم‌تعادل بدترین حالت")).toBe(360);
-    expect(result.metrics.some(item => item.label === "نسبت MBL به بار استاتیک طناب")).toBe(true);
+    expect(result.metrics.some(item => item.label === "نسبت MBL به بار طراحی هر طناب")).toBe(true);
     expect(result.warnings.some(warning => warning.includes("معیار پذیرش استاندارد نیست"))).toBe(true);
   });
 
