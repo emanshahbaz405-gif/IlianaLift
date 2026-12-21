@@ -31,6 +31,22 @@ Every record includes a source URL and source document title. Revision is intent
 
 The reference catalog explicitly retains the Blain EV/KV control valves, R10 pipe-rupture valve family and PU60/PU150 power units. This is reference data only; the records are not yet added as detailed solids to the CAD assembly. Do not remove the hydraulic catalog categories or replace them with generic traction-only entries.
 
+## Updated official source records
+
+- Çelikray T70/A is now tied to the official 2026/04 PDF catalog filename `Celikray-AsansorKilavuz-Raylari.pdf`, catalogue designation Rev01. The reference record includes the published cross-section and longitudinal dimensions, section properties, hole diameter/spacing, and the clearly mapped tolerance values. Ambiguous tolerance cells remain excluded pending manual drawing review. The separate T70 fishplate record includes its published plate dimensions and M12×35 / M2 mounting references.
+  - Official technical catalog: https://www.celikogludc.com/wp-content/uploads/2026/04/Celikray-AsansorKilavuz-Raylari.pdf
+  - Official rail product page: https://www.celikray.com/en/elevator-guide-rails-series-productpage/
+  - Official fishplate page: https://www.celikray.com/en/fishplate-productpage/
+- Donghua C-13T-14.29 now points first to the manufacturer's reduced escalator step-chain specification PDF; the TraceParts selector is retained as a secondary source and potential native-CAD selection route.
+  - Manufacturer PDF: https://www.dhchain.us/wp-content/files_mf/reduced-escalatorstepchains.pdf
+  - TraceParts product selector: https://www.traceparts.com/en/product/hangzhou-donghua-chain-group-coltd-escalator-step-chains?CatalogPath=TRACEPARTS:TP01005001002002&Product=50-21092015-088647
+- Blain records now link to the current official product pages where available. PU250 was added alongside PU60/PU150 using the published envelope 860×500×1170 mm, 250 L, 300 L/min and 22 kW. EV/KV/R10 remain hydraulic references and are not removed from the catalog.
+  - Blain power units: https://blain.de/products/hydraulic-elevator-power-units/
+  - Blain KV series: https://blain.de/de/produkte/steuerventile-hydraulische-aufzuege/kv-steuerventile/
+  - Blain R10: https://blain.de/de/produkte/sicherheitsventile-hydraulische-aufzuege/r10-rohrbruchventil/
+
+These records are now displayed in the CAD component library panel with source links, published values and mapped T70/A tolerances. The UI explicitly distinguishes reference-only geometry from published-envelope-only records. No record is inserted into the assembly as a detailed CAD solid by this reference browser.
+
 ## Regression coverage
 
 - Unique manufacturer-reference IDs and non-empty source/document metadata.
