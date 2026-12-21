@@ -37,22 +37,23 @@ function buildEvidenceSummary(project:EngineeringProjectModel,values:Record<stri
  return summary;
 }
 
-function evidenceValuesForElevator(project:EngineeringProjectModel,p:LiftDesignInput,inputs:Record<string,number>,hydraulic:boolean):Record<string,number>{
+function evidenceValuesForElevator(p:LiftDesignInput,inputs:Record<string,number>,hydraulic:boolean):Record<string,number>{
  const ratedLoad=resolveLiftRatedLoad(p).ratedLoadKg;
  const modelValues:Record<string,number>={
   "model.carMassKg":p.carMassKg,"model.travelMm":p.travelMm,"model.speedMs":p.speedMs,"model.efficiency":p.efficiency
  };
  if(isPersonRatedLiftSystem(p.system))modelValues["model.ratedPersons"]=p.ratedPersons;else modelValues["model.ratedLoadKg"]=ratedLoad;
  if(!hydraulic)modelValues["model.balanceFactor"]=p.balanceFactor;
+ const trafficKeys=isPersonRatedLiftSystem(p.system)?["populationServed","peakDemandPercent","carLoadFactor","doorCycleSeconds","passengerTransferSeconds","floorStopTimeSeconds","numberOfLifts"]:[];
  const keys=hydraulic
-  ?["hydraulicCylinderCount","hydraulicCylinderBoreMm","hydraulicRopingRatio","hydraulicPumpEfficiency","hydraulicMaxPressureBar","motorRpm","accelerationMs2","decelerationMs2","populationServed","peakDemandPercent","carLoadFactor","doorCycleSeconds","passengerTransferSeconds","floorStopTimeSeconds","numberOfLifts"]
-  :["ropeCount","ropeLinearMassKgPerM","ropeMinBreakingLoadKN","sheaveDiameterMm","motorRpm","accelerationMs2","decelerationMs2","frictionCoefficient","wrapAngleDeg","suspensionRatio","populationServed","peakDemandPercent","carLoadFactor","doorCycleSeconds","passengerTransferSeconds","floorStopTimeSeconds","numberOfLifts"];
+  ?["hydraulicCylinderCount","hydraulicCylinderBoreMm","hydraulicRopingRatio","hydraulicPumpEfficiency","hydraulicMaxPressureBar","motorRpm","accelerationMs2","decelerationMs2",...trafficKeys]
+  :["ropeCount","ropeLinearMassKgPerM","ropeMinBreakingLoadKN","sheaveDiameterMm","motorRpm","accelerationMs2","decelerationMs2","frictionCoefficient","wrapAngleDeg","suspensionRatio",...trafficKeys];
  const defaults:Record<string,number>={...DEFAULT_ADVANCED_ANALYSIS_INPUTS};
  for(const key of keys)modelValues[key]=inputs[key]??defaults[key]??0;
  return modelValues;
 }
 
-function evidenceValuesForEscalator(project:EngineeringProjectModel,p:EscalatorInput,inputs:Record<string,number>):Record<string,number>{
+function evidenceValuesForEscalator(p:EscalatorInput,inputs:Record<string,number>):Record<string,number>{
  const values:Record<string,number>={"model.riseMm":p.riseMm,"model.inclinationDeg":p.inclinationDeg,"model.stepWidthMm":p.stepWidthMm,"model.stepPitchMm":p.stepPitchMm,"model.speedMs":p.speedMs};
  for(const key of ["movingMassKg","driveEfficiency","motorRpm","decelerationMs2","handrailSpeedMs","stepOccupancyFactor"])values[key]=inputs[key]??DEFAULT_ADVANCED_ANALYSIS_INPUTS[key]??0;
  return values;
@@ -75,16 +76,17 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
  if(project.equipmentType==="elevator"){
   const p=resolveProjectParameterValues(project) as LiftDesignInput;
   const ratedLoad=resolveLiftRatedLoad(p).ratedLoadKg,travel=p.travelMm/1000,efficiency=Math.max(.01,Math.min(1,p.efficiency));
-  const population=readInput(inputs,"populationServed",warnings,1,1000000,true),peakDemand=readInput(inputs,"peakDemandPercent",warnings,0,1),loadFactor=readInput(inputs,"carLoadFactor",warnings,.1,1);
-  const doorCycle=readInput(inputs,"doorCycleSeconds",warnings,0,120),transfer=readInput(inputs,"passengerTransferSeconds",warnings,0,60),stopTime=readInput(inputs,"floorStopTimeSeconds",warnings,0,60),liftCount=readInput(inputs,"numberOfLifts",warnings,1,100,true);
+  const personRated=isPersonRatedLiftSystem(p.system);
+  const population=personRated?readInput(inputs,"populationServed",warnings,1,1000000,true):0,peakDemand=personRated?readInput(inputs,"peakDemandPercent",warnings,0,1):0,loadFactor=personRated?readInput(inputs,"carLoadFactor",warnings,.1,1):0;
+  const doorCycle=personRated?readInput(inputs,"doorCycleSeconds",warnings,0,120):0,transfer=personRated?readInput(inputs,"passengerTransferSeconds",warnings,0,60):0,stopTime=personRated?readInput(inputs,"floorStopTimeSeconds",warnings,0,60):0,liftCount=personRated?readInput(inputs,"numberOfLifts",warnings,1,100,true):1;
   const rpm=readInput(inputs,"motorRpm",warnings,1,10000),acc=readInput(inputs,"accelerationMs2",warnings,.01,10),decel=readInput(inputs,"decelerationMs2",warnings,.01,10);
   const accelDistance=p.speedMs*p.speedMs/(2*acc),stopDistance=p.speedMs*p.speedMs/(2*decel);
-  const passengersPerTrip=Math.max(1,p.ratedPersons*loadFactor),expectedStops=Math.max(0,p.floors*(1-Math.pow(1-1/Math.max(1,p.floors),passengersPerTrip)));
-  const averageReversalHeight=travel*passengersPerTrip/(passengersPerTrip+1),cruiseDistance=Math.max(0,2*averageReversalHeight-accelDistance-stopDistance);
-  const travelRoundTrip=2*(accelDistance+stopDistance)+cruiseDistance/Math.max(.01,p.speedMs);
+  const passengersPerTrip=personRated?Math.max(1,p.ratedPersons*loadFactor):0,expectedStops=personRated?Math.max(0,p.floors*(1-Math.pow(1-1/Math.max(1,p.floors),passengersPerTrip))):0;
+  const averageReversalHeight=personRated?travel*passengersPerTrip/(passengersPerTrip+1):0,cruiseDistance=personRated?Math.max(0,2*averageReversalHeight-accelDistance-stopDistance):0;
+  const travelRoundTrip=personRated?2*(accelDistance+stopDistance)+cruiseDistance/Math.max(.01,p.speedMs):2*(accelDistance+stopDistance)+travel/Math.max(.01,p.speedMs);
   const roundTrip=travelRoundTrip+expectedStops*(stopTime+transfer)+doorCycle*2,interval=roundTrip/liftCount;
-  const handlingPerFiveMinutes=300*passengersPerTrip/Math.max(1,roundTrip),handlingPercent=handlingPerFiveMinutes/population*100,peakRequired=population*peakDemand;
-  if(handlingPercent<peakDemand*100)warnings.push("ظرفیت جابه‌جایی پنج‌دقیقه‌ای ساده‌شده از تقاضای اوج ورودی کمتر است؛ تعداد آسانسورها، ظرفیت کابین، سرعت یا الگوی ترافیک باید بازنگری شود.");
+  const handlingPerFiveMinutes=personRated?300*passengersPerTrip/Math.max(1,roundTrip):0,handlingPercent=personRated?handlingPerFiveMinutes/population*100:0,peakRequired=personRated?population*peakDemand:0;
+  if(personRated&&handlingPercent<peakDemand*100)warnings.push("ظرفیت جابه‌جایی پنج‌دقیقه‌ای ساده‌شده از تقاضای اوج ورودی کمتر است؛ تعداد آسانسورها، ظرفیت کابین، سرعت یا الگوی ترافیک باید بازنگری شود.");
   if(p.drive==="hydraulic"){
    const cylinderCount=readInput(inputs,"hydraulicCylinderCount",warnings,1,8,true);
    const boreMm=readInput(inputs,"hydraulicCylinderBoreMm",warnings,20,500);
@@ -93,22 +95,22 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    const pumpEfficiency=readInput(inputs,"hydraulicPumpEfficiency",warnings,.1,1),maxPressureBar=readInput(inputs,"hydraulicMaxPressureBar",warnings,10,500);
    const areaM2=Math.PI*Math.pow(boreMm/2000,2),movingMass=p.carMassKg+ratedLoad;
    const forcePerCylinderN=movingMass*g/(cylinderCount*ropingRatio),pressurePa=forcePerCylinderN/Math.max(1e-9,areaM2),pressureBar=pressurePa/100000;
-   const pistonSpeed=p.speedMs/ropingRatio,flowM3s=areaM2*cylinderCount*pistonSpeed,flowLMin=flowM3s*60000;
+   const pistonSpeed=p.speedMs*ropingRatio,flowM3s=areaM2*cylinderCount*pistonSpeed,flowLMin=flowM3s*60000;
    const powerW=pressurePa*flowM3s/pumpEfficiency,omega=2*Math.PI*rpm/60,motorTorque=powerW/omega,strokeMm=p.travelMm/ropingRatio;
    const pumpDisplacementCcRev=flowLMin*1000/rpm,pressureMarginBar=maxPressureBar-pressureBar;
    if(pressureBar>maxPressureBar)warnings.push("فشار محاسبه‌شده از حد فشار ورودی اعلام‌شده برای مجموعه هیدرولیک بیشتر است؛ انتخاب سیلندر، پمپ، شیر و لوله باید بازنگری شود.");
    if(p.carMassKg<=0)warnings.push("جرم خالی کابین برای محاسبه نیروی سیلندر باید با داده واقعی تکمیل شود.");
    assumptions.push("مدل هیدرولیک از نیروی وزن کابین و بار نامی استفاده می‌کند؛ اصطکاک آب‌بند، افت فشار، افت شیر و لوله، دمای روغن، سیکل کاری و رفتار اضطراری لحاظ نشده‌اند.");
-   assumptions.push("در نسبت تعلیق ۲:۱، نیروی سیلندر نصف و سرعت/طول کورس پیستون متناسب با نسبت تعلیق محاسبه شده است.");
+   assumptions.push("در نسبت تعلیق ۲:۱، نیروی سیلندر نصف و سرعت و طول کورس پیستون دو برابر حرکت کابین در نظر گرفته شده است؛ آرایش واقعی سیم‌بکسل باید تأیید شود.");
    assumptions.push("فشار حدی ورودی باید از دیتاشیت سیلندر، پمپ، شیر و اتصالات انتخاب‌شده استخراج و مستند شود.");
    const metrics=[
     metric("بار نامی",ratedLoad,"kg",1),metric("جرم متحرک کل کابین و بار",movingMass,"kg",1),metric("تعداد سیلندر",cylinderCount,"عدد",0),metric("نیروی هر سیلندر",forcePerCylinderN/1000,"kN",2),
     metric("قطر داخلی سیلندر ورودی",boreMm,"mm",1),metric("مساحت پیستون هر سیلندر",areaM2*1e6,"mm²",0),metric("فشار کاری نظری",pressureBar,"bar",2),metric("حاشیه تا فشار حدی ورودی",pressureMarginBar,"bar",2),
     metric("دبی موردنیاز پمپ",flowLMin,"L/min",1),metric("توان هیدرولیکی ورودی موتور",powerW/1000,"kW",2),metric("گشتاور موتور پمپ در RPM ورودی",motorTorque,"N·m",1),metric("جابجایی حجمی نظری پمپ",pumpDisplacementCcRev,"cc/rev",1),
-    metric("کورس نظری سیلندر",strokeMm,"mm",0),metric("مسافت توقف نظری",stopDistance,"m",2),metric("زمان سفر رفت‌وبرگشت تخمینی",roundTrip,"s",1),metric("فاصله زمانی اعزام گروه",interval,"s",1),metric("ظرفیت جابه‌جایی پنج‌دقیقه‌ای",handlingPerFiveMinutes*12,"persons/h",0),metric("تقاضای اوج پنج‌دقیقه‌ای",peakRequired,"persons",0)
+    metric("کورس نظری سیلندر",p.travelMm*ropingRatio,"mm",0),metric("مسافت توقف نظری",stopDistance,"m",2),metric("زمان سفر رفت‌وبرگشت تخمینی",roundTrip,"s",1),metric("فاصله زمانی اعزام گروه",interval,"s",1),metric("ظرفیت جابه‌جایی پنج‌دقیقه‌ای",handlingPerFiveMinutes*12,"persons/h",0),metric("تقاضای اوج پنج‌دقیقه‌ای",peakRequired,"persons",0)
    ];
    assumptions.push("این خروجی برآورد مقدماتی فشار، دبی و توان است؛ محاسبه کامل ایمنی هیدرولیک، شیر ترکیدگی، پاراشوت، جک تلسکوپی، پایداری ستون، کمانش، نشتی و الزامات استاندارد نیست.");
-   return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(project,p,inputs,true));
+   return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(p,inputs,true));
   }
   const ropeCount=readInput(inputs,"ropeCount",warnings,1,24,true),ropeLinear=readInput(inputs,"ropeLinearMassKgPerM",warnings,0,50),mbl=readInput(inputs,"ropeMinBreakingLoadKN",warnings,.1,500);
   const sheave=readInput(inputs,"sheaveDiameterMm",warnings,50,3000),mu=readInput(inputs,"frictionCoefficient",warnings,0,1.5),wrap=readInput(inputs,"wrapAngleDeg",warnings,1,360)*Math.PI/180;
@@ -132,7 +134,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   assumptions.push("رابطه capstan غربالگری ساده است و هندسه شیار، زاویه شیار، خمش طناب، شرایط سطح و الزامات استاندارد در آن نیست.");
   assumptions.push("تحلیل ترافیک از تقریب توزیع یکنواخت مقصدها و سفر رفت‌وبرگشت در حالت up-peak استفاده می‌کند.");
   const metrics=[
-   metric("بار نامی",ratedLoad,"kg",1),metric("مبنای ظرفیت",resolveLiftRatedLoad(p).basis==="persons-x-75"?75:0,"kg/person",0,resolveLiftRatedLoad(p).basis),
+   metric("بار نامی",ratedLoad,"kg",1,resolveLiftRatedLoad(p).basis),
    metric("جرم وزنه تعادل تخمینی",counterweight,"kg",1),metric("جرم طناب تخمینی",ropeMass,"kg",1),metric("نسبت تعلیق",suspensionRatio,"—",0),
    metric("عدم‌تعادل بدترین حالت",residual,"kg",1),metric("توان حالت پایدار بدترین حالت",powerW/1000,"kW",2),metric("گشتاور موتور در RPM ورودی",motorTorque,"N·m",1),metric("گشتاور فلکه تخمینی",sheaveTorque,"N·m",1),
    metric("بار استاتیک هر طناب",staticRopeLoad,"kN",3),metric("نسبت MBL به بار استاتیک طناب",safety,"—",2,"شاخص مقدماتی؛ بدون حکم قبولی استاندارد."),
@@ -140,7 +142,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    metric("مسافت شتاب‌گیری تا سرعت نامی",accelDistance,"m",2),metric("مسافت توقف با کاهش سرعت ورودی",stopDistance,"m",2),metric("تعداد توقف مورد انتظار در سفر",expectedStops,"stops",1),
    metric("زمان سفر رفت‌وبرگشت تخمینی",roundTrip,"s",1),metric("فاصله زمانی اعزام گروه",interval,"s",1),metric("ظرفیت جابه‌جایی پنج‌دقیقه‌ای",handlingPerFiveMinutes*12,"persons/h",0),metric("تقاضای اوج پنج‌دقیقه‌ای",peakRequired,"persons",0)
   ];
-  return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(project,p,inputs,false));
+  return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(p,inputs,false));
  }
  const p=resolveProjectParameterValues(project) as EscalatorInput;
  const angle=Math.max(1,Math.min(45,p.inclinationDeg))*Math.PI/180,rise=p.riseMm/1000;
@@ -150,7 +152,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
  const movingMass=readInput(inputs,"movingMassKg",warnings,1,1000000),eff=readInput(inputs,"driveEfficiency",warnings,.1,1);
  const rpm=readInput(inputs,"motorRpm",warnings,1,10000),decel=readInput(inputs,"decelerationMs2",warnings,.01,10);
  const power=movingMass*g*Math.sin(angle)*p.speedMs/eff,torque=power/(2*Math.PI*rpm/60),stopDistance=p.speedMs*p.speedMs/(2*decel);
- const handrailSpeed=inputs.handrailSpeedMs===undefined?p.speedMs:readInput(inputs,"handrailSpeedMs",warnings,0,2);
+ const handrailSpeed=readInput(inputs,"handrailSpeedMs",warnings,0,2);
  if(Math.abs(handrailSpeed-p.speedMs)>.02)warnings.push("سرعت ورودی هندریل با سرعت پله اختلاف دارد؛ نسبت سرعت و الزامات سازنده باید بررسی شود.");
  assumptions.push("جرم متحرک کل یک ورودی تخمینی کاربر است و باید وزن واقعی پله‌ها، زنجیر، هندریل و بار مسافر را از داده سازنده دریافت کند.");
  assumptions.push("توان فقط مؤلفه گرانشی حرکت در شیب را با بازده ورودی در نظر می‌گیرد؛ اصطکاک، برگشت زنجیر، رولرها، بارگیری و ضریب سرویس حذف شده‌اند.");
@@ -161,5 +163,5 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   metric("گشتاور موتور در RPM ورودی",torque,"N·m",1),metric("مسافت توقف نظری",stopDistance,"m",2),
   metric("اختلاف سرعت هندریل و پله",handrailSpeed-p.speedMs,"m/s",3),metric("ظرفیت نظری عبور نفرات",theoreticalCapacity,"persons/h",0),metric("ظرفیت عبور با ضریب اشغال",practicalCapacity,"persons/h",0),metric("تعداد نفر نظری در دقیقه",p.speedMs/pitch*personsPerStep,"persons/min",1)
  ];
- return finalize(project,metrics,warnings,assumptions,evidenceValuesForEscalator(project,p,inputs));
+ return finalize(project,metrics,warnings,assumptions,evidenceValuesForEscalator(p,inputs));
 }
