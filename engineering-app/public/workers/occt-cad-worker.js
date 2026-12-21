@@ -59,17 +59,35 @@ self.addEventListener("message",async({data})=>{
  };
  const PROFILE_BOUNDARY_TOLERANCE_MM=0.01;
  const project2d=(p,plane)=>plane==="XY"?{x:p.x,y:p.y}:plane==="XZ"?{x:p.x,y:p.z}:{x:p.y,y:p.z};
+ const PROFILE_CURVE_CHORD_TOLERANCE_MM=0.0025;
+ const PROFILE_CURVE_MAX_SUBDIVISION_DEPTH=18;
  const sampleWire2d=(sourceWire,plane,curveKind)=>{
   const edges=kernel.getSubShapes(sourceWire,"edge"),points=[];
+  const distanceToChord=(point,start,end)=>{
+   const dx=end.x-start.x,dy=end.y-start.y,length2=dx*dx+dy*dy;
+   if(length2<=1e-18)return Math.hypot(point.x-start.x,point.y-start.y);
+   const t=Math.max(0,Math.min(1,((point.x-start.x)*dx+(point.y-start.y)*dy)/length2));
+   return Math.hypot(point.x-(start.x+t*dx),point.y-(start.y+t*dy));
+  };
   try{
    for(let edgeIndex=0;edgeIndex<edges.length;edgeIndex++){
     const edge=edges[edgeIndex],parameters=kernel.curveParameters(edge),first=Number(parameters.first),last=Number(parameters.last);
     if(!Number.isFinite(first)||!Number.isFinite(last)||Math.abs(last-first)<1e-12)throw Error("پارامترهای منحنی پروفیل معتبر نیستند.");
-    const steps=curveKind==="polyline"?1:128;
-    for(let step=edgeIndex===0?0:1;step<=steps;step++){
-     const point3d=kernel.curvePointAtParam(edge,first+(last-first)*step/steps),point2d=project2d(point3d,plane),previous=points[points.length-1];
-     if(!previous||Math.hypot(previous.x-point2d.x,previous.y-point2d.y)>1e-8)points.push(point2d);
-    }
+    const at=t=>project2d(kernel.curvePointAtParam(edge,t),plane);
+    const start=at(first),end=at(last);
+    if(edgeIndex===0)points.push(start);
+    if(curveKind==="polyline"){points.push(end);continue;}
+    const subdivide=(t0,p0,t1,p1,depth)=>{
+     const span=t1-t0,q1=at(t0+span*.25),mid=at(t0+span*.5),q3=at(t0+span*.75);
+     const error=Math.max(distanceToChord(q1,p0,p1),distanceToChord(mid,p0,p1),distanceToChord(q3,p0,p1));
+     if(error<=PROFILE_CURVE_CHORD_TOLERANCE_MM){points.push(p1);return;}
+     if(depth>=PROFILE_CURVE_MAX_SUBDIVISION_DEPTH)throw Error("نمونه‌برداری تطبیقی منحنی به تلرانس ۰٫۰۰۲۵ میلی‌متر همگرا نشد؛ پروفیل را ساده‌تر یا بازبینی کنید.");
+     const tm=t0+span*.5;
+     subdivide(t0,p0,tm,mid,depth+1);
+     subdivide(tm,mid,t1,p1,depth+1);
+    };
+    subdivide(first,start,last,end,0);
+    if(points.length>65536)throw Error("تعداد نقاط نمونه‌برداری پروفیل از سقف ۶۵۵۳۶ عبور کرد؛ ساخت حجم متوقف شد.");
    }
   }finally{for(const edge of edges)try{kernel.release(edge)}catch{}}
   if(points.length>1&&Math.hypot(points[0].x-points.at(-1).x,points[0].y-points.at(-1).y)<=1e-7)points.pop();
