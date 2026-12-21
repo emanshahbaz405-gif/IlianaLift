@@ -3,7 +3,7 @@ import type { EngineeringInputEvidence, EngineeringProjectModel } from "../helpe
 import { resolveProjectParameterValues } from "../helpers/engineeringProjectModel";
 import { isPersonRatedLiftSystem, resolveLiftRatedLoad, type LiftDesignInput } from "../helpers/liftDesignEngine";
 import type { EscalatorInput } from "../../engineering/escalatorDesignEngine";
-import { DEFAULT_ADVANCED_ANALYSIS_INPUTS, calculateAdvancedEngineering, getEngineeringSafetyChecklist } from "../helpers/engineeringAnalysis";
+import { DEFAULT_ADVANCED_ANALYSIS_INPUTS, calculateAdvancedEngineering, exportEngineeringAnalysisHtml, getEngineeringSafetyChecklist } from "../helpers/engineeringAnalysis";
 import { useLanguage } from "../helpers/i18n";
 
 type Props={
