@@ -1,6 +1,6 @@
 import { getProjectParameterIssues, resolveProjectParameterValues, type EngineeringProjectModel, type EngineeringInputEvidence } from "./engineeringProjectModel";
-import { isPersonRatedLiftSystem, resolveLiftRatedLoad, type LiftDesignInput } from "./liftDesignEngine";
-import type { EscalatorInput } from "./escalatorDesignEngine";
+import { isPersonRatedLiftSystem, liftDesignEngine, resolveLiftRatedLoad, type LiftDesignInput } from "./liftDesignEngine";
+import { calculateEscalator, type EscalatorInput } from "./escalatorDesignEngine";
 import { isManufacturerEvidenceVerified } from "./manufacturerEvidence";
 
 export type EngineeringMetric={label:string;value:number;unit:string;precision?:number;note?:string};
@@ -75,6 +75,9 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
  assumptions.push("خروجی این تحلیل از نسخه "+project.revision+" مدل مرکزی و پارامترهای حل‌شده همان نسخه مشتق شده است.");
  if(project.equipmentType==="elevator"){
   const p=resolveProjectParameterValues(project) as LiftDesignInput;
+  const baseValidation=liftDesignEngine(p);
+  for(const error of baseValidation.errors)warnings.push("ورودی پایه آسانسور نامعتبر است: "+error);
+  for(const warning of baseValidation.warnings)warnings.push(warning);
   const ratedLoad=resolveLiftRatedLoad(p).ratedLoadKg,travel=p.travelMm/1000,efficiency=Math.max(.01,Math.min(1,p.efficiency));
   const personRated=isPersonRatedLiftSystem(p.system);
   const population=personRated?readInput(inputs,"populationServed",warnings,1,1000000,true):0,peakDemand=personRated?readInput(inputs,"peakDemandPercent",warnings,0,1):0,loadFactor=personRated?readInput(inputs,"carLoadFactor",warnings,.1,1):0;
@@ -147,6 +150,8 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(p,inputs,false));
  }
  const p=resolveProjectParameterValues(project) as EscalatorInput;
+ const baseValidation=calculateEscalator(p);
+ for(const warning of baseValidation.warnings||[])warnings.push(warning);
  const angle=Math.max(1,Math.min(45,p.inclinationDeg))*Math.PI/180,rise=p.riseMm/1000;
  const length=rise/Math.sin(angle),horizontal=rise/Math.tan(angle),pitch=Math.max(.01,p.stepPitchMm/1000);
  const stepCount=Math.ceil(length/pitch),personsPerStep=p.stepWidthMm>=1000?2:p.stepWidthMm>=800?1.5:1;
