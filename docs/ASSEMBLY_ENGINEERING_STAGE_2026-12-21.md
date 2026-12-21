@@ -31,6 +31,7 @@ No kinematic solver rewrite was performed.
 - Motion settings store rotational limits in degrees for revolute/screw drivers and linear limits in millimetres for slider drivers. UI values are converted to/from solver radians where required. The underlying kinematic equations are unchanged.
 - Added play/pause, previous/next frame, safe apply, and preview restore controls. Playback stops at failed/blocked frames.
 - Added user-configurable Mesh broadphase expansion, OCCT distance tolerance, OCCT overlap-volume tolerance, and a bounded exact-motion sample count.
+- Added per-joint linear (mm) and angular (degrees) interface tolerances with validation and post-solve residual diagnostics. The tolerance evaluator respects each joint’s allowed degrees of freedom (e.g. axial slider travel, planar motion, and screw pitch) and does not alter the kinematic equations.
 - Added exact OCCT B-rep interference checks at evenly spaced, successfully solved motion frames. Frames without at least two B-rep parts are reported as unverified. The result is explicitly a bounded sample, not a continuous swept-B-rep proof.
 - Project revision guards discard stale exact-motion results.
 - Added a lifecycle regression suite for nested elevator assembly structure, joints, driver settings, collision tolerances, and serialize/deserialize round-trip. Reference structures are built from actual generated elevator/escalator component IDs and validated for missing references.
@@ -41,7 +42,8 @@ No kinematic solver rewrite was performed.
 - `meshBroadphaseMm` expands the Mesh/BVH broadphase candidate bounds. It is not a guaranteed minimum-clearance detector.
 - `occtDistanceMm` is the exact B-rep proximity/contact tolerance passed to OCCT.
 - `occtVolumeMm3` is the minimum overlap-volume tolerance for classifying volumetric interference.
-- The existing kinematic solver still uses its established global residual tolerance. Per-joint linear/angular tolerances and tolerance-stack analysis are not yet implemented.
+- Per-joint `linearToleranceMm` and `angularToleranceDeg` are checked against post-solve interface residuals; slider/cylindrical/screw/planar allowed motion is accounted for.
+- The existing kinematic solver still uses its established global convergence residual. Per-joint tolerances are a separate verification layer and do not change solver convergence.
 
 ## Regression fixture limitations
 
@@ -49,7 +51,7 @@ The elevator and escalator reference assembly tests verify that real generated c
 
 ## Remaining engineering work
 
-- Add per-joint linear/angular tolerance definitions and a tolerance-stack report based on actual interface geometry and source dimensions.
+- Add a tolerance-stack report based on actual interface geometry, source dimensions, manufacturing tolerances, and fit classes. The current per-joint check evaluates assembly residuals against user-set limits but is not a full tolerance-stack analysis.
 - Replace conceptual elevator/escalator envelopes with source-backed component geometry as manufacturer documents become available.
 - Add a continuous or adaptively bounded swept B-rep method for critical motion paths; current exact path analysis checks selected solved poses only.
 - Expand reference mechanisms using verified manufacturer geometry for traction suspension, sheaves, brake, counterweight guide interfaces, escalator step chain, sprockets, tracks and handrail drive.
