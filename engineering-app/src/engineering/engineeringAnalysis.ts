@@ -87,6 +87,9 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   const roundTrip=travelRoundTrip+expectedStops*(stopTime+transfer)+doorCycle*2,interval=roundTrip/liftCount;
   const handlingPerFiveMinutes=personRated?300*passengersPerTrip/Math.max(1,roundTrip):0,handlingPercent=personRated?handlingPerFiveMinutes/population*100:0,peakRequired=personRated?population*peakDemand:0;
   if(personRated&&handlingPercent<peakDemand*100)warnings.push("ظرفیت جابه‌جایی پنج‌دقیقه‌ای ساده‌شده از تقاضای اوج ورودی کمتر است؛ تعداد آسانسورها، ظرفیت کابین، سرعت یا الگوی ترافیک باید بازنگری شود.");
+  const trafficMetrics:EngineeringMetric[]=personRated?[
+   metric("تعداد توقف مورد انتظار در سفر",expectedStops,"stops",1),metric("زمان سفر رفت‌وبرگشت تخمینی",roundTrip,"s",1),metric("فاصله زمانی اعزام گروه",interval,"s",1),metric("ظرفیت جابه‌جایی پنج‌دقیقه‌ای",handlingPerFiveMinutes*12,"persons/h",0),metric("تقاضای اوج پنج‌دقیقه‌ای",peakRequired,"persons",0)
+  ]:[];
   if(p.drive==="hydraulic"){
    const cylinderCount=readInput(inputs,"hydraulicCylinderCount",warnings,1,8,true);
    const boreMm=readInput(inputs,"hydraulicCylinderBoreMm",warnings,20,500);
@@ -107,7 +110,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
     metric("بار نامی",ratedLoad,"kg",1),metric("جرم متحرک کل کابین و بار",movingMass,"kg",1),metric("تعداد سیلندر",cylinderCount,"عدد",0),metric("نیروی هر سیلندر",forcePerCylinderN/1000,"kN",2),
     metric("قطر داخلی سیلندر ورودی",boreMm,"mm",1),metric("مساحت پیستون هر سیلندر",areaM2*1e6,"mm²",0),metric("فشار کاری نظری",pressureBar,"bar",2),metric("حاشیه تا فشار حدی ورودی",pressureMarginBar,"bar",2),
     metric("دبی موردنیاز پمپ",flowLMin,"L/min",1),metric("توان هیدرولیکی ورودی موتور",powerW/1000,"kW",2),metric("گشتاور موتور پمپ در RPM ورودی",motorTorque,"N·m",1),metric("جابجایی حجمی نظری پمپ",pumpDisplacementCcRev,"cc/rev",1),
-    metric("کورس نظری سیلندر",p.travelMm*ropingRatio,"mm",0),metric("مسافت توقف نظری",stopDistance,"m",2),metric("زمان سفر رفت‌وبرگشت تخمینی",roundTrip,"s",1),metric("فاصله زمانی اعزام گروه",interval,"s",1),metric("ظرفیت جابه‌جایی پنج‌دقیقه‌ای",handlingPerFiveMinutes*12,"persons/h",0),metric("تقاضای اوج پنج‌دقیقه‌ای",peakRequired,"persons",0)
+    metric("کورس نظری سیلندر",p.travelMm*ropingRatio,"mm",0),metric("مسافت توقف نظری",stopDistance,"m",2),...trafficMetrics
    ];
    assumptions.push("این خروجی برآورد مقدماتی فشار، دبی و توان است؛ محاسبه کامل ایمنی هیدرولیک، شیر ترکیدگی، پاراشوت، جک تلسکوپی، پایداری ستون، کمانش، نشتی و الزامات استاندارد نیست.");
    return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(p,inputs,true));
@@ -139,8 +142,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    metric("عدم‌تعادل بدترین حالت",residual,"kg",1),metric("توان حالت پایدار بدترین حالت",powerW/1000,"kW",2),metric("گشتاور موتور در RPM ورودی",motorTorque,"N·m",1),metric("گشتاور فلکه تخمینی",sheaveTorque,"N·m",1),
    metric("بار استاتیک هر طناب",staticRopeLoad,"kN",3),metric("نسبت MBL به بار استاتیک طناب",safety,"—",2,"شاخص مقدماتی؛ بدون حکم قبولی استاندارد."),
    metric("ظرفیت اصطکاک ساده‌شده",tractionCapacity,"—",2),metric("حاشیه نسبت کشش ساده‌شده",tractionReserve,"—",2),
-   metric("مسافت شتاب‌گیری تا سرعت نامی",accelDistance,"m",2),metric("مسافت توقف با کاهش سرعت ورودی",stopDistance,"m",2),metric("تعداد توقف مورد انتظار در سفر",expectedStops,"stops",1),
-   metric("زمان سفر رفت‌وبرگشت تخمینی",roundTrip,"s",1),metric("فاصله زمانی اعزام گروه",interval,"s",1),metric("ظرفیت جابه‌جایی پنج‌دقیقه‌ای",handlingPerFiveMinutes*12,"persons/h",0),metric("تقاضای اوج پنج‌دقیقه‌ای",peakRequired,"persons",0)
+   metric("مسافت شتاب‌گیری تا سرعت نامی",accelDistance,"m",2),metric("مسافت توقف با کاهش سرعت ورودی",stopDistance,"m",2),...trafficMetrics
   ];
   return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(p,inputs,false));
  }
