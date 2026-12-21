@@ -431,3 +431,21 @@ export function reconcilePersistentTopologyNames(
     persistentNames: { version: 2, faces, edges, vertices, retired, lineage },
   };
 }
+
+
+/** Resolve a stable persistent subshape identity to the current OCCT index.
+ * Unresolved or retired identities are deliberately not mapped by hash or array position.
+ */
+export function resolvePersistentTopologyIndex(
+  identity: TopologyIdentity | undefined,
+  kind: TopologyKind,
+  persistentId: string,
+): number | undefined {
+  if (!persistentId) return undefined;
+  const registry = identity?.persistentNames;
+  if (!registry) return undefined;
+  const names = kind === "face" ? registry.faces : kind === "edge" ? registry.edges : registry.vertices;
+  const match = names.find(item => item.id === persistentId);
+  if (!match || match.status === "unresolved" || !Number.isInteger(match.index) || match.index < 0) return undefined;
+  return match.index;
+}
