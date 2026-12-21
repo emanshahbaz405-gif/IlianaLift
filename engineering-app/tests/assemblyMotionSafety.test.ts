@@ -1,5 +1,5 @@
 /* global describe, expect, it */
-import { selectCadMotionFramesForExactCheck, simulateAssemblyMotion, type CadJoint } from "../src/engineering/cadKernel";
+import { selectCadMotionFramesForExactCheck, motionInputToSolverValue, motionSolverValueToDisplay, simulateAssemblyMotion, type CadJoint } from "../src/engineering/cadKernel";
 import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
 
 const part = (id: string, x: number): EngineeringPart => ({
@@ -37,6 +37,14 @@ describe("Assembly motion failure safety", () => {
     )).toThrow("تعداد فریم معتبر نیست");
   });
 
+
+  it("converts rotational driver degrees to solver radians while keeping slider values in millimetres", () => {
+    expect(motionInputToSolverValue("revolute", 90)).toBeCloseTo(Math.PI / 2, 12);
+    expect(motionInputToSolverValue("screw", 180)).toBeCloseTo(Math.PI, 12);
+    expect(motionInputToSolverValue("slider", 2500)).toBe(2500);
+    expect(motionSolverValueToDisplay("revolute", Math.PI)).toBeCloseTo(180, 12);
+    expect(motionSolverValueToDisplay("slider", 2500)).toBe(2500);
+  });
 
   it("selects a bounded, evenly spaced set of solved frames for exact B-rep refinement", () => {
     const source = [part("ground", 0), part("moving", 10)];
