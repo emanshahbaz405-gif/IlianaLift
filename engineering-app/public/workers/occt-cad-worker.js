@@ -111,6 +111,39 @@ self.addEventListener("message",async({data})=>{
   }
   return minimum;
  };
+ const validateLoftSection=(section,sectionIndex)=>{
+  const plane=section?.plane||"XY",offset=Number(section?.offsetMm||0),entities=(section?.entities||[]).filter(entity=>entity.closed);
+  if(!["XY","XZ","YZ"].includes(plane)||!Number.isFinite(offset))throw Error("صفحه یا آفست مقطع Loft شماره "+(sectionIndex+1)+" معتبر نیست.");
+  if(!entities.length)throw Error("مقطع Loft شماره "+(sectionIndex+1)+" پروفیل بسته ندارد.");
+  const ids=entities.map(entity=>String(entity.id||""));
+  if(ids.some(id=>!id)||new Set(ids).size!==ids.length)throw Error("شناسه پروفیل‌های مقطع Loft باید یکتا و غیرخالی باشد.");
+  const ranked=entities.map((entity,index)=>{
+   if(!Array.isArray(entity.points)||entity.points.some(point=>!Number.isFinite(Number(point?.x))||!Number.isFinite(Number(point?.y))))throw Error("مختصات پروفیل مقطع Loft باید متناهی باشد.");
+   if(["circle","ellipse","arc"].includes(entity.kind)&&(!Number.isFinite(Number(entity.radius))||Number(entity.radius)<=0))throw Error("شعاع پروفیل مقطع Loft باید مثبت باشد.");
+   if(entity.kind==="ellipse"&&(!Number.isFinite(Number(entity.minorRadius||entity.radius))||Number(entity.minorRadius||entity.radius)<=0))throw Error("نیم‌محور کوچک بیضی در مقطع Loft معتبر نیست.");
+   const wire=profile(entity,plane,offset),samples=sampleWire2d(wire,plane,entity.kind),crossing=selfIntersection(samples);
+   if(crossing)throw Error("پروفیل مقطع Loft شماره "+(sectionIndex+1)+" خودمتقاطع یا دارای ضلع تکراری است.");
+   const face=keep(kernel.makeFace(wire)),area=Number(kernel.getSurfaceArea(face));
+   if(!kernel.isValid(face)||!Number.isFinite(area)||area<=1e-8)throw Error("پروفیل مقطع Loft شماره "+(sectionIndex+1)+" سطح معتبر با مساحت مثبت ندارد.");
+   return {entity,wire,face,samples,area,index};
+  }).sort((a,b)=>b.area-a.area);
+  const overlapArea=(first,second)=>{
+   const common=kernel.common(first,second);
+   try{return Math.max(0,Number(kernel.getSurfaceArea(common)||0));}
+   finally{try{kernel.release(common)}catch{}}
+  };
+  const areaTolerance=area=>Math.max(1e-6,area*1e-7);
+  const outer=ranked[0],holes=ranked.slice(1);
+  for(const hole of holes){
+   if(Math.abs(overlapArea(outer.face,hole.face)-hole.area)>areaTolerance(hole.area))throw Error("حفره مقطع Loft شماره "+(sectionIndex+1)+" خارج از پروفیل بیرونی یا جدا از آن است.");
+   if(boundaryDistance(outer.samples,hole.samples)<=PROFILE_BOUNDARY_TOLERANCE_MM)throw Error("فاصله حفره از مرز بیرونی مقطع Loft شماره "+(sectionIndex+1)+" کمتر از تلرانس ۰٫۰۱ میلی‌متر است.");
+  }
+  for(let i=0;i<holes.length;i++)for(let j=i+1;j<holes.length;j++){
+   if(overlapArea(holes[i].face,holes[j].face)>Math.max(areaTolerance(holes[i].area),areaTolerance(holes[j].area)))throw Error("حفره‌های مقطع Loft شماره "+(sectionIndex+1)+" هم‌پوشان هستند.");
+   if(boundaryDistance(holes[i].samples,holes[j].samples)<=PROFILE_BOUNDARY_TOLERANCE_MM)throw Error("دیواره بین حفره‌های مقطع Loft شماره "+(sectionIndex+1)+" از تلرانس ۰٫۰۱ میلی‌متر کمتر است.");
+  }
+  return {plane,offset,loops:ranked.map(item=>item.entity)};
+ };
  const build=(sketch,operation,depth,angle)=>{
   if(!sketch?.entities?.length)throw Error("اسکچ خالی است.");
   const plane=sketch.plane||"XY",offset=Number(sketch.offsetMm||0);
@@ -281,7 +314,30 @@ self.addEventListener("message",async({data})=>{
     const cbDiameter=Number(data.counterboreDiameter||0),cbDepth=Number(data.counterboreDepth||0);
     if(cbDiameter>Number(data.diameter)&&cbDepth>0){const counterbore=makeCutter(cbDiameter/2,Math.min(cbDepth,depth));shape=withHistoryFallback(()=>kernel.cutWithHistory(shape,counterbore,faceHashes(shape),2147483647),()=>kernel.cut(shape,counterbore),[shape,counterbore]);}
   }
-  else if(data.type==="loft-solid"){const ss=data.sections||[];if(ss.length<2)throw Error("Loft به دو مقطع یا بیشتر نیاز دارد.");const area=e=>e.kind==="circle"?Math.PI*Number(e.radius||0)**2:e.kind==="ellipse"?Math.PI*Number(e.radius||0)*Number(e.minorRadius||0):Math.abs((e.points||[]).reduce((sum,p,i)=>{const q=e.points[(i+1)%e.points.length];return sum+p.x*q.y-q.x*p.y},0)/2);const loops=ss.map(s=>(s.entities||[]).filter(e=>e.closed).sort((a,b)=>area(b)-area(a)));const loopCount=loops[0]?.length||0;if(loopCount<1||loops.some(list=>list.length!==loopCount))throw Error("تعداد حلقه‌های بسته در تمام مقاطع Loft باید یکسان باشد.");const outer=loops.map((list,i)=>profile(list[0],ss[i].plane||"XY",Number(ss[i].offsetMm||0)));shape=withHistoryFallback(()=>kernel.loftWithHistory(outer,true,Boolean(data.ruled),[],2147483647),()=>kernel.loft(outer,true,Boolean(data.ruled)),outer);for(let k=1;k<loopCount;k++){const inner=loops.map((list,i)=>profile(list[k],ss[i].plane||"XY",Number(ss[i].offsetMm||0)));const voidSolid=keep(kernel.loft(inner,true,Boolean(data.ruled)));shape=withHistoryFallback(()=>kernel.cutWithHistory(shape,voidSolid,faceHashes(shape),2147483647),()=>kernel.cut(shape,voidSolid),[shape,voidSolid]);}}
+  else if(data.type==="loft-solid"){
+   const ss=data.sections||[];if(ss.length<2)throw Error("Loft به دو مقطع یا بیشتر نیاز دارد.");
+   const validated=ss.map((section,index)=>validateLoftSection(section,index));
+   const referencePlane=validated[0].plane;
+   if(validated.some(section=>section.plane!==referencePlane))throw Error("تمام مقاطع Loft باید روی صفحه‌های موازی و هم‌جهت یکسان تعریف شوند.");
+   const direction=Math.sign(validated[1].offset-validated[0].offset);
+   if(!direction||validated.some((section,index)=>index>0&&Math.sign(section.offset-validated[index-1].offset)!==direction))throw Error("آفست مقاطع Loft باید یکتا و به‌صورت یکنواخت صعودی یا نزولی باشد.");
+   const loops=validated.map(section=>section.loops),loopCount=loops[0].length;
+   if(loops.some(list=>list.length!==loopCount))throw Error("تعداد حلقه‌های بسته در تمام مقاطع Loft باید یکسان باشد.");
+   for(let loopIndex=0;loopIndex<loopCount;loopIndex++){
+    const reference=loops[0][loopIndex];
+    for(let sectionIndex=1;sectionIndex<loops.length;sectionIndex++){
+     const candidate=loops[sectionIndex][loopIndex];
+     if(candidate.kind!==reference.kind||(candidate.kind==="polyline"&&candidate.points.length!==reference.points.length))throw Error("نوع یا تعداد نقاط پروفیل متناظر در مقاطع Loft یکسان نیست؛ تطبیق حلقه‌ها مبهم است.");
+    }
+   }
+   const outer=loops.map((list,index)=>profile(list[0],validated[index].plane,validated[index].offset));
+   shape=withHistoryFallback(()=>kernel.loftWithHistory(outer,true,Boolean(data.ruled),[],2147483647),()=>kernel.loft(outer,true,Boolean(data.ruled)),outer);
+   for(let k=1;k<loopCount;k++){
+    const inner=loops.map((list,index)=>profile(list[k],validated[index].plane,validated[index].offset));
+    const voidSolid=keep(kernel.loft(inner,true,Boolean(data.ruled)));
+    shape=withHistoryFallback(()=>kernel.cutWithHistory(shape,voidSolid,faceHashes(shape),2147483647),()=>kernel.cut(shape,voidSolid),[shape,voidSolid]);
+   }
+  }
   else if(data.type==="sweep-solid"){const p=data.profile;if(!p)throw Error("پروفیل Sweep انتخاب نشده.");const pw=profile(p,data.profilePlane||"XY",Number(data.profileOffsetMm||0)),path=data.path||[];if(path.length<2)throw Error("مسیر Sweep حداقل دو نقطه لازم دارد.");const es=[];for(let i=0;i<path.length-1;i++)es.push(keep(kernel.makeLineEdge(v(path[i]),v(path[i+1]))));const face=keep(kernel.makeFace(pw)),spine=keep(kernel.makeWire(es));shape=withHistoryFallback(()=>kernel.sweepWithHistory(face,spine,faceHashes(face),2147483647),()=>kernel.pipe(face,spine),[face,spine]);}
   else if(data.type==="primitive-solid"){const p=data.parameters||{};shape=data.primitive==="cylinder"?keep(kernel.translate(keep(kernel.makeCylinder(Number(p.radius),Number(p.height))),Number(p.origin?.x||0),Number(p.origin?.y||0),Number(p.origin?.z||0))):keep(kernel.makeBox(Number(p.width),Number(p.depth),Number(p.height)));}
   else if(data.type==="import-step")shape=keep(kernel.importStep(data.text));
