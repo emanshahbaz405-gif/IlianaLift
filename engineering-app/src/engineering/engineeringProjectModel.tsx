@@ -1,5 +1,6 @@
 import type { LiftDesignInput, LiftDesignResult } from "./liftDesignEngine";
 import { buildDefaultSpecs, type ElevatorCategory, type Specs } from "./elevatorCatalog";
+import { legacySpecsToLiftParameters, liftParametersToLegacySpecs } from "./legacyLiftDesignerAdapter";
 import { solveCadConstraints, type CadConstraint } from "./parametricCad";
 import { liftDesignEngine } from "./liftDesignEngine";
 import { buildLiftCadModel, type LiftCadModel, type CadPart } from "./liftCadCore";
@@ -190,7 +191,37 @@ export function duplicateEngineeringProject(project: EngineeringProjectModel, su
 }
 
 export function updateLegacyDesignProfile(project: EngineeringProjectModel, category: ElevatorCategory, specs: Specs): EngineeringProjectModel {
-  return { ...project, legacyDesign: { category, specs: { ...specs } }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  const now = new Date().toISOString();
+  if (category === "escalator" || project.equipmentType !== "elevator") {
+    return { ...project, legacyDesign: { category, specs: { ...specs } }, revision: project.revision + 1, updatedAt: now };
+  }
+  return {
+    ...project,
+    legacyDesign: { category, specs: { ...specs } },
+    parameters: { ...project.parameters, ...legacySpecsToLiftParameters(category, specs) } as EngineeringParameters,
+    revision: project.revision + 1,
+    updatedAt: now,
+  };
+}
+
+export function updateElevatorParametersAndLegacyDesign(
+  project: EngineeringProjectModel,
+  patch: Partial<LiftDesignInput>,
+): EngineeringProjectModel {
+  if (project.equipmentType !== "elevator") throw new Error("پارامترهای آسانسور را نمی‌توان روی پروژه پله‌برقی اعمال کرد.");
+  const parameters = { ...(project.parameters as LiftDesignInput), ...patch };
+  const category = project.legacyDesign?.category && project.legacyDesign.category !== "escalator"
+    ? project.legacyDesign.category
+    : parameters.system === "panoramic" ? "passenger" : parameters.system;
+  const currentSpecs = project.legacyDesign?.specs || buildDefaultSpecs(category);
+  const specs = liftParametersToLegacySpecs(category, parameters, currentSpecs);
+  return {
+    ...project,
+    parameters,
+    legacyDesign: { category, specs },
+    revision: project.revision + 1,
+    updatedAt: new Date().toISOString(),
+  };
 }
 
 export function updateEngineeringReview(project:EngineeringProjectModel,itemId:string,patch:Partial<EngineeringReviewItem>):EngineeringProjectModel {
