@@ -1,16 +1,19 @@
-import type { EngineeringProjectModel } from "./engineeringProjectModel";
+import { getProjectParameterIssues, resolveProjectParameterValues, type EngineeringProjectModel } from "./engineeringProjectModel";
 import type { LiftDesignInput } from "./liftDesignEngine";
 import type { EscalatorInput } from "./escalatorDesignEngine";
 
 export type EngineeringMetric={label:string;value:number;unit:string;precision?:number;note?:string};
-export type EngineeringAnalysis={metrics:EngineeringMetric[];warnings:string[];assumptions:string[]};
+export type EngineeringAnalysis={sourceRevision:number;metrics:EngineeringMetric[];warnings:string[];assumptions:string[]};
 const g=9.80665;
 const metric=(label:string,value:number,unit:string,precision=2,note?:string):EngineeringMetric=>({label,value:Number.isFinite(value)?value:0,unit,precision,note});
 
 export function calculateAdvancedEngineering(project:EngineeringProjectModel):EngineeringAnalysis{
  const inputs=project.analysisInputs||{},warnings:string[]=[],assumptions:string[]=[];
+ const parameterIssues=getProjectParameterIssues(project);
+ for(const issue of parameterIssues)warnings.push("پارامتر "+issue.parameter+" اعمال نشد: "+issue.message);
+ assumptions.push("خروجی این تحلیل از نسخه "+project.revision+" مدل مرکزی و پارامترهای حل‌شده همان نسخه مشتق شده است.");
  if(project.equipmentType==="elevator"){
-  const p=project.parameters as LiftDesignInput;
+  const p=resolveProjectParameterValues(project) as LiftDesignInput;
   const ropeCount=Math.max(1,inputs.ropeCount||6),ropeLinear= Math.max(0,inputs.ropeLinearMassKgPerM||.5),mbl=Math.max(0,inputs.ropeMinBreakingLoadKN||40);
   const sheave=Math.max(1,inputs.sheaveDiameterMm||400),rpm=Math.max(1,inputs.motorRpm||1500),acc=Math.max(.01,inputs.accelerationMs2||.8),decel=Math.max(.01,inputs.decelerationMs2||1);
   const population=Math.max(1,inputs.populationServed||300),peakDemand=Math.max(0,Math.min(1,inputs.peakDemandPercent??.12)),loadFactor=Math.max(.1,Math.min(1,inputs.carLoadFactor??.8)),doorCycle=Math.max(0,inputs.doorCycleSeconds??8),transfer=Math.max(0,inputs.passengerTransferSeconds??1.2),stopTime=Math.max(0,inputs.floorStopTimeSeconds??2),liftCount=Math.max(1,Math.floor(inputs.numberOfLifts||1));
@@ -41,7 +44,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   assumptions.push("توان و گشتاور، برآورد اولیه حالت پایدارند؛ اینرسی دورانی، شتاب، تلفات گیربکس، duty و ضریب سرویس کامل مدل نشده‌اند.");
   assumptions.push("تحلیل ترافیک از تقریب توزیع یکنواخت مقصدها و سفر رفت‌وبرگشت در حالت up-peak استفاده می‌کند؛ الگوی ورود/خروج، کنترل گروهی، طبقات ویژه، زمان‌بندی واقعی درب و شبیه‌سازی رویدادگسسته لحاظ نشده است.");
   if(handlingPercent<peakDemand*100)warnings.push("ظرفیت جابه‌جایی پنج‌دقیقه‌ای ساده‌شده از تقاضای اوج ورودی کمتر است؛ تعداد آسانسورها، ظرفیت کابین، سرعت یا الگوی ترافیک باید بازنگری شود.");
-  return {metrics:[
+  return {sourceRevision:project.revision,metrics:[
    metric("بار نامی تخمینی",load,"kg",1),metric("جرم وزنه تعادل تخمینی",counterweight,"kg",1),metric("جرم طناب تخمینی",ropeMass,"kg",1),
    metric("توان حالت پایدار",powerW/1000,"kW",2),metric("گشتاور موتور در RPM ورودی",motorTorque,"N·m",1),metric("گشتاور فلکه تخمینی",sheaveTorque,"N·m",1),
    metric("بار استاتیک هر طناب",staticRopeLoad,"kN",3),metric("نسبت MBL به بار استاتیک طناب",safety,"—",2),
@@ -49,7 +52,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    metric("مسافت شتاب‌گیری تا سرعت نامی",accelDistance,"m",2),metric("مسافت توقف با کاهش سرعت ورودی",stopDistance,"m",2),metric("تعداد توقف مورد انتظار در سفر",expectedStops,"stops",1),metric("زمان سفر رفت‌وبرگشت تخمینی",roundTrip,"s",1),metric("فاصله زمانی اعزام گروه",interval,"s",1),metric("ظرفیت جابه‌جایی پنج‌دقیقه‌ای",handlingPerFiveMinutes*12,"persons/h",0),metric("ظرفیت پنج‌دقیقه‌ای نسبت به جمعیت",handlingPercent,"% of population",1),metric("تقاضای اوج پنج‌دقیقه‌ای",peakRequired,"persons",0)
   ],warnings,assumptions};
  }
- const p=project.parameters as EscalatorInput;
+ const p=resolveProjectParameterValues(project) as EscalatorInput;
  const angle=Math.max(1,Math.min(45,p.inclinationDeg))*Math.PI/180,rise=p.riseMm/1000;
  const length=rise/Math.sin(angle),horizontal=rise/Math.tan(angle),pitch=Math.max(.01,p.stepPitchMm/1000);
  const stepCount=Math.ceil(length/pitch),personsPerStep=p.stepWidthMm>=1000?2:p.stepWidthMm>=800?1.5:1,occupancy=Math.max(0,Math.min(1,inputs.stepOccupancyFactor??.65)),theoreticalCapacity=p.speedMs/pitch*3600*personsPerStep,practicalCapacity=theoreticalCapacity*occupancy,movingMass=Math.max(0,inputs.movingMassKg||2500),eff=Math.max(.01,Math.min(1,inputs.driveEfficiency||.85));
@@ -62,7 +65,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
  assumptions.push("توان فقط مؤلفه گرانشی حرکت در شیب را با بازده ورودی در نظر می‌گیرد؛ اصطکاک، برگشت زنجیر، رولرها، بارگیری و ضریب سرویس حذف شده‌اند.");
  assumptions.push("تعداد پله روی شیب از طول هندسی تقسیم بر گام محاسبه شده و پاگردهای افقی/انتقال در آن لحاظ نشده‌اند.");
  assumptions.push("ظرفیت عبور پله‌برقی از تعداد نفر فرضی در هر گام و ضریب اشغال کاربر تخمین زده شده؛ فاصله‌گیری واقعی، بار دستی، چمدان، سرعت سوارشدن، توقف و الزامات دسترسی در آن لحاظ نشده‌اند.");
- return {metrics:[
+ return {sourceRevision:project.revision,metrics:[
   metric("طول هندسی شیب",length,"m",3),metric("پیشروی افقی",horizontal,"m",3),metric("تعداد گام روی شیب",stepCount,"steps",0),
   metric("نیروی گرانشی در امتداد شیب",movingMass*g*Math.sin(angle),"N",0),metric("توان محرکه تخمینی",power/1000,"kW",2),
   metric("گشتاور موتور در RPM ورودی",torque,"N·m",1),metric("مسافت توقف نظری",stopDistance,"m",2),
