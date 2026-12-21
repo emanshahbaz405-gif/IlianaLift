@@ -15,7 +15,7 @@ This increment connects the central elevator/escalator project parameters and na
 
 ## Parameter targets
 
-Elevator targets include travel, shaft width/depth, car width/depth/clear height, door width, pit, overhead, car mass, speed, floors, rated persons, balance factor, and efficiency. Escalator targets include rise, inclination, step width/pitch, speed, upper/lower horizontal steps, and pit depth.
+Elevator targets include travel, shaft width/depth, car width/depth/clear height, door width/height/thickness, guide-rail offset/width/depth, counterweight width/depth/height, buffer width/depth/height, pit, overhead, car mass, speed, floors, rated persons, balance factor, and efficiency. Escalator targets include rise, inclination, step width/pitch, speed, upper/lower horizontal steps, and pit depth.
 
 Length values are stored in millimetres, mass in kilograms, speed in metres/second, angle in degrees, and count/ratio targets as dimensionless scalars. Expression quantities are converted to the model's target unit before application.
 
@@ -30,18 +30,21 @@ The rated passenger count must be a whole number. This is a project calculation 
 ## Geometry update
 
 - Elevator car clear height is now an optional backwards-compatible input. Existing projects without it retain the established 2200 mm default.
-- The elevator CAD car envelope uses the resolved clear height; the entrance door envelope remains limited to the existing 2100 mm nominal height or the car clear height, whichever is smaller.
+- The elevator CAD car envelope uses the resolved clear height; the entrance door envelope uses resolved height/thickness and remains limited to the car clear height.
+- Guide-rail envelope sections and offsets, counterweight envelope dimensions/placement, and buffer envelope dimensions/placement now use central parameters with backwards-compatible defaults.
+- The Shaft Wizard exposes the cabin, door, and guide-rail dimensions; the named-expression panel exposes the additional counterweight and buffer targets.
 - Shaft, car, door, and other currently supported dimensions continue to drive the shared CAD model and plan/elevation/isometric renderers.
 - Escalator rise and step width continue to drive the truss, landings, step-path envelope, calculations, and drawing renderers from the same resolved parameter set.
 
 ## Regression coverage
 
 `engineeringProjectParameterPropagation.test.ts` covers:
-- Elevator expression updates to shaft geometry and car height.
+- Elevator expression updates to shaft geometry, car height, door height/thickness, guide-rail section, counterweight and buffer envelopes.
 - The 75 kg/person rated load in both preliminary and advanced calculations.
 - Drawing regeneration from changed project parameters.
 - Escalator rise/width propagation to calculation, geometry, and drawings.
 - Visible dimension mismatch reporting and preservation of the base parameter when an invalid expression is not applied.
+- Rejection of fractional passenger counts so rated load remains an integer passenger count multiplied by 75 kg.
 
 The existing legacy/CAD integration, lift CAD regression, lift design regression, escalator wizard, Feature Tree, assembly, and OCCT tests remain in place.
 
