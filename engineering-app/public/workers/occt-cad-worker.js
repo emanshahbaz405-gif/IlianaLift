@@ -59,13 +59,13 @@ self.addEventListener("message",async({data})=>{
  };
  const PROFILE_BOUNDARY_TOLERANCE_MM=0.01;
  const project2d=(p,plane)=>plane==="XY"?{x:p.x,y:p.y}:plane==="XZ"?{x:p.x,y:p.z}:{x:p.y,y:p.z};
- const sampleWire2d=(sourceWire,plane)=>{
+ const sampleWire2d=(sourceWire,plane,curveKind)=>{
   const edges=kernel.getSubShapes(sourceWire,"edge"),points=[];
   try{
    for(let edgeIndex=0;edgeIndex<edges.length;edgeIndex++){
     const edge=edges[edgeIndex],parameters=kernel.curveParameters(edge),first=Number(parameters.first),last=Number(parameters.last);
     if(!Number.isFinite(first)||!Number.isFinite(last)||Math.abs(last-first)<1e-12)throw Error("پارامترهای منحنی پروفیل معتبر نیستند.");
-    const steps=128;
+    const steps=curveKind==="polyline"?1:128;
     for(let step=edgeIndex===0?0:1;step<=steps;step++){
      const point3d=kernel.curvePointAtParam(edge,first+(last-first)*step/steps),point2d=project2d(point3d,plane),previous=points[points.length-1];
      if(!previous||Math.hypot(previous.x-point2d.x,previous.y-point2d.y)>1e-8)points.push(point2d);
@@ -125,7 +125,7 @@ self.addEventListener("message",async({data})=>{
    if(entity.kind==="ellipse"&&(!Number.isFinite(Number(entity.minorRadius||entity.radius))||Number(entity.minorRadius||entity.radius)<=0))throw Error("نیم‌محور کوچک بیضی معتبر نیست.");
   }
   const ranked=loops.map((entity,index)=>{
-   const wire=profile(entity,plane,offset),samples=sampleWire2d(wire,plane),crossing=selfIntersection(samples);
+   const wire=profile(entity,plane,offset),samples=sampleWire2d(wire,plane,entity.kind),crossing=selfIntersection(samples);
    if(crossing)throw Error("پروفیل Sketch خودمتقاطع یا دارای ضلع تکراری است؛ تقاطع بین قطعات مرزی "+(crossing.first+1)+" و "+(crossing.second+1)+" شناسایی شد.");
    const face=keep(kernel.makeFace(wire)),area=Number(kernel.getSurfaceArea(face));
    if(!kernel.isValid(face)||!Number.isFinite(area)||area<=1e-8)throw Error("یکی از حلقه‌های Sketch سطح دوبعدی معتبر با مساحت مثبت تشکیل نمی‌دهد.");
