@@ -13,11 +13,8 @@ type Props={
 };
 type Field=readonly [string,string,string,number];
 
-const elevatorCommon:Field[]=[
- ["motorRpm","سرعت موتور","rpm",50],["accelerationMs2","شتاب","m/s²",.1],["decelerationMs2","کاهش سرعت ترمز","m/s²",.1],
- ["populationServed","جمعیت تحت پوشش","نفر",10],["peakDemandPercent","تقاضای اوج پنج‌دقیقه‌ای","نسبت",.01],["carLoadFactor","ضریب بارگیری کابین","نسبت",.05],
- ["doorCycleSeconds","زمان چرخه درب","s",.5],["passengerTransferSeconds","زمان جابه‌جایی هر مسافر","s",.1],["floorStopTimeSeconds","زمان توقف هر طبقه","s",.5],["numberOfLifts","تعداد آسانسورهای گروه","عدد",1]
-];
+const elevatorMotionFields:Field[]=[["motorRpm","سرعت موتور","rpm",50],["accelerationMs2","شتاب","m/s²",.1],["decelerationMs2","کاهش سرعت ترمز","m/s²",.1]];
+const elevatorTrafficFields:Field[]=[["populationServed","جمعیت تحت پوشش","نفر",10],["peakDemandPercent","تقاضای اوج پنج‌دقیقه‌ای","نسبت",.01],["carLoadFactor","ضریب بارگیری کابین","نسبت",.05],["doorCycleSeconds","زمان چرخه درب","s",.5],["passengerTransferSeconds","زمان جابه‌جایی هر مسافر","s",.1],["floorStopTimeSeconds","زمان توقف هر طبقه","s",.5],["numberOfLifts","تعداد آسانسورهای گروه","عدد",1]];
 const tractionFields:Field[]=[
  ["ropeCount","تعداد طناب","عدد",1],["ropeLinearMassKgPerM","جرم واحد طول طناب","kg/m",.1],["ropeMinBreakingLoadKN","حداقل نیروی گسیختگی اسمی","kN",1],
  ["sheaveDiameterMm","قطر فلکه","mm",10],["frictionCoefficient","ضریب اصطکاک ورودی","—",.01],["wrapAngleDeg","زاویه تماس طناب","deg",5],["suspensionRatio","نسبت تعلیق ۱:۱ یا ۲:۱","—",1]
@@ -55,8 +52,10 @@ function EvidenceEditor({label,value,evidence,onChange}:{label:string;value:numb
 export default function EngineeringAnalysisPanel({project,onChange,onEvidenceChange}:Props){
  const { tr } = useLanguage();
  const result=calculateAdvancedEngineering(project),type=project.equipmentType;
+ const elevatorParams=project.parameters as LiftDesignInput;
+ const personRated=type==="elevator"&&isPersonRatedLiftSystem(elevatorParams.system);
  const activeFields:Field[]=type==="elevator"
-  ?[...elevatorCommon,...((project.parameters as LiftDesignInput).drive==="hydraulic"?hydraulicFields:tractionFields)]
+  ?[...elevatorMotionFields,...(personRated?elevatorTrafficFields:[]),...(elevatorParams.drive==="hydraulic"?hydraulicFields:tractionFields)]
   :escalatorFields;
  const resolved=resolveProjectParameterValues(project);
  const modelParams=resolved as LiftDesignInput|EscalatorInput;
