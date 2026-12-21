@@ -21,7 +21,6 @@ import ShaftWizard from "../components/cad/ShaftWizard";
 import LegacyLiftDesignerPanel from "../components/cad/LegacyLiftDesignerPanel";
 import type { LiftDesignInput } from "../engineering/liftDesignEngine";
 import EscalatorWizard from "../components/cad/EscalatorWizard";
-import type { ElevatorCategory, Specs } from "../engineering/elevatorCatalog";
 import { legacySpecsToLiftParameters } from "../engineering/legacyLiftDesignerAdapter";
 import { useEngineeringCloudPersistence } from "@/lib/useEngineeringCloudPersistence";
 function legacySpecsToParams(category:Exclude<ElevatorCategory,"escalator">,specs:Specs){return legacySpecsToLiftParameters(category,specs);}

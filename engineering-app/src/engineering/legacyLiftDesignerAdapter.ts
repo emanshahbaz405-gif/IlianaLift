@@ -32,3 +32,49 @@ export function legacySpecsToLiftParameters(
     efficiency: value("efficiencyPercent", 80) / 100,
   };
 }
+
+
+/**
+ * Synchronize shared elevator dimensions back into the legacy designer profile.
+ * Category-specific fields and manufacturer selections are intentionally preserved.
+ * Load capacity remains owned by the legacy profile because the central preliminary
+ * model currently represents capacity as persons × 75 kg.
+ */
+export function liftParametersToLegacySpecs(
+  category: Exclude<ElevatorCategory, "escalator">,
+  parameters: LiftDesignInput,
+  currentSpecs: Specs,
+): Specs {
+  const next: Specs = { ...currentSpecs };
+  const setExisting = (key: string, value: number | string) => {
+    if (Object.prototype.hasOwnProperty.call(currentSpecs, key)) next[key] = value;
+  };
+  const floorHeight = parameters.floors > 1
+    ? parameters.travelMm / (parameters.floors - 1)
+    : parameters.travelMm;
+
+  setExisting("stops", parameters.floors);
+  setExisting("floorHeightMm", floorHeight);
+  setExisting("speedMps", parameters.speedMs);
+  if (category === "car_lift") {
+    setExisting("platformWidthMm", parameters.carWidthMm);
+    setExisting("platformLengthMm", parameters.carDepthMm);
+  } else {
+    setExisting("cabinWidthMm", parameters.carWidthMm);
+    setExisting("cabinDepthMm", parameters.carDepthMm);
+  }
+  setExisting("shaftClearanceWidthMm", parameters.shaftWidthMm - parameters.carWidthMm);
+  setExisting("shaftClearanceDepthMm", parameters.shaftDepthMm - parameters.carDepthMm);
+  setExisting("doorWidthMm", parameters.doorWidthMm);
+  setExisting("pitDepthMm", parameters.pitMm);
+  setExisting("overheadHeightMm", parameters.overheadMm);
+  setExisting("carMassKg", parameters.carMassKg);
+  setExisting("balanceRatio", parameters.balanceFactor);
+  setExisting("efficiencyPercent", parameters.efficiency * 100);
+  if (parameters.drive === "hydraulic") setExisting("driveType", "hydraulic");
+  else if (currentSpecs.driveType === "hydraulic") setExisting("driveType", "gearless");
+  if (Object.prototype.hasOwnProperty.call(currentSpecs, "persons")) {
+    next.persons = parameters.ratedPersons;
+  }
+  return next;
+}
