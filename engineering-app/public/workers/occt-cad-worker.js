@@ -57,7 +57,53 @@ self.addEventListener("message",async({data})=>{
   }
   return wire(entity.points||[],true,plane,offset);
  };
- const build=(sketch,operation,depth,angle)=>{if(!sketch?.entities?.length)throw Error("اسکچ خالی است.");const plane=sketch.plane||"XY",offset=Number(sketch.offsetMm||0),loops=sketch.entities.filter(e=>e.closed);if(!loops.length)throw Error("پروفیل بسته وجود ندارد.");const wires=loops.map(e=>profile(e,plane,offset));const ranked=wires.map((wire,index)=>({wire,face:keep(kernel.makeFace(wire)),index})).map(item=>({...item,area:Number(kernel.getSurfaceArea(item.face))})).sort((a,b)=>b.area-a.area);if(!ranked.length||!Number.isFinite(ranked[0].area)||ranked[0].area<=0)throw Error("مساحت پروفیل بسته معتبر نیست.");const outerFace=ranked[0].face;const face=ranked.length>1?keep(kernel.addHolesInFace(outerFace,ranked.slice(1).map(item=>item.wire))):outerFace;if(operation==="revolve"){const axis=plane==="XY"?{point:{x:0,y:0,z:offset},direction:{x:0,y:1,z:0}}:plane==="XZ"?{point:{x:0,y:-offset,z:0},direction:{x:0,y:0,z:1}}:{point:{x:offset,y:0,z:0},direction:{x:0,y:0,z:1}};const radians=Math.max(1,Math.min(360,Number(angle||360)))*Math.PI/180;return withHistoryFallback(()=>kernel.revolveWithHistory(face,axis,radians,faceHashes(face),2147483647),()=>kernel.revolve(face,axis,radians),[face]);}const d=Math.max(.001,Number(depth||100)),vec=plane==="XY"?[0,0,d]:plane==="XZ"?[0,-d,0]:[d,0,0];return withHistoryFallback(()=>kernel.extrudeWithHistory(face,vec[0],vec[1],vec[2],faceHashes(face),2147483647),()=>kernel.extrude(face,...vec),[face]);};
+ const build=(sketch,operation,depth,angle)=>{
+  if(!sketch?.entities?.length)throw Error("اسکچ خالی است.");
+  const plane=sketch.plane||"XY",offset=Number(sketch.offsetMm||0);
+  if(!["XY","XZ","YZ"].includes(plane)||!Number.isFinite(offset))throw Error("صفحه یا آفست اسکچ معتبر نیست.");
+  const loops=sketch.entities.filter(entity=>entity.closed);
+  if(!loops.length)throw Error("پروفیل بسته وجود ندارد.");
+  const ids=loops.map(entity=>String(entity.id||""));
+  if(ids.some(id=>!id)||new Set(ids).size!==ids.length)throw Error("شناسه پروفیل‌های بسته باید یکتا و غیرخالی باشد.");
+  for(const entity of loops){
+   if(!Array.isArray(entity.points)||entity.points.some(point=>!Number.isFinite(Number(point?.x))||!Number.isFinite(Number(point?.y))))throw Error("مختصات پروفیل باید عدد متناهی باشد.");
+   if(["circle","ellipse","arc"].includes(entity.kind)&&(!Number.isFinite(Number(entity.radius))||Number(entity.radius)<=0))throw Error("شعاع پروفیل باید مثبت و متناهی باشد.");
+   if(entity.kind==="ellipse"&&(!Number.isFinite(Number(entity.minorRadius||entity.radius))||Number(entity.minorRadius||entity.radius)<=0))throw Error("نیم‌محور کوچک بیضی معتبر نیست.");
+  }
+  const ranked=loops.map((entity,index)=>{
+   const wire=profile(entity,plane,offset),face=keep(kernel.makeFace(wire)),area=Number(kernel.getSurfaceArea(face));
+   if(!kernel.isValid(face)||!Number.isFinite(area)||area<=1e-8)throw Error("یکی از حلقه‌های Sketch سطح دوبعدی معتبر با مساحت مثبت تشکیل نمی‌دهد.");
+   return {entity,wire,face,area,index};
+  }).sort((a,b)=>b.area-a.area);
+  const outer=ranked[0],holes=ranked.slice(1);
+  const overlapArea=(first,second)=>{
+   const common=keep(kernel.common(first,second));
+   try{return Math.max(0,Number(kernel.getSurfaceArea(common)||0));}
+   finally{try{kernel.release(common)}catch{}}
+  };
+  const areaTolerance=area=>Math.max(1e-6,area*1e-7);
+  for(const hole of holes){
+   const overlap=overlapArea(outer.face,hole.face);
+   if(Math.abs(overlap-hole.area)>areaTolerance(hole.area))throw Error("پروفیل‌های جدا یا خارج از حلقه بیرونی پشتیبانی نمی‌شوند؛ برای هر حجم مستقل یک Feature جدا بسازید.");
+  }
+  for(let i=0;i<holes.length;i++)for(let j=i+1;j<holes.length;j++){
+   const overlap=overlapArea(holes[i].face,holes[j].face);
+   if(overlap>Math.max(areaTolerance(holes[i].area),areaTolerance(holes[j].area)))throw Error("حفره‌های تودرتو یا هم‌پوشان در این مرحله پشتیبانی نمی‌شوند؛ حلقه‌ها را بدون هم‌پوشانی تعریف کنید.");
+  }
+  const face=holes.length?keep(kernel.addHolesInFace(outer.face,holes.map(item=>item.wire))):outer.face;
+  if(operation==="revolve"){
+   const degrees=Number(angle??360);
+   if(!Number.isFinite(degrees)||degrees<=0||degrees>360)throw Error("زاویه دوران باید بیشتر از صفر و حداکثر ۳۶۰ درجه باشد.");
+   const axis=plane==="XY"?{point:{x:0,y:0,z:offset},direction:{x:0,y:1,z:0}}:plane==="XZ"?{point:{x:0,y:-offset,z:0},direction:{x:0,y:0,z:1}}:{point:{x:offset,y:0,z:0},direction:{x:0,y:0,z:1}};
+   const radians=degrees*Math.PI/180;
+   return withHistoryFallback(()=>kernel.revolveWithHistory(face,axis,radians,faceHashes(face),2147483647),()=>kernel.revolve(face,axis,radians),[face]);
+  }
+  if(operation!=="extrude")throw Error("نوع ساخت Sketch پشتیبانی نمی‌شود.");
+  const d=Number(depth??100);
+  if(!Number.isFinite(d)||d<=0)throw Error("عمق اکسترود باید عدد متناهی و بزرگ‌تر از صفر باشد.");
+  const vec=plane==="XY"?[0,0,d]:plane==="XZ"?[0,-d,0]:[d,0,0];
+  return withHistoryFallback(()=>kernel.extrudeWithHistory(face,vec[0],vec[1],vec[2],faceHashes(face),2147483647),()=>kernel.extrude(face,...vec),[face]);
+ };
  const finish=(shape,type,extra={})=>{const details=info(shape);if(!details.valid)throw Error("OCCT هندسه خروجی را نامعتبر تشخیص داد.");if(["build-sketch-solid","loft-solid","sweep-solid","primitive-solid"].includes(data.type)&&(Number(details.topology?.solid||0)<1||!Number.isFinite(Number(details.volumeMm3))||Number(details.volumeMm3)<=0))throw Error("خروجی عملیات باید حداقل یک حجم بسته معتبر با حجم مثبت باشد.");const options={linearDeflection:Number(data.linearDeflection||.1),angularDeflection:Number(data.angularDeflection||.35)};const mesh=typeof kernel.meshShape==="function"?kernel.meshShape(shape,options):kernel.tessellate(shape,options),brep=kernel.toBREP(shape);const payload={type,brep,positions:mesh.positions,normals:mesh.normals,indices:mesh.indices,faceGroups:mesh.faceGroups||null,faceGroupsIndexed:mesh.faceGroupsIndexed||null,topologyEvolution,...details,elapsedMs:Math.round(performance.now()-started),...extra};const transfers=[mesh.positions.buffer,mesh.normals.buffer,mesh.indices.buffer];if(mesh.faceGroups?.buffer)transfers.push(mesh.faceGroups.buffer);if(mesh.faceGroupsIndexed?.buffer)transfers.push(mesh.faceGroupsIndexed.buffer);self.postMessage(payload,transfers);};
  try{
   kernel=await OcctKernel.init({wasm:WASM_URL});let shape;
