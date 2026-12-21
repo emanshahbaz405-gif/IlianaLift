@@ -18,7 +18,11 @@ export function ComponentTablesPanel({ category, specs, onChange }: { category: 
   const estimates = computeEstimates(category, specs);
   const travel = getEstimate(estimates, 'travelHeight');
   const total = getEstimate(estimates, 'pitDepth') + travel + getEstimate(estimates, 'overheadHeight');
-  const { rows, issues, recommendedRail } = selectComponents(specs, { totalHeightMm: total, travelMm: travel, ropes: getEstimate(estimates, 'suggestedRopes'), ropeSafetyFactor: getEstimate(estimates, 'ropeSafetyFactor') });
+  const ratedPersons = Number(specs.persons);
+  const ratedLoadKg = category === 'passenger' || category === 'home' ? ratedPersons * 75 : Number(specs.loadKg);
+  const ropeCount = Number((specs as Record<string, unknown>).ropeCount);
+  const ropeSafetyFactor = estimates.find(item => item.id === 'ropeSafetyFactor')?.value;
+  const { rows, issues, recommendedRail } = selectComponents(specs, { totalHeightMm: total, travelMm: travel, ratedLoadKg, ropes: Number.isFinite(ropeCount) && ropeCount > 0 ? ropeCount : undefined, ropeSafetyFactor });
   const selects = Object.keys(COMPONENT_INPUTS) as Array<keyof typeof COMPONENT_INPUTS>;
   const L = (item: { fa: string; en: string }) => (fa ? item.fa : item.en);
 
