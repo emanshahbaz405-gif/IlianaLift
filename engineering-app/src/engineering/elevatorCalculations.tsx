@@ -51,13 +51,17 @@ const ESCALATOR_REFERENCE_WIDTH_MM = 800;
 const ESCALATOR_REFERENCE_SPEED = 0.5;
 const DOOR_DWELL_SECONDS_PER_STOP = 4;
 const PASSENGER_UTILIZATION = 0.8;
-const MIN_ROPE_SAFETY_FACTOR = 12; // EN 81-20 / ASME A17.1 typical minimum order of magnitude
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 function n(specs: Specs, key: FieldKey, fallback = 0): number {
   const value = Number(specs[key]);
+  return Number.isFinite(value) ? value : fallback;
+}
+
+function optionalN(specs: Specs, key: string, fallback = 0): number {
+  const value = Number((specs as Record<string, unknown>)[key]);
   return Number.isFinite(value) ? value : fallback;
 }
 
@@ -292,18 +296,16 @@ export function computeEngineeringReport(
   const overheadHeightMm = n(specs, 'overheadHeightMm');
   const cabinAreaM2 = (cabinWidthMm * cabinDepthMm) / 1_000_000;
 
-  // Conceptual rope suggestion (very rough – 2:1 or 1:1 traction, safety factor ≥ 12)
-  // Assume average rope cross-section stress capacity and typical 8–13 mm ropes.
-  let suggestedRopes = 0;
-  let ropeSafetyFactor = 0;
-  if (driveType !== 'hydraulic') {
-    // Design tension ≈ imbalance * g (simplified, no reeving factor yet)
-    const designTensionN = tractionDesignImbalanceKg * G;
-    // Assume 10 mm rope, breaking strength ≈ 55–60 kN for common 8×19 (order of magnitude)
-    const ropeBreakingN = 55_000; // conservative single rope
-    const minRopesBySafety = Math.ceil((designTensionN * MIN_ROPE_SAFETY_FACTOR) / ropeBreakingN);
-    suggestedRopes = Math.max(3, minRopesBySafety); // at least 3 for redundancy in concept
-    ropeSafetyFactor = (suggestedRopes * ropeBreakingN) / Math.max(designTensionN, 1);
+  // Rope MBL ratio is shown only when actual rope count and manufacturer MBL are supplied.
+  const ropeCountProvided = optionalN(specs, 'ropeCount');
+  const ropeMblKN = optionalN(specs, 'ropeMinBreakingLoadKN');
+  const suspensionRatio = optionalN(specs, 'suspensionRatio', 1);
+  let ropeSafetyFactor: number | undefined;
+  if (driveType !== 'hydraulic' && ropeCountProvided > 0 && ropeMblKN > 0 && (suspensionRatio === 1 || suspensionRatio === 2)) {
+    const tensionPerRopeN = (tractionDesignImbalanceKg * G) / (ropeCountProvided * suspensionRatio);
+    ropeSafetyFactor = (ropeMblKN * 1000) / Math.max(tensionPerRopeN, 1);
+  } else if (driveType !== 'hydraulic') {
+    assumptions.push(fa ? 'تعداد طناب و حداقل نیروی گسیختگی واقعی از دیتاشیت سازنده وارد نشده‌اند؛ پیشنهاد تعداد طناب و ضریب MBL تولید نمی‌شود.' : 'Actual rope count and manufacturer minimum breaking load are missing; no rope-count recommendation or MBL ratio is generated.');
   }
 
   // -----------------------------------------------------------------------
@@ -323,8 +325,7 @@ export function computeEngineeringReport(
 
   if (driveType !== 'hydraulic') {
     estimates.push({ id: 'counterweightMass', value: round(counterweightMassKg, 0), unit: 'kg' });
-    estimates.push({ id: 'suggestedRopes', value: suggestedRopes, unit: 'count' });
-    estimates.push({ id: 'ropeSafetyFactor', value: round(ropeSafetyFactor, 1), unit: '-' });
+    if (ropeSafetyFactor !== undefined) estimates.push({ id: 'ropeSafetyFactor', value: round(ropeSafetyFactor, 2), unit: '-' });
   }
 
   estimates.push({
