@@ -323,6 +323,19 @@ self.addEventListener("message",async({data})=>{
    if(!direction||validated.some((section,index)=>index>0&&Math.sign(section.offset-validated[index-1].offset)!==direction))throw Error("آفست مقاطع Loft باید یکتا و به‌صورت یکنواخت صعودی یا نزولی باشد.");
    const loops=validated.map(section=>section.loops),loopCount=loops[0].length;
    if(loops.some(list=>list.length!==loopCount))throw Error("تعداد حلقه‌های بسته در تمام مقاطع Loft باید یکسان باشد.");
+   const usesCorrespondence=loops.some(list=>list.some(entity=>String(entity.loftCorrespondenceId||"").trim()));
+   if(loopCount>2&&!usesCorrespondence)throw Error("برای Loft با چند حفره، شناسه loftCorrespondenceId یکتا و ثابت برای حلقه‌ها در تمام مقاطع الزامی است.");
+   if(usesCorrespondence){
+    const referenceIds=loops[0].map(entity=>String(entity.loftCorrespondenceId||"").trim());
+    if(referenceIds.some(id=>!id)||new Set(referenceIds).size!==referenceIds.length)throw Error("شناسه‌های تطبیق حلقه‌های Loft در مقطع اول باید یکتا و غیرخالی باشند.");
+    for(let sectionIndex=1;sectionIndex<loops.length;sectionIndex++){
+     const byId=new Map(loops[sectionIndex].map(entity=>[String(entity.loftCorrespondenceId||"").trim(),entity]));
+     if(byId.size!==loopCount||Array.from(byId.keys()).some(id=>!id)||referenceIds.some(id=>!byId.has(id)))throw Error("شناسه‌های تطبیق حلقه‌ها باید در تمام مقاطع Loft یکسان و یکتا باشند.");
+     const reordered=referenceIds.map(id=>byId.get(id));
+     if(reordered[0]!==loops[sectionIndex][0])throw Error("شناسه پروفیل بیرونی Loft بین مقاطع تغییر کرده یا تطبیق آن مبهم است.");
+     loops[sectionIndex]=reordered;
+    }
+   }
    for(let loopIndex=0;loopIndex<loopCount;loopIndex++){
     const reference=loops[0][loopIndex];
     for(let sectionIndex=1;sectionIndex<loops.length;sectionIndex++){
