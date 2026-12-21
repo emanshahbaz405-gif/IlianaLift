@@ -245,3 +245,18 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
  ];
  return finalize(project,metrics,warnings,assumptions,evidenceValuesForEscalator(project,p,inputs),invalidInputKeys);
 }
+
+
+function reportHtml(value:unknown):string {
+ return String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+
+export function exportEngineeringAnalysisHtml(project:EngineeringProjectModel,analysis:EngineeringAnalysis):string {
+ const equipment=project.equipmentType==="elevator"?"آسانسور":"پله‌برقی";
+ const metrics=analysis.metrics.map(item=>"<tr><td>"+reportHtml(item.label)+"</td><td>"+reportHtml(item.value.toLocaleString("en-US",{maximumFractionDigits:item.precision??2}))+"</td><td>"+reportHtml(item.unit)+"</td><td>"+reportHtml(item.note||"")+"</td></tr>").join("");
+ const warnings=analysis.warnings.map(item=>"<li>"+reportHtml(item)+"</li>").join("");
+ const assumptions=analysis.assumptions.map(item=>"<li>"+reportHtml(item)+"</li>").join("");
+ const evidence=analysis.evidenceSummary;
+ const inputs=Object.entries(project.analysisInputs||{}).map(([key,value])=>"<tr><td>"+reportHtml(key)+"</td><td>"+reportHtml(value)+"</td><td>"+reportHtml(project.analysisInputEvidence?.[key]?.status||"unverified")+"</td></tr>").join("");
+ return "<!doctype html><html lang=\"fa\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>"+reportHtml(project.name)+" · گزارش محاسبات مهندسی</title><style>body{font-family:Arial,sans-serif;direction:rtl;margin:28px;color:#172033;line-height:1.7}h1,h2{color:#12334d}table{width:100%;border-collapse:collapse;margin:12px 0 24px}th,td{border:1px solid #aab4bf;padding:7px;text-align:right;font-size:12px}th{background:#edf2f7}.warning{color:#8a3c00}.meta{background:#f4f6f8;padding:12px;margin:12px 0}@media print{body{margin:12mm}button{display:none}}</style></head><body><h1>گزارش محاسبات مهندسی · IlianaLift</h1><div class=\"meta\"><b>پروژه:</b> "+reportHtml(project.name)+"<br><b>تجهیز:</b> "+equipment+"<br><b>نسخه مدل مرکزی:</b> "+analysis.sourceRevision+"<br><b>تاریخ تولید:</b> "+new Date().toISOString()+"<br><b>مدارک ورودی:</b> "+evidence.verified+" تأیید معتبر از "+evidence.total+" · "+evidence.unverified+" بدون تأیید · "+evidence.stale+" منسوخ · "+evidence.rejected+" ردشده</div><h2>نتایج محاسبات</h2><table><thead><tr><th>شاخص</th><th>مقدار</th><th>واحد</th><th>یادداشت</th></tr></thead><tbody>"+metrics+"</tbody></table><h2>ورودی‌های تحلیل و وضعیت مدرک</h2><table><thead><tr><th>کلید ورودی</th><th>مقدار</th><th>وضعیت مدرک</th></tr></thead><tbody>"+inputs+"</tbody></table><h2 class=\"warning\">هشدارها</h2><ul>"+warnings+"</ul><h2>فرض‌ها و محدودیت‌ها</h2><ul>"+assumptions+"</ul><hr><p><b>محدودیت استفاده:</b> این گزارش شامل محاسبات مقدماتی و غربالگری بر اساس ورودی‌های ثبت‌شده است؛ گواهی طراحی، تأییدیه انطباق استاندارد یا جایگزین بازبینی مهندس واجد صلاحیت نیست. ورودی‌های فاقد سند معتبر یا بازبینی‌شده نباید به‌عنوان داده قطعی سازنده تلقی شوند.</p><button onclick=\"window.print()\">چاپ / ذخیره PDF</button></body></html>";
+}
