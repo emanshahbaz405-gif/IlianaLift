@@ -10,6 +10,8 @@ export type ToleranceStackDimension = {
   verified?: boolean;
 };
 
+export type EngineeringToleranceStack = { id: string; name: string; dimensions: ToleranceStackDimension[] };
+
 export type ToleranceStackResult = {
   nominalMm: number;
   worstCaseMinimumMm: number;
