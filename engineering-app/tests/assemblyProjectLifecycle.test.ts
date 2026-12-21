@@ -6,6 +6,7 @@ import {
   updateEngineeringJoints,
   updateEngineeringMotionSettings,
   updateEngineeringToleranceSettings,
+  type EngineeringPart,
 } from "../src/engineering/engineeringProjectModel";
 import { buildCadAssemblyTreeRows, validateCadAssemblies, type CadAssembly } from "../src/engineering/cadAdvanced";
 import { validateCadJoints, type CadJoint } from "../src/engineering/cadKernel";
@@ -27,7 +28,7 @@ const joint = (parentPartId: string, childPartId: string, kind: CadJoint["kind"]
 describe("assembly project lifecycle and persistence", () => {
   it("persists nested assemblies, joint links, motion driver settings and collision tolerances", () => {
     let project = createEngineeringProject("elevator", "Assembly lifecycle fixture");
-    const parts = [
+    const parts: EngineeringPart[] = [
       { id: "shaft", kind: "shaft", name: "Shaft", x: 0, y: 0, z: 0, width: 2000, depth: 1800, height: 20000, material: "boundary", editable: false },
       { id: "car", kind: "car", name: "Car", x: 400, y: 300, z: 0, width: 1100, depth: 1400, height: 2200, material: "steel", editable: true },
       { id: "door", kind: "door", name: "Door", x: 400, y: 1665, z: 0, width: 900, depth: 35, height: 2100, material: "steel", editable: true },
