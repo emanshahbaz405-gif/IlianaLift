@@ -28,17 +28,19 @@ No Sketch solver rewrite, CAD viewport replacement, OCCT runtime replacement, or
 - A successful feature replay refreshes the recorded source Sketch revisions. A failed or stale replay does not commit the staged parts.
 - Fillet/Chamfer and Shell can select a face or edge by persistent topology ID. The current OCCT index is resolved from the selected input B-rep at execution/replay time. Unresolved or missing IDs are rejected; the code does not silently substitute a different edge or face. Legacy index input remains available only for parts without persistent topology metadata.
 - Solid-producing OCCT operations now require at least one valid solid and a finite positive volume before returning a successful solid result.
+- Sketch profile preflight validates the work plane, offset, unique closed-loop IDs, finite coordinates, positive curve radii, valid face area, and positive extrusion/revolution parameters. A single outer profile with multiple contained, non-overlapping holes is supported; disjoint outer loops and nested/overlapping holes are rejected with explicit diagnostics instead of being silently treated as holes.
 
 ## Regression coverage added
 
-- Real browser/OCCT fixtures build an extruded circle, a native circular-arc D-profile, and a weighted rational quadratic NURBS quarter-circle. Each is checked against its independently calculated volume and must return a valid solid.
+- Real browser/OCCT fixtures build an extruded circle, a native circular-arc D-profile, a weighted rational quadratic NURBS quarter-circle, and a square profile with a contained circular hole. Each is checked against its independently calculated volume and must return a valid solid.
+- A separate fixture verifies that disjoint outer profiles are rejected with a clear diagnostic.
 - Unit tests cover source Sketch registration, per-Sketch revision increments, stale dependency detection, missing Sketch blocking, and provenance refresh after replay.
 - Persistent topology tests verify stable ID-to-current-index resolution and that unresolved identities are never mapped by hash or stale array position.
 - Existing Sketch solver, Feature graph rollback, persistent topology, OCCT integration and assembly tests remain in the test suite.
 
 ## Remaining work before this phase can be accepted as complete
 
-- Strengthen profile validation for multiple disjoint outer loops, nested islands/holes, self-intersections, loop orientation, and zero-length or duplicate geometry. Unsupported topology must be rejected with a clear diagnostic rather than interpreted as a hole.
+- Add explicit geometric tests for self-intersections, loop orientation, tangent/near-touching hole boundaries, and duplicate/zero-length edges. Disjoint outer loops and nested/overlapping holes are now explicitly rejected rather than interpreted as holes.
 - Expand real OCCT replay fixtures across Sketch edits followed by Extrude/Revolve, Boolean, Fillet/Chamfer, Shell, Pattern, Sweep and Loft, including rollback and persistent-name split/merge cases.
 - Complete persistent-ID selection for every topology-dependent command and connect viewport picking to stable face/edge identities; the current increment covers the existing Fillet/Chamfer and Shell selectors.
 - Validate STEP/IGES import/export interoperability against independent CAD readers, unit conversion, assemblies, and repeated save/load. Existing browser fixture evidence is not a substitute for independent CAD application validation.
