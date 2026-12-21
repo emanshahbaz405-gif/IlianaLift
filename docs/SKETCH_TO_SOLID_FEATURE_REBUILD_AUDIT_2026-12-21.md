@@ -22,6 +22,7 @@ No Sketch solver rewrite, CAD viewport replacement, OCCT runtime replacement, or
 ## Implemented corrections
 
 - Sketch-to-solid and Loft requests now send original Sketch entities to OCCT. Arc and spline entities are no longer downgraded to sampled polylines at the kernel boundary. Sampling remains available for viewport display and compatibility envelopes only.
+- The Sketch UI accepts both the legacy array-of-points spline format and an explicit rational NURBS object containing control points, degree, knot vector, and positive weights.
 - Each Sketch now has a backwards-compatible per-Sketch revision. Editing its geometry or constraints increments that Sketch revision; unrelated Sketches retain their revision.
 - New Feature records persist source Sketch IDs and the exact source Sketch revisions used to create the result. Loft records track every section Sketch.
 - Feature graph preflight now reports missing source Sketches and blocks recompute if a required Sketch is absent. It detects Sketch revisions newer than the last successful feature replay and the Feature Tree displays the source Sketch and stale state.
