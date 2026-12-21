@@ -106,6 +106,15 @@ describe("persistent topology lineage reconciliation", () => {
     expect(faceNames.every((item) => item.parentIds?.includes("part:face:original"))).toBe(true);
   });
 
+  it("treats a null OCCT evolution history as absent instead of throwing", () => {
+    const result = reconcilePersistentTopologyNames("part", previousIdentity(), {
+      faceHashes: [931], edgeHashes: [932], vertexHashes: [933],
+    }, null, "sweep-without-history");
+    expect(result?.persistentNames?.faces[0].status).toBe("unresolved");
+    expect(result?.persistentNames?.edges[0].status).toBe("unresolved");
+    expect(result?.persistentNames?.vertices[0].status).toBe("unresolved");
+  });
+
   it("marks prior names unresolved rather than guessing when evolution history is absent", () => {
     const previous = previousIdentity();
     const current: TopologyIdentity = {
