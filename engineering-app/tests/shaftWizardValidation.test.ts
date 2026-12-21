@@ -15,7 +15,7 @@ describe("elevator design wizard validation",()=>{
     expect(result.errors).toEqual([]);
     expect(result.calculation.ratedLoadKg).toBe(600);
     expect(result.calculation.averageFloorRiseMm).toBe(3600);
-    expect(result.calculation.calculationModelVersion).toBe("preliminary-1");
+    expect(result.calculation.calculationModelVersion).toBe("preliminary-2");
     expect(result.calculation.assumptions.some(item=>item.id==="rated-load-per-person")).toBe(true);
   });
 
