@@ -13,6 +13,11 @@ describe("central engineering parameter propagation", () => {
     const updated = updateEngineeringParameterDefinitions(project, [
       { id: "shaft-width", name: "shaftWidth", expression: "2000 mm", dimension: "length", targetParameter: "shaftWidthMm" },
       { id: "car-height", name: "carHeight", expression: "2500 mm", dimension: "length", targetParameter: "carHeightMm" },
+      { id: "door-height", name: "doorHeight", expression: "2050 mm", dimension: "length", targetParameter: "doorHeightMm" },
+      { id: "door-thickness", name: "doorThickness", expression: "45 mm", dimension: "length", targetParameter: "doorThicknessMm" },
+      { id: "rail-width", name: "railWidth", expression: "80 mm", dimension: "length", targetParameter: "railWidthMm" },
+      { id: "counterweight-width", name: "counterweightWidth", expression: "160 mm", dimension: "length", targetParameter: "counterweightWidthMm" },
+      { id: "buffer-height", name: "bufferHeight", expression: "350 mm", dimension: "length", targetParameter: "bufferHeightMm" },
       { id: "rated-persons", name: "ratedPersons", expression: "10", dimension: "scalar", targetParameter: "ratedPersons" },
     ]);
     const derived = deriveEngineeringProject(updated);
@@ -22,6 +27,11 @@ describe("central engineering parameter propagation", () => {
     expect(derived.parameterIssues).toHaveLength(0);
     expect(derived.parts.find(part => part.id === "shaft-main")?.width).toBe(2000);
     expect(derived.parts.find(part => part.id === "car-main")?.height).toBe(2500);
+    expect(derived.parts.find(part => part.id === "door-main")?.height).toBe(2050);
+    expect(derived.parts.find(part => part.id === "door-main")?.depth).toBe(45);
+    expect(derived.parts.find(part => part.id === "rail-left")?.width).toBe(80);
+    expect(derived.parts.find(part => part.id === "counterweight-main")?.width).toBe(160);
+    expect(derived.parts.find(part => part.id === "buffer-car")?.height).toBe(350);
     expect((derived.calculation as { ratedLoadKg: number }).ratedLoadKg).toBe(750);
     expect(analysis.sourceRevision).toBe(updated.revision);
     expect(analysis.metrics.find(item => item.label === "بار نامی تخمینی")?.value).toBe(750);
