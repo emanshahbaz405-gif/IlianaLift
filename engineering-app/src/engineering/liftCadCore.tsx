@@ -55,7 +55,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
   const shaftW = Math.max(1, input.shaftWidthMm), shaftD = Math.max(1, input.shaftDepthMm);
   const carW = Math.max(1, input.carWidthMm), carD = Math.max(1, input.carDepthMm);
   const carX = (shaftW - carW) / 2, carY = (shaftD - carD) / 2;
-  const carHeight = 2200;
+  const carHeight = Number.isFinite(input.carHeightMm) && (input.carHeightMm ?? 0) > 0 ? input.carHeightMm! : 2200;
   const railOffset = 90;
   const parts: CadPart[] = [
     { id: "shaft-main", kind: "shaft", name: "Shaft envelope", x: 0, y: 0, z: -input.pitMm, width: shaftW, depth: shaftD, height: input.travelMm + input.pitMm + input.overheadMm, material: "boundary", editable: false },
