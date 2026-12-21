@@ -22,7 +22,6 @@ export type EstimateId =
   | 'escalatorWidth'
   | 'counterweightMass'
   | 'accelTime'
-  | 'suggestedRopes'
   | 'ropeSafetyFactor';
 
 export type EstimateUnit = 'mm' | 'm2' | 's' | 'kW' | 'perHour' | 'kg' | 'count' | '-';
@@ -389,7 +388,7 @@ export function computeEngineeringReport(
             : '',
           `پاکت اولیه چاه = ابعاد کابین + فضای افزوده: ${cabinWidthMm} + ${widthAllowanceMm} = ${shaftWidthMm} mm و ${cabinDepthMm} + ${depthAllowanceMm} = ${shaftDepthMm} mm.`,
           driveType !== 'hydraulic'
-            ? `پیشنهاد مفهومی تعداد طناب (ضریب ایمنی ≥ ${MIN_ROPE_SAFETY_FACTOR}): ≈ ${suggestedRopes} رشته؛ ضریب ایمنی تقریبی ${round(ropeSafetyFactor, 1)}.`
+            ? `نسبت MBL به کشش طناب: ${ropeSafetyFactor === undefined ? "نیازمند تعداد طناب و MBL سازنده" : round(ropeSafetyFactor, 2)}؛ این عدد حکم پذیرش استاندارد نیست.`
             : '',
         ].filter(Boolean)
       : [
@@ -408,7 +407,7 @@ export function computeEngineeringReport(
             : '',
           `Preliminary shaft envelope = cabin + allowances: ${cabinWidthMm} + ${widthAllowanceMm} = ${shaftWidthMm} mm; ${cabinDepthMm} + ${depthAllowanceMm} = ${shaftDepthMm} mm.`,
           driveType !== 'hydraulic'
-            ? `Conceptual rope suggestion (safety factor ≥ ${MIN_ROPE_SAFETY_FACTOR}): ≈ ${suggestedRopes} ropes; approximate safety factor ${round(ropeSafetyFactor, 1)}.`
+            ? `MBL-to-rope-tension ratio: ${ropeSafetyFactor === undefined ? "requires rope count and manufacturer MBL" : round(ropeSafetyFactor, 2)}; not a code acceptance.`
             : '',
         ].filter(Boolean)),
   );
