@@ -214,7 +214,20 @@ self.addEventListener("message",async({data})=>{
   const vec=plane==="XY"?[0,0,d]:plane==="XZ"?[0,-d,0]:[d,0,0];
   return withHistoryFallback(()=>kernel.extrudeWithHistory(face,vec[0],vec[1],vec[2],faceHashes(face),2147483647),()=>kernel.extrude(face,...vec),[face]);
  };
- const finish=(shape,type,extra={})=>{const details=info(shape);if(!details.valid)throw Error("OCCT هندسه خروجی را نامعتبر تشخیص داد.");if(["build-sketch-solid","loft-solid","sweep-solid","primitive-solid"].includes(data.type)&&(Number(details.topology?.solid||0)<1||!Number.isFinite(Number(details.volumeMm3))||Number(details.volumeMm3)<=0))throw Error("خروجی عملیات باید حداقل یک حجم بسته معتبر با حجم مثبت باشد.");const options={linearDeflection:Number(data.linearDeflection||.1),angularDeflection:Number(data.angularDeflection||.35)};const mesh=typeof kernel.meshShape==="function"?kernel.meshShape(shape,options):kernel.tessellate(shape,options),brep=kernel.toBREP(shape);const payload={type,brep,positions:mesh.positions,normals:mesh.normals,indices:mesh.indices,faceGroups:mesh.faceGroups||null,faceGroupsIndexed:mesh.faceGroupsIndexed||null,topologyEvolution,...details,elapsedMs:Math.round(performance.now()-started),...extra};const transfers=[mesh.positions.buffer,mesh.normals.buffer,mesh.indices.buffer];if(mesh.faceGroups?.buffer)transfers.push(mesh.faceGroups.buffer);if(mesh.faceGroupsIndexed?.buffer)transfers.push(mesh.faceGroupsIndexed.buffer);self.postMessage(payload,transfers);};
+ const calculateVertexNormals=(positions,indices)=>{
+  if(!positions||positions.length%3!==0||!indices||indices.length%3!==0)throw Error("مش OCCT برای تولید نرمال‌های رأس معتبر نیست.");
+  const normals=new Float64Array(positions.length);
+  for(let i=0;i<indices.length;i+=3){
+   const ia=Number(indices[i])*3,ib=Number(indices[i+1])*3,ic=Number(indices[i+2])*3;
+   if([ia,ib,ic].some(index=>!Number.isInteger(index)||index<0||index+2>=positions.length))throw Error("اندیس مثلث مش OCCT خارج از محدوده است.");
+   const ax=positions[ia],ay=positions[ia+1],az=positions[ia+2],ux=positions[ib]-ax,uy=positions[ib+1]-ay,uz=positions[ib+2]-az,vx=positions[ic]-ax,vy=positions[ic+1]-ay,vz=positions[ic+2]-az;
+   const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+   for(const index of [ia,ib,ic]){normals[index]+=nx;normals[index+1]+=ny;normals[index+2]+=nz;}
+  }
+  for(let i=0;i<normals.length;i+=3){const length=Math.hypot(normals[i],normals[i+1],normals[i+2]);if(length>1e-20){normals[i]/=length;normals[i+1]/=length;normals[i+2]/=length;}}
+  return Float32Array.from(normals);
+ };
+ const finish=(shape,type,extra={})=>{const details=info(shape);if(!details.valid)throw Error("OCCT هندسه خروجی را نامعتبر تشخیص داد.");if(["build-sketch-solid","loft-solid","sweep-solid","primitive-solid"].includes(data.type)&&(Number(details.topology?.solid||0)<1||!Number.isFinite(Number(details.volumeMm3))||Number(details.volumeMm3)<=0))throw Error("خروجی عملیات باید حداقل یک حجم بسته معتبر با حجم مثبت باشد.");const options={linearDeflection:Number(data.linearDeflection||.1),angularDeflection:Number(data.angularDeflection||.35)};const mesh=typeof kernel.meshShape==="function"?kernel.meshShape(shape,options):kernel.tessellate(shape,options),brep=kernel.toBREP(shape);const normals=mesh.normals&&mesh.normals.length===mesh.positions.length?mesh.normals:calculateVertexNormals(mesh.positions,mesh.indices);const payload={type,brep,positions:mesh.positions,normals,indices:mesh.indices,faceGroups:mesh.faceGroups||null,faceGroupsIndexed:mesh.faceGroupsIndexed||null,topologyEvolution,...details,elapsedMs:Math.round(performance.now()-started),...extra};const transfers=[mesh.positions.buffer,normals.buffer,mesh.indices.buffer];if(mesh.faceGroups?.buffer)transfers.push(mesh.faceGroups.buffer);if(mesh.faceGroupsIndexed?.buffer)transfers.push(mesh.faceGroupsIndexed.buffer);self.postMessage(payload,transfers);};
  try{
   kernel=await OcctKernel.init({wasm:WASM_URL});let shape;
   if(data.type==="interference-check"){
