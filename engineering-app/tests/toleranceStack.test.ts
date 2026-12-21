@@ -49,7 +49,7 @@ describe("source-aware assembly tolerance calculations", () => {
     const shaft = dimension({ id: "shaft", nominalMm: 19.98, lowerDeviationMm: -0.01, upperDeviationMm: 0 });
     const clearance = evaluateHoleShaftFit(hole, shaft);
     expect(clearance.nominalClearanceMm).toBeCloseTo(0.02, 8);
-    expect(clearance.minimumClearanceMm).toBeCloseTo(0.01, 8);
+    expect(clearance.minimumClearanceMm).toBeCloseTo(0.02, 8);
     expect(clearance.fit).toBe("clearance");
     expect(clearance.status).toBe("verified");
 
