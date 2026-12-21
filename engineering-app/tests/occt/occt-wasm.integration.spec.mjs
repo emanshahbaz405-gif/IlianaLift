@@ -304,6 +304,65 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
       result.staleAfterReplay === 0,
   );
 
+  await execute(
+    "feature-graph-loft-replay-uses-current-section-sketches",
+    { sectionSketches: 2, initialVolumeMm3: 1000, editedVolumeMm3: 1500, staleDependencyDetected: true, provenanceRefreshed: true },
+    { valid: true, sourceDriven: true },
+    () => page.evaluate(async () => {
+      const model = await import("/src/engineering/engineeringProjectModel.tsx");
+      const graph = await import("/src/engineering/cadFeatureGraph.ts");
+      const executorModule = await import("/src/engineering/occtFeatureExecutor.ts");
+      const section = (id, offsetMm, widthMm) => ({
+        id, name: "Loft section " + id, plane: "XY", offsetMm,
+        entities: [{ id: id + "-outer", kind: "polyline", points: [{x:0,y:0},{x:widthMm,y:0},{x:widthMm,y:10},{x:0,y:10}], closed: true }],
+        constraints: [],
+      });
+      const base = section("loft-base", 0, 10);
+      const top = section("loft-top", 10, 10);
+      let project = model.updateEngineeringSketches(model.createEngineeringProject("elevator", "OCCT Loft replay fixture"), [base, top]);
+      const snapshot = {
+        id: "loft-replay-solid", kind: "cad-solid", name: "Sketch-driven Loft",
+        x: 0, y: 0, z: 0, width: 10, depth: 10, height: 10,
+        material: "test", editable: true,
+      };
+      project = {
+        ...project, additionalParts: [snapshot],
+        featureHistory: [{
+          id: "feature-loft-replay", operation: "loft-solid", label: "Sketch-driven Loft",
+          outputPartId: snapshot.id, inputPartIds: [], sourceSketchIds: [base.id, top.id],
+          sourceSketchRevisions: { [base.id]: 1, [top.id]: 1 },
+          parameters: {
+            recordVersion: 1, workerType: "loft-solid",
+            operationParameters: { sectionSketchIds: [base.id, top.id], ruled: false },
+            partSnapshot: snapshot,
+          },
+          createdAt: "2026-12-21T00:00:00.000Z", status: "active",
+        }],
+      };
+      const first = await graph.recomputeEngineeringFeatureGraph(project, executorModule.createOcctFeatureExecutor(project));
+      const firstPart = first.parts.find(part => part.id === snapshot.id);
+      const editedTop = section("loft-top", 10, 20);
+      const edited = model.updateEngineeringSketches(project, [base, editedTop]);
+      const staleCount = graph.buildEngineeringFeatureGraph(edited).staleSketches.length;
+      const second = await graph.recomputeEngineeringFeatureGraph(edited, executorModule.createOcctFeatureExecutor(edited));
+      const secondPart = second.parts.find(part => part.id === snapshot.id);
+      const committed = model.updateEngineeringFeatureOutputs(edited, second.parts, second.completed);
+      return {
+        type: "feature-replay-diagnostics",
+        first: { rolledBack: first.rolledBack, completed: first.completed, failed: first.failed, volumeMm3: firstPart?.occtMesh?.volumeMm3 },
+        staleCount,
+        second: { rolledBack: second.rolledBack, completed: second.completed, failed: second.failed, volumeMm3: secondPart?.occtMesh?.volumeMm3 },
+        staleAfterReplay: graph.buildEngineeringFeatureGraph(committed).staleSketches.length,
+      };
+    }),
+    result => !result.first?.rolledBack && result.first?.completed?.includes("feature-loft-replay") &&
+      closeTo(result.first?.volumeMm3, 1000, 0.1) &&
+      result.staleCount === 1 &&
+      !result.second?.rolledBack && result.second?.completed?.includes("feature-loft-replay") &&
+      closeTo(result.second?.volumeMm3, 1500, 0.15) &&
+      result.staleAfterReplay === 0,
+  );
+
   const nestedHoleSketch = {
     id: "outer-with-hole",
     name: "Outer profile with one inner hole",
