@@ -36,7 +36,7 @@ describe("central engineering parameter propagation", () => {
     expect(derived.parts.find(part => part.id === "buffer-car")?.height).toBe(350);
     expect((derived.calculation as { ratedLoadKg: number }).ratedLoadKg).toBe(750);
     expect(analysis.sourceRevision).toBe(updated.revision);
-    expect(analysis.metrics.find(item => item.label === "بار نامی تخمینی")?.value).toBe(750);
+    expect(analysis.metrics.find(item => item.label === "بار نامی")?.value).toBe(750);
     expect(derived.drawings.plan).not.toBe(deriveEngineeringProject(project).drawings.plan);
   });
 
