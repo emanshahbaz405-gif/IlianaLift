@@ -49,7 +49,7 @@ export default function CadFeatureTree({project,parts,canUndo,canRedo,onUndo,onR
   const removedFeatures = (project.featureHistory || []).filter(feature => feature.status === "removed");
   const features = [...removedFeatures, ...graph.ordered].reverse();
   const featureById = new Map((project.featureHistory||[]).map(feature=>[feature.id,feature]));
-  const hasGraphIssues = graph.cycles.length>0 || graph.missingInputs.length>0 || graph.missingDependencies.length>0 || graph.duplicateOutputs.length>0;
+  const hasGraphIssues = graph.cycles.length>0 || graph.missingInputs.length>0 || graph.missingDependencies.length>0 || graph.missingSketches.length>0 || graph.duplicateOutputs.length>0;
   return <section className="mt-4 rounded-lg border bg-white p-4 text-slate-800">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div><span className="text-xs tracking-widest text-amber-700">PARAMETRIC HISTORY</span><h2 className="font-bold">{tr("درخت عملیات و تاریخچه مدل")}</h2><p className="text-xs text-slate-500">{tr("گراف وابستگی، وضعیت بازسازی و تاریخچه تغییرات پروژه")}</p></div>
@@ -59,6 +59,8 @@ export default function CadFeatureTree({project,parts,canUndo,canRedo,onUndo,onR
     {graph.cycles.length>0&&<p role="alert" className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-900">چرخه وابستگی شناسایی شد؛ بازسازی متوقف است: {graph.cycles.map(cycle=>cycle.join(" ← ")).join(" | ")}</p>}
     {graph.missingInputs.length>0&&<p role="alert" className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-900">{graph.missingInputs.length} ورودی عملیات در مدل پیدا نشد: {graph.missingInputs.map(item=>item.partId).join("، ")}</p>}
     {graph.missingDependencies.length>0&&<p role="alert" className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-900">{graph.missingDependencies.length} وابستگی ثبت‌شده پیدا نشد.</p>}
+    {graph.missingSketches.length>0&&<p role="alert" className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-900">{graph.missingSketches.length} اسکچ منبع عملیات پیدا نشد: {graph.missingSketches.map(item=>item.sketchId).join("، ")}</p>}
+    {graph.staleSketches.length>0&&<p role="status" className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-900">{graph.staleSketches.length} وابستگی اسکچ پس از آخرین بازسازی تغییر کرده است؛ بازسازی Featureها لازم است.</p>}
     {graph.duplicateOutputs.length>0&&<p role="alert" className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-900">{graph.duplicateOutputs.length} شناسه خروجی توسط چند Feature تولید شده است.</p>}
     <ol className="mt-2 max-h-96 space-y-1 overflow-auto border-r-2 border-slate-200 pr-3">
       {features.length===0 && <li className="py-3 text-sm text-slate-500">{tr("با ایجاد قطعه‌های جدید، عملیات در اینجا ثبت می‌شود.")}</li>}
@@ -66,6 +68,8 @@ export default function CadFeatureTree({project,parts,canUndo,canRedo,onUndo,onR
         const part=project.additionalParts.find(item=>item.id===feature.outputPartId);
         const dependencies=graph.dependencies[feature.id]||[];
         const downstream=graph.downstream[feature.id]||[];
+        const sourceSketches=graph.sketchDependencies[feature.id]||[];
+        const staleSketchIds=new Set(graph.staleSketches.filter(item=>item.featureId===feature.id).map(item=>item.sketchId));
         const replayStatus=statusById.get(feature.id);
         return <li key={feature.id} className="rounded border-b py-2 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -75,6 +79,7 @@ export default function CadFeatureTree({project,parts,canUndo,canRedo,onUndo,onR
               </div>
               <div className="text-xs text-slate-400">{new Date(feature.createdAt).toLocaleString()}</div>
               {dependencies.length>0&&<div className="mt-1 text-xs text-sky-800">وابسته به: {dependencies.map(id=>featureById.get(id)?.label||id).join("، ")}</div>}
+              {sourceSketches.length>0&&<div className="mt-1 text-xs text-violet-800">اسکچ منبع: {sourceSketches.map(id=>{const sketch=project.sketches?.find(item=>item.id===id);return (sketch?.name||id)+(staleSketchIds.has(id)?" · تغییرکرده": " · نسخه "+(sketch?.revision||1));}).join("، ")}</div>}
               {downstream.length>0&&<div className="text-xs text-slate-500">وابستگی‌های پایین‌دست: {downstream.map(id=>featureById.get(id)?.label||id).join("، ")}</div>}
               {part?.occtMesh?.topologyEvolution?.length ? <div className="text-xs text-slate-500">نقشه تکامل توپولوژی: {part.occtMesh.topologyEvolution.length} مرحله · {part.occtMesh.topologyEvolution.reduce((sum,step)=>sum+(step.modifiedIndexed?.length||0)+(step.generatedIndexed?.length||0)+(step.deletedIndexed?.length||0),0)} تغییر سطح/وجه ثبت‌شده</div> : null}
             </div>
