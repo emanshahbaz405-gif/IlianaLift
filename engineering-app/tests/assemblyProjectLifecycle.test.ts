@@ -23,6 +23,8 @@ const joint = (parentPartId: string, childPartId: string, kind: CadJoint["kind"]
   value: 0,
   ratio: 1,
   pitchMm: 10,
+  linearToleranceMm: 0.1,
+  angularToleranceDeg: 0.1,
 });
 
 describe("assembly project lifecycle and persistence", () => {
