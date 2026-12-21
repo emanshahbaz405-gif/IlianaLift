@@ -1,4 +1,5 @@
 export type ManufacturerReferenceValue = { label: string; value: string | number; unit?: string };
+export type ManufacturerDimensionTolerance = { dimension: string; lowerDeviationMm: number; upperDeviationMm: number };
 export type ManufacturerReferenceComponent = {
   id: string;
   manufacturer: string;
@@ -11,6 +12,7 @@ export type ManufacturerReferenceComponent = {
   sourceStatus: "catalogue-reference-needs-current-revision-review";
   geometryStatus: "reference-data-only" | "published-envelope-only";
   values: ManufacturerReferenceValue[];
+  tolerances?: ManufacturerDimensionTolerance[];
   note: string;
 };
 
@@ -54,7 +56,7 @@ export const MANUFACTURER_REFERENCE_CATALOG: readonly ManufacturerReferenceCompo
       { label: "Section modulus Wyy", value: 5.39, unit: "cm³" },
       { label: "Radius of gyration iyy", value: 1.42, unit: "cm" },
     ],
-    note: "The official Rev01 catalogue includes a dimensioned cross-section and longitudinal hole pattern. Its 2D drawing must still be reconstructed and independently checked before a native B-rep rail or fishplate can be claimed. Tolerances are printed in the source table and must be mapped carefully to each dimension before validation.",
+    tolerances: [\n      { dimension: "L", lowerDeviationMm: -2, upperDeviationMm: 2 },\n      { dimension: "B1", lowerDeviationMm: -1.5, upperDeviationMm: 1.5 },\n      { dimension: "H1", lowerDeviationMm: -0.1, upperDeviationMm: 0.1 },\n      { dimension: "K", lowerDeviationMm: -0.1, upperDeviationMm: 0.1 },\n      { dimension: "N", lowerDeviationMm: -3, upperDeviationMm: 3 },\n      { dimension: "G", lowerDeviationMm: -0.75, upperDeviationMm: 0.75 },\n      { dimension: "F", lowerDeviationMm: -0.75, upperDeviationMm: 0.75 },\n      { dimension: "U1", lowerDeviationMm: -0.1, upperDeviationMm: 0.1 },\n      { dimension: "U2", lowerDeviationMm: -0.1, upperDeviationMm: 0.1 },\n      { dimension: "B3", lowerDeviationMm: -0.2, upperDeviationMm: 0.2 },\n      { dimension: "L3", lowerDeviationMm: -0.2, upperDeviationMm: 0.2 },\n      { dimension: "L2", lowerDeviationMm: -0.2, upperDeviationMm: 0.2 },\n    ],\n    note: "The official Rev01 catalogue includes a dimensioned cross-section and longitudinal hole pattern. Its 2D drawing must still be reconstructed and independently checked before a native B-rep rail or fishplate can be claimed. Tolerances are printed in the source table and must be mapped carefully to each dimension before validation.",
   },
   {
     id: "celikray-t70-fishplate",
