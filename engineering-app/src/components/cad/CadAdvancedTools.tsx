@@ -9,7 +9,7 @@ import {OCCT_CAD_WORKER_URL} from "../helpers/occtRuntime";
 import {resolvePersistentTopologyIndex} from "../../engineering/persistentTopology";
 import {inspectOcctAssemblyInterferences} from "../../engineering/occtInterference";
 import { useLanguage } from "../helpers/i18n";
-import {validateClosedProfile,sketchEntityToProfile,sampleSketchEntity,validateCadJoints,solveAssemblyKinematics,simulateAssemblyMotion,type CadGeometryDefinition,type CadDimension,type CadMotionFrame,type CadMotionDriverSettings,type CadAssemblyToleranceSettings,DEFAULT_CAD_MOTION_SETTINGS,DEFAULT_CAD_ASSEMBLY_TOLERANCES} from "../helpers/cadKernel";
+import {validateClosedProfile,sketchEntityToProfile,sampleSketchEntity,validateCadJoints,solveAssemblyKinematics,simulateAssemblyMotion,selectCadMotionFramesForExactCheck,type CadGeometryDefinition,type CadDimension,type CadMotionFrame,type CadMotionDriverSettings,type CadAssemblyToleranceSettings,DEFAULT_CAD_MOTION_SETTINGS,DEFAULT_CAD_ASSEMBLY_TOLERANCES} from "../helpers/cadKernel";
 
 type Props={
  parts:EngineeringPart[];assemblies:CadAssembly[];sketches:CadSketch[];joints:CadJoint[];
@@ -490,24 +490,50 @@ const runExactInterferenceCheck=async()=>{
  const runMotionSimulation=()=>{
   try{
    const baseline=parts.map(part=>({...part}));
-   const frames=simulateAssemblyMotion(baseline,joints,motionJointId,motionFrom,motionTo,motionSteps,{mode:kinematicMode});
+   const driver=joints.find(joint=>joint.id===motionJointId);
+   const angularDriver=driver?.kind==="revolute"||driver?.kind==="screw";
+   const fromValue=angularDriver?motionFrom*Math.PI/180:motionFrom;
+   const toValue=angularDriver?motionTo*Math.PI/180:motionTo;
+   const frames=simulateAssemblyMotion(baseline,joints,motionJointId,fromValue,toValue,motionSteps,{mode:kinematicMode});
    const successfulFrames=frames.filter(frame=>frame.status.motionFrameState==="solved").length;
    const failedIndex=frames.findIndex(frame=>frame.status.motionFrameState==="failed");
-   setMotionBaselineParts(baseline);setMotionFrames(frames);setMotionFrameIndex(0);
+   setMotionPlaying(false);setMotionBaselineParts(baseline);setMotionFrames(frames);setMotionFrameIndex(0);setExactMotionResults([]);
    onMotionPreview(frames[0]?.parts||baseline);
    setOcctMessage(failedIndex>=0
     ? "پیش‌نمایش با توقف ایمن · "+successfulFrames+" فریم معتبر · شکست در فریم "+(failedIndex+1)+" · فریم‌های بعدی مسدود شدند."
     : "شبیه‌سازی پیش‌نمایش شد · "+successfulFrames+" فریم معتبر · باقیمانده نهایی "+frames[frames.length-1].status.residual.toExponential(2));
   }catch(error){setOcctMessage(error instanceof Error?error.message:String(error));}
  };
+ const runExactMotionInterferenceCheck=async()=>{
+  const selectedFrames=selectCadMotionFramesForExactCheck(motionFrames,exactMotionSamples);
+  if(!selectedFrames.length){setOcctMessage("ابتدا یک مسیر حرکت با فریم‌های همگرا محاسبه کنید.");return;}
+  const requestRevision=projectRevisionRef.current;
+  setOcctBusy(true);setOcctMessage("در حال بررسی دقیق B-rep روی "+selectedFrames.length+" فریم منتخب…");
+  try{
+   const collected=[];
+   for(const frame of selectedFrames){
+    if(projectRevisionRef.current!==requestRevision)throw new Error("نسخه پروژه در حین بررسی مسیر تغییر کرد؛ نتایج منسوخ کنار گذاشته شدند.");
+    const exactParts=frame.parts.filter(part=>Boolean(part.occtMesh?.brep));
+    const unverifiedPartIds=frame.parts.filter(part=>!part.occtMesh?.brep).map(part=>part.id);
+    if(exactParts.length<2){collected.push({frameIndex:frame.index,driverValue:frame.driverValue,checkedPairs:0,unverifiedPartIds,results:[]});continue;}
+    const report=await inspectOcctAssemblyInterferences(exactParts,{volumeToleranceMm3:occtVolumeMm3,distanceToleranceMm:occtDistanceMm,timeoutMs:60000});
+    if(projectRevisionRef.current!==requestRevision)throw new Error("نسخه پروژه در حین بررسی مسیر تغییر کرد؛ نتایج منسوخ کنار گذاشته شدند.");
+    collected.push({frameIndex:frame.index,driverValue:frame.driverValue,checkedPairs:report.checkedPairs,unverifiedPartIds,results:report.results.filter(item=>item.kind!=="separated")});
+   }
+   setExactMotionResults(collected);
+   const findings=collected.reduce((sum,frame)=>sum+frame.results.length,0);
+   setOcctMessage("بررسی دقیق B-rep مسیر پایان یافت · "+collected.length+" فریم منتخب · "+findings+" مورد برخورد/تماس/خطا · این بررسی نمونه‌ای است، نه تضمین پیوستگی کامل مسیر.");
+  }catch(error){setOcctMessage(error instanceof Error?error.message:String(error));}
+  finally{setOcctBusy(false);}
+ };
  const applyMotionFrame=()=>{
   const frame=motionFrames[motionFrameIndex];
   if(!frame?.status.solved)return;
-  onPartsChange(frame.parts);onMotionPreview(null);setMotionBaselineParts(null);setMotionFrames([]);setOcctMessage("فریم انتخاب‌شده به پروژه اعمال شد.");
+  setMotionPlaying(false);onPartsChange(frame.parts);onMotionPreview(null);setMotionBaselineParts(null);setMotionFrames([]);setOcctMessage("فریم انتخاب‌شده به پروژه اعمال شد.");
  };
  const restoreMotionBaseline=()=>{
   if(!motionBaselineParts)return;
-  onMotionPreview(null);setMotionBaselineParts(null);setMotionFrames([]);setMotionFrameIndex(0);setOcctMessage("پیش‌نمایش لغو شد؛ وضعیت اصلی پروژه حفظ شده است.");
+  setMotionPlaying(false);onMotionPreview(null);setMotionBaselineParts(null);setMotionFrames([]);setMotionFrameIndex(0);setExactMotionResults([]);setOcctMessage("پیش‌نمایش لغو شد؛ وضعیت اصلی پروژه حفظ شده است.");
  };
  const sketchPoint=(entity:SketchEntity|undefined,index?:number)=>{
   if(!entity||!entity.points.length)return undefined;
