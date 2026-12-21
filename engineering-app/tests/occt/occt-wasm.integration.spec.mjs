@@ -37,6 +37,7 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
     return {
       type: value.type,
       message: value.message,
+      thrown: value.thrown,
       valid: value.valid,
       shapeType: value.shapeType,
       volumeMm3: value.volumeMm3,
@@ -209,18 +210,24 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
       const secondPart = second.parts.find(part => part.id === snapshot.id);
       const committed = model.updateEngineeringFeatureOutputs(edited, second.parts);
       return {
-        first: { rolledBack: first.rolledBack, completed: first.completed, volumeMm3: firstPart?.occtMesh?.volumeMm3 },
-        staleCount,
-        second: { rolledBack: second.rolledBack, completed: second.completed, volumeMm3: secondPart?.occtMesh?.volumeMm3 },
-        staleAfterReplay: graph.buildEngineeringFeatureGraph(committed).staleSketches.length,
+        type: "feature-replay-diagnostics",
+        message: JSON.stringify({
+          first: { rolledBack: first.rolledBack, completed: first.completed, failed: first.failed, volumeMm3: firstPart?.occtMesh?.volumeMm3 },
+          staleCount,
+          second: { rolledBack: second.rolledBack, completed: second.completed, failed: second.failed, volumeMm3: secondPart?.occtMesh?.volumeMm3 },
+          staleAfterReplay: graph.buildEngineeringFeatureGraph(committed).staleSketches.length,
+        }),
       };
     }),
-    result => !result.first.rolledBack && result.first.completed.includes("feature-sweep-replay") &&
-      closeTo(result.first.volumeMm3, Math.PI * 4 * 10, 0.05) &&
-      result.staleCount === 1 &&
-      !result.second.rolledBack && result.second.completed.includes("feature-sweep-replay") &&
-      closeTo(result.second.volumeMm3, Math.PI * 9 * 10, 0.08) &&
-      result.staleAfterReplay === 0,
+    result => {
+      const detail = JSON.parse(result.message || "{}");
+      return !detail.first?.rolledBack && detail.first?.completed?.includes("feature-sweep-replay") &&
+        closeTo(detail.first?.volumeMm3, Math.PI * 4 * 10, 0.05) &&
+        detail.staleCount === 1 &&
+        !detail.second?.rolledBack && detail.second?.completed?.includes("feature-sweep-replay") &&
+        closeTo(detail.second?.volumeMm3, Math.PI * 9 * 10, 0.08) &&
+        detail.staleAfterReplay === 0;
+    },
   );
 
   const nestedHoleSketch = {
