@@ -57,6 +57,60 @@ self.addEventListener("message",async({data})=>{
   }
   return wire(entity.points||[],true,plane,offset);
  };
+ const PROFILE_BOUNDARY_TOLERANCE_MM=0.01;
+ const project2d=(p,plane)=>plane==="XY"?{x:p.x,y:p.y}:plane==="XZ"?{x:p.x,y:p.z}:{x:p.y,y:p.z};
+ const sampleWire2d=(sourceWire,plane)=>{
+  const edges=kernel.getSubShapes(sourceWire,"edge"),points=[];
+  try{
+   for(let edgeIndex=0;edgeIndex<edges.length;edgeIndex++){
+    const edge=edges[edgeIndex],parameters=kernel.curveParameters(edge),first=Number(parameters.first),last=Number(parameters.last);
+    if(!Number.isFinite(first)||!Number.isFinite(last)||Math.abs(last-first)<1e-12)throw Error("پارامترهای منحنی پروفیل معتبر نیستند.");
+    const steps=128;
+    for(let step=edgeIndex===0?0:1;step<=steps;step++){
+     const point3d=kernel.curvePointAtParam(edge,first+(last-first)*step/steps),point2d=project2d(point3d,plane),previous=points[points.length-1];
+     if(!previous||Math.hypot(previous.x-point2d.x,previous.y-point2d.y)>1e-8)points.push(point2d);
+    }
+   }
+  }finally{for(const edge of edges)try{kernel.release(edge)}catch{}}
+  if(points.length>1&&Math.hypot(points[0].x-points.at(-1).x,points[0].y-points.at(-1).y)<=1e-7)points.pop();
+  if(points.length<3)throw Error("پروفیل بسته باید حداقل سه نقطه مرزی متمایز داشته باشد.");
+  return points;
+ };
+ const orient2d=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+ const onSegment=(p,a,b,tol=1e-8)=>Math.abs(orient2d(a,b,p))<=tol&&p.x>=Math.min(a.x,b.x)-tol&&p.x<=Math.max(a.x,b.x)+tol&&p.y>=Math.min(a.y,b.y)-tol&&p.y<=Math.max(a.y,b.y)+tol;
+ const segmentsIntersect=(a,b,c,d)=>{
+  const o1=orient2d(a,b,c),o2=orient2d(a,b,d),o3=orient2d(c,d,a),o4=orient2d(c,d,b),tol=1e-8;
+  if(((o1>tol&&o2< -tol)||(o1< -tol&&o2>tol))&&((o3>tol&&o4< -tol)||(o3< -tol&&o4>tol)))return true;
+  return onSegment(c,a,b,tol)||onSegment(d,a,b,tol)||onSegment(a,c,d,tol)||onSegment(b,c,d,tol);
+ };
+ const selfIntersection=(points)=>{
+  const count=points.length;
+  for(let i=0;i<count;i++){
+   const a=points[i],b=points[(i+1)%count];
+   if(Math.hypot(a.x-b.x,a.y-b.y)<=1e-8)return {first:i,second:i};
+   for(let j=i+1;j<count;j++){
+    if(j===i||j===(i+1)%count||i===(j+1)%count)continue;
+    const c=points[j],d=points[(j+1)%count];
+    if(segmentsIntersect(a,b,c,d))return {first:i,second:j};
+   }
+  }
+  return null;
+ };
+ const pointSegmentDistance=(p,a,b)=>{
+  const dx=b.x-a.x,dy=b.y-a.y,length2=dx*dx+dy*dy;
+  if(length2<=1e-16)return Math.hypot(p.x-a.x,p.y-a.y);
+  const t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/length2));
+  return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy));
+ };
+ const boundaryDistance=(first,second)=>{
+  let minimum=Infinity;
+  for(let i=0;i<first.length;i++)for(let j=0;j<second.length;j++){
+   const a=first[i],b=first[(i+1)%first.length],c=second[j],d=second[(j+1)%second.length];
+   if(segmentsIntersect(a,b,c,d))return 0;
+   minimum=Math.min(minimum,pointSegmentDistance(a,c,d),pointSegmentDistance(b,c,d),pointSegmentDistance(c,a,b),pointSegmentDistance(d,a,b));
+  }
+  return minimum;
+ };
  const build=(sketch,operation,depth,angle)=>{
   if(!sketch?.entities?.length)throw Error("اسکچ خالی است.");
   const plane=sketch.plane||"XY",offset=Number(sketch.offsetMm||0);
@@ -71,9 +125,11 @@ self.addEventListener("message",async({data})=>{
    if(entity.kind==="ellipse"&&(!Number.isFinite(Number(entity.minorRadius||entity.radius))||Number(entity.minorRadius||entity.radius)<=0))throw Error("نیم‌محور کوچک بیضی معتبر نیست.");
   }
   const ranked=loops.map((entity,index)=>{
-   const wire=profile(entity,plane,offset),face=keep(kernel.makeFace(wire)),area=Number(kernel.getSurfaceArea(face));
+   const wire=profile(entity,plane,offset),samples=sampleWire2d(wire,plane),crossing=selfIntersection(samples);
+   if(crossing)throw Error("پروفیل Sketch خودمتقاطع یا دارای ضلع تکراری است؛ تقاطع بین قطعات مرزی "+(crossing.first+1)+" و "+(crossing.second+1)+" شناسایی شد.");
+   const face=keep(kernel.makeFace(wire)),area=Number(kernel.getSurfaceArea(face));
    if(!kernel.isValid(face)||!Number.isFinite(area)||area<=1e-8)throw Error("یکی از حلقه‌های Sketch سطح دوبعدی معتبر با مساحت مثبت تشکیل نمی‌دهد.");
-   return {entity,wire,face,area,index};
+   return {entity,wire,face,area,index,samples};
   }).sort((a,b)=>b.area-a.area);
   const outer=ranked[0],holes=ranked.slice(1);
   const overlapArea=(first,second)=>{
@@ -85,10 +141,13 @@ self.addEventListener("message",async({data})=>{
   for(const hole of holes){
    const overlap=overlapArea(outer.face,hole.face);
    if(Math.abs(overlap-hole.area)>areaTolerance(hole.area))throw Error("پروفیل‌های جدا یا خارج از حلقه بیرونی پشتیبانی نمی‌شوند؛ برای هر حجم مستقل یک Feature جدا بسازید.");
+   const clearance=boundaryDistance(outer.samples,hole.samples);
+   if(clearance<=PROFILE_BOUNDARY_TOLERANCE_MM)throw Error("مرز حفره با پروفیل بیرونی مماس یا نزدیک‌تر از تلرانس ۰٫۰۱ میلی‌متر است؛ ضخامت صفر یا دیواره غیرقابل ساخت ایجاد می‌شود.");
   }
   for(let i=0;i<holes.length;i++)for(let j=i+1;j<holes.length;j++){
    const overlap=overlapArea(holes[i].face,holes[j].face);
    if(overlap>Math.max(areaTolerance(holes[i].area),areaTolerance(holes[j].area)))throw Error("حفره‌های تودرتو یا هم‌پوشان در این مرحله پشتیبانی نمی‌شوند؛ حلقه‌ها را بدون هم‌پوشانی تعریف کنید.");
+   if(boundaryDistance(holes[i].samples,holes[j].samples)<=PROFILE_BOUNDARY_TOLERANCE_MM)throw Error("فاصله مرز دو حفره کمتر از تلرانس ۰٫۰۱ میلی‌متر است؛ دیواره جداکننده قابل اتکا نیست.");
   }
   const face=holes.length?keep(kernel.addHolesInFace(outer.face,holes.map(item=>item.wire))):outer.face;
   if(operation==="revolve"){
