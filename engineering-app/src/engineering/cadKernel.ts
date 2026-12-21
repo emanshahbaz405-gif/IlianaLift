@@ -1004,7 +1004,7 @@ export type CadMotionFrame = {
   index: number;
   driverValue: number;
   parts: EngineeringPart[];
-  status: CadKinematicStatus & { residual: number; iterations: number; jacobianRank: number; degreesOfFreedom: number; motionContinuityDelta?: number; motionAngularContinuityDelta?: number; sweptSamplingDiagnostics?: CadSweptSamplingDiagnostics; motionFailure?: boolean; collisionPairs?: Array<{ firstId: string; secondId: string; method: "mesh-bvh" | "mesh-containment" }>; collisionCount?: number; sweptCollisionPairs?: CadSweptCollisionPair[]; degreesOfFreedomDelta?: number };
+  status: CadKinematicStatus & { residual: number; iterations: number; jacobianRank: number; degreesOfFreedom: number; motionContinuityDelta?: number; motionAngularContinuityDelta?: number; sweptSamplingDiagnostics?: CadSweptSamplingDiagnostics; motionFailure?: boolean; motionFrameState?: "solved" | "failed" | "blocked"; motionFailureIndex?: number; motionPosePreserved?: boolean; collisionPairs?: Array<{ firstId: string; secondId: string; method: "mesh-bvh" | "mesh-containment" }>; collisionCount?: number; sweptCollisionPairs?: CadSweptCollisionPair[]; degreesOfFreedomDelta?: number };
 };
 
 
@@ -1077,13 +1077,41 @@ export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoin
   if (!driver) throw new Error("اتصال محرک برای شبیه‌سازی پیدا نشد.");
   if (!["revolute", "slider", "screw"].includes(driver.kind)) throw new Error("برای محرک حرکت فقط اتصال لولایی، کشویی یا پیچی پشتیبانی می‌شود.");
   if (!Number.isFinite(fromValue) || !Number.isFinite(toValue)) throw new Error("محدوده حرکت معتبر نیست.");
+  if (!Number.isFinite(frameCount)) throw new Error("تعداد فریم معتبر نیست.");
   const count = Math.max(2, Math.min(180, Math.floor(frameCount)));
   const frames: CadMotionFrame[] = [];
   let seed = parts.map(part => ({ ...part }));
   let failedAt: number | null = null;
+
   for (let index = 0; index < count; index++) {
     const ratio = index / (count - 1);
     const driverValue = fromValue + (toValue - fromValue) * ratio;
+
+    // Once a frame fails, never attempt to advance from a speculative pose.
+    // Remaining frames are explicitly blocked and retain the last valid pose.
+    if (failedAt !== null) {
+      const failedFrame = frames[failedAt];
+      const blockedStatus = {
+        ...failedFrame.status,
+        solved: false,
+        message: `این فریم به علت شکست فریم ${failedAt + 1} محاسبه نشد؛ آخرین وضعیت معتبر حفظ شده است.`,
+        iterations: 0,
+        motionContinuityDelta: 0,
+        motionAngularContinuityDelta: 0,
+        sweptSamplingDiagnostics: undefined,
+        motionFailure: true,
+        motionFrameState: "blocked" as const,
+        motionFailureIndex: failedAt,
+        motionPosePreserved: true,
+        collisionPairs: [],
+        collisionCount: 0,
+        sweptCollisionPairs: [],
+        degreesOfFreedomDelta: 0,
+      };
+      frames.push({ index, driverValue, parts: seed.map(part => ({ ...part })), status: blockedStatus });
+      continue;
+    }
+
     const frameJoints = joints.map(joint => joint.id === driverJointId
       ? { ...joint, value: driverValue, motionDriven: true }
       : joint);
@@ -1100,17 +1128,41 @@ export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoin
       const currentQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(part.rotationX || 0, part.rotationY || 0, part.rotationZ || 0, "XYZ"));
       return previousQ.angleTo(currentQ);
     }));
-    const sweptSamplingDiagnostics = index > 0 ? getSweptMeshSamplingDiagnostics(seed, solved.parts) : undefined;
-    const frameCollisions = detectMeshInterferences(solved.parts);
-    const collisionPairs = frameCollisions.map(pair => ({ firstId: pair.first.id, secondId: pair.second.id, method: pair.method }));
+
+    const collisionPairs = solved.status.solved
+      ? detectMeshInterferences(solved.parts).map(pair => ({ firstId: pair.first.id, secondId: pair.second.id, method: pair.method }))
+      : [];
+    const sweptSamplingDiagnostics = index > 0 && solved.status.solved
+      ? getSweptMeshSamplingDiagnostics(seed, solved.parts)
+      : undefined;
     const sweptCollisionPairs = index > 0 && solved.status.solved
       ? detectSweptMeshInterferences(seed, solved.parts)
-      : collisionPairs.map(pair => ({ ...pair, sampleAlpha: 1 }));
+      : [];
     const degreesOfFreedomDelta = index > 0 ? solved.status.degreesOfFreedom - (frames[index - 1].status.degreesOfFreedom || 0) : 0;
-    const frameStatus = { ...solved.status, motionContinuityDelta: continuity, motionAngularContinuityDelta: angularContinuity, sweptSamplingDiagnostics, collisionPairs, collisionCount: collisionPairs.length, sweptCollisionPairs, degreesOfFreedomDelta, ...(failedAt === null && !solved.status.solved ? { motionFailure: true } : {}) };
-    if (!solved.status.solved && failedAt === null) failedAt = index;
-    frames.push({ index, driverValue, parts: solved.parts.map(part => ({ ...part })), status: frameStatus });
-    if (solved.status.solved) seed = solved.parts;
+    const frameStatus = {
+      ...solved.status,
+      motionContinuityDelta: solved.status.solved ? continuity : undefined,
+      motionAngularContinuityDelta: solved.status.solved ? angularContinuity : undefined,
+      sweptSamplingDiagnostics,
+      collisionPairs,
+      collisionCount: collisionPairs.length,
+      sweptCollisionPairs,
+      degreesOfFreedomDelta,
+      motionFailure: !solved.status.solved,
+      motionFrameState: solved.status.solved ? "solved" as const : "failed" as const,
+      motionFailureIndex: solved.status.solved ? undefined : index,
+      motionPosePreserved: !solved.status.solved,
+    };
+
+    if (solved.status.solved) {
+      seed = solved.parts.map(part => ({ ...part }));
+      frames.push({ index, driverValue, parts: seed.map(part => ({ ...part })), status: frameStatus });
+    } else {
+      // The numerical solver may return an unconverged candidate. Never expose
+      // that candidate as a preview or an applicable project pose.
+      failedAt = index;
+      frames.push({ index, driverValue, parts: seed.map(part => ({ ...part })), status: frameStatus });
+    }
   }
   return frames;
 }

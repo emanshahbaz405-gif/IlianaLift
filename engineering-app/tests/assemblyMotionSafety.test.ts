@@ -1,0 +1,50 @@
+/* global describe, expect, it */
+import { simulateAssemblyMotion, type CadJoint } from "../src/engineering/cadKernel";
+import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
+
+const part = (id: string, x: number): EngineeringPart => ({
+  id, kind: "motion-safety-reference", name: id, x, y: 0, z: 0,
+  width: 10, depth: 10, height: 10, material: "reference", editable: true,
+});
+const missingAnchorDriver = (): CadJoint => ({
+  id: "broken-driver", kind: "revolute", parentPartId: "missing-anchor", childPartId: "moving",
+  offset: { x: 0, y: 0, z: 0 }, childOffset: { x: 0, y: 0, z: 0 }, axis: "z", value: 0,
+});
+
+describe("Assembly motion failure safety", () => {
+  it("preserves the last valid pose and blocks all frames after the first failed solve", () => {
+    const source = [part("ground", 0), part("moving", 20)];
+    const frames = simulateAssemblyMotion(source, [missingAnchorDriver()], "broken-driver", 0, 1, 5);
+    expect(frames).toHaveLength(5);
+    expect(frames[0].status.solved).toBe(false);
+    expect(frames[0].status.motionFrameState).toBe("failed");
+    expect(frames[0].status.motionPosePreserved).toBe(true);
+    expect(frames.slice(1).every(frame => frame.status.motionFrameState === "blocked")).toBe(true);
+    for (const frame of frames) {
+      expect(frame.parts.map(item => [item.id, item.x])).toEqual([["ground", 0], ["moving", 20]]);
+      expect(frame.status.solved).toBe(false);
+    }
+  });
+
+  it("rejects a non-finite frame count instead of silently returning an empty motion", () => {
+    expect(() => simulateAssemblyMotion(
+      [part("ground", 0), part("moving", 20)],
+      [missingAnchorDriver()],
+      "broken-driver",
+      0,
+      1,
+      Number.NaN,
+    )).toThrow("تعداد فریم معتبر نیست");
+  });
+
+  it("keeps a fully converged reference motion fully applicable", () => {
+    const source = [part("ground", 0), part("moving", 10)];
+    const driver: CadJoint = {
+      id: "valid-driver", kind: "revolute", parentPartId: "ground", childPartId: "moving",
+      offset: { x: 10, y: 0, z: 0 }, childOffset: { x: 0, y: 0, z: 0 }, axis: "z", value: 0,
+    };
+    const frames = simulateAssemblyMotion(source, [driver], "valid-driver", 0, Math.PI / 4, 4);
+    expect(frames).toHaveLength(4);
+    expect(frames.every(frame => frame.status.solved && frame.status.motionFrameState === "solved")).toBe(true);
+  });
+});
