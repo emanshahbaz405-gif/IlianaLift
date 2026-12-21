@@ -6,6 +6,32 @@ import { isManufacturerEvidenceVerified } from "./manufacturerEvidence";
 export type EngineeringMetric={label:string;value:number;unit:string;precision?:number;note?:string};
 export type EngineeringEvidenceSummary={total:number;verified:number;unverified:number;stale:number;rejected:number;unverifiedKeys:string[]};
 export type EngineeringAnalysis={sourceRevision:number;metrics:EngineeringMetric[];warnings:string[];assumptions:string[];evidenceSummary:EngineeringEvidenceSummary};
+
+export type EngineeringSafetyChecklistItem={key:string;label:string};
+export function getEngineeringSafetyChecklist(project:EngineeringProjectModel):EngineeringSafetyChecklistItem[]{
+ if(project.equipmentType==="escalator")return [
+  {key:"safety.escalatorEmergencyStop",label:"کلیدهای توقف اضطراری و مدار توقف پله‌برقی"},
+  {key:"safety.escalatorBrake",label:"گواهی و آزمون ترمز پله‌برقی و مسافت توقف"},
+  {key:"safety.escalatorHandrail",label:"کنترل اختلاف سرعت هندریل و پله"},
+  {key:"safety.escalatorComb",label:"شانه‌ها، کلیدهای ایمنی و حفاظت نقاط گیرکردن"},
+  {key:"safety.escalatorSkirt",label:"فاصله دامن، deflector و حفاظت کناره‌ها"},
+  {key:"safety.escalatorStepChain",label:"زنجیر پله، کشش و آزمون شکست/شل‌شدگی"},
+  {key:"safety.escalatorAccess",label:"حفاظت دسترسی، علائم و روش توقف اضطراری"}
+ ];
+ const common:EngineeringSafetyChecklistItem[]=[
+  {key:"safety.governor",label:"گواهی و آزمون گاورنر سرعت"},
+  {key:"safety.safetyGear",label:"ظرفیت، سازگاری و آزمون پاراشوت/سیفتی‌گیر"},
+  {key:"safety.machineBrake",label:"گشتاور نامی و آزمون ترمز ماشین"},
+  {key:"safety.buffers",label:"مشخصات، کورس و انرژی ضربه‌گیرها"},
+  {key:"safety.doorLocks",label:"آزمون قفل و اینترلاک درب طبقات و کابین"},
+  {key:"safety.finalLimits",label:"کلیدهای حد نهایی، توقف و مدارهای ایمنی"},
+  {key:"safety.emergencyRescue",label:"روش نجات اضطراری، برق پشتیبان و ارتباط"},
+  {key:"safety.loadTest",label:"گزارش آزمون بار، بازرسی و راه‌اندازی"}
+ ];
+ return (project.parameters as LiftDesignInput).drive==="hydraulic"
+  ?[...common,{key:"safety.hydraulicRuptureValve",label:"شیر ترکیدگی/پاراشوت هیدرولیک و آزمون عملکرد"},{key:"safety.cylinderAnchorage",label:"مهار جک، اتصالات و پایداری نصب"},{key:"safety.hydraulicPressure",label:"حد فشار، شیر اطمینان و حفاظت اضافه‌فشار"},{key:"safety.oilLeak",label:"آزمون نشتی، شیلنگ‌ها و کنترل وضعیت روغن"}]
+  :[...common,{key:"safety.traction",label:"محاسبه و آزمون کشش طناب، فلکه و سرطناب"}];
+}
 export const DEFAULT_ADVANCED_ANALYSIS_INPUTS:Record<string,number>={
  ropeCount:6,ropeLinearMassKgPerM:.5,ropeMinBreakingLoadKN:40,sheaveDiameterMm:400,motorRpm:1500,accelerationMs2:.8,decelerationMs2:1,frictionCoefficient:.1,wrapAngleDeg:180,suspensionRatio:1,ropeDynamicFactor:1.5,ropeTerminationEfficiency:.9,
  movingMassKg:2500,driveEfficiency:.85,handrailSpeedMs:.5,populationServed:300,peakDemandPercent:.12,carLoadFactor:.8,doorCycleSeconds:8,passengerTransferSeconds:1.2,floorStopTimeSeconds:2,numberOfLifts:1,stepOccupancyFactor:.65,
@@ -42,7 +68,7 @@ function buildEvidenceSummary(project:EngineeringProjectModel,values:Record<stri
  return summary;
 }
 
-function evidenceValuesForElevator(p:LiftDesignInput,inputs:Record<string,number>,hydraulic:boolean):Record<string,number>{
+function evidenceValuesForElevator(project:EngineeringProjectModel,p:LiftDesignInput,inputs:Record<string,number>,hydraulic:boolean):Record<string,number>{
  const ratedLoad=resolveLiftRatedLoad(p).ratedLoadKg;
  const modelValues:Record<string,number>={
   "model.carMassKg":p.carMassKg,"model.travelMm":p.travelMm,"model.speedMs":p.speedMs,"model.efficiency":p.efficiency
@@ -55,12 +81,14 @@ function evidenceValuesForElevator(p:LiftDesignInput,inputs:Record<string,number
   :["ropeCount","ropeLinearMassKgPerM","ropeMinBreakingLoadKN","sheaveDiameterMm","motorRpm","accelerationMs2","decelerationMs2","frictionCoefficient","wrapAngleDeg","suspensionRatio","ropeDynamicFactor","ropeTerminationEfficiency","railSupportSpacingMm","railDesignLateralLoadN","railSectionModulusMm3","railSecondMomentMm4","railElasticModulusMPa","railYieldStrengthMPa","railAllowableDeflectionMm",...trafficKeys];
  const defaults:Record<string,number>={...DEFAULT_ADVANCED_ANALYSIS_INPUTS};
  for(const key of keys)modelValues[key]=inputs[key]??defaults[key]??0;
+ for(const item of getEngineeringSafetyChecklist(project))modelValues[item.key]=1;
  return modelValues;
 }
 
-function evidenceValuesForEscalator(p:EscalatorInput,inputs:Record<string,number>):Record<string,number>{
+function evidenceValuesForEscalator(project:EngineeringProjectModel,p:EscalatorInput,inputs:Record<string,number>):Record<string,number>{
  const values:Record<string,number>={"model.riseMm":p.riseMm,"model.inclinationDeg":p.inclinationDeg,"model.stepWidthMm":p.stepWidthMm,"model.stepPitchMm":p.stepPitchMm,"model.speedMs":p.speedMs};
  for(const key of ["movingMassKg","driveEfficiency","motorRpm","decelerationMs2","handrailSpeedMs","stepOccupancyFactor","trussSupportSpanMm","trussDesignLoadN","trussSectionModulusMm3","trussSecondMomentMm4","trussElasticModulusMPa","trussYieldStrengthMPa","trussAllowableDeflectionMm"])values[key]=inputs[key]??DEFAULT_ADVANCED_ANALYSIS_INPUTS[key]??0;
+ for(const item of getEngineeringSafetyChecklist(project))values[item.key]=1;
  return values;
 }
 
@@ -102,6 +130,7 @@ function finalize(project:EngineeringProjectModel,metrics:EngineeringMetric[],wa
  if(evidenceSummary.stale>0)warnings.push(evidenceSummary.stale+" مدرک پس از تغییر مقدار ورودی منسوخ شده است و باید دوباره بازبینی شود.");
  if(evidenceSummary.rejected>0)warnings.push(evidenceSummary.rejected+" ورودی دارای مدرک ردشده است و نباید مبنای طراحی قرار گیرد.");
  assumptions.push("تأیید مدرک فقط وقتی معتبر است که منبع، عنوان، بازنگری، تاریخ، بازبین و مقدار عددیِ همان نسخه ورودی ثبت شده باشند.");
+ assumptions.push("چک‌لیست ایمنی فقط ثبت و ردیابی مدارک آزمون و بازبینی است؛ تکمیل آن به‌تنهایی اثبات انطباق استاندارد یا ایمنی دستگاه نیست.");
  return {sourceRevision:project.revision,metrics,warnings,assumptions,evidenceSummary};
 }
 
@@ -156,7 +185,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
     metric("کورس نظری سیلندر",p.travelMm*ropingRatio,"mm",0),metric("مسافت توقف نظری",stopDistance,"m",2),...trafficMetrics,...railMetrics,...cylinderBucklingMetrics
    ];
    assumptions.push("این خروجی برآورد مقدماتی فشار، دبی و توان است؛ محاسبه کامل ایمنی هیدرولیک، شیر ترکیدگی، پاراشوت، جک تلسکوپی، پایداری ستون، کمانش، نشتی و الزامات استاندارد نیست.");
-   return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(p,inputs,true),invalidInputKeys);
+   return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(project,p,inputs,true),invalidInputKeys);
   }
   const ropeCount=read("ropeCount",1,24,true),ropeLinear=read("ropeLinearMassKgPerM",0,50),mbl=read("ropeMinBreakingLoadKN",.1,500);
   const sheave=read("sheaveDiameterMm",50,3000),mu=read("frictionCoefficient",0,1.5),wrap=read("wrapAngleDeg",1,360)*Math.PI/180;
@@ -190,7 +219,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    metric("ظرفیت اصطکاک ساده‌شده",tractionCapacity,"—",2),metric("حاشیه نسبت کشش ساده‌شده",tractionReserve,"—",2),...railMetrics,
    metric("مسافت شتاب‌گیری تا سرعت نامی",accelDistance,"m",2),metric("مسافت توقف با کاهش سرعت ورودی",stopDistance,"m",2),...trafficMetrics
   ];
-  return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(p,inputs,false),invalidInputKeys);
+  return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(project,p,inputs,false),invalidInputKeys);
  }
  const p=resolveProjectParameterValues(project) as EscalatorInput;
  const baseValidation=calculateEscalator(p);
@@ -214,5 +243,5 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   metric("گشتاور موتور در RPM ورودی",torque,"N·m",1),metric("مسافت توقف نظری",stopDistance,"m",2),
   metric("اختلاف سرعت هندریل و پله",handrailSpeed-p.speedMs,"m/s",3),metric("ظرفیت نظری عبور نفرات",theoreticalCapacity,"persons/h",0),metric("ظرفیت عبور با ضریب اشغال",practicalCapacity,"persons/h",0),metric("تعداد نفر نظری در دقیقه",p.speedMs/pitch*personsPerStep,"persons/min",1),...trussMetrics
  ];
- return finalize(project,metrics,warnings,assumptions,evidenceValuesForEscalator(p,inputs),invalidInputKeys);
+ return finalize(project,metrics,warnings,assumptions,evidenceValuesForEscalator(project,p,inputs),invalidInputKeys);
 }
