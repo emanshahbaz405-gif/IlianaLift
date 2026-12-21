@@ -52,6 +52,7 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   if (input.floors < 2) errors.push("At least two floors are required.");
   if (input.travelMm <= 0) errors.push("Travel height must be greater than zero.");
   if (input.ratedPersons <= 0) errors.push("Rated passenger count must be greater than zero.");
+  if (!Number.isInteger(input.ratedPersons)) errors.push("Rated passenger count must be a whole number of persons.");
   if ([input.carWidthMm, input.carDepthMm, input.shaftWidthMm, input.shaftDepthMm, input.doorWidthMm].some(value => value <= 0)) errors.push("Car, shaft and door dimensions must be greater than zero.");
   if (input.carHeightMm !== undefined && (!Number.isFinite(input.carHeightMm) || input.carHeightMm <= 0)) errors.push("Car clear height must be a finite value greater than zero.");
   if (input.speedMs <= 0) errors.push("Rated speed must be greater than zero.");
