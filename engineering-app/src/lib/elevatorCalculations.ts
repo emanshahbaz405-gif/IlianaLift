@@ -251,6 +251,7 @@ export function computeEngineeringReport(
   const ratedPersons = n(specs, 'persons');
   const ratedLoadKg = category === 'passenger' || category === 'home' ? ratedPersons * 75 : n(specs, 'loadKg');
   const carMassKg = n(specs, 'carMassKg');
+  if (category === 'passenger' || category === 'home') assumptions.push(fa ? `بار نامی از ${ratedPersons} نفر × ۷۵ کیلوگرم = ${ratedLoadKg} کیلوگرم محاسبه شد.` : `Passenger rated load = ${ratedPersons} persons × 75 kg/person = ${ratedLoadKg} kg.`);
   const efficiencyPercent = n(specs, 'efficiencyPercent', 80);
   const efficiency = Math.max(0.01, Math.min(1, efficiencyPercent / 100));
   const planningAllowance = n(specs, 'serviceFactor', 1.25);
