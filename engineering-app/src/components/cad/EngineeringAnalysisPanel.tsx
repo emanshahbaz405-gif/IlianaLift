@@ -1,23 +1,88 @@
 import React from "react";
-import type { EngineeringProjectModel } from "../helpers/engineeringProjectModel";
+import type { EngineeringInputEvidence, EngineeringProjectModel } from "../helpers/engineeringProjectModel";
+import { resolveProjectParameterValues } from "../helpers/engineeringProjectModel";
+import { isPersonRatedLiftSystem, resolveLiftRatedLoad, type LiftDesignInput } from "../helpers/liftDesignEngine";
+import type { EscalatorInput } from "../helpers/escalatorDesignEngine";
+import { DEFAULT_ADVANCED_ANALYSIS_INPUTS, calculateAdvancedEngineering } from "../helpers/engineeringAnalysis";
 import { useLanguage } from "../helpers/i18n";
-import { calculateAdvancedEngineering } from "../helpers/engineeringAnalysis";
 
-type Props={project:EngineeringProjectModel;onChange:(patch:Record<string,number>)=>void};
-const defaults:Record<string,number>={ropeCount:6,ropeLinearMassKgPerM:.5,ropeMinBreakingLoadKN:40,sheaveDiameterMm:400,motorRpm:1500,accelerationMs2:.8,decelerationMs2:1,frictionCoefficient:.1,wrapAngleDeg:180,movingMassKg:2500,driveEfficiency:.85,handrailSpeedMs:.5,populationServed:300,peakDemandPercent:.12,carLoadFactor:.8,doorCycleSeconds:8,passengerTransferSeconds:1.2,floorStopTimeSeconds:2,numberOfLifts:1,stepOccupancyFactor:.65};
-const fields={
- elevator:[["ropeCount","تعداد طناب","عدد",1],["ropeLinearMassKgPerM","جرم واحد طول طناب","kg/m",.1],["ropeMinBreakingLoadKN","حداقل نیروی گسیختگی اسمی","kN",1],["sheaveDiameterMm","قطر فلکه","mm",10],["motorRpm","سرعت موتور","rpm",50],["accelerationMs2","شتاب","m/s²",.1],["decelerationMs2","کاهش سرعت ترمز","m/s²",.1],["frictionCoefficient","ضریب اصطکاک ورودی","—",.01],["wrapAngleDeg","زاویه تماس طناب","deg",5],["populationServed","جمعیت تحت پوشش","نفر",10],["peakDemandPercent","تقاضای اوج پنج‌دقیقه‌ای","نسبت",.01],["carLoadFactor","ضریب بارگیری کابین","نسبت",.05],["doorCycleSeconds","زمان چرخه درب","s",.5],["passengerTransferSeconds","زمان جابه‌جایی هر مسافر","s",.1],["floorStopTimeSeconds","زمان توقف هر طبقه","s",.5],["numberOfLifts","تعداد آسانسورهای گروه","عدد",1]],
- escalator:[["movingMassKg","جرم متحرک تخمینی","kg",100],["driveEfficiency","بازده محرکه","—",.01],["motorRpm","سرعت موتور","rpm",50],["decelerationMs2","کاهش سرعت توقف","m/s²",.1],["handrailSpeedMs","سرعت هندریل","m/s",.01],["stepOccupancyFactor","ضریب اشغال گام","نسبت",.05]]
-} as const;
-export default function EngineeringAnalysisPanel({project,onChange}:Props){
+type Props={
+ project:EngineeringProjectModel;
+ onChange:(patch:Record<string,number>)=>void;
+ onEvidenceChange:(key:string,evidence:EngineeringInputEvidence)=>void;
+};
+type Field=readonly [string,string,string,number];
+
+const elevatorCommon:Field[]=[
+ ["motorRpm","سرعت موتور","rpm",50],["accelerationMs2","شتاب","m/s²",.1],["decelerationMs2","کاهش سرعت ترمز","m/s²",.1],
+ ["populationServed","جمعیت تحت پوشش","نفر",10],["peakDemandPercent","تقاضای اوج پنج‌دقیقه‌ای","نسبت",.01],["carLoadFactor","ضریب بارگیری کابین","نسبت",.05],
+ ["doorCycleSeconds","زمان چرخه درب","s",.5],["passengerTransferSeconds","زمان جابه‌جایی هر مسافر","s",.1],["floorStopTimeSeconds","زمان توقف هر طبقه","s",.5],["numberOfLifts","تعداد آسانسورهای گروه","عدد",1]
+];
+const tractionFields:Field[]=[
+ ["ropeCount","تعداد طناب","عدد",1],["ropeLinearMassKgPerM","جرم واحد طول طناب","kg/m",.1],["ropeMinBreakingLoadKN","حداقل نیروی گسیختگی اسمی","kN",1],
+ ["sheaveDiameterMm","قطر فلکه","mm",10],["frictionCoefficient","ضریب اصطکاک ورودی","—",.01],["wrapAngleDeg","زاویه تماس طناب","deg",5],["suspensionRatio","نسبت تعلیق ۱:۱ یا ۲:۱","—",1]
+];
+const hydraulicFields:Field[]=[
+ ["hydraulicCylinderCount","تعداد سیلندر","عدد",1],["hydraulicCylinderBoreMm","قطر داخلی سیلندر","mm",1],["hydraulicRopingRatio","نسبت تعلیق هیدرولیک ۱:۱ یا ۲:۱","—",1],
+ ["hydraulicPumpEfficiency","بازده پمپ","—",.01],["hydraulicMaxPressureBar","حد فشار مجاز مجموعه","bar",1]
+];
+const escalatorFields:Field[]=[
+ ["movingMassKg","جرم متحرک کل پله‌برقی","kg",100],["driveEfficiency","بازده محرکه","—",.01],["motorRpm","سرعت موتور","rpm",50],
+ ["decelerationMs2","کاهش سرعت توقف","m/s²",.1],["handrailSpeedMs","سرعت هندریل","m/s",.01],["stepOccupancyFactor","ضریب اشغال گام","نسبت",.05]
+];
+
+function EvidenceEditor({label,value,evidence,onChange}:{label:string;value:number;evidence?:EngineeringInputEvidence;onChange:(next:EngineeringInputEvidence)=>void}){
+ const current:EngineeringInputEvidence=evidence||{status:"unverified"};
+ const update=(patch:Partial<EngineeringInputEvidence>)=>onChange({...current,...patch});
+ const statusLabel=current.status==="verified"?"علامت‌گذاری‌شده برای تأیید":current.status==="rejected"?"ردشده":"بدون تأیید";
+ return <details className="mt-1 rounded border border-dashed p-2 text-[11px]">
+  <summary className="cursor-pointer text-slate-600">مدرک ورودی · {statusLabel}</summary>
+  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+   <label>وضعیت مدرک<select className="mt-1 min-h-9 w-full rounded border px-2" value={current.status} onChange={e=>update({status:e.target.value as EngineeringInputEvidence["status"],verifiedValue:e.target.value==="verified"?value:current.verifiedValue})}><option value="unverified">نیازمند مدرک</option><option value="verified">تأییدشده توسط بازبین</option><option value="rejected">ردشده</option></select></label>
+   <label>نشانی سند سازنده / مرجع<input type="url" className="mt-1 min-h-9 w-full rounded border px-2" value={current.sourceUrl||""} onChange={e=>update({sourceUrl:e.target.value})} placeholder="https://..."/></label>
+   <label>عنوان سند<input className="mt-1 min-h-9 w-full rounded border px-2" value={current.documentTitle||""} onChange={e=>update({documentTitle:e.target.value})}/></label>
+   <label>نسخه / بازنگری سند<input className="mt-1 min-h-9 w-full rounded border px-2" value={current.documentRevision||""} onChange={e=>update({documentRevision:e.target.value})}/></label>
+   <label>تاریخ سند<input type="date" className="mt-1 min-h-9 w-full rounded border px-2" value={current.documentDate||""} onChange={e=>update({documentDate:e.target.value})}/></label>
+   <label>نام بازبین<input className="mt-1 min-h-9 w-full rounded border px-2" value={current.reviewedBy||""} onChange={e=>update({reviewedBy:e.target.value})}/></label>
+   <label>زمان بازبینی (ISO 8601)<input className="mt-1 min-h-9 w-full rounded border px-2" value={current.reviewedAt||""} onChange={e=>update({reviewedAt:e.target.value})} placeholder="2026-12-21T12:00:00Z"/></label>
+   <label>مقدار عددیِ تأییدشده<input readOnly className="mt-1 min-h-9 w-full rounded border bg-slate-50 px-2" value={current.verifiedValue??"ثبت نشده"}/></label>
+   <label className="sm:col-span-2">یادداشت بازبینی<textarea className="mt-1 min-h-16 w-full rounded border p-2" value={current.notes||""} onChange={e=>update({notes:e.target.value})}/></label>
+  </div>
+  <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><span className="text-slate-500">{label} · مقدار فعلی: {value}</span><button type="button" className="min-h-8 rounded border px-2" onClick={()=>update({status:"verified",verifiedValue:value})}>ثبت بازبینی برای مقدار فعلی</button></div>
+ </details>;
+}
+
+export default function EngineeringAnalysisPanel({project,onChange,onEvidenceChange}:Props){
  const { tr } = useLanguage();
  const result=calculateAdvancedEngineering(project),type=project.equipmentType;
- const activeFields=type==="elevator"?fields.elevator:fields.escalator;
+ const activeFields:Field[]=type==="elevator"
+  ?[...elevatorCommon,...((project.parameters as LiftDesignInput).drive==="hydraulic"?hydraulicFields:tractionFields)]
+  :escalatorFields;
+ const resolved=resolveProjectParameterValues(project);
+ const modelParams=resolved as LiftDesignInput|EscalatorInput;
+ const modelFields:Field[]=type==="elevator"
+  ?[
+    ["model.carMassKg","جرم خالی کابین","kg",1],["model.travelMm","طول مسیر حرکت","mm",10],["model.speedMs","سرعت نامی","m/s",.05],
+    ...(isPersonRatedLiftSystem((modelParams as LiftDesignInput).system)?[["model.ratedPersons","تعداد نفرات نامی","نفر",1] as Field]:[["model.ratedLoadKg","ظرفیت بار نامی صریح","kg",10] as Field]),
+    ["model.efficiency","بازده محرکه","—",.01],
+    ...((modelParams as LiftDesignInput).drive==="hydraulic"?[]:[["model.balanceFactor","ضریب تعادل وزنه","—",.01] as Field])
+   ]
+  :[
+    ["model.riseMm","ارتفاع صعود پله‌برقی","mm",10],["model.inclinationDeg","زاویه شیب","deg",.1],["model.stepWidthMm","عرض گام","mm",10],["model.stepPitchMm","گام پله","mm",1],["model.speedMs","سرعت پله","m/s",.01]
+   ];
+ const modelValue=(key:string):number=>{
+  const field=key.replace("model.","");
+  if(type==="elevator"&&field==="ratedLoadKg")return resolveLiftRatedLoad(modelParams as LiftDesignInput).ratedLoadKg;
+  return Number((modelParams as unknown as Record<string,number>)[field]??0);
+ };
+ const summary=result.evidenceSummary;
  return <section className="mt-4 rounded-lg border bg-white p-4 text-slate-800">
-  <header><span className="text-xs tracking-widest text-amber-700">ENGINEERING ANALYSIS</span><h2 className="font-bold">{tr("تحلیل مهندسی تکمیلی")}</h2><p className="text-xs text-slate-500">محاسبات فیزیکی مقدماتی و قابل تنظیم؛ مقادیر ورودی را با دیتاشیت و شرایط واقعی پروژه جایگزین کنید.</p><p className="text-[10px] text-slate-500">منشأ محاسبه: نسخه {result.sourceRevision} مدل مرکزی · بار نامی آسانسور: ۷۵ کیلوگرم به‌ازای هر نفر</p></header>
-  <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{activeFields.map(([key,label,unit,step])=><label key={key} className="text-xs">{label} · {unit}<input className="mt-1 min-h-10 w-full rounded border px-2 text-sm" type="number" step={step} value={project.analysisInputs?.[key]??defaults[key]} onChange={e=>onChange({[key]:Number(e.target.value)})}/></label>)}</div>
+  <header><span className="text-xs tracking-widest text-amber-700">ENGINEERING ANALYSIS</span><h2 className="font-bold">{tr("تحلیل مهندسی تکمیلی")}</h2><p className="text-xs text-slate-500">محاسبات مقدماتی؛ هر ورودی باید به سند سازنده، مرجع فنی یا اندازه‌گیری پروژه متصل و توسط بازبین بررسی شود.</p><p className="text-[10px] text-slate-500">منشأ محاسبه: نسخه {result.sourceRevision} مدل مرکزی · بار نامی نفرمحور: ۷۵ کیلوگرم به‌ازای هر نفر</p></header>
+  <div className="mt-3 rounded border p-3 text-xs"><b>وضعیت مستندات ورودی:</b> {summary.verified} از {summary.total} تأیید معتبر · {summary.unverified} بدون تأیید · {summary.stale} منسوخ · {summary.rejected} ردشده</div>
+  <details className="mt-3 rounded border p-3"><summary className="cursor-pointer text-sm font-medium">مستندات پارامترهای اصلی مدل مرکزی</summary><div className="mt-2 grid gap-2 sm:grid-cols-2">{modelFields.map(([key,label,unit])=>{const value=modelValue(key);return <div key={key} className="rounded border p-2"><div className="text-xs">{label} · {unit} · {value}</div><EvidenceEditor label={label} value={value} evidence={project.analysisInputEvidence?.[key]} onChange={evidence=>onEvidenceChange(key,evidence)}/></div>;})}</div></details>
+  <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{activeFields.map(([key,label,unit,step])=>{const value=project.analysisInputs?.[key]??DEFAULT_ADVANCED_ANALYSIS_INPUTS[key]??0;return <div key={key} className="rounded border p-2"><label className="text-xs">{label} · {unit}<input className="mt-1 min-h-10 w-full rounded border px-2 text-sm" type="number" step={step} value={value} onChange={e=>onChange({[key]:Number(e.target.value)})}/></label><EvidenceEditor label={label} value={value} evidence={project.analysisInputEvidence?.[key]} onChange={evidence=>onEvidenceChange(key,evidence)}/></div>;})}</div>
   <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{result.metrics.map(item=><div key={item.label} className="rounded border p-3"><div className="text-xs text-slate-500">{item.label}</div><div className="mt-1 text-lg font-semibold tabular-nums">{item.value.toLocaleString("fa-IR",{maximumFractionDigits:item.precision??2})} <small className="text-xs font-normal text-slate-500">{item.unit}</small></div>{item.note&&<p className="text-xs text-slate-500">{item.note}</p>}</div>)}</div>
   {result.warnings.length>0&&<div className="mt-3 space-y-1 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">{result.warnings.map((w,i)=><p key={i}>{tr("هشدار")}: {tr(w)}</p>)}</div>}
-  <details className="mt-3 rounded border p-3"><summary className="cursor-pointer text-sm font-medium">{tr("فرض‌ها و محدودیت‌های محاسبات")}</summary><ul className="mt-2 list-disc space-y-1 pr-5 text-xs leading-5 text-slate-600">{result.assumptions.map((a,i)=><li key={i}>{tr(a)}</li>)}</ul></details>
+  <details className="mt-3 rounded border p-3"><summary className="cursor-pointer text-sm font-medium">{tr("فرض‌ها و محدودیت‌های محاسبات")}</summary><ul className="mt-2 list-disc space-y-1 pr-5 text-xs leading-5 text-slate-600">{result.assumptions.map((a,i)=><li key={i}>{tr(a)}</li>)}</ul><p className="mt-2 text-xs text-slate-500">کلیدهای بدون مدرک معتبر: {summary.unverifiedKeys.join("، ")||"هیچ‌کدام"}</p></details>
  </section>;
 }
