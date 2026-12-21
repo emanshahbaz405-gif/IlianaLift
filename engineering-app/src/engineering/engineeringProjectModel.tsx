@@ -9,7 +9,7 @@ import { calculateEscalator, renderEscalatorSvg } from "./escalatorDesignEngine"
 import type { CadAssembly, CadSketch } from "./cadAdvanced";
 import type { CadGeometryDefinition, CadJoint } from "./cadKernel";
 import { solveAssemblyKinematics, refreshSketchDrivenParts } from "./cadKernel";
-import { evaluateEngineeringParameters, type EngineeringExpressionResult, type EngineeringParameterDefinition } from "./parametricExpressions";
+import { evaluateEngineeringParameters, type EngineeringExpressionIssue, type EngineeringExpressionResult, type EngineeringParameterDefinition } from "./parametricExpressions";
 import type { ManufacturerEvidence } from "./manufacturerEvidence";
 import { reconcilePersistentTopologyNames, type TopologyIdentity, type TopologyEvolutionRecord } from "./persistentTopology";
 
@@ -129,6 +129,8 @@ export type EngineeringProjectModel = {
 };
 export type EngineeringDerivedModel = {
   project: EngineeringProjectModel;
+  sourceRevision: number;
+  parameterIssues: EngineeringExpressionIssue[];
   calculation: LiftDesignResult | EscalatorReport;
   parts: EngineeringPart[];
   bounds: { width: number; depth: number; height: number };
@@ -138,7 +140,7 @@ export type EngineeringDerivedModel = {
 
 export const DEFAULT_ELEVATOR_PARAMETERS: LiftDesignInput = {
   system: "passenger", drive: "traction", floors: 6, travelMm: 18000,
-  ratedPersons: 8, carWidthMm: 1100, carDepthMm: 1400, shaftWidthMm: 1800,
+  ratedPersons: 8, carWidthMm: 1100, carDepthMm: 1400, carHeightMm: 2200, shaftWidthMm: 1800,
   shaftDepthMm: 1900, doorWidthMm: 800, pitMm: 1400, overheadMm: 4200,
   speedMs: 1, carMassKg: 900, balanceFactor: .45, efficiency: .8,
 };
@@ -237,15 +239,29 @@ export function evaluateProjectParameters(project:EngineeringProjectModel):Engin
   return evaluateEngineeringParameters(project.parametricDefinitions||[]);
 }
 
+const PROJECT_PARAMETER_DIMENSIONS:Record<string,{dimension:string;factor:number}>={
+  travelMm:{dimension:"length",factor:1},shaftWidthMm:{dimension:"length",factor:1},shaftDepthMm:{dimension:"length",factor:1},carWidthMm:{dimension:"length",factor:1},carDepthMm:{dimension:"length",factor:1},carHeightMm:{dimension:"length",factor:1},doorWidthMm:{dimension:"length",factor:1},pitMm:{dimension:"length",factor:1},overheadMm:{dimension:"length",factor:1},riseMm:{dimension:"length",factor:1},stepWidthMm:{dimension:"length",factor:1},stepPitchMm:{dimension:"length",factor:1},pitDepthMm:{dimension:"length",factor:1},
+  carMassKg:{dimension:"mass",factor:1},speedMs:{dimension:"speed",factor:1000},inclinationDeg:{dimension:"angle",factor:Math.PI/180},floors:{dimension:"scalar",factor:1},ratedPersons:{dimension:"scalar",factor:1},balanceFactor:{dimension:"scalar",factor:1},efficiency:{dimension:"scalar",factor:1},horizontalStepsTop:{dimension:"scalar",factor:1},horizontalStepsBottom:{dimension:"scalar",factor:1}
+};
+
+export function getProjectParameterIssues(project:EngineeringProjectModel):EngineeringExpressionIssue[] {
+  const evaluated=evaluateProjectParameters(project);
+  const issues=[...evaluated.issues];
+  for(const definition of project.parametricDefinitions||[]){
+    if(!definition.targetParameter)continue;
+    const target=PROJECT_PARAMETER_DIMENSIONS[definition.targetParameter];
+    if(!target){issues.push({parameter:definition.name,code:"unsupported-target",message:"پارامتر مقصد در مدل مرکزی پشتیبانی نمی‌شود: "+definition.targetParameter});continue;}
+    const quantity=evaluated.values[definition.name];
+    if(quantity&&quantity.dimension!==target.dimension)issues.push({parameter:definition.name,code:"dimension",message:"بُعد عبارت با پارامتر مقصد "+definition.targetParameter+" سازگار نیست."});
+  }
+  return issues;
+}
+
 export function resolveProjectParameterValues(project:EngineeringProjectModel):EngineeringParameters {
   const values={...project.parameters} as unknown as Record<string,number|string>;
   const evaluated=evaluateProjectParameters(project);
-  const targetDimensions:Record<string,{dimension:string;factor:number}>={
-    travelMm:{dimension:"length",factor:1},shaftWidthMm:{dimension:"length",factor:1},shaftDepthMm:{dimension:"length",factor:1},carWidthMm:{dimension:"length",factor:1},carDepthMm:{dimension:"length",factor:1},doorWidthMm:{dimension:"length",factor:1},pitMm:{dimension:"length",factor:1},overheadMm:{dimension:"length",factor:1},riseMm:{dimension:"length",factor:1},stepWidthMm:{dimension:"length",factor:1},stepPitchMm:{dimension:"length",factor:1},pitDepthMm:{dimension:"length",factor:1},
-    carMassKg:{dimension:"mass",factor:1},speedMs:{dimension:"speed",factor:1000},inclinationDeg:{dimension:"angle",factor:Math.PI/180},floors:{dimension:"scalar",factor:1},ratedPersons:{dimension:"scalar",factor:1},balanceFactor:{dimension:"scalar",factor:1},efficiency:{dimension:"scalar",factor:1},horizontalStepsTop:{dimension:"scalar",factor:1},horizontalStepsBottom:{dimension:"scalar",factor:1}
-  };
   for(const definition of project.parametricDefinitions||[]){
-    const target=definition.targetParameter;const quantity=evaluated.values[definition.name];const spec=target?targetDimensions[target]:undefined;
+    const target=definition.targetParameter;const quantity=evaluated.values[definition.name];const spec=target?PROJECT_PARAMETER_DIMENSIONS[target]:undefined;
     if(!target||!quantity||!spec||quantity.dimension!==spec.dimension)continue;
     values[target]=quantity.value/spec.factor;
   }
@@ -366,7 +382,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
     const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[], bounds: { width: maxX - minX, depth: maxY - minY, height: maxZ - minZ } };
     const { renderCadPlan, renderCadElevation, renderCadIsometric } = requireLiftCadRenderers();
     return {
-      project, calculation, parts,
+      project, sourceRevision: project.revision, parameterIssues: getProjectParameterIssues(project), calculation, parts,
       bounds: { ...elevatorCadModel.bounds },
       drawings: {
         plan: renderCadPlan(elevatorCadModel),
@@ -396,7 +412,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
   const baseBounds = { width: report.overallEnvelopeLengthMm, depth: width + 180, height: parameters.riseMm + parameters.pitDepthMm };
   const bounds = { width: parts.reduce((value, part) => Math.max(value, part.x + part.width), baseBounds.width), depth: parts.reduce((value, part) => Math.max(value, part.y + part.depth), baseBounds.depth), height: parts.reduce((value, part) => Math.max(value, part.z + part.height), baseBounds.height) };
   return {
-    project, calculation, parts,
+    project, sourceRevision: project.revision, parameterIssues: getProjectParameterIssues(project), calculation, parts,
     bounds,
     drawings: {
       plan: renderEscalatorSvg(parameters, "plan"),
