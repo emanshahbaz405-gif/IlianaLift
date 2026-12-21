@@ -8,7 +8,7 @@ import {
   type EngineeringInputEvidence,
 } from "../src/engineering/engineeringProjectModel";
 import { buildDefaultSpecs } from "../src/engineering/elevatorCatalog";
-import { calculateAdvancedEngineering, getEngineeringSafetyChecklist } from "../src/engineering/engineeringAnalysis";
+import { calculateAdvancedEngineering, exportEngineeringAnalysisHtml, getEngineeringSafetyChecklist } from "../src/engineering/engineeringAnalysis";
 
 const value = (result: ReturnType<typeof calculateAdvancedEngineering>, label: string) =>
   result.metrics.find(item => item.label === label)?.value;
@@ -102,6 +102,17 @@ describe("advanced engineering calculation regression", () => {
     expect(value(result, "تنش خمشی غربالگری خرپای پله‌برقی")).toBeCloseTo(150, 6);
     expect(value(result, "خیز نظری خرپای پله‌برقی")).toBeGreaterThan(0);
     expect(result.warnings.some(warning => warning.includes("بررسی سازه‌ای خرپای پله‌برقی انجام نشد"))).toBe(false);
+  });
+
+  it("exports a printable calculation report with model revision, evidence status and limitations", () => {
+    const project = updateEngineeringParameters(createEngineeringProject("elevator", "Report <fixture>"), { ratedPersons: 8 });
+    const result = calculateAdvancedEngineering(project);
+    const html = exportEngineeringAnalysisHtml(project, result);
+    expect(html).toContain("Report &lt;fixture&gt;");
+    expect(html).toContain("نسخه مدل مرکزی");
+    expect(html).toContain("بار نامی نفرمحور");
+    expect(html).toContain("گواهی طراحی");
+    expect(html).toContain("ورودی‌های تحلیل و وضعیت مدرک");
   });
 
   it("tracks equipment-specific safety evidence without claiming code compliance", () => {
