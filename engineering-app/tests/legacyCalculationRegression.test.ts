@@ -7,13 +7,13 @@ describe("legacy design calculation safeguards", () => {
     const specs = { ...buildDefaultSpecs("passenger"), persons: 8, loadKg: 630 };
     const report = computeEngineeringReport("passenger", specs, "fa");
     expect(report.assumptions.some(item => item.includes("8 نفر × ۷۵ کیلوگرم") || item.includes("8 persons × 75 kg/person"))).toBe(true);
-    expect(getEstimate(report.estimates, "counterweightMass")).toBe(700 + 600 * 0.5);
+    expect(getEstimate(report.estimates, "counterweightMass")).toBe(Number(specs.carMassKg) + 600 * Number(specs.balanceRatio));
   });
 
   it("keeps freight capacity as an explicit kilogram value", () => {
     const specs = { ...buildDefaultSpecs("freight"), loadKg: 2750 };
     const report = computeEngineeringReport("freight", specs, "en");
-    expect(getEstimate(report.estimates, "counterweightMass")).toBe(700 + 2750 * 0.5);
+    expect(getEstimate(report.estimates, "counterweightMass")).toBe(Number(specs.carMassKg) + 2750 * Number(specs.balanceRatio));
   });
 
   it("does not invent rope count or MBL from a generic assumed rope", () => {
