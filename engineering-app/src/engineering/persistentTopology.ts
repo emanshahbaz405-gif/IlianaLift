@@ -143,8 +143,9 @@ function stepMaps(record: TopologyEvolutionRecord): SourceMaps[] {
 }
 function composeSourceMaps(
   sources: TopologySource[],
-  evolution: TopologyEvolutionRecord[],
+  evolution: TopologyEvolutionRecord[] | null,
 ): Array<{ source: TopologySource; maps: SourceMaps; crossMaps: CrossKindMaps; deleted: Array<{ kind: TopologyKind; sourceIndex: number }> }> {
+  const history = evolution || [];
   const tracked = sources.map(source => {
     const identity = source.identity;
     const maps = emptySourceMaps();
