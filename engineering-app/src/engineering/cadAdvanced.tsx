@@ -3,6 +3,24 @@ import type { EngineeringPart } from "./engineeringProjectModel";
 import { detectMeshInterferences, solveSketchNumerically, type CadKernelSketch, type CadJoint } from "./cadKernel";
 
 export type CadAssembly = { id: string; name: string; partIds: string[]; parentAssemblyId?: string };
+export type CadAssemblyTreeRow = { assembly: CadAssembly; depth: number };
+export function buildCadAssemblyTreeRows(assemblies: CadAssembly[]): CadAssemblyTreeRow[] {
+  const rows: CadAssemblyTreeRow[] = [];
+  const byId = new Map(assemblies.map(assembly => [assembly.id, assembly]));
+  const visited = new Set<string>();
+  const visit = (assembly: CadAssembly, depth: number, ancestry: Set<string>) => {
+    if (visited.has(assembly.id) || ancestry.has(assembly.id)) return;
+    visited.add(assembly.id);
+    rows.push({ assembly, depth });
+    const next = new Set(ancestry); next.add(assembly.id);
+    assemblies.filter(child => child.parentAssemblyId === assembly.id).forEach(child => visit(child, depth + 1, next));
+  };
+  const roots = assemblies.filter(assembly => !assembly.parentAssemblyId || !byId.has(assembly.parentAssemblyId));
+  roots.forEach(root => visit(root, 0, new Set()));
+  assemblies.forEach(assembly => { if (!visited.has(assembly.id)) visit(assembly, 0, new Set()); });
+  return rows;
+}
+
 export type CadAssemblyGraphIssue = {
   assemblyId: string;
   code: "invalid-id" | "duplicate-id" | "missing-parent" | "self-parent" | "cycle" | "missing-part" | "duplicate-part";
@@ -61,8 +79,8 @@ export type CadSketch = CadKernelSketch & { entities: SketchEntity[]; constraint
 export type Interference = { first: EngineeringPart; second: EngineeringPart; method: "mesh-bvh" | "mesh-containment" };
 export type { CadJoint };
 
-export function detectOrientedBoxInterferences(parts: EngineeringPart[]): Interference[] {
-  return detectMeshInterferences(parts);
+export function detectOrientedBoxInterferences(parts: EngineeringPart[], broadphaseToleranceMm = 0.01): Interference[] {
+  return detectMeshInterferences(parts, broadphaseToleranceMm);
 }
 export function translateEngineeringParts(parts: EngineeringPart[], ids: string[], delta: { x: number; y: number; z: number }): EngineeringPart[] {
   const selected=new Set(ids);
