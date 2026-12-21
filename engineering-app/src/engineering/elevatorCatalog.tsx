@@ -114,7 +114,7 @@ const f = {
 export const CATEGORY_FIELDS: Record<ElevatorCategory, FieldDef[]> = {
   passenger: [
     f.persons(2, 50, 8),
-    f.loadKg(320, 4000, 10, 630),
+    f.loadKg(320, 4000, 10, 600),
     f.stops(2, 60, 10),
     f.floorHeightMm(2500, 5000, 3200),
     f.speedMps(0.5, 4, 0.1, 1),
@@ -155,7 +155,7 @@ export const CATEGORY_FIELDS: Record<ElevatorCategory, FieldDef[]> = {
   ],
   home: [
     f.persons(1, 6, 4),
-    f.loadKg(225, 630, 5, 320),
+    f.loadKg(225, 630, 5, 300),
     f.stops(2, 5, 3),
     f.floorHeightMm(2500, 4000, 3000),
     f.speedMps(0.15, 0.4, 0.05, 0.3),
