@@ -88,11 +88,11 @@ describe("advanced engineering calculation regression", () => {
   it("calculates Euler buckling screening for a hydraulic cylinder only with documented geometry and material inputs", () => {
     let project = createEngineeringProject("elevator");
     project = updateEngineeringParameters(project, { system: "home", drive: "hydraulic", ratedPersons: 4, carMassKg: 900 });
-    project = updateEngineeringAnalysisInputs(project, { hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100, hydraulicCylinderOuterDiameterMm: 130, hydraulicCylinderUnsupportedLengthMm: 3000, hydraulicCylinderEndConditionFactor: 1, hydraulicCylinderElasticModulusMPa: 210000, hydraulicCylinderYieldStrengthMPa: 250 });
+    project = updateEngineeringAnalysisInputs(project, { hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100, hydraulicRodDiameterMm: 60, hydraulicCylinderUnsupportedLengthMm: 3000, hydraulicCylinderEndConditionFactor: 1, hydraulicCylinderElasticModulusMPa: 210000, hydraulicCylinderYieldStrengthMPa: 250 });
     const result = calculateAdvancedEngineering(project);
     expect(value(result, "بار بحرانی اویلر هر جک")).toBeGreaterThan(0);
     expect(value(result, "نسبت بار بحرانی به نیروی جک")).toBeGreaterThan(1);
-    expect(result.warnings.some(warning => warning.includes("کمانش جک هیدرولیک محاسبه نشد"))).toBe(false);
+    expect(result.warnings.some(warning => warning.includes("کمانش میله پیستون هیدرولیک محاسبه نشد"))).toBe(false);
   });
 
   it("calculates an escalator truss beam screening check from supplied section and load data", () => {
