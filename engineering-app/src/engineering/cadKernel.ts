@@ -670,11 +670,12 @@ export type CadJointResidual = { jointId: string; residual: number; state: "sati
 export type CadJointToleranceResult = { jointId: string; linearResidualMm: number; angularResidualDeg?: number; linearToleranceMm: number; angularToleranceDeg: number; state: "within-tolerance" | "exceeded" | "invalid" };
 export function evaluateCadJointTolerances(parts: EngineeringPart[], joints: CadJoint[]): CadJointToleranceResult[] {
   const byId = new Map(parts.map(part => [part.id, part]));
+  const isFiniteVector = (value: {x:number;y:number;z:number} | undefined) => Boolean(value && Number.isFinite(value.x) && Number.isFinite(value.y) && Number.isFinite(value.z));
   const axisVector = (axis: CadJoint["axis"]) => new THREE.Vector3(axis === "x" ? 1 : 0, axis === "y" ? 1 : 0, axis === "z" ? 1 : 0);
   return joints.map(joint => {
     const parent = byId.get(joint.parentPartId), child = byId.get(joint.childPartId);
     const linearToleranceMm = joint.linearToleranceMm ?? 0.1, angularToleranceDeg = joint.angularToleranceDeg ?? 0.1;
-    if (!parent || !child || parent.id === child.id || !finiteVector(joint.offset) || !finiteVector(joint.childOffset || {x:0,y:0,z:0})) return { jointId: joint.id, linearResidualMm: Infinity, angularToleranceDeg, linearToleranceMm, state: "invalid" as const };
+    if (!parent || !child || parent.id === child.id || !isFiniteVector(joint.offset) || !isFiniteVector(joint.childOffset || {x:0,y:0,z:0})) return { jointId: joint.id, linearResidualMm: Infinity, angularToleranceDeg, linearToleranceMm, state: "invalid" as const };
     const parentQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(parent.rotationX||0,parent.rotationY||0,parent.rotationZ||0,"XYZ"));
     const childQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(child.rotationX||0,child.rotationY||0,child.rotationZ||0,"XYZ"));
     const parentOrigin = new THREE.Vector3(parent.x,parent.y,parent.z);
