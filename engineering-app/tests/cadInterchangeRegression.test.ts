@@ -53,7 +53,7 @@ const project = {
 describe("engineering exchange exports", () => {
   it("applies current assembly placement and rotation to OBJ geometry", () => {
     const obj = exportProjectObj([cubePart("rotated")]);
-    const vertices = obj.split("\n").filter(line => line.startsWith("v ")).map(line => line.trim().split(/\\s+/).slice(1).map(Number));
+    const vertices = obj.split("\n").filter(line => line.startsWith("v ")).map(line => line.trim().split(/\s+/).slice(1).map(Number));
     expect(vertices).toHaveLength(8);
     const bounds = [0,1,2].map(axis => ({
       min: Math.min(...vertices.map(vertex => vertex[axis])),
@@ -84,7 +84,7 @@ describe("engineering exchange exports", () => {
     const approximate = cubePart("approximate", false);
     approximate.sourceReference = "unverified-source";
     const csv = exportEngineeringBomCsv([exactA, exactB, approximate]);
-    const rows = csv.replace(/^\\uFEFF/, "").split("\\r\\n");
+    const rows = csv.replace(/^\uFEFF/, "").split("\r\n");
     expect(rows).toHaveLength(3);
     expect(csv).toContain("OCCT B-rep volume");
     expect(csv).toContain("Bounding-box estimate");
