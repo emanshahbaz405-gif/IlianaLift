@@ -331,7 +331,13 @@ export function updateEngineeringFeatureOutputs(project: EngineeringProjectModel
   const existingIds = new Set(project.additionalParts.map(part => part.id));
   const additionalParts = project.additionalParts.map(part => byId.get(part.id) || part);
   for (const part of parts) if (outputIds.has(part.id) && !existingIds.has(part.id)) additionalParts.push(part);
-  return { ...project, additionalParts, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  const featureHistory = (project.featureHistory || []).map(feature => {
+    const ids = feature.sourceSketchIds || [];
+    if (!ids.length) return feature;
+    const sourceSketchRevisions = Object.fromEntries(ids.map(id => [id, project.sketches?.find(sketch => sketch.id === id)?.revision || 1]));
+    return { ...feature, sourceSketchRevisions };
+  });
+  return { ...project, additionalParts, featureHistory, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
 export function updateEngineeringParts(project: EngineeringProjectModel, parts: EngineeringPart[]): EngineeringProjectModel {
@@ -371,7 +377,8 @@ export function addEngineeringPart(project: EngineeringProjectModel, part: Engin
   const normalizedPart: EngineeringPart = part.occtMesh?.topologyIdentity ? { ...part, occtMesh: { ...part.occtMesh, topologyIdentity: reconcilePersistentTopologyNames(part.id, undefined, part.occtMesh.topologyIdentity, part.occtMesh.topologyEvolution, featureId, topologySources) } } : part;
   const workerType = normalizedPart.occtFeature?.workerType || (normalizedPart.occtMesh?.brep && normalizedPart.cadGeometry ? "build-sketch-solid" : normalizedPart.featureOperation || normalizedPart.cadGeometry?.kind || "create");
   const operationParameters = normalizedPart.occtFeature?.parameters || (normalizedPart.cadGeometry ? { operation: normalizedPart.cadGeometry.kind, depthMm: normalizedPart.cadGeometry.depthMm, revolveAngleDeg: normalizedPart.cadGeometry.revolveAngleDeg, sourceSketchId: normalizedPart.cadGeometry.sourceSketchId, sketchDefinition: normalizedPart.cadGeometry } : {});
-  const sourceSketchIds = [...new Set([normalizedPart.occtFeature?.sourceSketchId || normalizedPart.cadGeometry?.sourceSketchId, ...((operationParameters as Record<string,unknown>).sectionSketchIds as string[] || [])].filter((id): id is string => typeof id === "string" && Boolean(id)))];
+  const sectionSketchIds = Array.isArray((operationParameters as Record<string,unknown>).sectionSketchIds) ? (operationParameters as Record<string,unknown>).sectionSketchIds as string[] : [];
+  const sourceSketchIds = [...new Set([normalizedPart.occtFeature?.sourceSketchId || normalizedPart.cadGeometry?.sourceSketchId, ...sectionSketchIds].filter((id): id is string => typeof id === "string" && Boolean(id)))];
   const sourceSketchRevisions = Object.fromEntries(sourceSketchIds.map(id => [id, project.sketches?.find(sketch => sketch.id === id)?.revision || 1]));
   const feature: EngineeringFeatureRecord = { id: featureId, operation: workerType, label: normalizedPart.name, outputPartId: normalizedPart.id, inputPartIds: normalizedPart.sourcePartIds || [], sourceSketchIds, sourceSketchRevisions, parameters: { recordVersion: 1, workerType, operationParameters, sourceSketchId: normalizedPart.occtFeature?.sourceSketchId || normalizedPart.cadGeometry?.sourceSketchId, partSnapshot: JSON.parse(JSON.stringify(normalizedPart)), sourcePartIds: [...(normalizedPart.sourcePartIds || [])] }, createdAt: now, status: "active" };
   return { ...project, additionalParts: [...project.additionalParts, normalizedPart], featureHistory: [...(project.featureHistory || []), feature], revision: project.revision + 1, updatedAt: now };
