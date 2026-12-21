@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import {
+  exportEngineeringBomCsv,
+  exportProjectDxf,
+  exportProjectIfc4,
+  exportProjectObj,
+} from "../src/engineering/cadInterchange";
+import type { EngineeringPart, EngineeringProjectModel } from "../src/engineering/engineeringProjectModel";
+
+const cubePart = (id: string, exact = true): EngineeringPart => ({
+  id,
+  kind: "manufacturer-component",
+  name: "Rectangular reference component",
+  x: 100,
+  y: 200,
+  z: 300,
+  width: 10,
+  depth: 20,
+  height: 30,
+  material: "S235JR",
+  editable: true,
+  manufacturer: "Example Manufacturer",
+  manufacturerPartNumber: "EX-10-20-30",
+  sourceReference: "https://manufacturer.example/datasheet.pdf",
+  certificationReference: "CERT-REF-01",
+  densityKgM3: 7850,
+  unitCost: 120,
+  currency: "EUR",
+  rotationZ: Math.PI / 2,
+  ...(exact ? {
+    occtMesh: {
+      positions: [0,0,0, 10,0,0, 10,20,0, 0,20,0, 0,0,30, 10,0,30, 10,20,30, 0,20,30],
+      normals: Array(24).fill(0),
+      indices: [0,2,1, 0,3,2, 4,5,6, 4,6,7, 0,1,5, 0,5,4, 1,2,6, 1,6,5, 2,3,7, 2,7,6, 3,0,4, 3,4,7],
+      brep: "reference-brep",
+      volumeMm3: 6000,
+    },
+  } : {}),
+  manufacturerEvidence: {
+    status: exact ? "verified" : "unverified",
+    documentTitle: exact ? "Manufacturer dimension sheet" : "Unverified placeholder",
+    documentRevision: exact ? "Rev C" : "",
+    documentDate: exact ? "2026-10-01" : "",
+    reviewedBy: exact ? "Engineering Reviewer" : "",
+  },
+});
+
+const project = {
+  name: "Export regression",
+  equipmentType: "elevator",
+} as EngineeringProjectModel;
+
+describe("engineering exchange exports", () => {
+  it("applies current assembly placement and rotation to OBJ geometry", () => {
+    const obj = exportProjectObj([cubePart("rotated")]);
+    const vertices = obj.split("\n").filter(line => line.startsWith("v ")).map(line => line.trim().split(/\\s+/).slice(1).map(Number));
+    expect(vertices).toHaveLength(8);
+    const bounds = [0,1,2].map(axis => ({
+      min: Math.min(...vertices.map(vertex => vertex[axis])),
+      max: Math.max(...vertices.map(vertex => vertex[axis])),
+    }));
+    expect(bounds).toEqual([{min:95,max:115},{min:205,max:215},{min:300,max:330}]);
+  });
+
+  it("exports IFC4 tessellation at the current part placement", () => {
+    const ifc = exportProjectIfc4(project, [cubePart("ifc-rotated")]);
+    expect(ifc).toContain("IFC4");
+    expect(ifc).toContain("(95,205,300)");
+    expect(ifc).toContain("(115,215,330)");
+  });
+
+  it("exports projected envelope dimensions and labels the DXF geometry as envelopes", () => {
+    const dxf = exportProjectDxf([cubePart("dxf-rotated")], "plan");
+    expect(dxf).toContain("ENVELOPES");
+    expect(dxf).toContain("DIMENSIONS");
+    expect(dxf).toContain("115 mm");
+    expect(dxf).toContain("10 mm");
+    expect(dxf).toContain("LWPOLYLINE");
+  });
+
+  it("keeps BOM quantities separate when source evidence differs and declares volume basis", () => {
+    const exactA = cubePart("exact-a", true);
+    const exactB = { ...cubePart("exact-b", true), name: "Duplicate name" };
+    const approximate = cubePart("approximate", false);
+    approximate.sourceReference = "unverified-source";
+    const csv = exportEngineeringBomCsv([exactA, exactB, approximate]);
+    const rows = csv.replace(/^\\uFEFF/, "").split("\\r\\n");
+    expect(rows).toHaveLength(3);
+    expect(csv).toContain("OCCT B-rep volume");
+    expect(csv).toContain("Bounding-box estimate");
+    expect(csv).toContain("Manufacturer dimension sheet");
+    expect(csv).toContain("Rev C");
+    expect(csv).toContain("exact-a;exact-b");
+    expect(csv).toContain("approximate");
+  });
+});
