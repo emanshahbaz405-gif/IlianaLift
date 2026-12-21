@@ -57,7 +57,7 @@ export default function EngineeringAnalysisPanel({project,onChange,onEvidenceCha
  const elevatorParams=project.parameters as LiftDesignInput;
  const personRated=type==="elevator"&&isPersonRatedLiftSystem(elevatorParams.system);
  const activeFields:Field[]=type==="elevator"
-  ?[...elevatorMotionFields,...(personRated?elevatorTrafficFields:[]),...(elevatorParams.drive==="hydraulic"?hydraulicFields:tractionFields)]
+  ?[...elevatorMotionFields,...(personRated?elevatorTrafficFields:[]),...(elevatorParams.drive==="hydraulic"?hydraulicFields:tractionFields),...railFields]
   :escalatorFields;
  const resolved=resolveProjectParameterValues(project);
  const modelParams=resolved as LiftDesignInput|EscalatorInput;
