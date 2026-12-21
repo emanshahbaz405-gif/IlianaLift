@@ -11,7 +11,7 @@ export const DEFAULT_ADVANCED_ANALYSIS_INPUTS:Record<string,number>={
  movingMassKg:2500,driveEfficiency:.85,handrailSpeedMs:.5,populationServed:300,peakDemandPercent:.12,carLoadFactor:.8,doorCycleSeconds:8,passengerTransferSeconds:1.2,floorStopTimeSeconds:2,numberOfLifts:1,stepOccupancyFactor:.65,
  hydraulicCylinderCount:2,hydraulicCylinderBoreMm:100,hydraulicRopingRatio:1,hydraulicPumpEfficiency:.85,hydraulicMaxPressureBar:160,
  railSupportSpacingMm:0,railDesignLateralLoadN:0,railSectionModulusMm3:0,railSecondMomentMm4:0,railElasticModulusMPa:210000,railYieldStrengthMPa:0,railAllowableDeflectionMm:0,
- hydraulicCylinderOuterDiameterMm:0,hydraulicCylinderUnsupportedLengthMm:0,hydraulicCylinderEndConditionFactor:1,hydraulicCylinderElasticModulusMPa:210000,hydraulicCylinderYieldStrengthMPa:0,
+ hydraulicRodDiameterMm:0,hydraulicCylinderUnsupportedLengthMm:0,hydraulicCylinderEndConditionFactor:1,hydraulicCylinderElasticModulusMPa:210000,hydraulicCylinderYieldStrengthMPa:0,
  trussSupportSpanMm:0,trussDesignLoadN:0,trussSectionModulusMm3:0,trussSecondMomentMm4:0,trussElasticModulusMPa:210000,trussYieldStrengthMPa:0,trussAllowableDeflectionMm:0
 };
 const g=9.80665;
@@ -51,7 +51,7 @@ function evidenceValuesForElevator(p:LiftDesignInput,inputs:Record<string,number
  if(!hydraulic)modelValues["model.balanceFactor"]=p.balanceFactor;
  const trafficKeys=isPersonRatedLiftSystem(p.system)?["populationServed","peakDemandPercent","carLoadFactor","doorCycleSeconds","passengerTransferSeconds","floorStopTimeSeconds","numberOfLifts"]:[];
  const keys=hydraulic
-  ?["hydraulicCylinderCount","hydraulicCylinderBoreMm","hydraulicRopingRatio","hydraulicPumpEfficiency","hydraulicMaxPressureBar","hydraulicCylinderOuterDiameterMm","hydraulicCylinderUnsupportedLengthMm","hydraulicCylinderEndConditionFactor","hydraulicCylinderElasticModulusMPa","hydraulicCylinderYieldStrengthMPa","motorRpm","accelerationMs2","decelerationMs2","railSupportSpacingMm","railDesignLateralLoadN","railSectionModulusMm3","railSecondMomentMm4","railElasticModulusMPa","railYieldStrengthMPa","railAllowableDeflectionMm",...trafficKeys]
+  ?["hydraulicCylinderCount","hydraulicCylinderBoreMm","hydraulicRopingRatio","hydraulicPumpEfficiency","hydraulicMaxPressureBar","hydraulicRodDiameterMm","hydraulicCylinderUnsupportedLengthMm","hydraulicCylinderEndConditionFactor","hydraulicCylinderElasticModulusMPa","hydraulicCylinderYieldStrengthMPa","motorRpm","accelerationMs2","decelerationMs2","railSupportSpacingMm","railDesignLateralLoadN","railSectionModulusMm3","railSecondMomentMm4","railElasticModulusMPa","railYieldStrengthMPa","railAllowableDeflectionMm",...trafficKeys]
   :["ropeCount","ropeLinearMassKgPerM","ropeMinBreakingLoadKN","sheaveDiameterMm","motorRpm","accelerationMs2","decelerationMs2","frictionCoefficient","wrapAngleDeg","suspensionRatio","ropeDynamicFactor","ropeTerminationEfficiency","railSupportSpacingMm","railDesignLateralLoadN","railSectionModulusMm3","railSecondMomentMm4","railElasticModulusMPa","railYieldStrengthMPa","railAllowableDeflectionMm",...trafficKeys];
  const defaults:Record<string,number>={...DEFAULT_ADVANCED_ANALYSIS_INPUTS};
  for(const key of keys)modelValues[key]=inputs[key]??defaults[key]??0;
@@ -82,17 +82,17 @@ function evaluateSimpleBeamCheck(label:string,keys:{span:string;load:string;sect
  ];
 }
 
-function evaluateHydraulicCylinderBuckling(boreMm:number,forcePerCylinderN:number,read:AnalysisInputReader,warnings:string[],assumptions:string[]):EngineeringMetric[]{
- const outerDiameter=read("hydraulicCylinderOuterDiameterMm",0,1000),unsupportedLength=read("hydraulicCylinderUnsupportedLengthMm",0,50000),endFactor=read("hydraulicCylinderEndConditionFactor",.5,2),elasticModulus=read("hydraulicCylinderElasticModulusMPa",1,500000),yieldStrength=read("hydraulicCylinderYieldStrengthMPa",0,3000);
- if(outerDiameter<=boreMm||unsupportedLength<=0||yieldStrength<=0||forcePerCylinderN<=0){
-  warnings.push("کمانش جک هیدرولیک محاسبه نشد؛ قطر خارجی، طول آزاد بدون مهار، شرایط انتهایی و تنش تسلیم باید از نقشه و گواهی ماده ثبت شوند.");
+function evaluateHydraulicCylinderBuckling(forcePerCylinderN:number,read:AnalysisInputReader,warnings:string[],assumptions:string[]):EngineeringMetric[]{
+ const rodDiameter=read("hydraulicRodDiameterMm",0,500),unsupportedLength=read("hydraulicCylinderUnsupportedLengthMm",0,50000),endFactor=read("hydraulicCylinderEndConditionFactor",.5,2),elasticModulus=read("hydraulicCylinderElasticModulusMPa",1,500000),yieldStrength=read("hydraulicCylinderYieldStrengthMPa",0,3000);
+ if(rodDiameter<=0||unsupportedLength<=0||yieldStrength<=0||forcePerCylinderN<=0){
+  warnings.push("کمانش میله پیستون هیدرولیک محاسبه نشد؛ قطر میله، طول آزاد بدون مهار، شرایط انتهایی و تنش تسلیم باید از نقشه و گواهی ماده ثبت شوند.");
   return [];
  }
- const area=Math.PI/4*(outerDiameter**2-boreMm**2),secondMoment=Math.PI/64*(outerDiameter**4-boreMm**4),effectiveLength=endFactor*unsupportedLength;
+ const area=Math.PI/4*rodDiameter**2,secondMoment=Math.PI/64*rodDiameter**4,effectiveLength=endFactor*unsupportedLength;
  const criticalLoad=Math.PI**2*elasticModulus*secondMoment/(effectiveLength**2),compressiveStress=forcePerCylinderN/area,bucklingRatio=criticalLoad/forcePerCylinderN,yieldUtilization=compressiveStress/yieldStrength;
  if(bucklingRatio<=1)warnings.push("بار بحرانی اویلر جک هیدرولیک از نیروی فشاری محاسبه‌شده بیشتر نیست؛ طراحی جک باید بازنگری شود.");
  if(yieldUtilization>1)warnings.push("تنش فشاری نظری جک هیدرولیک از تنش تسلیم ورودی بیشتر است.");
- assumptions.push("کمانش جک فقط با مدل ستون اویلر ایده‌آل محاسبه شده است؛ کمانش موضعی پوسته، ضخامت واقعی، رزوه، خروج از مرکز، راهنمایی، فشار داخلی، خستگی و عیوب ساخت لحاظ نشده‌اند.");
+ assumptions.push("کمانش میله پیستون با مدل ستون اویلر ایده‌آل و مقطع دایره‌ای توپر محاسبه شده است؛ رزوه، خروج از مرکز، راهنمایی، تماس آب‌بند، خستگی و عیوب ساخت لحاظ نشده‌اند. برای میله توخالی باید مدل مقطع حلقوی جداگانه استفاده شود.");
  return [metric("بار بحرانی اویلر هر جک",criticalLoad/1000,"kN",2),metric("تنش فشاری نظری هر جک",compressiveStress,"MPa",2),metric("نسبت بار بحرانی به نیروی جک",bucklingRatio,"—",3),metric("نسبت تنش به تسلیم جک",yieldUtilization,"—",3)];
 }
 
@@ -143,7 +143,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    const powerW=pressurePa*flowM3s/pumpEfficiency,omega=2*Math.PI*rpm/60,motorTorque=powerW/omega;
    const pumpDisplacementCcRev=flowLMin*1000/rpm,pressureMarginBar=maxPressureBar-pressureBar;
    const railMetrics=evaluateSimpleBeamCheck("ریل راهنما",{span:"railSupportSpacingMm",load:"railDesignLateralLoadN",sectionModulus:"railSectionModulusMm3",secondMoment:"railSecondMomentMm4",elasticModulus:"railElasticModulusMPa",yieldStrength:"railYieldStrengthMPa",allowableDeflection:"railAllowableDeflectionMm"},read,warnings,assumptions);
-   const cylinderBucklingMetrics=evaluateHydraulicCylinderBuckling(boreMm,forcePerCylinderN,read,warnings,assumptions);
+   const cylinderBucklingMetrics=evaluateHydraulicCylinderBuckling(forcePerCylinderN,read,warnings,assumptions);
    if(pressureBar>maxPressureBar)warnings.push("فشار محاسبه‌شده از حد فشار ورودی اعلام‌شده برای مجموعه هیدرولیک بیشتر است؛ انتخاب سیلندر، پمپ، شیر و لوله باید بازنگری شود.");
    if(p.carMassKg<=0)warnings.push("جرم خالی کابین برای محاسبه نیروی سیلندر باید با داده واقعی تکمیل شود.");
    assumptions.push("مدل هیدرولیک از نیروی وزن کابین و بار نامی استفاده می‌کند؛ اصطکاک آب‌بند، افت فشار، افت شیر و لوله، دمای روغن، سیکل کاری و رفتار اضطراری لحاظ نشده‌اند.");
