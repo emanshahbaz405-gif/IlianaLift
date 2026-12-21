@@ -429,6 +429,30 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
     );
   }
 
+  const multiHoleSection = (offsetMm, firstRadius, secondRadius, withIds = true) => ({
+    id: "multi-hole-" + offsetMm, name: "Outer profile with two holes", plane: "XY", offsetMm,
+    entities: [
+      { id: "multi-outer-" + offsetMm, kind: "polyline", loftCorrespondenceId: withIds ? "outer" : undefined, points: [{x:-20,y:-20},{x:20,y:-20},{x:20,y:20},{x:-20,y:20}], closed: true },
+      { id: "multi-hole-a-" + offsetMm, kind: "circle", loftCorrespondenceId: withIds ? "hole-a" : undefined, points: [{x:-8,y:0}], radius: firstRadius, closed: true },
+      { id: "multi-hole-b-" + offsetMm, kind: "circle", loftCorrespondenceId: withIds ? "hole-b" : undefined, points: [{x:8,y:0}], radius: secondRadius, closed: true },
+    ],
+  });
+  await execute(
+    "loft-rejects-multiple-holes-without-stable-correspondence",
+    { type: "loft-solid", sections: [{ offsetMm: 0, closedLoops: 3 }, { offsetMm: 10, closedLoops: 3 }] },
+    { error: "multi-hole loft requires stable loftCorrespondenceId values" },
+    () => runWorker({ type: "loft-solid", sections: [multiHoleSection(0, 2, 3, false), multiHoleSection(10, 4, 1, false)], ruled: false }),
+    result => result?.type === "occt-solid-error" && String(result.message || "").includes("loftCorrespondenceId"),
+  );
+  const multiHoleLoft = await execute(
+    "loft-matches-multiple-holes-by-stable-correspondence",
+    { type: "loft-solid", sections: [{ offsetMm: 0, holeRadii: [2, 3] }, { offsetMm: 10, holeRadii: [4, 1] }] },
+    { valid: true, positiveVolume: true, holeIdentityStableDespiteAreaRankChange: true },
+    () => runWorker({ type: "loft-solid", sections: [multiHoleSection(0, 2, 3), multiHoleSection(10, 4, 1)], ruled: false }),
+    result => isSolidResult(result, "occt-loft-result") && result.volumeMm3 > 0 && Array.isArray(result.topologyEvolution) && result.topologyEvolution.length > 0,
+  );
+  if (multiHoleLoft?.brep) brepArtifacts["loft-two-holes-stable-correspondence.brep"] = multiHoleLoft.brep;
+
   const loftThenFillet = loft?.brep ? await execute(
     "loft-then-fillet-chained-rebuild",
     { type: "edge-modifier", operation: "fillet", source: "loft-frustum", edgeIndices: [0], value: 0.5 },
