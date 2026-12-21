@@ -203,10 +203,12 @@ export function updateLegacyDesignProfile(project: EngineeringProjectModel, cate
   if (category === "escalator" || project.equipmentType !== "elevator") {
     return { ...project, legacyDesign: { category, specs: { ...specs } }, revision: project.revision + 1, updatedAt: now };
   }
+  const parameters = { ...(project.parameters as LiftDesignInput), ...legacySpecsToLiftParameters(category, specs) };
+  const synchronizedSpecs = liftParametersToLegacySpecs(category, parameters, specs);
   return {
     ...project,
-    legacyDesign: { category, specs: { ...specs } },
-    parameters: { ...project.parameters, ...legacySpecsToLiftParameters(category, specs) } as EngineeringParameters,
+    legacyDesign: { category, specs: synchronizedSpecs },
+    parameters: parameters as EngineeringParameters,
     revision: project.revision + 1,
     updatedAt: now,
   };
