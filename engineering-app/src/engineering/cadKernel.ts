@@ -1001,6 +1001,12 @@ export function getSweptMeshSamplingDiagnostics(
 }
 
 export type CadMotionDriverSettings = { driverJointId: string; from: number; to: number; frameCount: number; mode: "spatial" | "planar" };
+export function motionInputToSolverValue(kind: CadJoint["kind"], value: number): number {
+  return kind === "revolute" || kind === "screw" ? value * Math.PI / 180 : value;
+}
+export function motionSolverValueToDisplay(kind: CadJoint["kind"], value: number): number {
+  return kind === "revolute" || kind === "screw" ? value * 180 / Math.PI : value;
+}
 export type CadAssemblyToleranceSettings = { meshBroadphaseMm: number; occtDistanceMm: number; occtVolumeMm3: number; exactMotionSamples: number };
 export const DEFAULT_CAD_MOTION_SETTINGS: CadMotionDriverSettings = { driverJointId: "", from: 0, to: 90, frameCount: 24, mode: "spatial" };
 export const DEFAULT_CAD_ASSEMBLY_TOLERANCES: CadAssemblyToleranceSettings = { meshBroadphaseMm: 0.01, occtDistanceMm: 0.001, occtVolumeMm3: 0.001, exactMotionSamples: 12 };
