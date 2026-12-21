@@ -142,6 +142,8 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    const pistonSpeed=p.speedMs*ropingRatio,flowM3s=areaM2*cylinderCount*pistonSpeed,flowLMin=flowM3s*60000;
    const powerW=pressurePa*flowM3s/pumpEfficiency,omega=2*Math.PI*rpm/60,motorTorque=powerW/omega;
    const pumpDisplacementCcRev=flowLMin*1000/rpm,pressureMarginBar=maxPressureBar-pressureBar;
+   const railMetrics=evaluateSimpleBeamCheck("ریل راهنما",{span:"railSupportSpacingMm",load:"railDesignLateralLoadN",sectionModulus:"railSectionModulusMm3",secondMoment:"railSecondMomentMm4",elasticModulus:"railElasticModulusMPa",yieldStrength:"railYieldStrengthMPa",allowableDeflection:"railAllowableDeflectionMm"},read,warnings,assumptions);
+   const cylinderBucklingMetrics=evaluateHydraulicCylinderBuckling(boreMm,forcePerCylinderN,read,warnings,assumptions);
    if(pressureBar>maxPressureBar)warnings.push("فشار محاسبه‌شده از حد فشار ورودی اعلام‌شده برای مجموعه هیدرولیک بیشتر است؛ انتخاب سیلندر، پمپ، شیر و لوله باید بازنگری شود.");
    if(p.carMassKg<=0)warnings.push("جرم خالی کابین برای محاسبه نیروی سیلندر باید با داده واقعی تکمیل شود.");
    assumptions.push("مدل هیدرولیک از نیروی وزن کابین و بار نامی استفاده می‌کند؛ اصطکاک آب‌بند، افت فشار، افت شیر و لوله، دمای روغن، سیکل کاری و رفتار اضطراری لحاظ نشده‌اند.");
@@ -151,7 +153,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
     metric("بار نامی",ratedLoad,"kg",1),metric("جرم متحرک کل کابین و بار",movingMass,"kg",1),metric("تعداد سیلندر",cylinderCount,"عدد",0),metric("نیروی هر سیلندر",forcePerCylinderN/1000,"kN",2),
     metric("قطر داخلی سیلندر ورودی",boreMm,"mm",1),metric("مساحت پیستون هر سیلندر",areaM2*1e6,"mm²",0),metric("فشار کاری نظری",pressureBar,"bar",2),metric("حاشیه تا فشار حدی ورودی",pressureMarginBar,"bar",2),
     metric("دبی موردنیاز پمپ",flowLMin,"L/min",1),metric("توان هیدرولیکی ورودی موتور",powerW/1000,"kW",2),metric("گشتاور موتور پمپ در RPM ورودی",motorTorque,"N·m",1),metric("جابجایی حجمی نظری پمپ",pumpDisplacementCcRev,"cc/rev",1),
-    metric("کورس نظری سیلندر",p.travelMm*ropingRatio,"mm",0),metric("مسافت توقف نظری",stopDistance,"m",2),...trafficMetrics
+    metric("کورس نظری سیلندر",p.travelMm*ropingRatio,"mm",0),metric("مسافت توقف نظری",stopDistance,"m",2),...trafficMetrics,...railMetrics,...cylinderBucklingMetrics
    ];
    assumptions.push("این خروجی برآورد مقدماتی فشار، دبی و توان است؛ محاسبه کامل ایمنی هیدرولیک، شیر ترکیدگی، پاراشوت، جک تلسکوپی، پایداری ستون، کمانش، نشتی و الزامات استاندارد نیست.");
    return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(p,inputs,true),invalidInputKeys);
@@ -160,29 +162,32 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   const sheave=readInput(inputs,"sheaveDiameterMm",warnings,50,3000),mu=readInput(inputs,"frictionCoefficient",warnings,0,1.5),wrap=readInput(inputs,"wrapAngleDeg",warnings,1,360)*Math.PI/180;
   const suspensionRaw=readInput(inputs,"suspensionRatio",warnings,1,2,true),suspensionRatio=suspensionRaw===1||suspensionRaw===2?suspensionRaw:1;
   if(suspensionRaw!==1&&suspensionRaw!==2)warnings.push("نسبت تعلیق کششی فقط در این مدل مقدماتی ۱:۱ یا ۲:۱ پشتیبانی می‌شود.");
+  const ropeDynamicFactor=read("ropeDynamicFactor",1,5),ropeTerminationEfficiency=read("ropeTerminationEfficiency",.1,1);
   const ropeMass=ropeLinear*travel*ropeCount*suspensionRatio,counterweight=p.carMassKg+ratedLoad*p.balanceFactor;
   const fullLoadImbalance=ratedLoad*(1-p.balanceFactor),emptyCarImbalance=ratedLoad*p.balanceFactor,residual=Math.max(fullLoadImbalance,emptyCarImbalance);
   const powerW=residual*g*p.speedMs/efficiency,omega=2*Math.PI*rpm/60;
   const staticRopeLoad=(p.carMassKg+ratedLoad+ropeMass)*g/(ropeCount*suspensionRatio)/1000;
-  const safety=mbl/staticRopeLoad;
+  const safety=(mbl*ropeTerminationEfficiency)/(staticRopeLoad*ropeDynamicFactor);
   const tensionRatioFull=(p.carMassKg+ratedLoad+ropeMass/2)/Math.max(1,counterweight+ropeMass/2);
   const tensionRatioEmpty=(counterweight+ropeMass/2)/Math.max(1,p.carMassKg+ropeMass/2);
   const tensionRatio=Math.max(tensionRatioFull,tensionRatioEmpty),tractionCapacity=Math.exp(mu*wrap),tractionReserve=tractionCapacity/Math.max(.001,tensionRatio);
   const motorTorque=powerW/omega,sheaveTorque=residual*g*sheave/2000/efficiency;
   if(mbl<=0)warnings.push("نیروی گسیختگی طناب وارد نشده است؛ ضریب MBL قابل استفاده نیست.");
+  const railMetrics=evaluateSimpleBeamCheck("ریل راهنما",{span:"railSupportSpacingMm",load:"railDesignLateralLoadN",sectionModulus:"railSectionModulusMm3",secondMoment:"railSecondMomentMm4",elasticModulus:"railElasticModulusMPa",yieldStrength:"railYieldStrengthMPa",allowableDeflection:"railAllowableDeflectionMm"},read,warnings,assumptions);
   if(tractionReserve<1)warnings.push("نسبت کشش ساده‌شده از ظرفیت مدل اصطکاکی ورودی بیشتر است؛ آرایش شیار، زاویه تماس، تعداد طناب و بارگذاری واقعی باید بازبینی شود.");
   warnings.push("ضریب MBL به‌تنهایی معیار پذیرش استاندارد نیست؛ ضریب دینامیکی، نوع طناب، سرطناب، خمشی فلکه و نسخه استاندارد باید جداگانه بررسی شوند.");
   assumptions.push("بار نامی در سیستم‌های نفرمحور از تعداد نفرات × ۷۵ کیلوگرم و در سیستم‌های باربری از ظرفیت kg مستند محاسبه می‌شود.");
   assumptions.push("جرم طناب با طول حرکت × تعداد طناب × نسبت تعلیق تخمین زده شده؛ طول واقعی، طناب‌های جبران، جرم سرطناب و اتصالات لحاظ نشده‌اند.");
   assumptions.push("توان از بدترین عدم‌تعادل بین کابین پر و کابین خالی برآورد شده است؛ اینرسی، اصطکاک، تلفات گیربکس، duty و ضریب سرویس کامل مدل نشده‌اند.");
+  assumptions.push("نسبت MBL با ضریب دینامیکی و بازده سرطناب ورودی تعدیل شده، اما همچنان جایگزین محاسبه طناب بر اساس آرایش تعلیق، خمش فلکه، terminations، خستگی و نسخه استاندارد نیست.");
   assumptions.push("رابطه capstan غربالگری ساده است و هندسه شیار، زاویه شیار، خمش طناب، شرایط سطح و الزامات استاندارد در آن نیست.");
   assumptions.push("تحلیل ترافیک از تقریب توزیع یکنواخت مقصدها و سفر رفت‌وبرگشت در حالت up-peak استفاده می‌کند.");
   const metrics=[
    metric("بار نامی",ratedLoad,"kg",1,resolveLiftRatedLoad(p).basis),
    metric("جرم وزنه تعادل تخمینی",counterweight,"kg",1),metric("جرم طناب تخمینی",ropeMass,"kg",1),metric("نسبت تعلیق",suspensionRatio,"—",0),
    metric("عدم‌تعادل بدترین حالت",residual,"kg",1),metric("توان حالت پایدار بدترین حالت",powerW/1000,"kW",2),metric("گشتاور موتور در RPM ورودی",motorTorque,"N·m",1),metric("گشتاور فلکه تخمینی",sheaveTorque,"N·m",1),
-   metric("بار استاتیک هر طناب",staticRopeLoad,"kN",3),metric("نسبت MBL به بار استاتیک طناب",safety,"—",2,"شاخص مقدماتی؛ بدون حکم قبولی استاندارد."),
-   metric("ظرفیت اصطکاک ساده‌شده",tractionCapacity,"—",2),metric("حاشیه نسبت کشش ساده‌شده",tractionReserve,"—",2),
+   metric("بار استاتیک هر طناب",staticRopeLoad,"kN",3),metric("ضریب دینامیکی طناب ورودی",ropeDynamicFactor,"—",2),metric("بازده سرطناب ورودی",ropeTerminationEfficiency,"—",2),metric("نسبت MBL به بار طراحی هر طناب",safety,"—",2,"شاخص غربالگری؛ بدون حکم قبولی استاندارد."),
+   metric("ظرفیت اصطکاک ساده‌شده",tractionCapacity,"—",2),metric("حاشیه نسبت کشش ساده‌شده",tractionReserve,"—",2),...railMetrics,
    metric("مسافت شتاب‌گیری تا سرعت نامی",accelDistance,"m",2),metric("مسافت توقف با کاهش سرعت ورودی",stopDistance,"m",2),...trafficMetrics
   ];
   return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(p,inputs,false),invalidInputKeys);
@@ -197,6 +202,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
  const movingMass=readInput(inputs,"movingMassKg",warnings,1,1000000),eff=readInput(inputs,"driveEfficiency",warnings,.1,1);
  const rpm=readInput(inputs,"motorRpm",warnings,1,10000),decel=readInput(inputs,"decelerationMs2",warnings,.01,10);
  const power=movingMass*g*Math.sin(angle)*p.speedMs/eff,torque=power/(2*Math.PI*rpm/60),stopDistance=p.speedMs*p.speedMs/(2*decel);
+ const trussMetrics=evaluateSimpleBeamCheck("خرپای پله‌برقی",{span:"trussSupportSpanMm",load:"trussDesignLoadN",sectionModulus:"trussSectionModulusMm3",secondMoment:"trussSecondMomentMm4",elasticModulus:"trussElasticModulusMPa",yieldStrength:"trussYieldStrengthMPa",allowableDeflection:"trussAllowableDeflectionMm"},read,warnings,assumptions);
  const handrailSpeed=readInput(inputs,"handrailSpeedMs",warnings,0,2);
  if(Math.abs(handrailSpeed-p.speedMs)>.02)warnings.push("سرعت ورودی هندریل با سرعت پله اختلاف دارد؛ نسبت سرعت و الزامات سازنده باید بررسی شود.");
  assumptions.push("جرم متحرک کل یک ورودی تخمینی کاربر است و باید وزن واقعی پله‌ها، زنجیر، هندریل و بار مسافر را از داده سازنده دریافت کند.");
@@ -206,7 +212,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   metric("طول هندسی شیب",length,"m",3),metric("پیشروی افقی",horizontal,"m",3),metric("تعداد گام روی شیب",stepCount,"steps",0),
   metric("نیروی گرانشی در امتداد شیب",movingMass*g*Math.sin(angle),"N",0),metric("توان محرکه تخمینی",power/1000,"kW",2),
   metric("گشتاور موتور در RPM ورودی",torque,"N·m",1),metric("مسافت توقف نظری",stopDistance,"m",2),
-  metric("اختلاف سرعت هندریل و پله",handrailSpeed-p.speedMs,"m/s",3),metric("ظرفیت نظری عبور نفرات",theoreticalCapacity,"persons/h",0),metric("ظرفیت عبور با ضریب اشغال",practicalCapacity,"persons/h",0),metric("تعداد نفر نظری در دقیقه",p.speedMs/pitch*personsPerStep,"persons/min",1)
+  metric("اختلاف سرعت هندریل و پله",handrailSpeed-p.speedMs,"m/s",3),metric("ظرفیت نظری عبور نفرات",theoreticalCapacity,"persons/h",0),metric("ظرفیت عبور با ضریب اشغال",practicalCapacity,"persons/h",0),metric("تعداد نفر نظری در دقیقه",p.speedMs/pitch*personsPerStep,"persons/min",1),...trussMetrics
  ];
  return finalize(project,metrics,warnings,assumptions,evidenceValuesForEscalator(p,inputs),invalidInputKeys);
 }
