@@ -29,11 +29,21 @@ describe("legacy lift designer and advanced CAD workflow integration", () => {
     expect(updated.revision).toBe(legacy.revision + 1);
   });
 
-  it("preserves freight rated-load fields that the persons-based central model cannot represent exactly", () => {
+  it("normalizes passenger capacity to 75 kg per person in both legacy and central models", () => {
+    const project = createEngineeringProject("elevator");
+    const specs = { ...buildDefaultSpecs("passenger"), persons: 8, loadKg: 630 };
+    const updated = updateLegacyDesignProfile(project, "passenger", specs);
+    expect(updated.legacyDesign?.specs.loadKg).toBe(600);
+    expect(updated.parameters).toMatchObject({ ratedPersons: 8, ratedLoadKg: 600 });
+    expect((deriveEngineeringProject(updated).calculation as { ratedLoadKg: number }).ratedLoadKg).toBe(600);
+  });
+
+  it("preserves exact freight rated-load kilograms without rounding to passenger increments", () => {
     const project = createEngineeringProject("elevator");
     const updated = updateLegacyDesignProfile(project, "freight", { ...buildDefaultSpecs("freight"), loadKg: 2750 });
     expect(updated.legacyDesign?.specs.loadKg).toBe(2750);
-    expect(updated.parameters).toMatchObject({ system: "freight", ratedPersons: 37 });
+    expect(updated.parameters).toMatchObject({ system: "freight", ratedPersons: 37, ratedLoadKg: 2750 });
+    expect((deriveEngineeringProject(updated).calculation as { ratedLoadKg: number }).ratedLoadKg).toBe(2750);
   });
 
   it("rejects applying elevator wizard parameters to an escalator project", () => {
