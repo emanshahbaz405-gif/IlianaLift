@@ -56,7 +56,10 @@ The elevator and escalator reference assembly tests verify that real generated c
 - It flags dimensions as unverified unless a reviewer has marked them verified and a source document plus source revision are present.
 - Added hole/shaft fit classification for clearance, transition and interference fits from limit dimensions.
 - Added regression coverage for signed chains, RSS bounds, missing evidence, invalid tolerances and fit classes.
-- This is currently a calculation core and test suite, not yet a project-persisted workbench editor. It must be connected to the assembly UI and populated from verified manufacturer/component data before being treated as an operational tolerance-stack report.
+- Added a project-persisted tolerance-stack editor to the CAD workbench. Users can define multiple signed dimension chains, nominal dimensions, lower/upper deviations, source document/revision and review status; project serialization preserves these records.
+- The editor reports nominal size, worst-case limits and RSS bounds. Missing or unreviewed source evidence is visibly marked unverified; the calculator does not invent manufacturer tolerances.
+- Hole/shaft fit calculation classifies clearance, transition and interference fits from entered limit dimensions.
+- Manufacturer-specific tolerance stacks still require verified component drawings/datasheets and fit standards. The generic editor does not infer a fit class from nominal size alone.
 
 ## Remaining engineering work
 
