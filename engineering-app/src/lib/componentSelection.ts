@@ -8,7 +8,7 @@ export const COMPONENT_INPUTS = {
   bufferType: ['auto', 'spring', 'oil'],
 } as const;
 
-export interface ComponentContext { totalHeightMm: number; travelMm: number; ropes: number; ropeSafetyFactor: number }
+export interface ComponentContext { totalHeightMm: number; travelMm: number; ratedLoadKg: number; ropes?: number; ropeSafetyFactor?: number }
 export interface ComponentRow { id: string; label: { fa: string; en: string }; value: string; note: { fa: string; en: string } }
 export interface ComponentIssue { id: string; status: CheckStatus; title: { fa: string; en: string }; detail: { fa: string; en: string } }
 
@@ -26,7 +26,7 @@ export function recommendRail(loadKg: number, carMassKg: number): (typeof RAIL_P
 
 export function selectComponents(specs: Specs, ctx: ComponentContext) {
   const speed = num(specs.speedMps, 1);
-  const load = num(specs.loadKg);
+  const load = num(ctx.ratedLoadKg, num(specs.loadKg));
   const hydraulic = specs.driveType === 'hydraulic';
   const rows: ComponentRow[] = [];
   const issues: ComponentIssue[] = [];
@@ -72,7 +72,8 @@ export function selectComponents(specs: Specs, ctx: ComponentContext) {
       { id: 'valve', label: { fa: 'شیر ایمنی لوله (Rupture valve)', en: 'Rupture valve' }, value: 'Required', note: { fa: 'روی جک نصب می‌شود', en: 'Fitted on the jack' } },
     );
   } else {
-    rows.push({ id: 'ropes', label: { fa: 'طناب‌ها', en: 'Ropes' }, value: `${ctx.ropes} · SF ${ctx.ropeSafetyFactor}`, note: { fa: 'تعداد پیشنهادی و ضریب ایمنی از محاسبات پایه', en: 'Suggested count and safety factor from the base calculation' } });
+    if (ctx.ropes && ctx.ropes > 0 && ctx.ropeSafetyFactor && ctx.ropeSafetyFactor > 0) rows.push({ id: 'ropes', label: { fa: 'طناب‌ها', en: 'Ropes' }, value: `${ctx.ropes} · MBL ratio ${ctx.ropeSafetyFactor}`, note: { fa: 'مقادیر واردشده و MBL سازنده؛ این شاخص تأیید استاندارد نیست.', en: 'Supplied rope count and manufacturer MBL; this ratio is not code approval.' } });
+    else rows.push({ id: 'ropes', label: { fa: 'طناب‌ها', en: 'Ropes' }, value: 'نیازمند دیتاشیت', note: { fa: 'برای انتخاب تعداد و ظرفیت طناب، تعداد واقعی و حداقل نیروی گسیختگی هر طناب از دیتاشیت سازنده لازم است.', en: 'Rope count and each rope’s manufacturer minimum breaking load are required before selection.' } });
   }
   rows.push({ id: 'door', label: { fa: 'درب', en: 'Doors' }, value: `${String(specs.doorType ?? '—')} · ${num(specs.doorWidthMm)} mm`, note: { fa: 'درب کابین و درب‌های طبقات هم‌نوع و هم‌عرض', en: 'Car and landing doors of the same type and width' } });
   return { rows, issues, recommendedRail: recommended };
