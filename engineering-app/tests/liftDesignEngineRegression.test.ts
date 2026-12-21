@@ -34,6 +34,11 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(result.calculationModelVersion).toBe("preliminary-1");
   });
 
+  it("keeps rated capacity on whole-person increments of 75 kg", () => {
+    expect(liftDesignEngine({ ...base, ratedPersons: 10 }).ratedLoadKg).toBe(750);
+    expect(liftDesignEngine({ ...base, ratedPersons: 10.5 }).valid).toBe(false);
+  });
+
   it("rejects impossible inputs and reports envelope warnings", () => {
     const result = liftDesignEngine({ ...base, floors: 1, shaftWidthMm: 900 });
     expect(result.valid).toBe(false);
