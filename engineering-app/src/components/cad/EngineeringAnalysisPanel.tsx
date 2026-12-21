@@ -3,7 +3,7 @@ import type { EngineeringInputEvidence, EngineeringProjectModel } from "../helpe
 import { resolveProjectParameterValues } from "../helpers/engineeringProjectModel";
 import { isPersonRatedLiftSystem, resolveLiftRatedLoad, type LiftDesignInput } from "../helpers/liftDesignEngine";
 import type { EscalatorInput } from "../../engineering/escalatorDesignEngine";
-import { DEFAULT_ADVANCED_ANALYSIS_INPUTS, calculateAdvancedEngineering } from "../helpers/engineeringAnalysis";
+import { DEFAULT_ADVANCED_ANALYSIS_INPUTS, calculateAdvancedEngineering, getEngineeringSafetyChecklist } from "../helpers/engineeringAnalysis";
 import { useLanguage } from "../helpers/i18n";
 
 type Props={
@@ -77,10 +77,12 @@ export default function EngineeringAnalysisPanel({project,onChange,onEvidenceCha
   return Number((modelParams as unknown as Record<string,number>)[field]??0);
  };
  const summary=result.evidenceSummary;
+ const safetyItems=getEngineeringSafetyChecklist(project);
  return <section className="mt-4 rounded-lg border bg-white p-4 text-slate-800">
   <header><span className="text-xs tracking-widest text-amber-700">ENGINEERING ANALYSIS</span><h2 className="font-bold">{tr("تحلیل مهندسی تکمیلی")}</h2><p className="text-xs text-slate-500">محاسبات مقدماتی؛ هر ورودی باید به سند سازنده، مرجع فنی یا اندازه‌گیری پروژه متصل و توسط بازبین بررسی شود.</p><p className="text-[10px] text-slate-500">منشأ محاسبه: نسخه {result.sourceRevision} مدل مرکزی · بار نامی نفرمحور: ۷۵ کیلوگرم به‌ازای هر نفر</p></header>
   <div className="mt-3 rounded border p-3 text-xs"><b>وضعیت مستندات ورودی:</b> {summary.verified} از {summary.total} تأیید معتبر · {summary.unverified} بدون تأیید · {summary.stale} منسوخ · {summary.rejected} ردشده</div>
   <details className="mt-3 rounded border p-3"><summary className="cursor-pointer text-sm font-medium">مستندات پارامترهای اصلی مدل مرکزی</summary><div className="mt-2 grid gap-2 sm:grid-cols-2">{modelFields.map(([key,label,unit])=>{const value=modelValue(key);return <div key={key} className="rounded border p-2"><div className="text-xs">{label} · {unit} · {value}</div><EvidenceEditor label={label} value={value} evidence={project.analysisInputEvidence?.[key]} onChange={evidence=>onEvidenceChange(key,evidence)}/></div>;})}</div></details>
+<details className="mt-3 rounded border p-3"><summary className="cursor-pointer text-sm font-medium">مدارک آزمون و کنترل ایمنی</summary><p className="mt-2 text-xs text-amber-800">این فهرست برای ثبت و ردیابی مدارک است؛ تکمیل آن به‌تنهایی تأییدیه انطباق استاندارد یا ایمنی دستگاه محسوب نمی‌شود.</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{safetyItems.map(item=><div key={item.key} className="rounded border p-2 text-xs">{item.label}<EvidenceEditor label={item.label} value={1} evidence={project.analysisInputEvidence?.[item.key]} onChange={evidence=>onEvidenceChange(item.key,evidence)}/></div>)}</div></details>
   <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{activeFields.map(([key,label,unit,step])=>{const value=project.analysisInputs?.[key]??DEFAULT_ADVANCED_ANALYSIS_INPUTS[key]??0;return <div key={key} className="rounded border p-2"><label className="text-xs">{label} · {unit}<input className="mt-1 min-h-10 w-full rounded border px-2 text-sm" type="number" step={step} value={value} onChange={e=>onChange({[key]:Number(e.target.value)})}/></label><EvidenceEditor label={label} value={value} evidence={project.analysisInputEvidence?.[key]} onChange={evidence=>onEvidenceChange(key,evidence)}/></div>;})}</div>
   <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{result.metrics.map(item=><div key={item.label} className="rounded border p-3"><div className="text-xs text-slate-500">{item.label}</div><div className="mt-1 text-lg font-semibold tabular-nums">{item.value.toLocaleString("fa-IR",{maximumFractionDigits:item.precision??2})} <small className="text-xs font-normal text-slate-500">{item.unit}</small></div>{item.note&&<p className="text-xs text-slate-500">{item.note}</p>}</div>)}</div>
   {result.warnings.length>0&&<div className="mt-3 space-y-1 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">{result.warnings.map((w,i)=><p key={i}>{tr("هشدار")}: {tr(w)}</p>)}</div>}
