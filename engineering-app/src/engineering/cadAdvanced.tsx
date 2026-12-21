@@ -3,18 +3,18 @@ import type { EngineeringPart } from "./engineeringProjectModel";
 import { detectMeshInterferences, solveSketchNumerically, type CadKernelSketch, type CadJoint } from "./cadKernel";
 
 export type CadAssembly = { id: string; name: string; partIds: string[]; parentAssemblyId?: string };
-export type CadAssemblyIssue = {
+export type CadAssemblyGraphIssue = {
   assemblyId: string;
   code: "invalid-id" | "duplicate-id" | "missing-parent" | "self-parent" | "cycle" | "missing-part" | "duplicate-part";
   message: string;
 };
 
-export function validateCadAssemblies(parts: EngineeringPart[], assemblies: CadAssembly[]): CadAssemblyIssue[] {
-  const issues: CadAssemblyIssue[] = [];
+export function validateCadAssemblies(parts: EngineeringPart[], assemblies: CadAssembly[]): CadAssemblyGraphIssue[] {
+  const issues: CadAssemblyGraphIssue[] = [];
   const partIds = new Set(parts.map(part => part.id));
   const assemblyIds = new Set<string>();
   const byId = new Map<string, CadAssembly>();
-  const add = (assembly: CadAssembly, code: CadAssemblyIssue["code"], message: string) =>
+  const add = (assembly: CadAssembly, code: CadAssemblyGraphIssue["code"], message: string) =>
     issues.push({ assemblyId: typeof assembly.id === "string" ? assembly.id : "", code, message });
 
   for (const assembly of assemblies) {
