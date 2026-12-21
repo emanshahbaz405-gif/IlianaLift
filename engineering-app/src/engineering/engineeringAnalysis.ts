@@ -118,9 +118,9 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   for(const warning of baseValidation.warnings)if(!(p.drive==="hydraulic"&&warning.includes("dedicated hydraulic analysis")))warnings.push(warning);
   const ratedLoad=resolveLiftRatedLoad(p).ratedLoadKg,travel=p.travelMm/1000,efficiency=Math.max(.01,Math.min(1,p.efficiency));
   const personRated=isPersonRatedLiftSystem(p.system);
-  const population=personRated?read("populationServed",warnings,1,1000000,true):0,peakDemand=personRated?readInput(inputs,"peakDemandPercent",warnings,0,1):0,loadFactor=personRated?readInput(inputs,"carLoadFactor",warnings,.1,1):0;
-  const doorCycle=personRated?readInput(inputs,"doorCycleSeconds",warnings,0,120):0,transfer=personRated?readInput(inputs,"passengerTransferSeconds",warnings,0,60):0,stopTime=personRated?readInput(inputs,"floorStopTimeSeconds",warnings,0,60):0,liftCount=personRated?readInput(inputs,"numberOfLifts",warnings,1,100,true):1;
-  const rpm=readInput(inputs,"motorRpm",warnings,1,10000),acc=readInput(inputs,"accelerationMs2",warnings,.01,10),decel=readInput(inputs,"decelerationMs2",warnings,.01,10);
+  const population=personRated?read("populationServed",1,1000000,true):0,peakDemand=personRated?read("peakDemandPercent",0,1):0,loadFactor=personRated?read("carLoadFactor",.1,1):0;
+  const doorCycle=personRated?read("doorCycleSeconds",0,120):0,transfer=personRated?read("passengerTransferSeconds",0,60):0,stopTime=personRated?read("floorStopTimeSeconds",0,60):0,liftCount=personRated?read("numberOfLifts",1,100,true):1;
+  const rpm=read("motorRpm",1,10000),acc=read("accelerationMs2",.01,10),decel=read("decelerationMs2",.01,10);
   const accelDistance=p.speedMs*p.speedMs/(2*acc),stopDistance=p.speedMs*p.speedMs/(2*decel);
   const passengersPerTrip=personRated?Math.max(1,p.ratedPersons*loadFactor):0,expectedStops=personRated?Math.max(0,p.floors*(1-Math.pow(1-1/Math.max(1,p.floors),passengersPerTrip))):0;
   const averageReversalHeight=personRated?travel*passengersPerTrip/(passengersPerTrip+1):0,cruiseDistance=personRated?Math.max(0,2*averageReversalHeight-accelDistance-stopDistance):0;
@@ -132,11 +132,11 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    metric("تعداد توقف مورد انتظار در سفر",expectedStops,"stops",1),metric("زمان سفر رفت‌وبرگشت تخمینی",roundTrip,"s",1),metric("فاصله زمانی اعزام گروه",interval,"s",1),metric("ظرفیت جابه‌جایی پنج‌دقیقه‌ای",handlingPerFiveMinutes*12,"persons/h",0),metric("تقاضای اوج پنج‌دقیقه‌ای",peakRequired,"persons",0)
   ]:[];
   if(p.drive==="hydraulic"){
-   const cylinderCount=readInput(inputs,"hydraulicCylinderCount",warnings,1,8,true);
-   const boreMm=readInput(inputs,"hydraulicCylinderBoreMm",warnings,20,500);
-   const ropingRaw=readInput(inputs,"hydraulicRopingRatio",warnings,1,2,true),ropingRatio=ropingRaw===1||ropingRaw===2?ropingRaw:1;
+   const cylinderCount=read("hydraulicCylinderCount",1,8,true);
+   const boreMm=read("hydraulicCylinderBoreMm",20,500);
+   const ropingRaw=read("hydraulicRopingRatio",1,2,true),ropingRatio=ropingRaw===1||ropingRaw===2?ropingRaw:1;
    if(ropingRaw!==1&&ropingRaw!==2)warnings.push("نسبت تعلیق هیدرولیک فقط در این مدل مقدماتی ۱:۱ یا ۲:۱ پشتیبانی می‌شود.");
-   const pumpEfficiency=readInput(inputs,"hydraulicPumpEfficiency",warnings,.1,1),maxPressureBar=readInput(inputs,"hydraulicMaxPressureBar",warnings,10,500);
+   const pumpEfficiency=read("hydraulicPumpEfficiency",.1,1),maxPressureBar=read("hydraulicMaxPressureBar",10,500);
    const areaM2=Math.PI*Math.pow(boreMm/2000,2),movingMass=p.carMassKg+ratedLoad;
    const forcePerCylinderN=movingMass*g/(cylinderCount*ropingRatio),pressurePa=forcePerCylinderN/Math.max(1e-9,areaM2),pressureBar=pressurePa/100000;
    const pistonSpeed=p.speedMs*ropingRatio,flowM3s=areaM2*cylinderCount*pistonSpeed,flowLMin=flowM3s*60000;
@@ -158,9 +158,9 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    assumptions.push("این خروجی برآورد مقدماتی فشار، دبی و توان است؛ محاسبه کامل ایمنی هیدرولیک، شیر ترکیدگی، پاراشوت، جک تلسکوپی، پایداری ستون، کمانش، نشتی و الزامات استاندارد نیست.");
    return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(p,inputs,true),invalidInputKeys);
   }
-  const ropeCount=readInput(inputs,"ropeCount",warnings,1,24,true),ropeLinear=readInput(inputs,"ropeLinearMassKgPerM",warnings,0,50),mbl=readInput(inputs,"ropeMinBreakingLoadKN",warnings,.1,500);
-  const sheave=readInput(inputs,"sheaveDiameterMm",warnings,50,3000),mu=readInput(inputs,"frictionCoefficient",warnings,0,1.5),wrap=readInput(inputs,"wrapAngleDeg",warnings,1,360)*Math.PI/180;
-  const suspensionRaw=readInput(inputs,"suspensionRatio",warnings,1,2,true),suspensionRatio=suspensionRaw===1||suspensionRaw===2?suspensionRaw:1;
+  const ropeCount=read("ropeCount",1,24,true),ropeLinear=read("ropeLinearMassKgPerM",0,50),mbl=read("ropeMinBreakingLoadKN",.1,500);
+  const sheave=read("sheaveDiameterMm",50,3000),mu=read("frictionCoefficient",0,1.5),wrap=read("wrapAngleDeg",1,360)*Math.PI/180;
+  const suspensionRaw=read("suspensionRatio",1,2,true),suspensionRatio=suspensionRaw===1||suspensionRaw===2?suspensionRaw:1;
   if(suspensionRaw!==1&&suspensionRaw!==2)warnings.push("نسبت تعلیق کششی فقط در این مدل مقدماتی ۱:۱ یا ۲:۱ پشتیبانی می‌شود.");
   const ropeDynamicFactor=read("ropeDynamicFactor",1,5),ropeTerminationEfficiency=read("ropeTerminationEfficiency",.1,1);
   const ropeMass=ropeLinear*travel*ropeCount*suspensionRatio,counterweight=p.carMassKg+ratedLoad*p.balanceFactor;
@@ -198,12 +198,12 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
  const angle=Math.max(1,Math.min(45,p.inclinationDeg))*Math.PI/180,rise=p.riseMm/1000;
  const length=rise/Math.sin(angle),horizontal=rise/Math.tan(angle),pitch=Math.max(.01,p.stepPitchMm/1000);
  const stepCount=Math.ceil(length/pitch),personsPerStep=p.stepWidthMm>=1000?2:p.stepWidthMm>=800?1.5:1;
- const occupancy=readInput(inputs,"stepOccupancyFactor",warnings,0,1),theoreticalCapacity=p.speedMs/pitch*3600*personsPerStep,practicalCapacity=theoreticalCapacity*occupancy;
- const movingMass=readInput(inputs,"movingMassKg",warnings,1,1000000),eff=readInput(inputs,"driveEfficiency",warnings,.1,1);
- const rpm=readInput(inputs,"motorRpm",warnings,1,10000),decel=readInput(inputs,"decelerationMs2",warnings,.01,10);
+ const occupancy=read("stepOccupancyFactor",0,1),theoreticalCapacity=p.speedMs/pitch*3600*personsPerStep,practicalCapacity=theoreticalCapacity*occupancy;
+ const movingMass=read("movingMassKg",1,1000000),eff=read("driveEfficiency",.1,1);
+ const rpm=read("motorRpm",1,10000),decel=read("decelerationMs2",.01,10);
  const power=movingMass*g*Math.sin(angle)*p.speedMs/eff,torque=power/(2*Math.PI*rpm/60),stopDistance=p.speedMs*p.speedMs/(2*decel);
  const trussMetrics=evaluateSimpleBeamCheck("خرپای پله‌برقی",{span:"trussSupportSpanMm",load:"trussDesignLoadN",sectionModulus:"trussSectionModulusMm3",secondMoment:"trussSecondMomentMm4",elasticModulus:"trussElasticModulusMPa",yieldStrength:"trussYieldStrengthMPa",allowableDeflection:"trussAllowableDeflectionMm"},read,warnings,assumptions);
- const handrailSpeed=readInput(inputs,"handrailSpeedMs",warnings,0,2);
+ const handrailSpeed=read("handrailSpeedMs",0,2);
  if(Math.abs(handrailSpeed-p.speedMs)>.02)warnings.push("سرعت ورودی هندریل با سرعت پله اختلاف دارد؛ نسبت سرعت و الزامات سازنده باید بررسی شود.");
  assumptions.push("جرم متحرک کل یک ورودی تخمینی کاربر است و باید وزن واقعی پله‌ها، زنجیر، هندریل و بار مسافر را از داده سازنده دریافت کند.");
  assumptions.push("توان فقط مؤلفه گرانشی حرکت در شیب را با بازده ورودی در نظر می‌گیرد؛ اصطکاک، برگشت زنجیر، رولرها، بارگیری و ضریب سرویس حذف شده‌اند.");
