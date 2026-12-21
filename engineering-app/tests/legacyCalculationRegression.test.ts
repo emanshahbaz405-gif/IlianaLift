@@ -27,6 +27,6 @@ describe("legacy design calculation safeguards", () => {
     const specs = { ...buildDefaultSpecs("passenger"), ropeCount: 6, ropeMinBreakingLoadKN: 55, suspensionRatio: 2 } as Specs & Record<string, number>;
     const report = computeEngineeringReport("passenger", specs, "en");
     expect(report.estimates.some(item => item.id === "ropeSafetyFactor")).toBe(true);
-    expect(report.estimates.some(item => item.id === "suggestedRopes")).toBe(false);
+    expect(report.estimates.map(item => String(item.id))).not.toContain("suggestedRopes");
   });
 });
