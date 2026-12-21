@@ -272,13 +272,13 @@ export function reconcilePersistentTopologyNames(
   partId: string,
   previous: TopologyIdentity | undefined,
   current: TopologyIdentity | undefined,
-  evolution: TopologyEvolutionRecord[] = [],
+  evolution: TopologyEvolutionRecord[] | null = [],
   featureId = "initial",
   inputSources: TopologySource[] = [],
 ): TopologyIdentity | undefined {
   if (!current) return current;
   const oldRegistry = previous?.persistentNames;
-  const sourceMaps = composeSourceMaps(inputSources, evolution);
+  const sourceMaps = composeSourceMaps(inputSources, evolution || []);
   type ParentEntry = { id: string; relation: IndexedMapEntry["relation"]; sourceKind: TopologyKind; sourceIndex: number; partId: string };
   const parentMap: Record<TopologyKind, Map<number, ParentEntry[]>> = { face: new Map(), edge: new Map(), vertex: new Map() };
   const addParent = (targetKind: TopologyKind, targetIndex: number, entry: ParentEntry) => {
