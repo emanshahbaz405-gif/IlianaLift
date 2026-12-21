@@ -332,10 +332,13 @@ export function updateEngineeringFeatureOutputs(project: EngineeringProjectModel
   const additionalParts = project.additionalParts.map(part => byId.get(part.id) || part);
   for (const part of parts) if (outputIds.has(part.id) && !existingIds.has(part.id)) additionalParts.push(part);
   const featureHistory = (project.featureHistory || []).map(feature => {
-    const ids = feature.sourceSketchIds || [];
+    const stored = feature.parameters || {};
+    const operationParameters = (stored.operationParameters && typeof stored.operationParameters === "object" ? stored.operationParameters : {}) as Record<string,unknown>;
+    const sectionIds = Array.isArray(operationParameters.sectionSketchIds) ? operationParameters.sectionSketchIds.map(String) : [];
+    const ids = feature.sourceSketchIds || [...new Set([String(stored.sourceSketchId || operationParameters.sourceSketchId || "").trim(), ...sectionIds].filter(Boolean))];
     if (!ids.length) return feature;
     const sourceSketchRevisions = Object.fromEntries(ids.map(id => [id, project.sketches?.find(sketch => sketch.id === id)?.revision || 1]));
-    return { ...feature, sourceSketchRevisions };
+    return { ...feature, sourceSketchIds: ids, sourceSketchRevisions };
   });
   return { ...project, additionalParts, featureHistory, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
