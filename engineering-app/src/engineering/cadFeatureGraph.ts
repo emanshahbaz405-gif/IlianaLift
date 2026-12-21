@@ -47,7 +47,7 @@ export function buildEngineeringFeatureGraph(project:EngineeringProjectModel,kno
     const stored=feature.parameters||{};
     const operationParameters=(stored.operationParameters&&typeof stored.operationParameters==="object"?stored.operationParameters:{}) as Record<string,unknown>;
     const sectionIds=Array.isArray(operationParameters.sectionSketchIds)?operationParameters.sectionSketchIds.map(String):[];
-    const sourceSketchIds=[...new Set([...(feature.sourceSketchIds||[]),String(feature.sourceSketchId||stored.sourceSketchId||operationParameters.sourceSketchId||"").trim(),...sectionIds].filter(Boolean))];
+    const sourceSketchIds=[...new Set([...(feature.sourceSketchIds||[]),String(stored.sourceSketchId||operationParameters.sourceSketchId||"").trim(),...sectionIds].filter(Boolean))];
     sketchDependencies[feature.id]=sourceSketchIds;
     for(const sketchId of sourceSketchIds){
       const sketch=sketches.get(sketchId);
