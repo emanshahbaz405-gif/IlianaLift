@@ -8,6 +8,17 @@ export type LiftDesignInput = {
   carDepthMm: number;
   /** Optional clear internal car height; defaults to the established 2200 mm envelope. */
   carHeightMm?: number;
+  doorHeightMm?: number;
+  doorThicknessMm?: number;
+  railOffsetMm?: number;
+  railWidthMm?: number;
+  railDepthMm?: number;
+  counterweightWidthMm?: number;
+  counterweightDepthMm?: number;
+  counterweightHeightMm?: number;
+  bufferWidthMm?: number;
+  bufferDepthMm?: number;
+  bufferHeightMm?: number;
   shaftWidthMm: number;
   shaftDepthMm: number;
   doorWidthMm: number;
@@ -55,6 +66,8 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   if (!Number.isInteger(input.ratedPersons)) errors.push("Rated passenger count must be a whole number of persons.");
   if ([input.carWidthMm, input.carDepthMm, input.shaftWidthMm, input.shaftDepthMm, input.doorWidthMm].some(value => value <= 0)) errors.push("Car, shaft and door dimensions must be greater than zero.");
   if (input.carHeightMm !== undefined && (!Number.isFinite(input.carHeightMm) || input.carHeightMm <= 0)) errors.push("Car clear height must be a finite value greater than zero.");
+  const optionalDimensions = [input.doorHeightMm,input.doorThicknessMm,input.railOffsetMm,input.railWidthMm,input.railDepthMm,input.counterweightWidthMm,input.counterweightDepthMm,input.counterweightHeightMm,input.bufferWidthMm,input.bufferDepthMm,input.bufferHeightMm];
+  if (optionalDimensions.some(value => value !== undefined && (!Number.isFinite(value) || value <= 0))) errors.push("Optional component dimensions must be finite values greater than zero.");
   if (input.speedMs <= 0) errors.push("Rated speed must be greater than zero.");
   if (input.pitMm < 0 || input.overheadMm < 0 || input.carMassKg < 0) errors.push("Pit, overhead and car mass cannot be negative.");
   if (input.balanceFactor < 0 || input.balanceFactor > 1) errors.push("Balance factor must be between 0 and 1.");
