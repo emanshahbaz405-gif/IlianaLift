@@ -49,7 +49,7 @@ describe("assembly project lifecycle and persistence", () => {
     project = updateEngineeringMotionSettings(project, { driverJointId: joints[0].id, from: 0, to: 2500, frameCount: 48, mode: "spatial" });
     project = updateEngineeringToleranceSettings(project, { meshBroadphaseMm: 0.02, occtDistanceMm: 0.003, occtVolumeMm3: 0.005, exactMotionSamples: 16 });
 
-    const restored = deserializeEngineeringModel(serializeEngineeringModel(project));
+    const restored = deserializeEngineeringModel(JSON.parse(serializeEngineeringModel(project)));
     expect(restored.assemblies).toEqual(assemblies);
     expect(restored.joints).toEqual(joints);
     expect(restored.assemblyMotionSettings).toEqual({ driverJointId: joints[0].id, from: 0, to: 2500, frameCount: 48, mode: "spatial" });
