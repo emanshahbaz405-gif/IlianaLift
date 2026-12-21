@@ -49,6 +49,15 @@ No kinematic solver rewrite was performed.
 
 The elevator and escalator reference assembly tests verify that real generated component IDs, assembly nesting, and joint references are valid. They are structural/reference fixtures, not manufacturer-specific mechanical assemblies and not proof of elevator/escalator certification. The current escalator step path and several elevator elements remain conceptual envelopes.
 
+## Additional tolerance-stack calculation core
+
+- Added `engineering-app/src/engineering/toleranceStack.ts` for signed dimensional chains.
+- The calculation reports nominal size, worst-case minimum/maximum and separate RSS lower/upper limits.
+- It flags dimensions as unverified unless a reviewer has marked them verified and a source document plus source revision are present.
+- Added hole/shaft fit classification for clearance, transition and interference fits from limit dimensions.
+- Added regression coverage for signed chains, RSS bounds, missing evidence, invalid tolerances and fit classes.
+- This is currently a calculation core and test suite, not yet a project-persisted workbench editor. It must be connected to the assembly UI and populated from verified manufacturer/component data before being treated as an operational tolerance-stack report.
+
 ## Remaining engineering work
 
 - Add a tolerance-stack report based on actual interface geometry, source dimensions, manufacturing tolerances, and fit classes. The current per-joint check evaluates assembly residuals against user-set limits but is not a full tolerance-stack analysis.
