@@ -143,9 +143,8 @@ function stepMaps(record: TopologyEvolutionRecord): SourceMaps[] {
 }
 function composeSourceMaps(
   sources: TopologySource[],
-  evolution: TopologyEvolutionRecord[] | null,
+  evolution: TopologyEvolutionRecord[],
 ): Array<{ source: TopologySource; maps: SourceMaps; crossMaps: CrossKindMaps; deleted: Array<{ kind: TopologyKind; sourceIndex: number }> }> {
-  const history = evolution || [];
   const tracked = sources.map(source => {
     const identity = source.identity;
     const maps = emptySourceMaps();
@@ -156,8 +155,8 @@ function composeSourceMaps(
     }
     return { source, maps, crossMaps: emptyCrossKindMaps(), deleted: [] as Array<{ kind: TopologyKind; sourceIndex: number }> };
   });
-  if (!history.length) return tracked.map(item => ({ ...item, maps: emptySourceMaps(), crossMaps: emptyCrossKindMaps(), deleted: [] }));
-  history.forEach((record, evolutionIndex) => {
+  if (!evolution.length) return tracked.map(item => ({ ...item, maps: emptySourceMaps(), crossMaps: emptyCrossKindMaps(), deleted: [] }));
+  evolution.forEach((record, evolutionIndex) => {
     const mapsByInput = stepMaps(record);
     const crossRecords: Array<{ flat: number[] | undefined; sourceKind: TopologyKind; relation: IndexedMapEntry["relation"] }> = [
       { flat: record.modifiedIndexed, sourceKind: "face", relation: "modified" },
