@@ -84,7 +84,12 @@ export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
       }
     } else if (workerType === "sweep-solid") {
       if (!params.profile || !Array.isArray(params.path)) throw new Error("پروفیل یا مسیر Sweep در تاریخچه موجود نیست.");
-      payload = { ...params, type: workerType };
+      const sketchId = String(stored.sourceSketchId || params.sourceSketchId || "");
+      const sketch = (project.sketches || []).find(item => item.id === sketchId);
+      const profileId = String((params.profile as {id?:unknown}).id || params.profileEntityId || "");
+      const profile = sketch?.entities.find(entity => entity.id === profileId);
+      if (!sketch || !profile || !profile.closed) throw new Error("پروفیل بسته Sweep در اسکچ منبع فعلی پیدا نشد؛ بازسازی از Snapshot قدیمی مجاز نیست.");
+      payload = { ...params, profile, profilePlane: sketch.plane || "XY", profileOffsetMm: sketch.offsetMm || 0, type: workerType };
     } else if (workerType === "primitive-solid") {
       payload = { ...params, type: workerType };
     } else {
