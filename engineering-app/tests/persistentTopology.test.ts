@@ -1,6 +1,7 @@
 /* global describe, expect, it */
 import {
   reconcilePersistentTopologyNames,
+  resolvePersistentTopologyIndex,
   type TopologyIdentity,
   type TopologyEvolutionRecord,
 } from "../src/engineering/persistentTopology";
@@ -25,6 +26,17 @@ const previousIdentity = (): TopologyIdentity => ({
 });
 
 describe("persistent topology lineage reconciliation", () => {
+  it("resolves current edge and face indices by stable persistent identity only", () => {
+    const identity = previousIdentity();
+    expect(resolvePersistentTopologyIndex(identity, "edge", "part:edge:right")).toBe(1);
+    expect(resolvePersistentTopologyIndex(identity, "face", "part:face:original")).toBe(0);
+    expect(resolvePersistentTopologyIndex(identity, "edge", "missing-edge")).toBeUndefined();
+
+    identity.persistentNames!.edges[1].status = "unresolved";
+    expect(resolvePersistentTopologyIndex(identity, "edge", "part:edge:right")).toBeUndefined();
+  });
+
+
   it("preserves identities for unchanged indexed faces, edges, and vertices", () => {
     const previous = previousIdentity();
     const current: TopologyIdentity = {
