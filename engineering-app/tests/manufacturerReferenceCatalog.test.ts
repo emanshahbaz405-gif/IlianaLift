@@ -18,9 +18,9 @@ describe("traceable manufacturer reference catalog", () => {
 
   it("retains the documented hydraulic catalogue families without fabricating CAD geometry", () => {
     const hydraulic = MANUFACTURER_REFERENCE_CATALOG.filter(item => item.manufacturer === "Blain Hydraulics GmbH");
-    expect(hydraulic.map(item => item.designation)).toEqual(expect.arrayContaining(["EV valve · 3/4 inch", "KV1P / KV1S / KV2P / KV2S", "R10 / R10L / R10+DK+ES", "PU60", "PU150"]));
+    expect(hydraulic.map(item => item.designation)).toEqual(expect.arrayContaining(["EV valve · 3/4 inch", "KV1P / KV1S / KV2P / KV2S", "R10 / R10L / R10+DK+ES", "PU60", "PU150", "PU250"]));
     expect(hydraulic.filter(item => item.geometryStatus === "reference-data-only")).toHaveLength(3);
-    expect(hydraulic.filter(item => item.geometryStatus === "published-envelope-only")).toHaveLength(2);
+    expect(hydraulic.filter(item => item.geometryStatus === "published-envelope-only")).toHaveLength(3);
   });
 
   it("does not mark catalogue-only references as manufacturer-verified or native CAD imports", () => {
