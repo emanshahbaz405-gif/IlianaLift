@@ -166,6 +166,14 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
     result => isSolidResult(result, "occt-solid-result") && closeTo(result.volumeMm3, 40 * Math.PI * Math.PI, 0.1),
   );
 
+  await execute(
+    "sketch-revolve-half-turn-native-brep",
+    { type: "build-sketch-solid", operation: "revolve", revolveAngleDeg: 180 },
+    { valid: true, volumeMm3: 20 * Math.PI * Math.PI },
+    () => runWorker({ type: "build-sketch-solid", sketch: revolveSketch, operation: "revolve", revolveAngleDeg: 180 }),
+    result => isSolidResult(result, "occt-solid-result") && closeTo(result.volumeMm3, 20 * Math.PI * Math.PI, 0.1),
+  );
+
   const sweepSketch = {
     id: "sweep-profile-sketch",
     name: "Sweep circular profile",
