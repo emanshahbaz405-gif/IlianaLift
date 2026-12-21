@@ -50,7 +50,10 @@ describe("Sketch-to-Feature provenance and revision tracking", () => {
     expect(edited.sketches?.[0].revision).toBe(2);
     expect(stale.staleSketches).toEqual([{ featureId: withSolid.featureHistory![0].id, sketchId: "profile-sketch", recordedRevision: 1, currentRevision: 2 }]);
 
-    const replayed = updateEngineeringFeatureOutputs(edited, [solid()], [withSolid.featureHistory![0].id]);
+    const preserved = updateEngineeringFeatureOutputs(edited, [solid()], []);
+    expect(buildEngineeringFeatureGraph(preserved).staleSketches).toHaveLength(1);
+
+    const replayed = updateEngineeringFeatureOutputs(preserved, [solid()], [withSolid.featureHistory![0].id]);
     expect(buildEngineeringFeatureGraph(replayed).staleSketches).toHaveLength(0);
   });
 
