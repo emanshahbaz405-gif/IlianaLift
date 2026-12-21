@@ -173,6 +173,75 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
     result => result?.type === "occt-solid-error" && String(result.message||"").includes("پروفیل‌های جدا"),
   );
 
+  const bowtieSketch = {
+    id: "self-intersecting-profile",
+    name: "Bow-tie self intersection",
+    plane: "XY",
+    entities: [{ id: "bowtie", kind: "polyline", points: [{x:0,y:0},{x:20,y:20},{x:0,y:20},{x:20,y:0}], closed: true }],
+    constraints: [],
+  };
+  await execute(
+    "sketch-rejects-self-intersecting-profile",
+    { type: "build-sketch-solid", profileLoops: 1, expected: "self-intersection diagnostic" },
+    { error: "self-intersecting profile is rejected before face creation" },
+    () => runWorker({ type: "build-sketch-solid", sketch: bowtieSketch, operation: "extrude", depthMm: 10 }),
+    result => result?.type === "occt-solid-error" && String(result.message||"").includes("خودمتقاطع"),
+  );
+
+  const tangentHoleSketch = {
+    id: "tangent-hole-profile",
+    name: "Hole tangent to outer boundary",
+    plane: "XY",
+    entities: [
+      { id: "tangent-outer", kind: "polyline", points: [{x:0,y:0},{x:20,y:0},{x:20,y:20},{x:0,y:20}], closed: true },
+      { id: "tangent-inner", kind: "circle", points: [{x:15,y:10}], radius: 5, closed: true },
+    ],
+    constraints: [],
+  };
+  await execute(
+    "sketch-rejects-tangent-hole-boundary",
+    { type: "build-sketch-solid", profileLoops: 2, expected: "zero-thickness wall diagnostic" },
+    { error: "tangent inner loop is rejected" },
+    () => runWorker({ type: "build-sketch-solid", sketch: tangentHoleSketch, operation: "extrude", depthMm: 10 }),
+    result => result?.type === "occt-solid-error" && String(result.message||"").includes("مماس"),
+  );
+
+  const nearTangentHoleSketch = {
+    id: "near-tangent-hole-profile",
+    name: "Hole inside boundary clearance tolerance",
+    plane: "XY",
+    entities: [
+      { id: "near-outer", kind: "polyline", points: [{x:0,y:0},{x:20,y:0},{x:20,y:20},{x:0,y:20}], closed: true },
+      { id: "near-inner", kind: "circle", points: [{x:14.995,y:10}], radius: 5, closed: true },
+    ],
+    constraints: [],
+  };
+  await execute(
+    "sketch-rejects-hole-below-boundary-clearance",
+    { type: "build-sketch-solid", profileLoops: 2, clearanceToleranceMm: 0.01 },
+    { error: "hole boundary clearance below 0.01 mm is rejected" },
+    () => runWorker({ type: "build-sketch-solid", sketch: nearTangentHoleSketch, operation: "extrude", depthMm: 10 }),
+    result => result?.type === "occt-solid-error" && String(result.message||"").includes("۰٫۰۱ میلی‌متر"),
+  );
+
+  const reversedLoopsSketch = {
+    id: "reversed-loop-orientation",
+    name: "Reversed outer and inner loop orientation",
+    plane: "XY",
+    entities: [
+      { id: "reversed-outer", kind: "polyline", points: [{x:0,y:0},{x:0,y:20},{x:20,y:20},{x:20,y:0}], closed: true },
+      { id: "reversed-inner", kind: "polyline", points: [{x:5,y:5},{x:5,y:15},{x:15,y:15},{x:15,y:5}], closed: true },
+    ],
+    constraints: [],
+  };
+  await execute(
+    "sketch-normalizes-reversed-outer-and-hole-orientation",
+    { type: "build-sketch-solid", profileLoops: 2, orientation: "both loops clockwise" },
+    { valid: true, volumeMm3: 3000 },
+    () => runWorker({ type: "build-sketch-solid", sketch: reversedLoopsSketch, operation: "extrude", depthMm: 10 }),
+    result => isSolidResult(result, "occt-solid-result") && closeTo(result.volumeMm3, 3000, 0.05),
+  );
+
   const sketchFeatureReplay = await execute(
     "feature-graph-sketch-solid-replay-after-source-edit",
     { sourceSketch: "profile-sketch", operation: "extrude", initialRadius: 5, editedRadius: 6 },
