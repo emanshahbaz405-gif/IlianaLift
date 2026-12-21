@@ -77,7 +77,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   const p=resolveProjectParameterValues(project) as LiftDesignInput;
   const baseValidation=liftDesignEngine(p);
   for(const error of baseValidation.errors)warnings.push("ورودی پایه آسانسور نامعتبر است: "+error);
-  for(const warning of baseValidation.warnings)warnings.push(warning);
+  for(const warning of baseValidation.warnings)if(!(p.drive==="hydraulic"&&warning.includes("dedicated hydraulic analysis")))warnings.push(warning);
   const ratedLoad=resolveLiftRatedLoad(p).ratedLoadKg,travel=p.travelMm/1000,efficiency=Math.max(.01,Math.min(1,p.efficiency));
   const personRated=isPersonRatedLiftSystem(p.system);
   const population=personRated?readInput(inputs,"populationServed",warnings,1,1000000,true):0,peakDemand=personRated?readInput(inputs,"peakDemandPercent",warnings,0,1):0,loadFactor=personRated?readInput(inputs,"carLoadFactor",warnings,.1,1):0;
