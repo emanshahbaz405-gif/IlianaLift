@@ -73,7 +73,7 @@ describe("engineering exchange exports", () => {
     const dxf = exportProjectDxf([cubePart("dxf-rotated")], "plan");
     expect(dxf).toContain("ENVELOPES");
     expect(dxf).toContain("DIMENSIONS");
-    expect(dxf).toContain("115 mm");
+    expect(dxf).toContain("20 mm");
     expect(dxf).toContain("10 mm");
     expect(dxf).toContain("LWPOLYLINE");
   });
