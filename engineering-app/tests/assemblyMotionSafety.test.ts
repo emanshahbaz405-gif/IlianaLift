@@ -1,5 +1,5 @@
 /* global describe, expect, it */
-import { simulateAssemblyMotion, type CadJoint } from "../src/engineering/cadKernel";
+import { selectCadMotionFramesForExactCheck, simulateAssemblyMotion, type CadJoint } from "../src/engineering/cadKernel";
 import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
 
 const part = (id: string, x: number): EngineeringPart => ({
@@ -35,6 +35,23 @@ describe("Assembly motion failure safety", () => {
       1,
       Number.NaN,
     )).toThrow("تعداد فریم معتبر نیست");
+  });
+
+
+  it("selects a bounded, evenly spaced set of solved frames for exact B-rep refinement", () => {
+    const source = [part("ground", 0), part("moving", 10)];
+    const driver: CadJoint = {
+      id: "valid-driver", kind: "revolute", parentPartId: "ground", childPartId: "moving",
+      offset: { x: 10, y: 0, z: 0 }, childOffset: { x: 0, y: 0, z: 0 }, axis: "z", value: 0,
+    };
+    const frames = simulateAssemblyMotion(source, [driver], "valid-driver", 0, Math.PI / 2, 20);
+    const selected = selectCadMotionFramesForExactCheck(frames, 5);
+
+    expect(selected).toHaveLength(5);
+    expect(selected[0].index).toBe(0);
+    expect(selected[selected.length - 1].index).toBe(19);
+    expect(selected.every(frame => frame.status.motionFrameState === "solved")).toBe(true);
+    expect(selectCadMotionFramesForExactCheck(frames, 50)).toHaveLength(20);
   });
 
   it("keeps a fully converged reference motion fully applicable", () => {
