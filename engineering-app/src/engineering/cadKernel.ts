@@ -31,6 +31,8 @@ export type CadJoint = {
   pitchMm?: number;
   rotationOffset?: { x: number; y: number; z: number };
   motionDriven?: boolean;
+  linearToleranceMm?: number;
+  angularToleranceDeg?: number;
 };
 export type CadSolveStatus = {
   state: "under-constrained" | "fully-constrained" | "over-constrained" | "inconsistent";
@@ -655,6 +657,8 @@ export function validateCadJoints(parts: EngineeringPart[], joints: CadJoint[]):
     if (joint.pitchMm !== undefined && !Number.isFinite(joint.pitchMm)) add(joint, "invalid-pitch", "گام پیچ باید عددی و متناهی باشد.");
     else if (joint.kind === "screw" && (!Number.isFinite(joint.pitchMm) || Math.abs(joint.pitchMm || 0) < 1e-12)) add(joint, "invalid-pitch", "اتصال پیچی به گام غیرصفر و متناهی نیاز دارد.");
     if (joint.rotationOffset !== undefined && !finiteVector(joint.rotationOffset)) add(joint, "non-finite-rotation-offset", "آفست چرخش باید سه زاویه عددی و متناهی داشته باشد.");
+    if (joint.linearToleranceMm !== undefined && (!Number.isFinite(joint.linearToleranceMm) || joint.linearToleranceMm <= 0 || joint.linearToleranceMm > 10)) add(joint, "invalid-linear-tolerance", "تلرانس خطی اتصال باید بزرگ‌تر از صفر و حداکثر ۱۰ میلی‌متر باشد.");
+    if (joint.angularToleranceDeg !== undefined && (!Number.isFinite(joint.angularToleranceDeg) || joint.angularToleranceDeg <= 0 || joint.angularToleranceDeg > 10)) add(joint, "invalid-angular-tolerance", "تلرانس زاویه‌ای اتصال باید بزرگ‌تر از صفر و حداکثر ۱۰ درجه باشد.");
   }
   // Closed loops and multiple constraints between the same pair remain valid inputs:
   // the existing numerical solver determines redundancy, convergence and conflicts.
@@ -662,6 +666,32 @@ export function validateCadJoints(parts: EngineeringPart[], joints: CadJoint[]):
 }
 
 export type CadJointResidual = { jointId: string; residual: number; state: "satisfied" | "violated" };
+export type CadJointToleranceResult = { jointId: string; linearResidualMm: number; angularResidualDeg?: number; linearToleranceMm: number; angularToleranceDeg: number; state: "within-tolerance" | "exceeded" | "invalid" };
+export function evaluateCadJointTolerances(parts: EngineeringPart[], joints: CadJoint[]): CadJointToleranceResult[] {
+  const byId = new Map(parts.map(part => [part.id, part]));
+  const axisVector = (axis: CadJoint["axis"]) => new THREE.Vector3(axis === "x" ? 1 : 0, axis === "y" ? 1 : 0, axis === "z" ? 1 : 0);
+  return joints.map(joint => {
+    const parent = byId.get(joint.parentPartId), child = byId.get(joint.childPartId);
+    const linearToleranceMm = joint.linearToleranceMm ?? 0.1, angularToleranceDeg = joint.angularToleranceDeg ?? 0.1;
+    if (!parent || !child || parent.id === child.id || !finiteVector(joint.offset) || !finiteVector(joint.childOffset || {x:0,y:0,z:0})) return { jointId: joint.id, linearResidualMm: Infinity, angularToleranceDeg, linearToleranceMm, state: "invalid" as const };
+    const parentQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(parent.rotationX||0,parent.rotationY||0,parent.rotationZ||0,"XYZ"));
+    const childQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(child.rotationX||0,child.rotationY||0,child.rotationZ||0,"XYZ"));
+    const parentPivot = new THREE.Vector3(parent.x,parent.y,parent.z).add(new THREE.Vector3(joint.offset.x,joint.offset.y,joint.offset.z).applyQuaternion(parentQ));
+    const childOffset = joint.childOffset || {x:0,y:0,z:0};
+    const childPivot = new THREE.Vector3(child.x,child.y,child.z).add(new THREE.Vector3(childOffset.x,childOffset.y,childOffset.z).applyQuaternion(childQ));
+    const pivotDistance = parentPivot.distanceTo(childPivot);
+    const linearResidualMm = joint.kind === "distance" ? Math.abs(pivotDistance - (joint.value || 0)) : pivotDistance;
+    let angularResidualDeg: number | undefined;
+    if (joint.kind === "fixed") {
+      const offsetQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(joint.rotationOffset?.x||0,joint.rotationOffset?.y||0,joint.rotationOffset?.z||0,"XYZ"));
+      angularResidualDeg = parentQ.clone().multiply(offsetQ).angleTo(childQ) * 180 / Math.PI;
+    } else if (!["ball","distance"].includes(joint.kind)) {
+      angularResidualDeg = axisVector(joint.axis).applyQuaternion(parentQ).angleTo(axisVector(joint.axis).applyQuaternion(childQ)) * 180 / Math.PI;
+    }
+    const state = linearResidualMm <= linearToleranceMm && (angularResidualDeg === undefined || angularResidualDeg <= angularToleranceDeg) ? "within-tolerance" as const : "exceeded" as const;
+    return { jointId: joint.id, linearResidualMm, angularResidualDeg, linearToleranceMm, angularToleranceDeg, state };
+  });
+}
 export type CadLoopDiagnostic = { jointIds: string[]; residual: number; state: "satisfied" | "inconsistent" };
 export type CadKinematicStatus = { solved: boolean; jointCount: number; movableDof: number; issues: CadJointIssue[]; message: string; equationCount?: number; redundantEquations?: number; constraintState?: "under-constrained" | "fully-constrained" | "redundant" | "inconsistent"; jointDiagnostics?: CadJointResidual[]; referenceMobility?: { expected: number; observed: number; matches: boolean; jointKind: CadJoint["kind"] }; mechanismDiagnostics?: { componentCount: number; independentLoopCount: number; loops: CadLoopDiagnostic[]; fourBarCandidates: Array<{ partIds: string[]; jointIds: string[]; expectedPlanarDof: number; observedDof: number; matches: boolean }> }; singularity?: { state: "regular" | "near-singular" | "singular" | "indeterminate"; currentRank: number; perturbedRank: number; rankDrop: number; conditionRatio: number } };
 
