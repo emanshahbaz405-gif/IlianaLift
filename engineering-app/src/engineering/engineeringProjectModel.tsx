@@ -2,7 +2,7 @@ import type { LiftDesignInput, LiftDesignResult } from "./liftDesignEngine";
 import { buildDefaultSpecs, type ElevatorCategory, type Specs } from "./elevatorCatalog";
 import { legacySpecsToLiftParameters, liftParametersToLegacySpecs } from "./legacyLiftDesignerAdapter";
 import { solveCadConstraints, type CadConstraint } from "./parametricCad";
-import { liftDesignEngine } from "./liftDesignEngine";
+import { isPersonRatedLiftSystem, liftDesignEngine } from "./liftDesignEngine";
 import { buildLiftCadModel, type LiftCadModel, type CadPart } from "./liftCadCore";
 import type { EscalatorInput, EscalatorReport } from "./escalatorDesignEngine";
 import { calculateEscalator, renderEscalatorSvg } from "./escalatorDesignEngine";
@@ -244,7 +244,7 @@ export function evaluateProjectParameters(project:EngineeringProjectModel):Engin
 
 const PROJECT_PARAMETER_DIMENSIONS:Record<string,{dimension:string;factor:number}>={
   travelMm:{dimension:"length",factor:1},shaftWidthMm:{dimension:"length",factor:1},shaftDepthMm:{dimension:"length",factor:1},carWidthMm:{dimension:"length",factor:1},carDepthMm:{dimension:"length",factor:1},carHeightMm:{dimension:"length",factor:1},doorHeightMm:{dimension:"length",factor:1},doorThicknessMm:{dimension:"length",factor:1},railOffsetMm:{dimension:"length",factor:1},railWidthMm:{dimension:"length",factor:1},railDepthMm:{dimension:"length",factor:1},counterweightWidthMm:{dimension:"length",factor:1},counterweightDepthMm:{dimension:"length",factor:1},counterweightHeightMm:{dimension:"length",factor:1},bufferWidthMm:{dimension:"length",factor:1},bufferDepthMm:{dimension:"length",factor:1},bufferHeightMm:{dimension:"length",factor:1},doorWidthMm:{dimension:"length",factor:1},pitMm:{dimension:"length",factor:1},overheadMm:{dimension:"length",factor:1},riseMm:{dimension:"length",factor:1},stepWidthMm:{dimension:"length",factor:1},stepPitchMm:{dimension:"length",factor:1},pitDepthMm:{dimension:"length",factor:1},
-  carMassKg:{dimension:"mass",factor:1},speedMs:{dimension:"speed",factor:1000},inclinationDeg:{dimension:"angle",factor:Math.PI/180},floors:{dimension:"scalar",factor:1},ratedPersons:{dimension:"scalar",factor:1},balanceFactor:{dimension:"scalar",factor:1},efficiency:{dimension:"scalar",factor:1},horizontalStepsTop:{dimension:"scalar",factor:1},horizontalStepsBottom:{dimension:"scalar",factor:1}
+  carMassKg:{dimension:"mass",factor:1},ratedLoadKg:{dimension:"mass",factor:1},speedMs:{dimension:"speed",factor:1000},inclinationDeg:{dimension:"angle",factor:Math.PI/180},floors:{dimension:"scalar",factor:1},ratedPersons:{dimension:"scalar",factor:1},balanceFactor:{dimension:"scalar",factor:1},efficiency:{dimension:"scalar",factor:1},horizontalStepsTop:{dimension:"scalar",factor:1},horizontalStepsBottom:{dimension:"scalar",factor:1}
 };
 
 function validateProjectParameterTarget(target:string,value:number):string|undefined {
@@ -270,6 +270,7 @@ export function getProjectParameterIssues(project:EngineeringProjectModel):Engin
     const quantity=evaluated.values[definition.name];
     if(!quantity)continue;
     if(quantity.dimension!==target.dimension){issues.push({parameter:definition.name,code:"dimension",message:"بُعد عبارت با پارامتر مقصد "+definition.targetParameter+" سازگار نیست."});continue;}
+    if(definition.targetParameter==="ratedLoadKg"&&project.equipmentType==="elevator"&&isPersonRatedLiftSystem((project.parameters as LiftDesignInput).system)){issues.push({parameter:definition.name,code:"invalid-value",message:"ظرفیت آسانسور مسافری باید از تعداد نفرات × ۷۵ کیلوگرم محاسبه شود؛ به‌جای آن ratedPersons را تغییر دهید."});continue;}
     const invalid=validateProjectParameterTarget(definition.targetParameter,quantity.value/target.factor);
     if(invalid)issues.push({parameter:definition.name,code:"invalid-value",message:invalid});
   }
@@ -278,6 +279,7 @@ export function getProjectParameterIssues(project:EngineeringProjectModel):Engin
 
 export function resolveProjectParameterValues(project:EngineeringProjectModel):EngineeringParameters {
   const values={...project.parameters} as unknown as Record<string,number|string>;
+  if(project.equipmentType==="elevator"&&!isPersonRatedLiftSystem((project.parameters as LiftDesignInput).system)&&!(Number(values.ratedLoadKg)>0)){const legacyLoad=Number(project.legacyDesign?.specs?.loadKg);if(Number.isFinite(legacyLoad)&&legacyLoad>0)values.ratedLoadKg=legacyLoad;}
   const evaluated=evaluateProjectParameters(project);
   const invalidDefinitions=new Set(getProjectParameterIssues(project).map(issue=>issue.parameter));
   for(const definition of project.parametricDefinitions||[]){
