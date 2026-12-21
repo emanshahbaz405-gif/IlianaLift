@@ -32,7 +32,7 @@ describe("advanced engineering calculation regression", () => {
     expect(value(result, "بار نامی")).toBe(600);
     expect(value(result, "عدم‌تعادل بدترین حالت")).toBe(360);
     expect(result.metrics.some(item => item.label === "نسبت MBL به بار استاتیک طناب")).toBe(true);
-    expect(result.warnings.some(warning => warning.includes("معیار پذیرش استاندارد نیست"))).toBe(false);
+    expect(result.warnings.some(warning => warning.includes("معیار پذیرش استاندارد نیست"))).toBe(true);
   });
 
   it("uses explicit freight kg capacity and does not report passenger traffic capacity for freight lifts", () => {
