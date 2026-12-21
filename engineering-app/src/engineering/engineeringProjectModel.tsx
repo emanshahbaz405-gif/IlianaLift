@@ -349,13 +349,15 @@ export function updateEngineeringToleranceSettings(project: EngineeringProjectMo
   return { ...project, assemblyToleranceSettings: { ...settings }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
-export function updateEngineeringFeatureOutputs(project: EngineeringProjectModel, parts: EngineeringPart[]): EngineeringProjectModel {
+export function updateEngineeringFeatureOutputs(project: EngineeringProjectModel, parts: EngineeringPart[], rebuiltFeatureIds: string[] = []): EngineeringProjectModel {
   const outputIds = new Set((project.featureHistory || []).map(feature => feature.outputPartId).filter((id): id is string => Boolean(id)));
   const byId = new Map(parts.map(part => [part.id, part]));
   const existingIds = new Set(project.additionalParts.map(part => part.id));
   const additionalParts = project.additionalParts.map(part => byId.get(part.id) || part);
   for (const part of parts) if (outputIds.has(part.id) && !existingIds.has(part.id)) additionalParts.push(part);
+  const rebuilt = new Set(rebuiltFeatureIds);
   const featureHistory = (project.featureHistory || []).map(feature => {
+    if (!rebuilt.has(feature.id)) return feature;
     const stored = feature.parameters || {};
     const operationParameters = (stored.operationParameters && typeof stored.operationParameters === "object" ? stored.operationParameters : {}) as Record<string,unknown>;
     const sectionIds = Array.isArray(operationParameters.sectionSketchIds) ? operationParameters.sectionSketchIds.map(String) : [];
