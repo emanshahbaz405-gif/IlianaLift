@@ -18,7 +18,7 @@ describe("legacy design calculation safeguards", () => {
 
   it("does not invent rope count or MBL from a generic assumed rope", () => {
     const report = computeEngineeringReport("passenger", buildDefaultSpecs("passenger"), "en");
-    expect(report.estimates.some(item => item.id === "suggestedRopes")).toBe(false);
+    expect(report.estimates.map(item => String(item.id))).not.toContain("suggestedRopes");
     expect(report.estimates.some(item => item.id === "ropeSafetyFactor")).toBe(false);
     expect(report.assumptions.some(item => item.includes("manufacturer minimum breaking load"))).toBe(true);
   });
