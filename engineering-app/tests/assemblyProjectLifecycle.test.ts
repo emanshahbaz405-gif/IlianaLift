@@ -6,11 +6,13 @@ import {
   updateEngineeringJoints,
   updateEngineeringMotionSettings,
   updateEngineeringToleranceSettings,
+  updateEngineeringToleranceStacks,
   type EngineeringPart,
 } from "../src/engineering/engineeringProjectModel";
 import { buildCadAssemblyTreeRows, validateCadAssemblies, type CadAssembly } from "../src/engineering/cadAdvanced";
 import { validateCadJoints, type CadJoint } from "../src/engineering/cadKernel";
 import { deserializeEngineeringModel, serializeEngineeringModel } from "../src/lib/engineeringProjects";
+import type { EngineeringToleranceStack } from "../src/engineering/toleranceStack";
 
 const joint = (parentPartId: string, childPartId: string, kind: CadJoint["kind"], axis: "x"|"y"|"z" = "z"): CadJoint => ({
   id: parentPartId + "->" + childPartId,
@@ -50,12 +52,22 @@ describe("assembly project lifecycle and persistence", () => {
     project = updateEngineeringJoints(project, joints);
     project = updateEngineeringMotionSettings(project, { driverJointId: joints[0].id, from: 0, to: 2500, frameCount: 48, mode: "spatial" });
     project = updateEngineeringToleranceSettings(project, { meshBroadphaseMm: 0.02, occtDistanceMm: 0.003, occtVolumeMm3: 0.005, exactMotionSamples: 16 });
+    const toleranceStacks: EngineeringToleranceStack[] = [{
+      id: "car-clearance-stack", name: "Car-to-shaft side clearance",
+      dimensions: [
+        { id: "shaft-clear-width", label: "Shaft clear width", nominalMm: 2000, lowerDeviationMm: -2, upperDeviationMm: 2, direction: 1, sourceDocument: "shaft-drawing.pdf", sourceRevision: "Rev B", verified: true },
+        { id: "car-width", label: "Car width", nominalMm: 1100, lowerDeviationMm: -1, upperDeviationMm: 1, direction: -1, sourceDocument: "car-drawing.pdf", sourceRevision: "Rev A", verified: true },
+        { id: "guide-clearance", label: "Guide interface allowance", nominalMm: 30, lowerDeviationMm: -0.5, upperDeviationMm: 0.5, direction: -1, verified: false },
+      ],
+    }];
+    project = updateEngineeringToleranceStacks(project, toleranceStacks);
 
     const restored = deserializeEngineeringModel(JSON.parse(serializeEngineeringModel(project)));
     expect(restored.assemblies).toEqual(assemblies);
     expect(restored.joints).toEqual(joints);
     expect(restored.assemblyMotionSettings).toEqual({ driverJointId: joints[0].id, from: 0, to: 2500, frameCount: 48, mode: "spatial" });
     expect(restored.assemblyToleranceSettings).toEqual({ meshBroadphaseMm: 0.02, occtDistanceMm: 0.003, occtVolumeMm3: 0.005, exactMotionSamples: 16 });
+    expect(restored.toleranceStacks).toEqual(toleranceStacks);
     expect(buildCadAssemblyTreeRows(restored.assemblies || []).map(row => [row.assembly.id, row.depth])).toEqual([["root",0],["car-group",1],["counterweight-group",1]]);
     expect(validateCadAssemblies(parts, restored.assemblies || [])).toHaveLength(0);
     expect(validateCadJoints(parts, restored.joints || [])).toHaveLength(0);
@@ -67,7 +79,7 @@ describe("assembly project lifecycle and persistence", () => {
     expect(() => updateEngineeringToleranceSettings(project, { meshBroadphaseMm: -1, occtDistanceMm: 0, occtVolumeMm3: 0, exactMotionSamples: 12 })).toThrow();
   });
 
-  it("builds reference assembly trees from actual elevator and escalator component models without claiming certification", () => {
+  it("rejects malformed or duplicate tolerance stack records", () => {\n    const project = createEngineeringProject("elevator");\n    const stack: EngineeringToleranceStack = { id: "stack", name: "Stack", dimensions: [{ id: "d", label: "Dimension", nominalMm: 10, lowerDeviationMm: -0.1, upperDeviationMm: 0.1, direction: 1 }] };\n    expect(() => updateEngineeringToleranceStacks(project, [stack, stack])).toThrow("یکتا");\n    expect(() => updateEngineeringToleranceStacks(project, [{ ...stack, dimensions: [] }])).toThrow("حداقل یک بُعد");\n  });\n\n  it("builds reference assembly trees from actual elevator and escalator component models without claiming certification", () => {
     const elevator = deriveEngineeringProject(createEngineeringProject("elevator", "Elevator reference mechanism"));
     const elevatorIds = new Set(elevator.parts.map(part => part.id));
     expect(["shaft-main","car-main","door-main","rail-left","rail-right","counterweight-main","buffer-car"].every(id => elevatorIds.has(id))).toBe(true);
