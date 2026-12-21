@@ -8,7 +8,7 @@ import {
   type EngineeringInputEvidence,
 } from "../src/engineering/engineeringProjectModel";
 import { buildDefaultSpecs } from "../src/engineering/elevatorCatalog";
-import { calculateAdvancedEngineering } from "../src/engineering/engineeringAnalysis";
+import { calculateAdvancedEngineering, getEngineeringSafetyChecklist } from "../src/engineering/engineeringAnalysis";
 
 const value = (result: ReturnType<typeof calculateAdvancedEngineering>, label: string) =>
   result.metrics.find(item => item.label === label)?.value;
@@ -102,6 +102,20 @@ describe("advanced engineering calculation regression", () => {
     expect(value(result, "تنش خمشی غربالگری خرپای پله‌برقی")).toBeCloseTo(150, 6);
     expect(value(result, "خیز نظری خرپای پله‌برقی")).toBeGreaterThan(0);
     expect(result.warnings.some(warning => warning.includes("بررسی سازه‌ای خرپای پله‌برقی انجام نشد"))).toBe(false);
+  });
+
+  it("tracks equipment-specific safety evidence without claiming code compliance", () => {
+    const traction = createEngineeringProject("elevator");
+    const tractionChecklist = getEngineeringSafetyChecklist(traction);
+    expect(tractionChecklist.some(item => item.key === "safety.traction")).toBe(true);
+    expect(calculateAdvancedEngineering(traction).evidenceSummary.unverifiedKeys).toContain("safety.governor");
+    const reviewed = updateEngineeringAnalysisEvidence(traction, "safety.governor", verifiedEvidence(1));
+    expect(calculateAdvancedEngineering(reviewed).evidenceSummary.verified).toBe(1);
+
+    const hydraulic = updateEngineeringParameters(traction, { drive: "hydraulic" });
+    expect(getEngineeringSafetyChecklist(hydraulic).some(item => item.key === "safety.hydraulicRuptureValve")).toBe(true);
+    expect(getEngineeringSafetyChecklist(hydraulic).some(item => item.key === "safety.traction")).toBe(false);
+    expect(getEngineeringSafetyChecklist(createEngineeringProject("escalator")).some(item => item.key === "safety.escalatorEmergencyStop")).toBe(true);
   });
 
   it("does not accept evidence for a raw input that failed range validation", () => {
