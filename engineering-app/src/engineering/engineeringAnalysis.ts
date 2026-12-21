@@ -64,6 +64,38 @@ function evidenceValuesForEscalator(p:EscalatorInput,inputs:Record<string,number
  return values;
 }
 
+type AnalysisInputReader=(key:string,min:number,max:number,integer?:boolean)=>number;
+
+function evaluateSimpleBeamCheck(label:string,keys:{span:string;load:string;sectionModulus:string;secondMoment:string;elasticModulus:string;yieldStrength:string;allowableDeflection:string},read:AnalysisInputReader,warnings:string[],assumptions:string[]):EngineeringMetric[]{
+ const span=read(keys.span,0,50000),load=read(keys.load,0,1e9),sectionModulus=read(keys.sectionModulus,0,1e12),secondMoment=read(keys.secondMoment,0,1e15),elasticModulus=read(keys.elasticModulus,1,500000),yieldStrength=read(keys.yieldStrength,0,3000),allowableDeflection=read(keys.allowableDeflection,0,1000);
+ if(span<=0||load<=0||sectionModulus<=0||secondMoment<=0||yieldStrength<=0||allowableDeflection<=0){
+  warnings.push("بررسی سازه‌ای "+label+" انجام نشد؛ دهانه، بار طراحی، مدول مقطع، ممان دوم سطح، تنش تسلیم و حد خیز باید از نقشه/گواهی ماده/معیار پروژه ثبت شوند.");
+  return [];
+ }
+ const moment=load*span/4,stress=moment/sectionModulus,deflection=load*Math.pow(span,3)/(48*elasticModulus*secondMoment),stressUtilization=stress/yieldStrength,deflectionUtilization=deflection/allowableDeflection;
+ if(stressUtilization>1)warnings.push("تنش خمشی غربالگری "+label+" از تنش تسلیم ورودی بیشتر است؛ مقطع یا بارگذاری باید بازنگری شود.");
+ if(deflectionUtilization>1)warnings.push("خیز محاسبه‌شده "+label+" از حد مجاز واردشده بیشتر است.");
+ assumptions.push("بررسی "+label+" فقط مدل تیر دوسر ساده با بار متمرکز در وسط دهانه است؛ اتصال واقعی، بار گسترده، پیچش، کمانش موضعی، خستگی، توزیع بار بین قطعات و الزامات استاندارد در این مدل نیست.");
+ return [
+  metric("بار طراحی ورودی "+label,load,"N",0),metric("لنگر خمشی بیشینه "+label,moment/1000,"N·m",2),metric("تنش خمشی غربالگری "+label,stress,"MPa",2),
+  metric("خیز نظری "+label,deflection,"mm",3),metric("نسبت تنش به تسلیم "+label,stressUtilization,"—",3),metric("نسبت خیز به حد مجاز "+label,deflectionUtilization,"—",3)
+ ];
+}
+
+function evaluateHydraulicCylinderBuckling(boreMm:number,forcePerCylinderN:number,read:AnalysisInputReader,warnings:string[],assumptions:string[]):EngineeringMetric[]{
+ const outerDiameter=read("hydraulicCylinderOuterDiameterMm",0,1000),unsupportedLength=read("hydraulicCylinderUnsupportedLengthMm",0,50000),endFactor=read("hydraulicCylinderEndConditionFactor",.5,2),elasticModulus=read("hydraulicCylinderElasticModulusMPa",1,500000),yieldStrength=read("hydraulicCylinderYieldStrengthMPa",0,3000);
+ if(outerDiameter<=boreMm||unsupportedLength<=0||yieldStrength<=0||forcePerCylinderN<=0){
+  warnings.push("کمانش جک هیدرولیک محاسبه نشد؛ قطر خارجی، طول آزاد بدون مهار، شرایط انتهایی و تنش تسلیم باید از نقشه و گواهی ماده ثبت شوند.");
+  return [];
+ }
+ const area=Math.PI/4*(outerDiameter**2-boreMm**2),secondMoment=Math.PI/64*(outerDiameter**4-boreMm**4),effectiveLength=endFactor*unsupportedLength;
+ const criticalLoad=Math.PI**2*elasticModulus*secondMoment/(effectiveLength**2),compressiveStress=forcePerCylinderN/area,bucklingRatio=criticalLoad/forcePerCylinderN,yieldUtilization=compressiveStress/yieldStrength;
+ if(bucklingRatio<=1)warnings.push("بار بحرانی اویلر جک هیدرولیک از نیروی فشاری محاسبه‌شده بیشتر نیست؛ طراحی جک باید بازنگری شود.");
+ if(yieldUtilization>1)warnings.push("تنش فشاری نظری جک هیدرولیک از تنش تسلیم ورودی بیشتر است.");
+ assumptions.push("کمانش جک فقط با مدل ستون اویلر ایده‌آل محاسبه شده است؛ کمانش موضعی پوسته، ضخامت واقعی، رزوه، خروج از مرکز، راهنمایی، فشار داخلی، خستگی و عیوب ساخت لحاظ نشده‌اند.");
+ return [metric("بار بحرانی اویلر هر جک",criticalLoad/1000,"kN",2),metric("تنش فشاری نظری هر جک",compressiveStress,"MPa",2),metric("نسبت بار بحرانی به نیروی جک",bucklingRatio,"—",3),metric("نسبت تنش به تسلیم جک",yieldUtilization,"—",3)];
+}
+
 function finalize(project:EngineeringProjectModel,metrics:EngineeringMetric[],warnings:string[],assumptions:string[],evidenceValues:Record<string,number>,invalidKeys:Set<string>):EngineeringAnalysis{
  const evidenceSummary=buildEvidenceSummary(project,evidenceValues,invalidKeys);
  if(evidenceSummary.unverified>0||evidenceSummary.stale>0||evidenceSummary.rejected>0)warnings.push("مدارک منبع برای "+evidenceSummary.verified+" از "+evidenceSummary.total+" ورودی محاسباتی با مقدار فعلی تطبیق و تأیید نشده‌اند؛ خروجی‌ها مقدماتی باقی می‌مانند.");
