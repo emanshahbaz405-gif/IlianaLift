@@ -1,5 +1,5 @@
 /* global describe, expect, it */
-import { selectCadMotionFramesForExactCheck, motionInputToSolverValue, motionSolverValueToDisplay, simulateAssemblyMotion, type CadJoint } from "../src/engineering/cadKernel";
+import { selectCadMotionFramesForExactCheck, evaluateCadJointTolerances, motionInputToSolverValue, motionSolverValueToDisplay, simulateAssemblyMotion, type CadJoint } from "../src/engineering/cadKernel";
 import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
 
 const part = (id: string, x: number): EngineeringPart => ({
@@ -37,6 +37,26 @@ describe("Assembly motion failure safety", () => {
     )).toThrow("تعداد فریم معتبر نیست");
   });
 
+
+  it("evaluates joint interface tolerances without constraining permitted joint motion", () => {
+    const fixed: CadJoint = { id: "fixed", kind: "fixed", parentPartId: "base", childPartId: "moving", offset: { x: 0, y: 0, z: 0 }, childOffset: { x: 0, y: 0, z: 0 }, axis: "z", value: 0, linearToleranceMm: 0.1, angularToleranceDeg: 0.1 };
+    const within = evaluateCadJointTolerances([part("base",0),part("moving",0.05)], [fixed])[0];
+    expect(within.state).toBe("within-tolerance");
+    expect(within.linearResidualMm).toBeCloseTo(0.05, 8);
+
+    const exceeded = evaluateCadJointTolerances([part("base",0),part("moving",1)], [fixed])[0];
+    expect(exceeded.state).toBe("exceeded");
+    expect(exceeded.linearResidualMm).toBeCloseTo(1, 8);
+
+    const angular = evaluateCadJointTolerances([part("base",0),{ ...part("moving",0), rotationZ: Math.PI / 180 }], [fixed])[0];
+    expect(angular.state).toBe("exceeded");
+    expect(angular.angularResidualDeg).toBeCloseTo(1, 6);
+
+    const slider: CadJoint = { ...fixed, id: "slider", kind: "slider", axis: "x" };
+    const freeSlide = evaluateCadJointTolerances([part("base",0),part("moving",2500)], [slider])[0];
+    expect(freeSlide.state).toBe("within-tolerance");
+    expect(freeSlide.linearResidualMm).toBeCloseTo(0, 8);
+  });
 
   it("converts rotational driver degrees to solver radians while keeping slider values in millimetres", () => {
     expect(motionInputToSolverValue("revolute", 90)).toBeCloseTo(Math.PI / 2, 12);
