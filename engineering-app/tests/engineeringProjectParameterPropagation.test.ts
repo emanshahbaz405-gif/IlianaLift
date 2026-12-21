@@ -4,7 +4,9 @@ import {
   deriveEngineeringProject,
   getProjectParameterIssues,
   updateEngineeringParameterDefinitions,
+  updateLegacyDesignProfile,
 } from "../src/engineering/engineeringProjectModel";
+import { buildDefaultSpecs } from "../src/engineering/elevatorCatalog";
 import { calculateAdvancedEngineering } from "../src/engineering/engineeringAnalysis";
 
 describe("central engineering parameter propagation", () => {
@@ -62,6 +64,24 @@ describe("central engineering parameter propagation", () => {
     const derived = deriveEngineeringProject(updated);
     expect(derived.parameterIssues.some(issue => issue.code === "invalid-value")).toBe(true);
     expect((derived.calculation as { ratedLoadKg: number }).ratedLoadKg).toBe(600);
+  });
+
+  it("applies explicit ratedLoadKg expressions for freight without passenger rounding", () => {
+    const base = updateLegacyDesignProfile(createEngineeringProject("elevator"), "freight", { ...buildDefaultSpecs("freight"), loadKg: 2750 });
+    const updated = updateEngineeringParameterDefinitions(base, [
+      { id: "freight-load", name: "freightLoad", expression: "3000 kg", dimension: "mass", targetParameter: "ratedLoadKg" },
+    ]);
+    expect(deriveEngineeringProject(updated).parameterIssues).toHaveLength(0);
+    expect((deriveEngineeringProject(updated).calculation as { ratedLoadKg: number }).ratedLoadKg).toBe(3000);
+  });
+
+  it("rejects a separate ratedLoadKg expression for passenger systems and keeps persons × 75 kg", () => {
+    const project = createEngineeringProject("elevator");
+    const updated = updateEngineeringParameterDefinitions(project, [
+      { id: "passenger-load", name: "passengerLoad", expression: "900 kg", dimension: "mass", targetParameter: "ratedLoadKg" },
+    ]);
+    expect(getProjectParameterIssues(updated).some(issue => issue.parameter === "passengerLoad" && issue.code === "invalid-value")).toBe(true);
+    expect((deriveEngineeringProject(updated).calculation as { ratedLoadKg: number }).ratedLoadKg).toBe(600);
   });
 
   it("reports invalid target dimensions instead of silently treating them as applied", () => {
