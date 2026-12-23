@@ -83,7 +83,7 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   if (!personRatedSystem && input.ratedLoadKg === undefined && input.ratedPersons <= 0) errors.push("An explicit rated load is required for this non-passenger system.");
   if ([input.carWidthMm, input.carDepthMm, input.shaftWidthMm, input.shaftDepthMm, input.doorWidthMm].some(value => value <= 0)) errors.push("Car, shaft and door dimensions must be greater than zero.");
   if (input.carHeightMm !== undefined && (!Number.isFinite(input.carHeightMm) || input.carHeightMm <= 0)) errors.push("Car clear height must be a finite value greater than zero.");
-  const optionalDimensions = [input.doorHeightMm,input.doorThicknessMm,input.railOffsetMm,input.railWidthMm,input.railDepthMm,input.counterweightWidthMm,input.counterweightDepthMm,input.counterweightHeightMm,input.bufferWidthMm,input.bufferDepthMm,input.bufferHeightMm];
+  const optionalDimensions = [input.doorHeightMm,input.doorThicknessMm,input.railOffsetMm,input.railWidthMm,input.railDepthMm,...(input.drive === "traction" ? [input.counterweightWidthMm,input.counterweightDepthMm,input.counterweightHeightMm] : []),input.bufferWidthMm,input.bufferDepthMm,input.bufferHeightMm];
   if (optionalDimensions.some(value => value !== undefined && (!Number.isFinite(value) || value <= 0))) errors.push("Optional component dimensions must be finite values greater than zero.");
   if (input.speedMs <= 0) errors.push("Rated speed must be greater than zero.");
   if (input.pitMm < 0 || input.overheadMm < 0 || input.carMassKg < 0) errors.push("Pit, overhead and car mass cannot be negative.");

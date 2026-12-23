@@ -54,7 +54,7 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
   });
 
   it("uses car plus rated load for hydraulic preliminary power and does not invent a counterweight", () => {
-    const result = liftDesignEngine({ ...base, system: "home", drive: "hydraulic", ratedPersons: 4 });
+    const result = liftDesignEngine({ ...base, system: "home", drive: "hydraulic", ratedPersons: 4, counterweightWidthMm: 0, counterweightDepthMm: -1, counterweightHeightMm: 0 });
     expect(result.ratedLoadKg).toBe(300);
     expect(result.effectiveMovingMassKg).toBe(1200);
     expect(result.counterweightMassEstimateKg).toBe(0);
