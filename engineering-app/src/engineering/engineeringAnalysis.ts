@@ -78,9 +78,13 @@ function evidenceValuesForElevator(project:EngineeringProjectModel,p:LiftDesignI
  const trafficKeys=isPersonRatedLiftSystem(p.system)?["populationServed","peakDemandPercent","carLoadFactor","doorCycleSeconds","passengerTransferSeconds","floorStopTimeSeconds","numberOfLifts"]:[];
  const keys=hydraulic
   ?["hydraulicCylinderCount","hydraulicCylinderBoreMm","hydraulicRopingRatio","hydraulicPumpEfficiency","hydraulicMaxPressureBar","hydraulicRodDiameterMm","hydraulicCylinderUnsupportedLengthMm","hydraulicCylinderEndConditionFactor","hydraulicCylinderElasticModulusMPa","hydraulicCylinderYieldStrengthMPa","motorRpm","accelerationMs2","decelerationMs2","railSupportSpacingMm","railDesignLateralLoadN","railSectionModulusMm3","railSecondMomentMm4","railElasticModulusMPa","railYieldStrengthMPa","railAllowableDeflectionMm",...trafficKeys]
-  :["ropeCount","ropeLinearMassKgPerM","ropeMinBreakingLoadKN","sheaveDiameterMm","motorRpm","accelerationMs2","decelerationMs2","frictionCoefficient","wrapAngleDeg","suspensionRatio","ropeDynamicFactor","ropeTerminationEfficiency","railSupportSpacingMm","railDesignLateralLoadN","railSectionModulusMm3","railSecondMomentMm4","railElasticModulusMPa","railYieldStrengthMPa","railAllowableDeflectionMm",...trafficKeys];
+  :["accelerationMs2","decelerationMs2","railSupportSpacingMm","railDesignLateralLoadN","railSectionModulusMm3","railSecondMomentMm4","railElasticModulusMPa","railYieldStrengthMPa","railAllowableDeflectionMm",...trafficKeys];
  const defaults:Record<string,number>={...DEFAULT_ADVANCED_ANALYSIS_INPUTS};
  for(const key of keys)modelValues[key]=inputs[key]??defaults[key]??0;
+ if(!hydraulic){
+  const central:Record<string,number|undefined>={tractionRopeCount:p.tractionRopeCount,tractionRopeLinearMassKgPerM:p.tractionRopeLinearMassKgPerM,tractionRopeMinimumBreakingLoadKN:p.tractionRopeMinimumBreakingLoadKN,tractionSheaveDiameterMm:p.tractionSheaveDiameterMm,tractionGrooveFrictionCoefficient:p.tractionGrooveFrictionCoefficient,tractionWrapAngleDeg:p.tractionWrapAngleDeg,tractionSuspensionRatio:p.tractionSuspensionRatio,tractionRopeDynamicFactor:p.tractionRopeDynamicFactor,tractionRopeTerminationEfficiency:p.tractionRopeTerminationEfficiency,tractionMachineRatedRpm:p.tractionMachineRatedRpm,tractionMachineRatedPowerKw:p.tractionMachineRatedPowerKw,tractionMachineRatedTorqueNm:p.tractionMachineRatedTorqueNm};
+  for(const [key,value] of Object.entries(central))if(value!==undefined)modelValues[key]=value;
+ }
  for(const item of getEngineeringSafetyChecklist(project))modelValues[item.key]=1;
  return modelValues;
 }
@@ -149,7 +153,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   const personRated=isPersonRatedLiftSystem(p.system);
   const population=personRated?read("populationServed",1,1000000,true):0,peakDemand=personRated?read("peakDemandPercent",0,1):0,loadFactor=personRated?read("carLoadFactor",.1,1):0;
   const doorCycle=personRated?read("doorCycleSeconds",0,120):0,transfer=personRated?read("passengerTransferSeconds",0,60):0,stopTime=personRated?read("floorStopTimeSeconds",0,60):0,liftCount=personRated?read("numberOfLifts",1,100,true):1;
-  const rpm=read("motorRpm",1,10000),acc=read("accelerationMs2",.01,10),decel=read("decelerationMs2",.01,10);
+  const acc=read("accelerationMs2",.01,10),decel=read("decelerationMs2",.01,10);
   const accelDistance=p.speedMs*p.speedMs/(2*acc),stopDistance=p.speedMs*p.speedMs/(2*decel);
   const passengersPerTrip=personRated?Math.max(1,p.ratedPersons*loadFactor):0,expectedStops=personRated?Math.max(0,p.floors*(1-Math.pow(1-1/Math.max(1,p.floors),passengersPerTrip))):0;
   const averageReversalHeight=personRated?travel*passengersPerTrip/(passengersPerTrip+1):0,cruiseDistance=personRated?Math.max(0,2*averageReversalHeight-accelDistance-stopDistance):0;
@@ -161,7 +165,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    metric("تعداد توقف مورد انتظار در سفر",expectedStops,"stops",1),metric("زمان سفر رفت‌وبرگشت تخمینی",roundTrip,"s",1),metric("فاصله زمانی اعزام گروه",interval,"s",1),metric("ظرفیت جابه‌جایی پنج‌دقیقه‌ای",handlingPerFiveMinutes*12,"persons/h",0),metric("تقاضای اوج پنج‌دقیقه‌ای",peakRequired,"persons",0)
   ]:[];
   if(p.drive==="hydraulic"){
-   const cylinderCount=read("hydraulicCylinderCount",1,8,true);
+   const rpm=read("motorRpm",1,10000);\n   const cylinderCount=read("hydraulicCylinderCount",1,8,true);
    const boreMm=read("hydraulicCylinderBoreMm",20,500);
    const ropingRaw=read("hydraulicRopingRatio",1,2,true),ropingRatio=ropingRaw===1||ropingRaw===2?ropingRaw:1;
    if(ropingRaw!==1&&ropingRaw!==2)warnings.push("نسبت تعلیق هیدرولیک فقط در این مدل مقدماتی ۱:۱ یا ۲:۱ پشتیبانی می‌شود.");
@@ -187,28 +191,66 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    assumptions.push("این خروجی برآورد مقدماتی فشار، دبی و توان است؛ محاسبه کامل ایمنی هیدرولیک، شیر ترکیدگی، پاراشوت، جک تلسکوپی، پایداری ستون، کمانش، نشتی و الزامات استاندارد نیست.");
    return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(project,p,inputs,true),invalidInputKeys);
   }
-  const ropeCount=read("ropeCount",1,24,true),ropeLinear=read("ropeLinearMassKgPerM",0,50),mbl=read("ropeMinBreakingLoadKN",.1,500);
-  const sheave=read("sheaveDiameterMm",50,3000),mu=read("frictionCoefficient",0,1.5),wrap=read("wrapAngleDeg",1,360)*Math.PI/180;
-  const suspensionRaw=read("suspensionRatio",1,2,true),suspensionRatio=suspensionRaw===1||suspensionRaw===2?suspensionRaw:1;
-  if(suspensionRaw!==1&&suspensionRaw!==2)warnings.push("نسبت تعلیق کششی فقط در این مدل مقدماتی ۱:۱ یا ۲:۱ پشتیبانی می‌شود.");
-  const ropeDynamicFactor=read("ropeDynamicFactor",1,5),ropeTerminationEfficiency=read("ropeTerminationEfficiency",.1,1);
-  const ropeMass=ropeLinear*travel*ropeCount*suspensionRatio,counterweight=p.carMassKg+ratedLoad*p.balanceFactor;
-  const fullLoadImbalance=ratedLoad*(1-p.balanceFactor),emptyCarImbalance=ratedLoad*p.balanceFactor,residual=Math.max(fullLoadImbalance,emptyCarImbalance);
-  const powerW=residual*g*p.speedMs/efficiency,omega=2*Math.PI*rpm/60;
-  const staticRopeLoad=(p.carMassKg+ratedLoad+ropeMass)*g/(ropeCount*suspensionRatio)/1000;
-  const safety=(mbl*ropeTerminationEfficiency)/(staticRopeLoad*ropeDynamicFactor);
-  const tensionRatioFull=(p.carMassKg+ratedLoad+ropeMass/2)/Math.max(1,counterweight+ropeMass/2);
-  const tensionRatioEmpty=(counterweight+ropeMass/2)/Math.max(1,p.carMassKg+ropeMass/2);
-  const tensionRatio=Math.max(tensionRatioFull,tensionRatioEmpty),tractionCapacity=Math.exp(mu*wrap),tractionReserve=tractionCapacity/Math.max(.001,tensionRatio);
-  const motorTorque=powerW/omega,sheaveTorque=residual*g*sheave/2000/efficiency;
-  if(mbl<=0)warnings.push("نیروی گسیختگی طناب وارد نشده است؛ ضریب MBL قابل استفاده نیست.");
+  const centralValue=(key:string,value:number|undefined,min:number,max:number,integer=false):number|undefined=>{
+   if(value===undefined){warnings.push("پارامتر مرکزی "+key+" انتخاب نشده است؛ محاسبه کشش و بار طناب تا ثبت داده معتبر کامل نمی‌شود.");invalidInputKeys.add(key);return undefined;}
+   if(!Number.isFinite(value)||value<min||value>max||(integer&&!Number.isInteger(value))){warnings.push("پارامتر مرکزی "+key+" خارج از محدوده معتبر است.");invalidInputKeys.add(key);return undefined;}
+   return value;
+  };
+  const ropeCount=centralValue("tractionRopeCount",p.tractionRopeCount,1,24,true);
+  const ropeLinear=centralValue("tractionRopeLinearMassKgPerM",p.tractionRopeLinearMassKgPerM,0.001,50);
+  const mbl=centralValue("tractionRopeMinimumBreakingLoadKN",p.tractionRopeMinimumBreakingLoadKN,.1,500);
+  const sheave=centralValue("tractionSheaveDiameterMm",p.tractionSheaveDiameterMm,50,3000);
+  const mu=centralValue("tractionGrooveFrictionCoefficient",p.tractionGrooveFrictionCoefficient,0,1.5);
+  const wrapDeg=centralValue("tractionWrapAngleDeg",p.tractionWrapAngleDeg,1,360);
+  const suspensionRatio=centralValue("tractionSuspensionRatio",p.tractionSuspensionRatio,1,2,true);
+  const ropeDynamicFactor=centralValue("tractionRopeDynamicFactor",p.tractionRopeDynamicFactor,1,5);
+  const ropeTerminationEfficiency=centralValue("tractionRopeTerminationEfficiency",p.tractionRopeTerminationEfficiency,.1,1);
+  const rpm=centralValue("tractionMachineRatedRpm",p.tractionMachineRatedRpm,1,10000);
+  const wrap=wrapDeg===undefined?undefined:wrapDeg*Math.PI/180;
+  const ropeInputsReady=[ropeCount,ropeLinear,mbl,sheave,mu,wrap,suspensionRatio,ropeDynamicFactor,ropeTerminationEfficiency,rpm].every(value=>value!==undefined);
+  const counterweight=p.carMassKg+ratedLoad*p.balanceFactor;
+  const residual=Math.max(ratedLoad*(1-p.balanceFactor),ratedLoad*p.balanceFactor);
+  const powerW=residual*g*p.speedMs/efficiency;
+  const omega=rpm===undefined?undefined:2*Math.PI*rpm/60;
+  const motorTorque=omega?powerW/omega:undefined;
+  const ropeMetrics:EngineeringMetric[]=[];
+  if(ropeInputsReady){
+   const ratio=suspensionRatio as number,count=ropeCount as number,linear=ropeLinear as number;
+   const ropeMass=linear*travel*ratio*count;
+   const fullSideMass=(p.carMassKg+ratedLoad+ropeMass/2)/ratio;
+   const emptySideMass=(counterweight+ropeMass/2)/ratio;
+   const staticRopeLoad=Math.max(fullSideMass,emptySideMass)*g/count/1000;
+   const designRopeLoad=staticRopeLoad*(ropeDynamicFactor as number);
+   const safety=(mbl as number)*(ropeTerminationEfficiency as number)/Math.max(.001,designRopeLoad);
+   const tensionRatio=Math.max((p.carMassKg+ratedLoad+ropeMass/2)/Math.max(1,counterweight+ropeMass/2),(counterweight+ropeMass/2)/Math.max(1,p.carMassKg+ratedLoad+ropeMass/2));
+   const tractionCapacity=Math.exp((mu as number)*(wrap as number));
+   const tractionReserve=tractionCapacity/Math.max(.001,tensionRatio);
+   const sheaveTorque=residual*g*(sheave as number)/2000/ratio;
+   if(tractionReserve<1)warnings.push("نسبت کشش ساده‌شده از ظرفیت مدل اصطکاکی ورودی بیشتر است؛ آرایش شیار، زاویه تماس، تعداد طناب و بارگذاری واقعی باید بازبینی شود.");
+   if(safety<1)warnings.push("شاخص MBL تعدیل‌شده کمتر از ۱ است؛ انتخاب طناب و آرایش باید فوراً بازبینی شود. این شاخص معیار پذیرش استاندارد نیست.");
+   if(p.tractionMachineRatedPowerKw!==undefined&&powerW/1000>p.tractionMachineRatedPowerKw)warnings.push("توان پایدار برآوردی از توان نامی ثبت‌شده ماشین بیشتر است.");
+   if(p.tractionMachineRatedTorqueNm!==undefined&&motorTorque!==undefined&&motorTorque>p.tractionMachineRatedTorqueNm)warnings.push("گشتاور موتور برآوردی از گشتاور نامی ثبت‌شده ماشین بیشتر است.");
+   ropeMetrics.push(
+    metric("جرم طناب تخمینی",ropeMass,"kg",1),metric("نسبت تعلیق",ratio,"—",0),
+    metric("بار استاتیک بیشینه هر طناب",staticRopeLoad,"kN",3),metric("بار طراحی هر طناب با ضریب دینامیکی",designRopeLoad,"kN",3),
+    metric("نسبت MBL تعدیل‌شده به بار طراحی",safety,"—",2,"شاخص غربالگری؛ بدون حکم قبولی استاندارد."),
+    metric("ظرفیت اصطکاک ساده‌شده",tractionCapacity,"—",2),metric("حاشیه نسبت کشش ساده‌شده",tractionReserve,"—",2),
+    metric("گشتاور فلکه تخمینی",sheaveTorque,"N·m",1,"برآورد از اختلاف بار و نسبت تعلیق؛ بدون تلفات و دینامیک کامل.")
+   );
+   assumptions.push("بار طناب با طول معادل هر طناب برابر مسیر حرکت × نسبت تعلیق تخمین زده شده و جرم کل طناب بین دو شاخه باربر به‌طور تقریبی نصف شده است؛ مسیر واقعی، طناب جبران و طول‌های مهاری لحاظ نشده‌اند.");
+   assumptions.push("بار طراحی هر طناب از بیشینه سمت کابین پر و سمت وزنه در حالت کابین خالی، با تقسیم بار بر تعداد طناب‌ها و نسبت تعلیق محاسبه شده است؛ توزیع کشش واقعی و اختلاف طول طناب‌ها مدل نشده‌اند.");
+   assumptions.push("نسبت کشش و ظرفیت اصطکاک از مدل capstan ساده استفاده می‌کنند؛ نوع شیار، زاویه شیار، خمش طناب، فشار تماسی و الزامات استاندارد لحاظ نشده‌اند.");
+  }
+  if(p.tractionMachineRatedPowerKw===undefined)warnings.push("توان نامی موتور در مدل مرکزی ثبت نشده؛ امکان مقایسه توان موردنیاز با ظرفیت موتور وجود ندارد.");
+  if(p.tractionMachineRatedTorqueNm===undefined)warnings.push("گشتاور نامی موتور در مدل مرکزی ثبت نشده؛ امکان کنترل ظرفیت گشتاور موتور وجود ندارد.");
+  if(p.tractionMachineRatedRpm===undefined)warnings.push("سرعت نامی موتور در مدل مرکزی ثبت نشده؛ گشتاور موتور قابل محاسبه نیست.");
   const railMetrics=evaluateSimpleBeamCheck("ریل راهنما",{span:"railSupportSpacingMm",load:"railDesignLateralLoadN",sectionModulus:"railSectionModulusMm3",secondMoment:"railSecondMomentMm4",elasticModulus:"railElasticModulusMPa",yieldStrength:"railYieldStrengthMPa",allowableDeflection:"railAllowableDeflectionMm"},read,warnings,assumptions);
   if(tractionReserve<1)warnings.push("نسبت کشش ساده‌شده از ظرفیت مدل اصطکاکی ورودی بیشتر است؛ آرایش شیار، زاویه تماس، تعداد طناب و بارگذاری واقعی باید بازبینی شود.");
   warnings.push("ضریب MBL به‌تنهایی معیار پذیرش استاندارد نیست؛ ضریب دینامیکی، نوع طناب، سرطناب، خمشی فلکه و نسخه استاندارد باید جداگانه بررسی شوند.");
   assumptions.push("بار نامی در سیستم‌های نفرمحور از تعداد نفرات × ۷۵ کیلوگرم و در سیستم‌های باربری از ظرفیت kg مستند محاسبه می‌شود.");
   assumptions.push("جرم طناب با طول حرکت × تعداد طناب × نسبت تعلیق تخمین زده شده؛ طول واقعی، طناب‌های جبران، جرم سرطناب و اتصالات لحاظ نشده‌اند.");
-  assumptions.push("توان از بدترین عدم‌تعادل بین کابین پر و کابین خالی برآورد شده است؛ اینرسی، اصطکاک، تلفات گیربکس، duty و ضریب سرویس کامل مدل نشده‌اند.");
-  assumptions.push("نسبت MBL با ضریب دینامیکی و بازده سرطناب ورودی تعدیل شده، اما همچنان جایگزین محاسبه طناب بر اساس آرایش تعلیق، خمش فلکه، terminations، خستگی و نسخه استاندارد نیست.");
+  assumptions.push("توان از بدترین عدم‌تعادل بین کابین پر و کابین خالی برآورد شده است؛ سرعت نامی از مدل مرکزی و بازده محرکه از پارامتر مرکزی استفاده می‌شود. اینرسی، اصطکاک، تلفات گیربکس، duty و ضریب سرویس کامل مدل نشده‌اند.");
+  assumptions.push("نسبت MBL با ضریب دینامیکی و بازده سرطناب ثبت‌شده در مدل مرکزی تعدیل شده، اما همچنان جایگزین محاسبه طناب بر اساس آرایش تعلیق، خمش فلکه، terminations، خستگی و نسخه استاندارد نیست.");
   assumptions.push("رابطه capstan غربالگری ساده است و هندسه شیار، زاویه شیار، خمش طناب، شرایط سطح و الزامات استاندارد در آن نیست.");
   assumptions.push("تحلیل ترافیک از تقریب توزیع یکنواخت مقصدها و سفر رفت‌وبرگشت در حالت up-peak استفاده می‌کند.");
   const metrics=[
