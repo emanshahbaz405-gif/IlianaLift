@@ -202,6 +202,13 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   if (input.system === "industrial") warnings.push("Industrial lift duty, impact loads, goods handling and environmental conditions require application-specific calculations.");
   if (input.drive === "hydraulic" && input.speedMs > 1) warnings.push("Hydraulic drive speed selection needs specialist review for the selected duty and system architecture.");
   if (input.drive === "hydraulic") warnings.push("This base model does not calculate cylinder force, hydraulic pressure, pump flow, oil temperature or valve/braking behaviour; use the dedicated hydraulic analysis inputs.");
+  if(input.drive==="hydraulic"){
+    if(!input.hydraulicJackType)warnings.push("نوع جک هیدرولیک انتخاب نشده است؛ مدل جک و کورس واقعی هنوز تعیین نشده‌اند.");
+    if(input.hydraulicCylinderCount===undefined||input.hydraulicCylinderBoreMm===undefined)warnings.push("تعداد و قطر داخلی سیلندر هیدرولیک در مدل مرکزی ثبت نشده‌اند.");
+    if(!input.hydraulicCylinderPlacement)warnings.push("آرایش نصب جک هیدرولیک انتخاب نشده است.");
+    if(!input.hydraulicPowerUnitCatalogId)warnings.push("پاور یونیت از کاتالوگ سازنده انتخاب نشده است؛ حجم مخزن، دبی و توان نامی در دسترس نیستند.");
+    if(!input.hydraulicValveCatalogId)warnings.push("شیر کنترل و شیر ایمنی هیدرولیک از کاتالوگ سازنده انتخاب نشده‌اند.");
+  }
   if (input.carMassKg === 0) warnings.push("Enter the measured or manufacturer-specified empty car mass before using the drive-load estimate.");
   if (personRatedSystem) warnings.push("The 75 kg/person value is a preliminary project assumption, not a code-approved capacity or car-area rule.");
   warnings.push(input.drive === "hydraulic" ? "Hydraulic power is a simplified car-plus-load estimate; pressure losses, pump flow, cylinder geometry, oil temperature, valve behaviour, duty cycle and safety factors are excluded." : "Traction power is a steady-state worst-case imbalance estimate; acceleration, friction, sheave losses, rope mass, duty cycle and safety factors are excluded.");
