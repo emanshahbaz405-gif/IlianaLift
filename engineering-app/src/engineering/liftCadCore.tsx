@@ -154,6 +154,21 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
   const tractionMachineHeight = positiveDimension(input.tractionMachineHeightMm, 500);
   const machineX = input.tractionMachineXmm ?? (machineRoomArrangement === "mr" ? (machineRoomWidth - tractionMachineWidth) / 2 : shaftW - tractionMachineWidth - 100);
   const machineY = input.tractionMachineYmm ?? (machineRoomArrangement === "mr" ? (machineRoomDepth - tractionMachineDepth) / 2 : 100);
+  const hydraulicCatalog=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===input.hydraulicPowerUnitCatalogId);
+  const hydraulicCatalogDimension=(label:string):number|undefined=>{const value=hydraulicCatalog?.values.find(item=>item.label===label)?.value;return typeof value==="number"?value:undefined;};
+  const hydraulicCylinderCount=Number.isInteger(input.hydraulicCylinderCount)&&input.hydraulicCylinderCount!>0?input.hydraulicCylinderCount!:0;
+  const hydraulicBore=input.hydraulicCylinderBoreMm&&input.hydraulicCylinderBoreMm>0?input.hydraulicCylinderBoreMm:0;
+  const hydraulicStroke=input.hydraulicCylinderStrokeMm??(input.hydraulicJackType==="telescopic"?undefined:input.hydraulicRopingRatio?input.travelMm*input.hydraulicRopingRatio:undefined);
+  const hydraulicBaseX=input.hydraulicCylinderXmm??(input.hydraulicCylinderPlacement==="center"?(shaftW-hydraulicBore)/2:undefined);
+  const hydraulicBaseY=input.hydraulicCylinderYmm??(input.hydraulicCylinderPlacement==="center"?(shaftD-hydraulicBore)/2:undefined);
+  const hydraulicCylinderSpacing=input.hydraulicCylinderSpacingMm;
+  const hydraulicCylinderParts:CadPart[]=input.drive==="hydraulic"&&input.hydraulicJackType!==undefined&&hydraulicCylinderCount>0&&hydraulicBore>0&&hydraulicStroke!==undefined&&hydraulicStroke>0&&hydraulicBaseX!==undefined&&hydraulicBaseY!==undefined&&(hydraulicCylinderCount===1||(hydraulicCylinderSpacing!==undefined&&hydraulicCylinderSpacing>0))
+    ?Array.from({length:hydraulicCylinderCount},(_,index)=>({id:`hydraulic-cylinder-${index+1}`,kind:"hydraulic-cylinder" as const,name:`Hydraulic jack ${index+1} · preliminary stroke envelope`,x:hydraulicBaseX+(index-(hydraulicCylinderCount-1)/2)*(hydraulicCylinderSpacing??0),y:hydraulicBaseY,z:-input.pitMm,width:hydraulicBore,depth:hydraulicBore,height:hydraulicStroke,material:"preliminary-stroke-envelope-not-manufacturer-geometry",editable:false}))
+    :[];
+  const hydraulicPowerUnitLength=hydraulicCatalogDimension("Length"),hydraulicPowerUnitWidth=hydraulicCatalogDimension("Width"),hydraulicPowerUnitHeight=hydraulicCatalogDimension("Height");
+  const hydraulicPowerUnitPart:CadPart[] = input.drive==="hydraulic"&&hydraulicCatalog&&hydraulicPowerUnitLength&&hydraulicPowerUnitWidth&&hydraulicPowerUnitHeight&&input.hydraulicPowerUnitXmm!==undefined&&input.hydraulicPowerUnitYmm!==undefined
+    ?[{id:"hydraulic-power-unit-main",kind:"hydraulic-power-unit",name:`${hydraulicCatalog.manufacturer} ${hydraulicCatalog.designation} · published envelope`,x:input.hydraulicPowerUnitXmm,y:input.hydraulicPowerUnitYmm,z:0,width:hydraulicPowerUnitLength,depth:hydraulicPowerUnitWidth,height:hydraulicPowerUnitHeight,material:"manufacturer-published-envelope-internal-geometry-unverified",editable:false}]
+    :[];
   const parts: CadPart[] = [
     { id: "shaft-main", kind: "shaft", name: "Shaft envelope", x: 0, y: 0, z: -input.pitMm, width: shaftW, depth: shaftD, height: input.travelMm + input.pitMm + input.overheadMm, material: "boundary", editable: false },
     { id: "car-main", kind: "car", name: "Elevator car", x: carX, y: carY, z: input.travelMm * 0.45, width: carW, depth: carD, height: carHeight, material: "assembly", editable: true },
@@ -165,9 +180,11 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
     ...(input.drive === "traction" && machineRoomArrangement === "mr" ? [{ id: "machine-room-main", kind: "machine-room" as const, name: "Machine room envelope", x: 0, y: 0, z: input.travelMm + input.overheadMm, width: machineRoomWidth, depth: machineRoomDepth, height: machineRoomHeight, material: "architectural-envelope", editable: true }] : []),
     ...(input.drive === "traction" ? [{ id: "traction-machine-main", kind: "traction-machine" as const, name: "Traction machine envelope", x: machineX, y: machineY, z: machineRoomArrangement === "mr" ? input.travelMm + input.overheadMm + (machineRoomHeight - tractionMachineHeight) / 2 : input.travelMm + input.overheadMm - tractionMachineHeight, width: tractionMachineWidth, depth: tractionMachineDepth, height: tractionMachineHeight, material: "manufacturer-not-selected", editable: true }] : []),
     ...(input.drive === "traction" && input.tractionSheaveDiameterMm && input.tractionSheaveDiameterMm > 0 ? [{ id: "traction-sheave-drive", kind: "traction-sheave" as const, name: "Drive sheave envelope", x: machineX + tractionMachineWidth / 2 - input.tractionSheaveDiameterMm / 2, y: machineY + tractionMachineDepth / 2 - Math.max(40, input.tractionSheaveDiameterMm * 0.12) / 2, z: (machineRoomArrangement === "mr" ? input.travelMm + input.overheadMm + (machineRoomHeight - tractionMachineHeight) / 2 : input.travelMm + input.overheadMm - tractionMachineHeight) + tractionMachineHeight / 2 - input.tractionSheaveDiameterMm / 2, width: input.tractionSheaveDiameterMm, depth: Math.max(40, input.tractionSheaveDiameterMm * 0.12), height: input.tractionSheaveDiameterMm, material: "sheave-envelope-groove-unverified", editable: false }] : []),
+    ...hydraulicCylinderParts,
+    ...hydraulicPowerUnitPart,
   ];
-  const overallWidth = Math.max(shaftW, ...(machineRoomArrangement === "mr" && input.drive === "traction" ? [machineRoomWidth] : []));
-  const overallDepth = Math.max(shaftD, ...(machineRoomArrangement === "mr" && input.drive === "traction" ? [machineRoomDepth] : []));
+  const overallWidth = Math.max(shaftW, ...(machineRoomArrangement === "mr" && input.drive === "traction" ? [machineRoomWidth] : []), ...hydraulicPowerUnitPart.map(part=>part.x+part.width));
+  const overallDepth = Math.max(shaftD, ...(machineRoomArrangement === "mr" && input.drive === "traction" ? [machineRoomDepth] : []), ...hydraulicPowerUnitPart.map(part=>part.y+part.depth));
   const overallHeight = input.travelMm + input.pitMm + input.overheadMm + (input.drive === "traction" && machineRoomArrangement === "mr" ? machineRoomHeight : 0);
   const paths: CadPath[] = [];
   if (input.drive === "traction" && (input.tractionSuspensionRatio === 1 || input.tractionSuspensionRatio === 2)) {
