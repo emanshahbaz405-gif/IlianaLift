@@ -171,6 +171,12 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
       hydraulicCylinderBoreMm: 80, hydraulicRopingRatio: 2, hydraulicCylinderPlacement: "center",
     });
     expect(indirect.parts.find(part => part.kind === "hydraulic-cylinder")?.height).toBe(input.travelMm / 2);
+    const catalogJack = buildLiftCadModel({
+      ...input, drive: "hydraulic", hydraulicJackType: "direct-acting",
+      hydraulicCylinderConstruction: "plunger", hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5",
+      hydraulicCylinderCount: 1, hydraulicRopingRatio: 1, hydraulicCylinderPlacement: "center",
+    });
+    expect(catalogJack.parts.find(part => part.kind === "hydraulic-cylinder")).toMatchObject({ width: 100, depth: 100, height: input.travelMm });
   });
 
   it("supports library instances, editable dimensions and assembly-envelope warnings", () => {
