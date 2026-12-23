@@ -287,6 +287,29 @@ export function renderCadIsometric(model: LiftCadModel): string {
   body += model.parts.filter(p=>p.kind==="car").map(p=>box(p,"#31516b")).join("");
   body += model.parts.filter(p=>p.kind==="traction-sheave").map(p=>box(p,"#d1a34b")).join("");
   body += model.parts.filter(p=>p.kind==="hydraulic-cylinder"||p.kind==="hydraulic-power-unit").map(p=>box(p,"#4b8c8a")).join("");
+  if(model.hydraulicJackGeometry){
+    const jack=model.hydraulicJackGeometry;
+    const base=jack.features.find(feature=>feature.kind==="foot-plate");
+    if(base){
+      const a=project(base.origin.x-150,base.origin.y-80,base.origin.z),b=project(base.origin.x+150,base.origin.y-80,base.origin.z),c=project(base.origin.x+150,base.origin.y+80,base.origin.z),d=project(base.origin.x-150,base.origin.y+80,base.origin.z);
+      body+=`<polygon points="${[a,b,c,d].map(point=>point.join(",")).join(" ")}" fill="#6ba6a1" fill-opacity=".7" stroke="#d7f0e9" stroke-width="2"/>`;
+      for(const hole of jack.features.filter(feature=>feature.kind==="mounting-hole"||feature.kind==="center-hole")){
+        const point=project(hole.origin.x,hole.origin.y,hole.origin.z);
+        body+=`<circle cx="${point[0]}" cy="${point[1]}" r="${Math.max(1.5,(hole.dimensions.diameterMm||22)*s*.36)}" fill="#101d2c" stroke="#d7f0e9" stroke-width="1"/>`;
+      }
+    }
+    const shell=jack.features.find(feature=>feature.kind==="cylinder");
+    const ram=jack.features.find(feature=>feature.kind==="ram");
+    if(shell){
+      const bottom=project(shell.origin.x,shell.origin.y,shell.origin.z),top=project(shell.origin.x,shell.origin.y,shell.origin.z+shell.dimensions.strokeMm);
+      const radius=shell.dimensions.outerDiameterMm/2*s*.72;
+      body+=`<path d="M${bottom[0]-radius} ${bottom[1]}L${top[0]-radius} ${top[1]} M${bottom[0]+radius} ${bottom[1]}L${top[0]+radius} ${top[1]}" stroke="#83c7bd" stroke-width="3"/>`;
+    }
+    if(ram){
+      const point=project(ram.origin.x,ram.origin.y,ram.origin.z),radius=ram.dimensions.diameterMm/2*s*.72;
+      body+=`<ellipse cx="${point[0]}" cy="${point[1]}" rx="${radius}" ry="${radius*.55}" fill="#b9d8d2" stroke="#e8f4ef"/>`;
+    }
+  }
   for(const path of model.paths||[]){const pts=path.points.map(pt=>project(pt.x,pt.y,pt.z));body+=`<polyline points="${pts.map(pt=>pt.join(",")).join(" ")}" fill="none" stroke="#f1d28a" stroke-width="2"/>`;}
   body += model.parts.filter(p=>p.kind==="counterweight"||p.kind==="guide-rail").map(p=>box(p,"#b78f3a")).join("");
   body += `<text x="28" y="70" fill="#e8d39b" font-size="12">${model.bounds.width} × ${model.bounds.depth} × ${model.bounds.height} mm</text>`;
