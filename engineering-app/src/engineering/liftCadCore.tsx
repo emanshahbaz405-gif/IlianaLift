@@ -55,6 +55,10 @@ export function createLibraryPart(kind: CadPartKind, model: LiftCadModel, sequen
     throw new Error("A counterweight is not part of the supported hydraulic lift configuration.");
   }
   if ((kind === "hydraulic-cylinder" || kind === "hydraulic-power-unit") && model.parameters.drive !== "hydraulic") throw new Error("Hydraulic components require a hydraulic lift configuration.");
+  const powerUnitReference=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===model.parameters.hydraulicPowerUnitCatalogId);
+  const referenceValue=(label:string)=>{const value=powerUnitReference?.values.find(item=>item.label===label)?.value;return typeof value==="number"?value:undefined;};
+  if(kind==="hydraulic-cylinder"&&(!model.parameters.hydraulicJackType||!model.parameters.hydraulicCylinderBoreMm||!(model.parameters.hydraulicCylinderStrokeMm??(model.parameters.hydraulicJackType==="telescopic"?undefined:model.parameters.travelMm*(model.parameters.hydraulicRopingRatio??1)))))throw new Error("Select the hydraulic jack type, cylinder bore and stroke before adding its envelope.");
+  if(kind==="hydraulic-power-unit"&&(!powerUnitReference||!referenceValue("Length")||!referenceValue("Width")||!referenceValue("Height")||model.parameters.hydraulicPowerUnitXmm===undefined||model.parameters.hydraulicPowerUnitYmm===undefined))throw new Error("Select a documented hydraulic power unit and enter its X/Y installation position before adding its envelope.");
   const shaft = model.parts.find(p => p.kind === "shaft")!;
   const car = model.parts.find(p => p.kind === "car")!;
   const common = { id: `${kind}-${sequence}`, kind, material: "user-configured", editable: true };
@@ -69,7 +73,7 @@ export function createLibraryPart(kind: CadPartKind, model: LiftCadModel, sequen
     "traction-sheave": { name: "Additional traction sheave", x: model.parameters.tractionMachineXmm ?? 100, y: model.parameters.tractionMachineYmm ?? 100, z: model.parameters.travelMm + model.parameters.overheadMm - 250, width: model.parameters.tractionSheaveDiameterMm || 400, depth: model.parameters.tractionSheaveDiameterMm || 400, height: 100 },
     "traction-machine": { name: "Additional traction machine", x: model.parameters.tractionMachineXmm ?? 100, y: model.parameters.tractionMachineYmm ?? 100, z: model.parameters.travelMm + model.parameters.overheadMm - (model.parameters.tractionMachineHeightMm || 500), width: model.parameters.tractionMachineWidthMm || 600, depth: model.parameters.tractionMachineDepthMm || 700, height: model.parameters.tractionMachineHeightMm || 500 },
     "hydraulic-cylinder": { name: "Additional hydraulic jack envelope", x: model.parameters.hydraulicCylinderXmm ?? 0, y: model.parameters.hydraulicCylinderYmm ?? 0, z: -model.parameters.pitMm, width: model.parameters.hydraulicCylinderBoreMm ?? 100, depth: model.parameters.hydraulicCylinderBoreMm ?? 100, height: model.parameters.hydraulicCylinderStrokeMm ?? model.parameters.travelMm, },
-    "hydraulic-power-unit": { name: "Additional hydraulic power unit envelope", x: model.parameters.hydraulicPowerUnitXmm ?? 0, y: model.parameters.hydraulicPowerUnitYmm ?? 0, z: 0, width: 630, depth: 400, height: 700 },
+    "hydraulic-power-unit": { name: "Additional hydraulic power unit envelope", x: model.parameters.hydraulicPowerUnitXmm ?? 0, y: model.parameters.hydraulicPowerUnitYmm ?? 0, z: 0, width: referenceValue("Length") ?? 0, depth: referenceValue("Width") ?? 0, height: referenceValue("Height") ?? 0 },
   };
   return { ...common, ...presets[kind] };
 }
@@ -87,6 +91,7 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
       issues.push({ severity: "error", partId: part.id, message: "در پیکربندی هیدرولیک فعلی، وزنه تعادل پشتیبانی نمی‌شود و باید از اسمبلی حذف شود." });
     }
   }
+  if(model.parameters.drive!=="hydraulic")for(const part of model.parts)if(part.kind==="hydraulic-cylinder"||part.kind==="hydraulic-power-unit")issues.push({severity:"error",partId:part.id,message:"قطعه هیدرولیک در پروژه کششی قرار گرفته است؛ محرکه و اسمبلی باید هم‌نوع باشند."});
   for (const part of model.parts) {
     if ([part.x, part.y, part.z, part.width, part.depth, part.height].some(v => !Number.isFinite(v))) issues.push({ severity: "error", partId: part.id, message: "مختصات یا اندازه غیرعددی است." });
     if (part.width <= 0 || part.depth <= 0 || part.height <= 0) issues.push({ severity: "error", partId: part.id, message: "ابعاد قطعه باید مثبت باشند." });
@@ -241,6 +246,7 @@ export function renderCadPlan(model: LiftCadModel, dimensions = true, showCounte
   model.parts.filter(p => p.kind === "car").forEach(p => { body += rect(p, "#31516b", "#e8d39b", 3); });
   model.parts.filter(p => p.kind === "machine-room").forEach(p => { body += rect(p, "none", "#8ba6c2", 2); });
   model.parts.filter(p => p.kind === "traction-machine" || p.kind === "traction-sheave").forEach(p => { body += rect(p, "#b18a48", "#f0d48d", 2); });
+  model.parts.filter(p => p.kind === "hydraulic-cylinder" || p.kind === "hydraulic-power-unit").forEach(p => { body += rect(p, "#4b8c8a", "#b2e0d9", 2); });
   model.parts.filter(p => p.kind === "door").forEach(p => { body += `<path d="M${ox+p.x*s} ${oy+(model.bounds.depth-p.y-p.depth)*s}h${p.width*s}" stroke="#f1c96e" stroke-width="6"/>`; });
   model.parts.filter(p => p.kind === "guide-rail" || p.kind === "buffer").forEach(p => { body += rect(p, "#d7b76b", "#f5dfaa", 1); });
   if (showCounterweight) model.parts.filter(p => p.kind === "counterweight").forEach(p => { body += rect(p, "#9a8050", "#f0d48d", 2); });
@@ -258,6 +264,10 @@ export function renderCadElevation(model: LiftCadModel): string {
   const tractionMachine = model.parts.find(item => item.kind === "traction-machine");
   if (machineRoom) body += `<rect x="${x}" y="${top-machineRoom.height*scale}" width="${w}" height="${machineRoom.height*scale}" fill="#24394d" stroke="#8ba6c2" stroke-width="3"/><text x="${x+8}" y="${top-machineRoom.height*scale+18}" fill="#dce4ec" font-size="10">MR MACHINE ROOM</text>`;
   if (tractionMachine) body += `<rect x="${x+45}" y="${machineRoom?top-machineRoom.height*scale+35:top-p.overheadMm*scale}" width="${w-90}" height="${Math.max(12,tractionMachine.height*scale)}" fill="#b18a48" stroke="#f0d48d" stroke-width="2"/>`;
+  for(const part of model.parts.filter(item=>item.kind==="hydraulic-cylinder"||item.kind==="hydraulic-power-unit")){
+    const px=x+part.x*scale*.04,py=top+(p.travelMm-part.z-part.height)*scale,pw=Math.max(8,part.width*scale*.04),ph=Math.max(10,part.height*scale);
+    body+=`<rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="#4b8c8a" stroke="#b2e0d9" stroke-width="2"/>`;
+  }
   for(const path of model.paths||[]){const pts=path.points.map(pt=>`${x+pt.x*scale*.04},${top+(p.travelMm-pt.z)*scale}`);body+=`<polyline points="${pts.join(" ")}" fill="none" stroke="#f1d28a" stroke-width="2"/>`;}
   for (let i=0;i<p.floors;i++){const y=top+h-i/(p.floors-1)*h;body+=`<path d="M${x-75} ${y}H${x+w+75}" stroke="#8296aa"/><text x="${x-88}" y="${y+4}" fill="#dce4ec" font-size="11" text-anchor="end">${i+1}</text>`;}
   body += `<text x="${x+w+24}" y="${top+18}" fill="#d7b76b" font-size="12">OH ${p.overheadMm} mm</text><text x="${x+w+24}" y="${top+h+18}" fill="#d7b76b" font-size="12">PIT ${p.pitMm} mm</text><text x="${x}" y="${top+h+55}" fill="#d7b76b" font-size="12">TRAVEL ${p.travelMm} mm</text>`;
@@ -271,6 +281,7 @@ export function renderCadIsometric(model: LiftCadModel): string {
   let body = model.parts.filter(p=>p.kind==="shaft").map(p=>box(p,"#647b91")).join("");
   body += model.parts.filter(p=>p.kind==="car").map(p=>box(p,"#31516b")).join("");
   body += model.parts.filter(p=>p.kind==="traction-sheave").map(p=>box(p,"#d1a34b")).join("");
+  body += model.parts.filter(p=>p.kind==="hydraulic-cylinder"||p.kind==="hydraulic-power-unit").map(p=>box(p,"#4b8c8a")).join("");
   for(const path of model.paths||[]){const pts=path.points.map(pt=>project(pt.x,pt.y,pt.z));body+=`<polyline points="${pts.map(pt=>pt.join(",")).join(" ")}" fill="none" stroke="#f1d28a" stroke-width="2"/>`;}
   body += model.parts.filter(p=>p.kind==="counterweight"||p.kind==="guide-rail").map(p=>box(p,"#b78f3a")).join("");
   body += `<text x="28" y="70" fill="#e8d39b" font-size="12">${model.bounds.width} × ${model.bounds.depth} × ${model.bounds.height} mm</text>`;
