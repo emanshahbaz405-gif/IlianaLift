@@ -31,6 +31,24 @@ describe("traceable manufacturer reference catalog", () => {
     expect(hydraulic.filter(item => item.geometryStatus === "published-envelope-only")).toHaveLength(3);
   });
 
+  it("registers Hydronic MINI 80x5 jack dimensions without inventing an order part number", () => {
+    const jack = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "hydronic-mini-jack-80x5");
+    expect(jack).toMatchObject({
+      manufacturer: "Hydronic Lift S.r.l.",
+      designation: "MINI hydraulic jack · ram 80×5",
+      category: "hydraulic-cylinder",
+      partNumber: null,
+      sourceRevision: "Rev.08",
+      geometryStatus: "reference-data-only",
+    });
+    expect(jack?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Ram diameter", value: 80, unit: "mm" }),
+      expect.objectContaining({ label: "Ram effective area", value: 5027, unit: "mm²" }),
+      expect.objectContaining({ label: "Cylinder outer diameter", value: 100, unit: "mm" }),
+      expect.objectContaining({ label: "Cylinder dimension A", value: 300, unit: "mm" }),
+    ]));
+  });
+
   it("registers exact Montanari MGV25M machine code, ratings, sheave and envelope dimensions from Rev.5", () => {
     const machine = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "montanari-mgv25m-mgv25152803b700");
     expect(machine).toMatchObject({
