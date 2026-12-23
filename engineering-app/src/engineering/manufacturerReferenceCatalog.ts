@@ -4,7 +4,7 @@ export type ManufacturerReferenceComponent = {
   id: string;
   manufacturer: string;
   designation: string;
-  category: "guide-rail" | "step-chain" | "hydraulic-valve" | "hydraulic-power-unit" | "traction-machine" | "traction-rope";
+  category: "guide-rail" | "step-chain" | "hydraulic-valve" | "hydraulic-power-unit" | "hydraulic-cylinder" | "traction-machine" | "traction-rope";
   partNumber?: string | null;
   datasheetUrl?: string | null;
   sourcePublisher?: string;
@@ -253,6 +253,38 @@ export const MANUFACTURER_REFERENCE_CATALOG: readonly ManufacturerReferenceCompo
     note: "Only the published external envelope is available here; do not treat a cuboid as the actual tank, pump, motor and valve geometry.",
   },
 
+  {
+    id: "hydronic-mini-jack-80x5",
+    manufacturer: "Hydronic Lift S.r.l.",
+    designation: "MINI hydraulic jack · ram 80×5",
+    category: "hydraulic-cylinder",
+    partNumber: null,
+    sourceUrl: "https://hydroniclift.it/wp-content/uploads/2023/03/10-HOME-LIFT-COMPONENTS.pdf",
+    datasheetUrl: "https://hydroniclift.it/wp-content/uploads/2023/03/10-HOME-LIFT-COMPONENTS.pdf",
+    sourcePublisher: "Hydronic Lift S.r.l.",
+    sourceDocument: "HL 10.01 · Technical Data for Jack Type MINI",
+    sourceRevision: "Rev.08",
+    sourceDate: "2023-03",
+    sourceStatus: "catalogue-reference-needs-current-revision-review",
+    geometryStatus: "reference-data-only",
+    values: [
+      { label: "Jack family", value: "MINI" },
+      { label: "Ram diameter", value: 80, unit: "mm" },
+      { label: "Ram wall thickness", value: 5, unit: "mm" },
+      { label: "Ram effective area", value: 5027, unit: "mm²" },
+      { label: "Cylinder outer diameter", value: 100, unit: "mm" },
+      { label: "Cylinder wall thickness", value: 5, unit: "mm" },
+      { label: "Cylinder dimension A", value: 300, unit: "mm" },
+      { label: "Cylinder dimension B", value: 160, unit: "mm" },
+      { label: "Cylinder dimension C", value: 250, unit: "mm" },
+      { label: "Cylinder dimension E", value: 110, unit: "mm" },
+      { label: "Cylinder dimension F", value: 22, unit: "mm" },
+      { label: "Weight formula", value: "20 × stroke(m) + 22", unit: "kg" },
+      { label: "Cylinder oil volume", value: 5, unit: "L/m" },
+      { label: "Ram oil volume", value: 1.3, unit: "L/m" }
+    ],
+    note: "The manufacturer table identifies this by MINI jack type and ram size, not by a separate order/part number; partNumber is intentionally null. The 80 mm ram is the effective pressure area diameter for this plunger-type reference; 100 mm is the published cylinder outside diameter. Do not treat the outer diameter as the hydraulic bore. Current revision and exact configuration must be confirmed with Hydronic Lift before selection.",
+  },
   {
     id: "montanari-mgv25m-mgv25152803b700",
     manufacturer: "Montanari Giulio & C. S.r.l.",
