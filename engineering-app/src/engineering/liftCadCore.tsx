@@ -1,8 +1,9 @@
 import type { LiftDesignInput } from "./liftDesignEngine";
 
-export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweight" | "buffer" | "machine-room" | "traction-machine";
+export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweight" | "buffer" | "machine-room" | "traction-machine" | "traction-sheave";
 export type CadPart = { id: string; kind: CadPartKind; name: string; x: number; y: number; z: number; width: number; depth: number; height: number; material: string; editable: boolean };
-export type LiftCadModel = { schemaVersion: 1; units: "mm"; revision: number; parameters: LiftDesignInput; parts: CadPart[]; bounds: { width: number; depth: number; height: number } };
+export type CadPath = { id: string; kind: "traction-rope"; ropeIndex: number; diameterMm: number; points: Array<{ x: number; y: number; z: number }>; material: "rope-specification-unverified" };
+export type LiftCadModel = { schemaVersion: 1; units: "mm"; revision: number; parameters: LiftDesignInput; parts: CadPart[]; paths?: CadPath[]; bounds: { width: number; depth: number; height: number } };
 export type CadAssemblyIssue = { severity: "error" | "warning"; partId: string; message: string };
 
 export const LIFT_PART_LIBRARY: ReadonlyArray<{ kind: CadPartKind; nameFa: string; nameEn: string; material: string; descriptionFa: string; descriptionEn: string }> = [
@@ -13,6 +14,7 @@ export const LIFT_PART_LIBRARY: ReadonlyArray<{ kind: CadPartKind; nameFa: strin
   { kind: "counterweight", nameFa: "وزنه تعادل", nameEn: "Counterweight envelope", material: "Not selected", descriptionFa: "پاکت حجمی اولیه با موقعیت قابل تغییر", descriptionEn: "Preliminary envelope with configurable placement" },
   { kind: "buffer", nameFa: "بافرها", nameEn: "Buffers", material: "Not selected", descriptionFa: "نمادهای حجمی در چاهک", descriptionEn: "Schematic volumes in pit" },
   { kind: "machine-room", nameFa: "موتورخانه", nameEn: "Machine room", material: "Architectural envelope", descriptionFa: "پاکت مفهومی موتورخانه کششی MR", descriptionEn: "Preliminary traction machine-room envelope" },
+  { kind: "traction-sheave", nameFa: "فلکه کشش و هرزگرد", nameEn: "Traction sheaves", material: "Preliminary envelope", descriptionFa: "پاکت هندسی فلکه؛ پروفیل شیار و سازنده تأیید نشده", descriptionEn: "Sheave envelope; groove profile and manufacturer are unverified" },
   { kind: "traction-machine", nameFa: "ماشین کششی", nameEn: "Traction machine", material: "Manufacturer not selected", descriptionFa: "پاکت اولیه ماشین کششی؛ بدون تأیید سازنده", descriptionEn: "Preliminary traction machine envelope; manufacturer not selected" },
 ];
 
@@ -31,6 +33,7 @@ export function createLibraryPart(kind: CadPartKind, model: LiftCadModel, sequen
     counterweight: { name: "Additional counterweight", x: shaft.width - 180, y: car.y, z: car.z, width: 140, depth: 420, height: 1900 },
     buffer: { name: "Additional buffer", x: car.x + car.width / 2 - 100, y: car.y + car.depth / 2 - 100, z: -model.parameters.pitMm, width: 200, depth: 200, height: 300 },
     "machine-room": { name: "Additional machine room", x: 0, y: 0, z: model.parameters.travelMm + model.parameters.overheadMm, width: model.parameters.machineRoomWidthMm || shaft.width, depth: model.parameters.machineRoomDepthMm || shaft.depth, height: model.parameters.machineRoomHeightMm || 2200 },
+    "traction-sheave": { name: "Additional traction sheave", x: model.parameters.tractionMachineXmm ?? 100, y: model.parameters.tractionMachineYmm ?? 100, z: model.parameters.travelMm + model.parameters.overheadMm - 250, width: model.parameters.tractionSheaveDiameterMm || 400, depth: model.parameters.tractionSheaveDiameterMm || 400, height: 100 },
     "traction-machine": { name: "Additional traction machine", x: model.parameters.tractionMachineXmm ?? 100, y: model.parameters.tractionMachineYmm ?? 100, z: model.parameters.travelMm + model.parameters.overheadMm - (model.parameters.tractionMachineHeightMm || 500), width: model.parameters.tractionMachineWidthMm || 600, depth: model.parameters.tractionMachineDepthMm || 700, height: model.parameters.tractionMachineHeightMm || 500 },
   };
   return { ...common, ...presets[kind] };
@@ -98,12 +101,45 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
     ...(input.drive === "traction" ? [{ id: "counterweight-main", kind: "counterweight" as const, name: "Counterweight envelope", x: shaftW - counterweightWidth - 40, y: carY + (carD - counterweightDepth) / 2, z: input.travelMm * 0.45, width: counterweightWidth, depth: counterweightDepth, height: counterweightHeight, material: "not-selected", editable: true }] : []),
     { id: "buffer-car", kind: "buffer", name: "Car buffer set", x: carX + carW / 2 - bufferWidth / 2, y: carY + carD / 2 - bufferDepth / 2, z: -input.pitMm, width: bufferWidth, depth: bufferDepth, height: bufferHeight, material: "not-selected", editable: true },
     ...(input.drive === "traction" && machineRoomArrangement === "mr" ? [{ id: "machine-room-main", kind: "machine-room" as const, name: "Machine room envelope", x: 0, y: 0, z: input.travelMm + input.overheadMm, width: machineRoomWidth, depth: machineRoomDepth, height: machineRoomHeight, material: "architectural-envelope", editable: true }] : []),
-    ...(input.drive === "traction" ? [{ id: "traction-machine-main", kind: "traction-machine" as const, name: "Traction machine envelope", x: machineX, y: machineY, z: input.drive === "traction" && machineRoomArrangement === "mr" ? input.travelMm + input.overheadMm + (machineRoomHeight - tractionMachineHeight) / 2 : input.travelMm + input.overheadMm - tractionMachineHeight, width: tractionMachineWidth, depth: tractionMachineDepth, height: tractionMachineHeight, material: "manufacturer-not-selected", editable: true }] : []),
+    ...(input.drive === "traction" ? [{ id: "traction-machine-main", kind: "traction-machine" as const, name: "Traction machine envelope", x: machineX, y: machineY, z: machineRoomArrangement === "mr" ? input.travelMm + input.overheadMm + (machineRoomHeight - tractionMachineHeight) / 2 : input.travelMm + input.overheadMm - tractionMachineHeight, width: tractionMachineWidth, depth: tractionMachineDepth, height: tractionMachineHeight, material: "manufacturer-not-selected", editable: true }] : []),
+    ...(input.drive === "traction" && input.tractionSheaveDiameterMm && input.tractionSheaveDiameterMm > 0 ? [{ id: "traction-sheave-drive", kind: "traction-sheave" as const, name: "Drive sheave envelope", x: machineX + tractionMachineWidth / 2 - input.tractionSheaveDiameterMm / 2, y: machineY + tractionMachineDepth / 2 - Math.max(40, input.tractionSheaveDiameterMm * 0.12) / 2, z: (machineRoomArrangement === "mr" ? input.travelMm + input.overheadMm + (machineRoomHeight - tractionMachineHeight) / 2 : input.travelMm + input.overheadMm - tractionMachineHeight) + tractionMachineHeight / 2 - input.tractionSheaveDiameterMm / 2, width: input.tractionSheaveDiameterMm, depth: Math.max(40, input.tractionSheaveDiameterMm * 0.12), height: input.tractionSheaveDiameterMm, material: "sheave-envelope-groove-unverified", editable: false }] : []),
   ];
   const overallWidth = Math.max(shaftW, ...(machineRoomArrangement === "mr" && input.drive === "traction" ? [machineRoomWidth] : []));
   const overallDepth = Math.max(shaftD, ...(machineRoomArrangement === "mr" && input.drive === "traction" ? [machineRoomDepth] : []));
   const overallHeight = input.travelMm + input.pitMm + input.overheadMm + (input.drive === "traction" && machineRoomArrangement === "mr" ? machineRoomHeight : 0);
-  return { schemaVersion: 1, units: "mm", revision, parameters: { ...input, machineRoomArrangement }, parts, bounds: { width: overallWidth, depth: overallDepth, height: overallHeight } };
+  const paths: CadPath[] = [];
+  if (input.drive === "traction" && (input.tractionSuspensionRatio === 1 || input.tractionSuspensionRatio === 2)) {
+    const count = Number.isInteger(input.tractionRopeCount) && (input.tractionRopeCount || 0) > 0 ? input.tractionRopeCount as number : 0;
+    const dia = input.tractionRopeDiameterMm && input.tractionRopeDiameterMm > 0 ? input.tractionRopeDiameterMm : 0;
+    const sheaveDia = input.tractionSheaveDiameterMm && input.tractionSheaveDiameterMm > 0 ? input.tractionSheaveDiameterMm : 0;
+    const ratio = input.tractionSuspensionRatio;
+    const cw = parts.find(part => part.kind === "counterweight");
+    const driveSheave = parts.find(part => part.kind === "traction-sheave");
+    if (count > 0 && dia > 0 && sheaveDia > 0 && cw && driveSheave) {
+      const radius = sheaveDia / 2;
+      const ropeSpan = Math.min(120, Math.max(dia * 2, 24));
+      const machineCenterX = driveSheave.x + radius, machineCenterY = driveSheave.y + Math.max(40, sheaveDia * .12) / 2;
+      const driveCenterZ = driveSheave.z + radius;
+      const carAnchorZ = input.travelMm * .45 + carHeight;
+      const cwAnchorZ = input.travelMm * .45 + counterweightHeight;
+      const carCenterX = carX + carW / 2, carCenterY = carY + carD / 2;
+      const cwCenterX = cw.x + cw.width / 2;
+      const arc = (cx:number,cz:number,r:number,start:number,end:number,y:number) => Array.from({length:9},(_,i)=>{const a=start+(end-start)*i/8;return {x:cx+Math.cos(a)*r,y,z:cz+Math.sin(a)*r};});
+      for(let index=0;index<count;index++){
+        const offset=(index-(count-1)/2)*ropeSpan;
+        const carXLine=carCenterX+offset, cwXLine=cwCenterX+offset, ropeY=carCenterY+offset;
+        let points:Array<{x:number;y:number;z:number}>;
+        if(ratio===1){
+          points=[{x:carXLine,y:ropeY,z:carAnchorZ},{x:carXLine,y:ropeY,z:driveCenterZ},...arc(machineCenterX,driveCenterZ,radius,Math.PI,0,ropeY),{x:cwXLine,y:ropeY,z:driveCenterZ},{x:cwXLine,y:ropeY,z:cwAnchorZ}];
+        } else {
+          const carPulleyZ=carAnchorZ+radius, cwPulleyZ=cwAnchorZ+radius;
+          points=[{x:carXLine-radius,y:ropeY,z:input.travelMm+input.overheadMm},{x:carXLine-radius,y:ropeY,z:carPulleyZ},...arc(carXLine,carPulleyZ,radius,Math.PI,0,ropeY),{x:machineCenterX-radius,y:ropeY,z:driveCenterZ},...arc(machineCenterX,driveCenterZ,radius,Math.PI,0,ropeY),{x:cwXLine+radius,y:ropeY,z:cwPulleyZ},...arc(cwXLine,cwPulleyZ,radius,0,-Math.PI,ropeY),{x:cwXLine+radius,y:ropeY,z:input.travelMm+input.overheadMm}];
+        }
+        paths.push({id:`traction-rope-${index+1}`,kind:"traction-rope",ropeIndex:index+1,diameterMm:dia,points,material:"rope-specification-unverified"});
+      }
+    }
+  }
+  return { schemaVersion: 1, units: "mm", revision, parameters: { ...input, machineRoomArrangement }, parts, paths, bounds: { width: overallWidth, depth: overallDepth, height: overallHeight } };
 }
 
 function svgFrame(content: string, title: string) {
@@ -147,6 +183,8 @@ export function renderCadIsometric(model: LiftCadModel): string {
   const box = (p:CadPart, color:string) => { const a=project(p.x,p.y,p.z),b=project(p.x+p.width,p.y,p.z),c=project(p.x+p.width,p.y+p.depth,p.z),e=project(p.x,p.y,p.z+p.height),f=project(p.x+p.width,p.y,p.z+p.height),g=project(p.x+p.width,p.y+p.depth,p.z+p.height),h=project(p.x,p.y+p.depth,p.z+p.height); return `<g fill="${color}" fill-opacity=".22" stroke="#d7b76b" stroke-width="2"><path d="M${a}L${b}L${f}L${e}Z"/><path d="M${b}L${c}L${g}L${f}Z"/><path d="M${e}L${f}L${g}L${h}Z"/></g>`; };
   let body = model.parts.filter(p=>p.kind==="shaft").map(p=>box(p,"#647b91")).join("");
   body += model.parts.filter(p=>p.kind==="car").map(p=>box(p,"#31516b")).join("");
+  body += model.parts.filter(p=>p.kind==="traction-sheave").map(p=>box(p,"#d1a34b")).join("");
+  for(const path of model.paths||[]){const pts=path.points.map(pt=>project(pt.x,pt.y,pt.z));body+=`<polyline points="${pts.map(pt=>pt.join(",")).join(" ")}" fill="none" stroke="#f1d28a" stroke-width="2"/>`;}
   body += model.parts.filter(p=>p.kind==="counterweight"||p.kind==="guide-rail").map(p=>box(p,"#b78f3a")).join("");
   body += `<text x="28" y="70" fill="#e8d39b" font-size="12">${model.bounds.width} × ${model.bounds.depth} × ${model.bounds.height} mm</text>`;
   return svgFrame(body, "ISOMETRIC MODEL");
@@ -156,5 +194,6 @@ export function exportCadDxf(model: LiftCadModel): string {
   const lines = ["0","SECTION","2","HEADER","9","$INSUNITS","70","4","0","ENDSEC","0","SECTION","2","ENTITIES"];
   const addRect = (x:number,y:number,w:number,h:number,layer:string) => { const pts=[[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]]; for(let i=0;i<4;i++){lines.push("0","LINE","8",layer,"10",String(pts[i][0]),"20",String(pts[i][1]),"30","0","11",String(pts[i+1][0]),"21",String(pts[i+1][1]),"31","0");} };
   model.parts.forEach(p=>{ if(p.kind==="shaft") addRect(p.x,p.y,p.width,p.depth,"SHAFT"); else if(p.kind!=="buffer") addRect(p.x,p.y,p.width,p.depth,p.kind.toUpperCase()); });
+  for(const path of model.paths||[])for(let i=0;i<path.points.length-1;i++){const a=path.points[i],b=path.points[i+1];lines.push("0","LINE","8","TRACTION_ROPE","10",String(a.x),"20",String(a.y),"30",String(a.z),"11",String(b.x),"21",String(b.y),"31",String(b.z));}
   lines.push("0","ENDSEC","0","EOF"); return lines.join("\n");
 }
