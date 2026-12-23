@@ -40,6 +40,8 @@ export default function CadFeatureTree({project,parts,canUndo,canRedo,onUndo,onR
     } finally { setRecomputeBusy(false); }
   };
   const graph = buildEngineeringFeatureGraph(project,parts);
+  const staleGeometryParts = project.additionalParts.filter(part => part.geometryStatus === "stale");
+  const unverifiedGeometryParts = project.additionalParts.filter(part => part.geometryStatus !== "stale" && !part.geometryProvenance);
   const reportIsCurrent = recomputeReport?.revision===project.revision;
   const statusById = new Map<string,"rebuilt"|"preserved">();
   if(reportIsCurrent&&recomputeReport){
@@ -61,6 +63,8 @@ export default function CadFeatureTree({project,parts,canUndo,canRedo,onUndo,onR
     {graph.missingDependencies.length>0&&<p role="alert" className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-900">{graph.missingDependencies.length} وابستگی ثبت‌شده پیدا نشد.</p>}
     {graph.missingSketches.length>0&&<p role="alert" className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-900">{graph.missingSketches.length} اسکچ منبع عملیات پیدا نشد: {graph.missingSketches.map(item=>item.sketchId).join("، ")}</p>}
     {graph.staleSketches.length>0&&<p role="status" className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-900">{graph.staleSketches.length} وابستگی اسکچ پس از آخرین بازسازی تغییر کرده است؛ بازسازی Featureها لازم است.</p>}
+    {staleGeometryParts.length>0&&<p role="alert" className="mt-2 rounded border border-rose-300 bg-rose-50 p-2 text-xs text-rose-900">{staleGeometryParts.length} قطعه دارای هندسه منسوخ است. مش آن‌ها از خروجی معتبر کنار گذاشته شده و تا بازسازی موفق نباید در نقشه/خروجی ساخت مصرف شوند.</p>}
+    {unverifiedGeometryParts.length>0&&<p role="status" className="mt-2 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">{unverifiedGeometryParts.length} قطعه هنوز منشأ هندسی قابل اثبات ندارند؛ این موارد Snapshot/هندسه ثبت‌شده‌اند، نه بازسازی تأییدشده.</p>}
     {graph.duplicateOutputs.length>0&&<p role="alert" className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-900">{graph.duplicateOutputs.length} شناسه خروجی توسط چند Feature تولید شده است.</p>}
     <ol className="mt-2 max-h-96 space-y-1 overflow-auto border-r-2 border-slate-200 pr-3">
       {features.length===0 && <li className="py-3 text-sm text-slate-500">{tr("با ایجاد قطعه‌های جدید، عملیات در اینجا ثبت می‌شود.")}</li>}
@@ -75,6 +79,7 @@ export default function CadFeatureTree({project,parts,canUndo,canRedo,onUndo,onR
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2"><b>{tr(labels[feature.operation]||feature.operation)}</b><input aria-label="ویرایش نام عملیات" className="max-w-48 rounded border px-2 py-1 text-xs" defaultValue={feature.label} onBlur={e=>onRenameFeature(feature.id,e.target.value)}/><small className="text-slate-400">#{features.length-index}</small>
+                {part?.geometryStatus==="stale"?<span className="rounded bg-rose-100 px-2 py-1 text-xs text-rose-800">هندسه منسوخ</span>:part&&!part.geometryProvenance?<span className="rounded bg-amber-100 px-2 py-1 text-xs text-amber-800">منشأ تأییدنشده</span>:null}
                 {feature.status==="removed"?<span className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-500">حذف‌شده</span>:feature.status==="suppressed"?<span className="rounded bg-amber-100 px-2 py-1 text-xs text-amber-800">غیرفعال</span>:replayStatus==="rebuilt"?<span className="rounded bg-emerald-100 px-2 py-1 text-xs text-emerald-800">بازسازی واقعی</span>:replayStatus==="preserved"?<span className="rounded bg-amber-100 px-2 py-1 text-xs text-amber-800">Snapshot حفظ‌شده</span>:<span className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-600">ثبت‌شده</span>}
               </div>
               <div className="text-xs text-slate-400">{new Date(feature.createdAt).toLocaleString()}</div>
@@ -90,6 +95,6 @@ export default function CadFeatureTree({project,parts,canUndo,canRedo,onUndo,onR
       })}
     </ol>
     {recomputeMessage && <p role="status" className="mt-2 rounded border p-2 text-xs">{tr(recomputeMessage)}</p>}
-    <p className="mt-2 text-xs leading-5 text-slate-500">{tr("Snapshotهای قدیمی برای سازگاری حفظ می‌شوند، اما با بازسازی واقعی OCCT یکسان محسوب نمی‌شوند. تغییر نسخه پروژه در حین اجرا باعث لغو نتیجه منسوخ می‌شود.")}</p>
+    <p className="mt-2 text-xs leading-5 text-slate-500">{tr("Snapshot فاقد منشأ قابل اثبات به‌عنوان هندسه معتبر پذیرفته نمی‌شود. هندسه منسوخ از نقشه‌های مشتق‌شده کنار گذاشته می‌شود و فقط پس از بازسازی موفق OCCT دوباره معتبر خواهد شد. تغییر نسخه پروژه در حین اجرا باعث لغو نتیجه منسوخ می‌شود.")}</p>
   </section>;
 }
