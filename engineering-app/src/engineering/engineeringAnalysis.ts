@@ -248,12 +248,12 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
      if(maxFlow!==undefined&&flowLMin>maxFlow)warnings.push("دبی نظری از بیشینه دبی منتشرشده شیر ترکیدگی انتخاب‌شده بیشتر است.");
      if(maxPressure!==undefined&&pressureLimit>maxPressure)warnings.push("حد فشار مرکزی از بیشینه فشار منتشرشده شیر ترکیدگی انتخاب‌شده بیشتر است.");
     }
-    const rodRead=(key:string,min:number,max:number)=>hydraulicValue(key,
+    const rodRead=(key:string,min:number,max:number,integer=false)=>hydraulicValue(key,
       key==="hydraulicRodDiameterMm"?rodMm:
       key==="hydraulicCylinderUnsupportedLengthMm"?p.hydraulicCylinderUnsupportedLengthMm:
       key==="hydraulicCylinderEndConditionFactor"?p.hydraulicCylinderEndConditionFactor:
-      key==="hydraulicCylinderElasticModulusMPa"?p.hydraulicCylinderElasticModulusMPa:p.hydraulicCylinderYieldStrengthMPa,min,max);
-    const bucklingReader:AnalysisInputReader=(key,min,max,integer=false)=>rodRead(key,min,max)??0;
+      key==="hydraulicCylinderElasticModulusMPa"?p.hydraulicCylinderElasticModulusMPa:p.hydraulicCylinderYieldStrengthMPa,min,max,integer);
+    const bucklingReader:AnalysisInputReader=(key,min,max,integer=false)=>rodRead(key,min,max,integer)??0;
     const cylinderBucklingMetrics=evaluateHydraulicCylinderBuckling(forcePerCylinderN,bucklingReader,warnings,assumptions);
     if(p.hydraulicPipeInnerDiameterMm&&p.hydraulicPipeInnerDiameterMm>0){
      const pipeArea=Math.PI*Math.pow(p.hydraulicPipeInnerDiameterMm/2000,2),flowVelocity=flowM3s/pipeArea;
