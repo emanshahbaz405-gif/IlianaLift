@@ -28,6 +28,13 @@ describe("elevator design wizard validation",()=>{
     expect(explicit.calculation.ratedLoadBasis).toBe("explicit-load");
   });
 
+  it("validates MR/MRL machine envelopes and machine placement against the selected space", () => {
+    const mr = validateShaftWizard({ ...validInput, machineRoomArrangement: "mr", machineRoomWidthMm: 2200, machineRoomDepthMm: 2300, tractionMachineWidthMm: 700, tractionMachineDepthMm: 800, tractionMachineXmm: 1800 });
+    expect(mr.stepErrors[0]).toContain("پاکت ماشین کششی در محدوده موتورخانه یا فضای بالاسری قابل جانمایی نیست.");
+    const invalidMrl = validateShaftWizard({ ...validInput, machineRoomArrangement: "mrl", tractionMachineHeightMm: 5000 });
+    expect(invalidMrl.stepErrors[0]).toContain("ارتفاع پاکت ماشین MRL از فضای بالاسری واردشده بیشتر است.");
+  });
+
   it("blocks invalid geometry and assigns errors to the geometry step",()=>{
     const result=validateShaftWizard({...validInput,shaftWidthMm:1000,carWidthMm:1100,doorWidthMm:1200});
     expect(result.errors.length).toBeGreaterThan(0);

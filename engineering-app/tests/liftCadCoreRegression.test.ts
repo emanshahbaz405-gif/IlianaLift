@@ -40,6 +40,16 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(LIFT_PART_LIBRARY.length).toBe(6);
   });
 
+  it("generates MR and MRL machine geometry from central parameters", () => {
+    const mr = buildLiftCadModel({ ...input, machineRoomArrangement: "mr", machineRoomWidthMm: 2200, machineRoomDepthMm: 2300, machineRoomHeightMm: 2400, tractionMachineWidthMm: 700, tractionMachineDepthMm: 800, tractionMachineHeightMm: 600 });
+    expect(mr.parts.find(part => part.kind === "machine-room")).toMatchObject({ width: 2200, depth: 2300, height: 2400 });
+    expect(mr.parts.find(part => part.kind === "traction-machine")).toMatchObject({ x: 750, y: 750, width: 700, depth: 800, height: 600 });
+    expect(mr.bounds.height).toBe(26000);
+    const mrl = buildLiftCadModel({ ...input, machineRoomArrangement: "mrl" });
+    expect(mrl.parts.some(part => part.kind === "machine-room")).toBe(false);
+    expect(mrl.parts.find(part => part.kind === "traction-machine")?.z).toBe(17500);
+  });
+
   it("omits counterweight geometry for hydraulic lifts and rejects unsupported manual instances", () => {
     const hydraulic = buildLiftCadModel({ ...input, drive: "hydraulic" });
     expect(hydraulic.parts.some(part => part.kind === "counterweight")).toBe(false);

@@ -1,6 +1,17 @@
 export type LiftDesignInput = {
   system: "passenger" | "freight" | "hospital" | "panoramic" | "home" | "car_lift" | "industrial";
   drive: "traction" | "hydraulic";
+  /** Central traction drive arrangement. Undefined legacy projects are treated as MRL. */
+  machineRoomArrangement?: "mr" | "mrl";
+  machineRoomWidthMm?: number;
+  machineRoomDepthMm?: number;
+  machineRoomHeightMm?: number;
+  tractionMachineWidthMm?: number;
+  tractionMachineDepthMm?: number;
+  tractionMachineHeightMm?: number;
+  /** Machine plan position in mm; defaults are derived from the selected room/shaft envelope. */
+  tractionMachineXmm?: number;
+  tractionMachineYmm?: number;
   floors: number;
   travelMm: number;
   ratedPersons: number;
