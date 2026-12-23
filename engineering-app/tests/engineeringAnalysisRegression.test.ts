@@ -133,14 +133,14 @@ describe("advanced engineering calculation regression", () => {
     expect(getEngineeringSafetyChecklist(createEngineeringProject("escalator")).some(item => item.key === "safety.escalatorEmergencyStop")).toBe(true);
   });
 
-  it("does not accept evidence for a raw input that failed range validation", () => {
+  it("does not accept evidence for a central traction parameter that failed range validation", () => {
     let project = createEngineeringProject("elevator");
-    project = updateEngineeringAnalysisInputs(project, { ropeCount: 0 });
-    project = updateEngineeringAnalysisEvidence(project, "ropeCount", verifiedEvidence(0));
+    project = updateEngineeringParameters(project, { tractionRopeCount: 0 });
+    project = updateEngineeringAnalysisEvidence(project, "model.tractionRopeCount", verifiedEvidence(0));
     const result = calculateAdvancedEngineering(project);
     expect(result.evidenceSummary.verified).toBe(0);
-    expect(result.evidenceSummary.unverifiedKeys).toContain("ropeCount");
-    expect(result.warnings.some(warning => warning.includes("ropeCount") && warning.includes("محدوده معتبر"))).toBe(true);
+    expect(result.evidenceSummary.unverifiedKeys).toContain("model.tractionRopeCount");
+    expect(result.warnings.some(warning => warning.includes("tractionRopeCount") && warning.includes("محدوده معتبر"))).toBe(true);
   });
 
   it("rejects out-of-range escalator occupancy rather than silently clamping it", () => {
