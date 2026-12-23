@@ -28,6 +28,29 @@ export type LiftDesignInput = {
   tractionRopeTerminationEfficiency?: number;
   tractionGrooveFrictionCoefficient?: number;
   tractionWrapAngleDeg?: number;
+  /** Central hydraulic jack/cylinder and power-unit selection; missing values remain unselected. */
+  hydraulicJackType?: "direct-acting" | "roped" | "telescopic";
+  hydraulicCylinderCount?: number;
+  hydraulicCylinderBoreMm?: number;
+  hydraulicRodDiameterMm?: number;
+  hydraulicCylinderStrokeMm?: number;
+  hydraulicRopingRatio?: 1 | 2;
+  hydraulicCylinderPlacement?: "center" | "side" | "twin-side";
+  hydraulicCylinderXmm?: number;
+  hydraulicCylinderYmm?: number;
+  hydraulicCylinderSpacingMm?: number;
+  hydraulicCylinderUnsupportedLengthMm?: number;
+  hydraulicCylinderEndConditionFactor?: number;
+  hydraulicCylinderElasticModulusMPa?: number;
+  hydraulicCylinderYieldStrengthMPa?: number;
+  hydraulicPumpEfficiency?: number;
+  hydraulicMaxPressureBar?: number;
+  hydraulicMotorRpm?: number;
+  hydraulicPowerUnitCatalogId?: string;
+  hydraulicValveCatalogId?: string;
+  hydraulicPowerUnitXmm?: number;
+  hydraulicPowerUnitYmm?: number;
+  hydraulicPipeInnerDiameterMm?: number;
   floors: number;
   travelMm: number;
   ratedPersons: number;
@@ -71,6 +94,7 @@ export type LiftDesignResult = {
   calculationModelVersion: "preliminary-2";
   driveArrangement: "mr" | "mrl" | "hydraulic";
   tractionConfiguration: null | { ropeCount: number | null; ropeDiameterMm: number | null; sheaveDiameterMm: number | null; sheaveGrooveCount: number | null; suspensionRatio: 1 | 2 | null; machineRatedRpm: number | null; machineRatedPowerKw: number | null; machineRatedTorqueNm: number | null; ropeLinearMassKgPerM: number | null; ropeMinimumBreakingLoadKN: number | null; ropeDynamicFactor: number | null; ropeTerminationEfficiency: number | null; grooveFrictionCoefficient: number | null; wrapAngleDeg: number | null; completeness: "unselected" | "partial" | "input-complete"; status: "preliminary" };
+  hydraulicConfiguration: null | { jackType: LiftDesignInput["hydraulicJackType"] | null; cylinderCount: number | null; boreMm: number | null; rodDiameterMm: number | null; strokeMm: number | null; ropingRatio: 1 | 2 | null; placement: LiftDesignInput["hydraulicCylinderPlacement"] | null; powerUnitCatalogId: string | null; valveCatalogId: string | null; pumpEfficiency: number | null; maxPressureBar: number | null; completeness: "unselected" | "partial" | "input-complete"; status: "preliminary" };
   driveEnvelope: null | { arrangement: "mr" | "mrl"; machineRoomWidthMm: number; machineRoomDepthMm: number; machineRoomHeightMm: number; machineWidthMm: number; machineDepthMm: number; machineHeightMm: number; machineXmm: number; machineYmm: number };
   assumptions: typeof LIFT_CALCULATION_ASSUMPTIONS;
   valid: boolean;
@@ -126,6 +150,29 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     if (input.tractionRopeTerminationEfficiency !== undefined && input.tractionRopeTerminationEfficiency > 1) errors.push("Traction rope termination efficiency cannot exceed 1.");
     if (input.tractionGrooveFrictionCoefficient !== undefined && input.tractionGrooveFrictionCoefficient > 1.5) errors.push("Traction groove friction coefficient exceeds the supported screening range.");
     if (input.tractionWrapAngleDeg !== undefined && input.tractionWrapAngleDeg > 360) errors.push("Traction wrap angle cannot exceed 360 degrees.");
+  } else {
+    if(input.hydraulicCylinderCount!==undefined&&(!Number.isInteger(input.hydraulicCylinderCount)||input.hydraulicCylinderCount<1||input.hydraulicCylinderCount>8))errors.push("Hydraulic cylinder count must be an integer from 1 to 8.");
+    if(input.hydraulicCylinderBoreMm!==undefined&&(!Number.isFinite(input.hydraulicCylinderBoreMm)||input.hydraulicCylinderBoreMm<20||input.hydraulicCylinderBoreMm>500))errors.push("Hydraulic cylinder bore must be between 20 and 500 mm.");
+    if(input.hydraulicRodDiameterMm!==undefined&&(!Number.isFinite(input.hydraulicRodDiameterMm)||input.hydraulicRodDiameterMm<=0||input.hydraulicRodDiameterMm>= (input.hydraulicCylinderBoreMm??Infinity)))errors.push("Hydraulic rod diameter must be positive and smaller than the cylinder bore.");
+    if(input.hydraulicCylinderStrokeMm!==undefined&&(!Number.isFinite(input.hydraulicCylinderStrokeMm)||input.hydraulicCylinderStrokeMm<=0||input.hydraulicCylinderStrokeMm>50000))errors.push("Hydraulic cylinder stroke must be positive and at most 50000 mm.");
+    if(input.hydraulicRopingRatio!==undefined&&input.hydraulicRopingRatio!==1&&input.hydraulicRopingRatio!==2)errors.push("Hydraulic roping ratio must be 1:1 or 2:1.");
+    if(input.hydraulicCylinderPlacement==="twin-side"&&(input.hydraulicCylinderCount??0)<2)errors.push("Twin-side cylinder placement requires at least two cylinders.");
+    if(input.hydraulicCylinderSpacingMm!==undefined&&(!Number.isFinite(input.hydraulicCylinderSpacingMm)||input.hydraulicCylinderSpacingMm<=0))errors.push("Hydraulic cylinder spacing must be positive.");
+    if(input.hydraulicCylinderXmm!==undefined&&(!Number.isFinite(input.hydraulicCylinderXmm)||input.hydraulicCylinderXmm<0))errors.push("Hydraulic cylinder X position must be non-negative.");
+    if(input.hydraulicCylinderYmm!==undefined&&(!Number.isFinite(input.hydraulicCylinderYmm)||input.hydraulicCylinderYmm<0))errors.push("Hydraulic cylinder Y position must be non-negative.");
+    if(input.hydraulicPumpEfficiency!==undefined&&(!Number.isFinite(input.hydraulicPumpEfficiency)||input.hydraulicPumpEfficiency<.1||input.hydraulicPumpEfficiency>1))errors.push("Hydraulic pump efficiency must be between 0.1 and 1.");
+    if(input.hydraulicMaxPressureBar!==undefined&&(!Number.isFinite(input.hydraulicMaxPressureBar)||input.hydraulicMaxPressureBar<10||input.hydraulicMaxPressureBar>500))errors.push("Hydraulic maximum pressure must be between 10 and 500 bar.");
+    if(input.hydraulicMotorRpm!==undefined&&(!Number.isFinite(input.hydraulicMotorRpm)||input.hydraulicMotorRpm<1||input.hydraulicMotorRpm>10000))errors.push("Hydraulic motor RPM must be between 1 and 10000.");
+    if(input.hydraulicCylinderUnsupportedLengthMm!==undefined&&(!Number.isFinite(input.hydraulicCylinderUnsupportedLengthMm)||input.hydraulicCylinderUnsupportedLengthMm<=0))errors.push("Hydraulic cylinder unsupported length must be positive.");
+    if(input.hydraulicCylinderEndConditionFactor!==undefined&&(!Number.isFinite(input.hydraulicCylinderEndConditionFactor)||input.hydraulicCylinderEndConditionFactor<.5||input.hydraulicCylinderEndConditionFactor>2))errors.push("Hydraulic cylinder end-condition factor must be between 0.5 and 2.");
+    if(input.hydraulicCylinderElasticModulusMPa!==undefined&&(!Number.isFinite(input.hydraulicCylinderElasticModulusMPa)||input.hydraulicCylinderElasticModulusMPa<=0))errors.push("Hydraulic cylinder elastic modulus must be positive.");
+    if(input.hydraulicCylinderYieldStrengthMPa!==undefined&&(!Number.isFinite(input.hydraulicCylinderYieldStrengthMPa)||input.hydraulicCylinderYieldStrengthMPa<=0))errors.push("Hydraulic cylinder yield strength must be positive.");
+    if(input.hydraulicPowerUnitXmm!==undefined&&(!Number.isFinite(input.hydraulicPowerUnitXmm)||input.hydraulicPowerUnitXmm<0))errors.push("Hydraulic power unit X position must be non-negative.");
+    if(input.hydraulicPowerUnitYmm!==undefined&&(!Number.isFinite(input.hydraulicPowerUnitYmm)||input.hydraulicPowerUnitYmm<0))errors.push("Hydraulic power unit Y position must be non-negative.");
+    if(input.hydraulicPipeInnerDiameterMm!==undefined&&(!Number.isFinite(input.hydraulicPipeInnerDiameterMm)||input.hydraulicPipeInnerDiameterMm<=0))errors.push("Hydraulic pipe inner diameter must be positive.");
+    if(input.hydraulicJackType==="direct-acting"&&input.hydraulicRopingRatio!==undefined&&input.hydraulicRopingRatio!==1)errors.push("Direct-acting hydraulic jacks require a 1:1 ratio in this preliminary model.");
+    if(input.hydraulicJackType==="roped"&&input.hydraulicRopingRatio!==undefined&&input.hydraulicRopingRatio!==2)errors.push("Roped hydraulic jacks require a 2:1 ratio in this preliminary model.");
+  }
   }
   if (input.speedMs <= 0) errors.push("Rated speed must be greater than zero.");
   if (input.pitMm < 0 || input.overheadMm < 0 || input.carMassKg < 0) errors.push("Pit, overhead and car mass cannot be negative.");
@@ -177,6 +224,16 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     completeness: (selectedTractionValues === 0 ? "unselected" : selectedTractionValues === tractionValues.length ? "input-complete" : "partial") as "unselected" | "partial" | "input-complete",
     status: "preliminary" as const,
   };
+  const hydraulicValues=[input.hydraulicJackType,input.hydraulicCylinderCount,input.hydraulicCylinderBoreMm,input.hydraulicRodDiameterMm,input.hydraulicCylinderStrokeMm,input.hydraulicRopingRatio,input.hydraulicCylinderPlacement,input.hydraulicPowerUnitCatalogId,input.hydraulicValveCatalogId,input.hydraulicPumpEfficiency,input.hydraulicMaxPressureBar];
+  const selectedHydraulicValues=hydraulicValues.filter(value=>value!==undefined).length;
+  const hydraulicConfiguration=input.drive!=="hydraulic"?null:{
+    jackType:input.hydraulicJackType??null,cylinderCount:input.hydraulicCylinderCount??null,boreMm:input.hydraulicCylinderBoreMm??null,
+    rodDiameterMm:input.hydraulicRodDiameterMm??null,strokeMm:input.hydraulicCylinderStrokeMm??null,ropingRatio:input.hydraulicRopingRatio??null,
+    placement:input.hydraulicCylinderPlacement??null,powerUnitCatalogId:input.hydraulicPowerUnitCatalogId??null,valveCatalogId:input.hydraulicValveCatalogId??null,
+    pumpEfficiency:input.hydraulicPumpEfficiency??null,maxPressureBar:input.hydraulicMaxPressureBar??null,
+    completeness:(selectedHydraulicValues===0?"unselected":selectedHydraulicValues===hydraulicValues.length?"input-complete":"partial") as "unselected"|"partial"|"input-complete",
+    status:"preliminary" as const,
+  };
   const driveEnvelope = input.drive === "hydraulic" ? null : {
     arrangement: driveArrangement as "mr" | "mrl",
     machineRoomWidthMm: driveArrangement === "mr" ? roomWidth : input.shaftWidthMm,
@@ -186,5 +243,5 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     machineXmm: input.tractionMachineXmm ?? (driveArrangement === "mr" ? (roomWidth-machineWidth)/2 : input.shaftWidthMm-machineWidth-100),
     machineYmm: input.tractionMachineYmm ?? (driveArrangement === "mr" ? (roomDepth-machineDepth)/2 : 100),
   };
-  return { calculationModelVersion: "preliminary-2", tractionConfiguration, assumptions: LIFT_CALCULATION_ASSUMPTIONS, valid: errors.length === 0, errors, warnings, driveArrangement, driveEnvelope, ratedLoadKg, ratedLoadBasis: ratedLoad.basis, effectiveMovingMassKg, carAreaM2, shaftAreaM2, widthClearanceMm, depthClearanceMm, averageFloorRiseMm, idealTravelSeconds, counterweightMassEstimateKg, steadyStatePowerEstimateKw };
+  return { calculationModelVersion: "preliminary-2", tractionConfiguration, hydraulicConfiguration, assumptions: LIFT_CALCULATION_ASSUMPTIONS, valid: errors.length === 0, errors, warnings, driveArrangement, driveEnvelope, ratedLoadKg, ratedLoadBasis: ratedLoad.basis, effectiveMovingMassKg, carAreaM2, shaftAreaM2, widthClearanceMm, depthClearanceMm, averageFloorRiseMm, idealTravelSeconds, counterweightMassEstimateKg, steadyStatePowerEstimateKw };
 }
