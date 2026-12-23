@@ -30,6 +30,8 @@ export type LiftDesignInput = {
   tractionWrapAngleDeg?: number;
   /** Central hydraulic jack/cylinder and power-unit selection; missing values remain unselected. */
   hydraulicJackType?: "direct-acting" | "roped" | "telescopic";
+  hydraulicCylinderConstruction?: "plunger" | "piston";
+  hydraulicCylinderCatalogId?: string;
   hydraulicCylinderCount?: number;
   hydraulicCylinderBoreMm?: number;
   hydraulicRodDiameterMm?: number;
@@ -95,7 +97,7 @@ export type LiftDesignResult = {
   calculationModelVersion: "preliminary-2";
   driveArrangement: "mr" | "mrl" | "hydraulic";
   tractionConfiguration: null | { ropeCount: number | null; ropeDiameterMm: number | null; sheaveDiameterMm: number | null; sheaveGrooveCount: number | null; suspensionRatio: 1 | 2 | null; machineRatedRpm: number | null; machineRatedPowerKw: number | null; machineRatedTorqueNm: number | null; ropeLinearMassKgPerM: number | null; ropeMinimumBreakingLoadKN: number | null; ropeDynamicFactor: number | null; ropeTerminationEfficiency: number | null; grooveFrictionCoefficient: number | null; wrapAngleDeg: number | null; completeness: "unselected" | "partial" | "input-complete"; status: "preliminary" };
-  hydraulicConfiguration: null | { jackType: LiftDesignInput["hydraulicJackType"] | null; cylinderCount: number | null; boreMm: number | null; rodDiameterMm: number | null; strokeMm: number | null; ropingRatio: 1 | 2 | null; placement: LiftDesignInput["hydraulicCylinderPlacement"] | null; powerUnitCatalogId: string | null; valveCatalogId: string | null; ruptureValveCatalogId: string | null; pumpEfficiency: number | null; maxPressureBar: number | null; completeness: "unselected" | "partial" | "input-complete"; status: "preliminary" };
+  hydraulicConfiguration: null | { jackType: LiftDesignInput["hydraulicJackType"] | null; cylinderConstruction: LiftDesignInput["hydraulicCylinderConstruction"] | null; cylinderCatalogId: string | null; cylinderCount: number | null; boreMm: number | null; rodDiameterMm: number | null; strokeMm: number | null; ropingRatio: 1 | 2 | null; placement: LiftDesignInput["hydraulicCylinderPlacement"] | null; powerUnitCatalogId: string | null; valveCatalogId: string | null; ruptureValveCatalogId: string | null; pumpEfficiency: number | null; maxPressureBar: number | null; completeness: "unselected" | "partial" | "input-complete"; status: "preliminary" };
   driveEnvelope: null | { arrangement: "mr" | "mrl"; machineRoomWidthMm: number; machineRoomDepthMm: number; machineRoomHeightMm: number; machineWidthMm: number; machineDepthMm: number; machineHeightMm: number; machineXmm: number; machineYmm: number };
   assumptions: typeof LIFT_CALCULATION_ASSUMPTIONS;
   valid: boolean;
@@ -246,10 +248,10 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     completeness: (selectedTractionValues === 0 ? "unselected" : selectedTractionValues === tractionValues.length ? "input-complete" : "partial") as "unselected" | "partial" | "input-complete",
     status: "preliminary" as const,
   };
-  const hydraulicValues=[input.hydraulicJackType,input.hydraulicCylinderCount,input.hydraulicCylinderBoreMm,input.hydraulicRodDiameterMm,input.hydraulicCylinderStrokeMm,input.hydraulicRopingRatio,input.hydraulicCylinderPlacement,input.hydraulicPowerUnitCatalogId,input.hydraulicValveCatalogId,input.hydraulicRuptureValveCatalogId,input.hydraulicPumpEfficiency,input.hydraulicMaxPressureBar];
+  const hydraulicValues=[input.hydraulicJackType,input.hydraulicCylinderConstruction,input.hydraulicCylinderCatalogId,input.hydraulicCylinderCount,input.hydraulicCylinderBoreMm,input.hydraulicRodDiameterMm,input.hydraulicCylinderStrokeMm,input.hydraulicRopingRatio,input.hydraulicCylinderPlacement,input.hydraulicPowerUnitCatalogId,input.hydraulicValveCatalogId,input.hydraulicRuptureValveCatalogId,input.hydraulicPumpEfficiency,input.hydraulicMaxPressureBar];
   const selectedHydraulicValues=hydraulicValues.filter(value=>value!==undefined).length;
   const hydraulicConfiguration=input.drive!=="hydraulic"?null:{
-    jackType:input.hydraulicJackType??null,cylinderCount:input.hydraulicCylinderCount??null,boreMm:input.hydraulicCylinderBoreMm??null,
+    jackType:input.hydraulicJackType??null,cylinderConstruction:input.hydraulicCylinderConstruction??null,cylinderCatalogId:input.hydraulicCylinderCatalogId??null,cylinderCount:input.hydraulicCylinderCount??null,boreMm:input.hydraulicCylinderBoreMm??null,
     rodDiameterMm:input.hydraulicRodDiameterMm??null,strokeMm:input.hydraulicCylinderStrokeMm??null,ropingRatio:input.hydraulicRopingRatio??null,
     placement:input.hydraulicCylinderPlacement??null,powerUnitCatalogId:input.hydraulicPowerUnitCatalogId??null,valveCatalogId:input.hydraulicValveCatalogId??null,ruptureValveCatalogId:input.hydraulicRuptureValveCatalogId??null,
     pumpEfficiency:input.hydraulicPumpEfficiency??null,maxPressureBar:input.hydraulicMaxPressureBar??null,
