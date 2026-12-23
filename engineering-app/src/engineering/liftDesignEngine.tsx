@@ -21,6 +21,13 @@ export type LiftDesignInput = {
   tractionMachineRatedRpm?: number;
   tractionMachineRatedPowerKw?: number;
   tractionMachineRatedTorqueNm?: number;
+  /** Manufacturer-backed rope and traction calculation inputs; omitted values remain unselected. */
+  tractionRopeLinearMassKgPerM?: number;
+  tractionRopeMinimumBreakingLoadKN?: number;
+  tractionRopeDynamicFactor?: number;
+  tractionRopeTerminationEfficiency?: number;
+  tractionGrooveFrictionCoefficient?: number;
+  tractionWrapAngleDeg?: number;
   floors: number;
   travelMm: number;
   ratedPersons: number;
@@ -63,7 +70,7 @@ export const LIFT_CALCULATION_ASSUMPTIONS = [
 export type LiftDesignResult = {
   calculationModelVersion: "preliminary-2";
   driveArrangement: "mr" | "mrl" | "hydraulic";
-  tractionConfiguration: null | { ropeCount: number | null; ropeDiameterMm: number | null; sheaveDiameterMm: number | null; sheaveGrooveCount: number | null; suspensionRatio: 1 | 2 | null; machineRatedRpm: number | null; machineRatedPowerKw: number | null; machineRatedTorqueNm: number | null; completeness: "unselected" | "partial" | "input-complete"; status: "preliminary" };
+  tractionConfiguration: null | { ropeCount: number | null; ropeDiameterMm: number | null; sheaveDiameterMm: number | null; sheaveGrooveCount: number | null; suspensionRatio: 1 | 2 | null; machineRatedRpm: number | null; machineRatedPowerKw: number | null; machineRatedTorqueNm: number | null; ropeLinearMassKgPerM: number | null; ropeMinimumBreakingLoadKN: number | null; ropeDynamicFactor: number | null; ropeTerminationEfficiency: number | null; grooveFrictionCoefficient: number | null; wrapAngleDeg: number | null; completeness: "unselected" | "partial" | "input-complete"; status: "preliminary" };
   driveEnvelope: null | { arrangement: "mr" | "mrl"; machineRoomWidthMm: number; machineRoomDepthMm: number; machineRoomHeightMm: number; machineWidthMm: number; machineDepthMm: number; machineHeightMm: number; machineXmm: number; machineYmm: number };
   assumptions: typeof LIFT_CALCULATION_ASSUMPTIONS;
   valid: boolean;
@@ -109,12 +116,16 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   const optionalDimensions = [input.tractionRopeDiameterMm,input.tractionSheaveDiameterMm,input.doorHeightMm,input.doorThicknessMm,input.railOffsetMm,input.railWidthMm,input.railDepthMm,...(input.drive === "traction" ? [input.counterweightWidthMm,input.counterweightDepthMm,input.counterweightHeightMm,input.tractionMachineWidthMm,input.tractionMachineDepthMm,input.tractionMachineHeightMm,...((input.machineRoomArrangement ?? "mrl") === "mr" ? [input.machineRoomWidthMm,input.machineRoomDepthMm,input.machineRoomHeightMm] : [])] : []),input.bufferWidthMm,input.bufferDepthMm,input.bufferHeightMm];
   if (optionalDimensions.some(value => value !== undefined && (!Number.isFinite(value) || value <= 0))) errors.push("Optional component dimensions must be finite values greater than zero.");
   if (input.drive === "traction") {
-    const positiveTractionInputs = [input.tractionRopeCount,input.tractionRopeDiameterMm,input.tractionSheaveDiameterMm,input.tractionSheaveGrooveCount,input.tractionMachineRatedRpm,input.tractionMachineRatedPowerKw,input.tractionMachineRatedTorqueNm];
+    const positiveTractionInputs = [input.tractionRopeCount,input.tractionRopeDiameterMm,input.tractionSheaveDiameterMm,input.tractionSheaveGrooveCount,input.tractionMachineRatedRpm,input.tractionMachineRatedPowerKw,input.tractionMachineRatedTorqueNm,input.tractionRopeLinearMassKgPerM,input.tractionRopeMinimumBreakingLoadKN,input.tractionRopeDynamicFactor,input.tractionRopeTerminationEfficiency,input.tractionGrooveFrictionCoefficient,input.tractionWrapAngleDeg];
     if (positiveTractionInputs.some(value => value !== undefined && (!Number.isFinite(value) || value <= 0))) errors.push("Optional traction rope, sheave and machine ratings must be finite values greater than zero.");
     if (input.tractionRopeCount !== undefined && !Number.isInteger(input.tractionRopeCount)) errors.push("Traction rope count must be a whole number.");
     if (input.tractionSheaveGrooveCount !== undefined && !Number.isInteger(input.tractionSheaveGrooveCount)) errors.push("Traction sheave groove count must be a whole number.");
     if (input.tractionRopeCount !== undefined && input.tractionSheaveGrooveCount !== undefined && input.tractionSheaveGrooveCount < input.tractionRopeCount) errors.push("Traction sheave groove count cannot be less than the configured rope count.");
     if (input.tractionSuspensionRatio !== undefined && input.tractionSuspensionRatio !== 1 && input.tractionSuspensionRatio !== 2) errors.push("Traction suspension ratio must be 1:1 or 2:1.");
+    if (input.tractionRopeDynamicFactor !== undefined && input.tractionRopeDynamicFactor < 1) errors.push("Traction rope dynamic factor must be at least 1.");
+    if (input.tractionRopeTerminationEfficiency !== undefined && input.tractionRopeTerminationEfficiency > 1) errors.push("Traction rope termination efficiency cannot exceed 1.");
+    if (input.tractionGrooveFrictionCoefficient !== undefined && input.tractionGrooveFrictionCoefficient > 1.5) errors.push("Traction groove friction coefficient exceeds the supported screening range.");
+    if (input.tractionWrapAngleDeg !== undefined && input.tractionWrapAngleDeg > 360) errors.push("Traction wrap angle cannot exceed 360 degrees.");
   }
   if (input.speedMs <= 0) errors.push("Rated speed must be greater than zero.");
   if (input.pitMm < 0 || input.overheadMm < 0 || input.carMassKg < 0) errors.push("Pit, overhead and car mass cannot be negative.");
@@ -156,13 +167,13 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   const machineWidth = positive(input.tractionMachineWidthMm, 600);
   const machineDepth = positive(input.tractionMachineDepthMm, 700);
   const machineHeight = positive(input.tractionMachineHeightMm, 500);
-  const tractionValues = [input.tractionRopeCount,input.tractionRopeDiameterMm,input.tractionSheaveDiameterMm,input.tractionSheaveGrooveCount,input.tractionSuspensionRatio,input.tractionMachineRatedRpm,input.tractionMachineRatedPowerKw,input.tractionMachineRatedTorqueNm];
+  const tractionValues = [input.tractionRopeCount,input.tractionRopeDiameterMm,input.tractionSheaveDiameterMm,input.tractionSheaveGrooveCount,input.tractionSuspensionRatio,input.tractionMachineRatedRpm,input.tractionMachineRatedPowerKw,input.tractionMachineRatedTorqueNm,input.tractionRopeLinearMassKgPerM,input.tractionRopeMinimumBreakingLoadKN,input.tractionRopeDynamicFactor,input.tractionRopeTerminationEfficiency,input.tractionGrooveFrictionCoefficient,input.tractionWrapAngleDeg];
   const selectedTractionValues = tractionValues.filter(value => value !== undefined).length;
   const tractionConfiguration = input.drive === "hydraulic" ? null : {
     ropeCount: input.tractionRopeCount ?? null, ropeDiameterMm: input.tractionRopeDiameterMm ?? null,
     sheaveDiameterMm: input.tractionSheaveDiameterMm ?? null, sheaveGrooveCount: input.tractionSheaveGrooveCount ?? null,
     suspensionRatio: input.tractionSuspensionRatio ?? null, machineRatedRpm: input.tractionMachineRatedRpm ?? null,
-    machineRatedPowerKw: input.tractionMachineRatedPowerKw ?? null, machineRatedTorqueNm: input.tractionMachineRatedTorqueNm ?? null,
+    machineRatedPowerKw: input.tractionMachineRatedPowerKw ?? null, machineRatedTorqueNm: input.tractionMachineRatedTorqueNm ?? null, ropeLinearMassKgPerM: input.tractionRopeLinearMassKgPerM ?? null, ropeMinimumBreakingLoadKN: input.tractionRopeMinimumBreakingLoadKN ?? null, ropeDynamicFactor: input.tractionRopeDynamicFactor ?? null, ropeTerminationEfficiency: input.tractionRopeTerminationEfficiency ?? null, grooveFrictionCoefficient: input.tractionGrooveFrictionCoefficient ?? null, wrapAngleDeg: input.tractionWrapAngleDeg ?? null,
     completeness: (selectedTractionValues === 0 ? "unselected" : selectedTractionValues === tractionValues.length ? "input-complete" : "partial") as "unselected" | "partial" | "input-complete",
     status: "preliminary" as const,
   };
