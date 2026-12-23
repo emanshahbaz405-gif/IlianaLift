@@ -104,6 +104,7 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
       const start=rope.points[segment],end=rope.points[segment+1];
       for(const part of solidParts){
         if(part.kind==="traction-sheave")continue; // Intentional rope/sheave contact.
+        if(part.kind==="traction-machine"&&(model.parts.some(sheave=>sheave.kind==="traction-sheave"&&segmentBoxClosest(start,end,sheave).distanceSquared<=(radius+EPSILON)*(radius+EPSILON))))continue; // The drive sheave is modelled inside the motor envelope.
         const closest=segmentBoxClosest(start,end,part);
         if(closest.distanceSquared>radius*radius+EPSILON)continue;
         if((part.kind==="car"||part.kind==="counterweight")&&(closest.t<1e-4||closest.t>1-1e-4))continue; // Intended tangent/termination at envelope boundary.
