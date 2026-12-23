@@ -55,6 +55,13 @@ describe("Sketch-to-Feature provenance and revision tracking", () => {
 
     const replayed = updateEngineeringFeatureOutputs(preserved, [solid()], [withSolid.featureHistory![0].id]);
     expect(buildEngineeringFeatureGraph(replayed).staleSketches).toHaveLength(0);
+    expect(replayed.revision).toBe(preserved.revision + 1);
+    expect(replayed.additionalParts[0].geometryProvenance).toEqual({
+      featureId: withSolid.featureHistory![0].id,
+      sourceProjectRevision: preserved.revision,
+      committedProjectRevision: replayed.revision,
+      sourceSketchRevisions: { "profile-sketch": 2 },
+    });
   });
 
   it("blocks recompute preflight when a referenced source sketch is missing", () => {
