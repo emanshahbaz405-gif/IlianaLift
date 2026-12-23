@@ -24,9 +24,16 @@ const tractionModelFields:Field[]=[
  ["model.tractionRopeTerminationEfficiency","بازده سرطناب","—",.01],["model.tractionMachineRatedRpm","سرعت نامی موتور","rpm",1],
  ["model.tractionMachineRatedPowerKw","توان نامی موتور","kW",.1],["model.tractionMachineRatedTorqueNm","گشتاور نامی موتور","N·m",.1]
 ];
-const hydraulicFields:Field[]=[
- ["hydraulicCylinderCount","تعداد سیلندر","عدد",1],["hydraulicCylinderBoreMm","قطر داخلی سیلندر","mm",1],["hydraulicRopingRatio","نسبت تعلیق هیدرولیک ۱:۱ یا ۲:۱","—",1],
- ["hydraulicPumpEfficiency","بازده پمپ","—",.01],["hydraulicMaxPressureBar","حد فشار مجاز مجموعه","bar",1],["hydraulicRodDiameterMm","قطر میله پیستون","mm",1],["hydraulicCylinderUnsupportedLengthMm","طول آزاد بدون مهار جک","mm",10],["hydraulicCylinderEndConditionFactor","ضریب شرایط انتهایی جک","—",.1],["hydraulicCylinderElasticModulusMPa","مدول الاستیسیته ماده جک","MPa",1000],["hydraulicCylinderYieldStrengthMPa","تنش تسلیم ماده جک","MPa",10]
+const hydraulicModelFields:Field[]=[
+ ["model.hydraulicCylinderCount","تعداد سیلندر مرکزی","عدد",1],["model.hydraulicCylinderBoreMm","قطر داخلی سیلندر مرکزی","mm",1],
+ ["model.hydraulicRodDiameterMm","قطر میله پیستون مرکزی","mm",1],["model.hydraulicCylinderStrokeMm","کورس سیلندر مرکزی","mm",10],
+ ["model.hydraulicRopingRatio","نسبت تعلیق مرکزی","—",1],["model.hydraulicCylinderXmm","مختصات X جک","mm",1],["model.hydraulicCylinderYmm","مختصات Y جک","mm",1],
+ ["model.hydraulicCylinderSpacingMm","فاصله محور جک‌ها","mm",1],["model.hydraulicCylinderUnsupportedLengthMm","طول آزاد بدون مهار جک","mm",10],
+ ["model.hydraulicCylinderEndConditionFactor","ضریب شرایط انتهایی جک","—",.1],["model.hydraulicCylinderElasticModulusMPa","مدول الاستیسیته ماده جک","MPa",1000],
+ ["model.hydraulicCylinderYieldStrengthMPa","تنش تسلیم ماده جک","MPa",10],["model.hydraulicPumpEfficiency","بازده پمپ مرکزی","—",.01],
+ ["model.hydraulicMaxPressureBar","حد فشار مجموعه مرکزی","bar",1],["model.hydraulicMotorRpm","سرعت موتور پمپ مرکزی","rpm",1],
+ ["model.hydraulicPowerUnitXmm","مختصات X پاوریونیت","mm",1],["model.hydraulicPowerUnitYmm","مختصات Y پاوریونیت","mm",1],
+ ["model.hydraulicPipeInnerDiameterMm","قطر داخلی لوله","mm",.1]
 ];
 const railFields:Field[]=[["railSupportSpacingMm","فاصله تکیه‌گاه‌های ریل","mm",10],["railDesignLateralLoadN","بار جانبی طراحی وارد بر هر ریل","N",100],["railSectionModulusMm3","مدول مقطع ریل","mm³",10],["railSecondMomentMm4","ممان دوم سطح ریل","mm⁴",100],["railElasticModulusMPa","مدول الاستیسیته ریل","MPa",1000],["railYieldStrengthMPa","تنش تسلیم ماده ریل","MPa",10],["railAllowableDeflectionMm","حد خیز مجاز پروژه","mm",.1]];
 const trussFields:Field[]=[["trussSupportSpanMm","دهانه تکیه‌گاهی خرپا","mm",10],["trussDesignLoadN","بار معادل طراحی وارد بر خرپا","N",100],["trussSectionModulusMm3","مدول مقطع خرپا","mm³",10],["trussSecondMomentMm4","ممان دوم سطح خرپا","mm⁴",100],["trussElasticModulusMPa","مدول الاستیسیته ماده خرپا","MPa",1000],["trussYieldStrengthMPa","تنش تسلیم ماده خرپا","MPa",10],["trussAllowableDeflectionMm","حد خیز مجاز پروژه","mm",.1]];
@@ -62,7 +69,7 @@ export default function EngineeringAnalysisPanel({project,onChange,onEvidenceCha
  const elevatorParams=project.parameters as LiftDesignInput;
  const personRated=type==="elevator"&&isPersonRatedLiftSystem(elevatorParams.system);
  const activeFields:Field[]=type==="elevator"
-  ?[...elevatorMotionFields,...(personRated?elevatorTrafficFields:[]),...(elevatorParams.drive==="hydraulic"?hydraulicFields:[]),...railFields]
+  ?[...elevatorMotionFields,...(personRated?elevatorTrafficFields:[]),...railFields]
   :escalatorFields;
  const resolved=resolveProjectParameterValues(project);
  const modelParams=resolved as LiftDesignInput|EscalatorInput;
@@ -71,7 +78,7 @@ export default function EngineeringAnalysisPanel({project,onChange,onEvidenceCha
     ["model.carMassKg","جرم خالی کابین","kg",1],["model.travelMm","طول مسیر حرکت","mm",10],["model.speedMs","سرعت نامی","m/s",.05],
     ...(isPersonRatedLiftSystem((modelParams as LiftDesignInput).system)?[["model.ratedPersons","تعداد نفرات نامی","نفر",1] as Field]:[["model.ratedLoadKg","ظرفیت بار نامی صریح","kg",10] as Field]),
     ["model.efficiency","بازده محرکه","—",.01],
-    ...((modelParams as LiftDesignInput).drive==="hydraulic"?[]:[["model.balanceFactor","ضریب تعادل وزنه","—",.01] as Field,...tractionModelFields])
+    ...((modelParams as LiftDesignInput).drive==="hydraulic"?hydraulicModelFields:[["model.balanceFactor","ضریب تعادل وزنه","—",.01] as Field,...tractionModelFields])
    ]
   :[
     ["model.riseMm","ارتفاع صعود پله‌برقی","mm",10],["model.inclinationDeg","زاویه شیب","deg",.1],["model.stepWidthMm","عرض گام","mm",10],["model.stepPitchMm","گام پله","mm",1],["model.speedMs","سرعت پله","m/s",.01]
