@@ -443,11 +443,17 @@ export function updateEngineeringFeatureOutputs(project: EngineeringProjectModel
     const sectionIds = Array.isArray(operationParameters.sectionSketchIds) ? operationParameters.sectionSketchIds.map(String) : [];
     const ids = [...new Set([...(feature.sourceSketchIds || []), String(stored.sourceSketchId || operationParameters.sourceSketchId || "").trim(), ...sectionIds, String(operationParameters.pathSketchId || "").trim()].filter(Boolean))];
     const sourceSketchRevisions = Object.fromEntries(ids.map(id => [id, project.sketches?.find(sketch => sketch.id === id)?.revision || 1]));
+    let nextParameters = stored;
     if (feature.outputPartId) {
       const output = byId.get(feature.outputPartId);
-      if (output) byId.set(feature.outputPartId, { ...output, geometryStatus: "current", geometryProvenance: { featureId: feature.id, sourceProjectRevision: project.revision, committedProjectRevision: nextRevision, sourceSketchRevisions } });
+      if (output) {
+        const geometryProvenance = { featureId: feature.id, sourceProjectRevision: project.revision, committedProjectRevision: nextRevision, sourceSketchRevisions };
+        const committedOutput = { ...output, geometryStatus: "current" as const, geometryProvenance };
+        byId.set(feature.outputPartId, committedOutput);
+        nextParameters = { ...stored, partSnapshot: JSON.parse(JSON.stringify(committedOutput)) };
+      }
     }
-    return { ...feature, sourceSketchIds: ids, sourceSketchRevisions };
+    return { ...feature, sourceSketchIds: ids, sourceSketchRevisions, parameters: nextParameters };
   });
   const additionalParts = project.additionalParts.map(part => byId.get(part.id) || part);
   for (const [partId, part] of byId) if (outputIds.has(partId) && !existingIds.has(partId)) additionalParts.push(part);
