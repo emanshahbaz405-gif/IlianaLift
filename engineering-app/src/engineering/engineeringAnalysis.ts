@@ -79,8 +79,10 @@ function evidenceValuesForElevator(project:EngineeringProjectModel,p:LiftDesignI
  const defaults:Record<string,number>={...DEFAULT_ADVANCED_ANALYSIS_INPUTS};
  for(const key of keys)modelValues[key]=inputs[key]??defaults[key]??0;
  if(hydraulic){
+  const cylinderCatalog=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===p.hydraulicCylinderCatalogId);
+  const catalogValue=(label:string)=>{const value=cylinderCatalog?.values.find(item=>item.label===label)?.value;return typeof value==="number"?value:undefined;};
   const central:Record<string,number|undefined>={
-   hydraulicCylinderCount:p.hydraulicCylinderCount,hydraulicCylinderBoreMm:p.hydraulicCylinderBoreMm,hydraulicRodDiameterMm:p.hydraulicRodDiameterMm,
+   hydraulicCylinderCount:p.hydraulicCylinderCount,hydraulicCylinderBoreMm:p.hydraulicCylinderBoreMm??catalogValue("Cylinder outer diameter"),hydraulicRodDiameterMm:p.hydraulicRodDiameterMm??catalogValue("Ram diameter"),
    hydraulicCylinderStrokeMm:p.hydraulicCylinderStrokeMm,hydraulicRopingRatio:p.hydraulicRopingRatio,hydraulicCylinderXmm:p.hydraulicCylinderXmm,
    hydraulicCylinderYmm:p.hydraulicCylinderYmm,hydraulicCylinderSpacingMm:p.hydraulicCylinderSpacingMm,
    hydraulicCylinderUnsupportedLengthMm:p.hydraulicCylinderUnsupportedLengthMm,hydraulicCylinderEndConditionFactor:p.hydraulicCylinderEndConditionFactor,
