@@ -25,8 +25,8 @@ const tractionModelFields:Field[]=[
  ["model.tractionMachineRatedPowerKw","توان نامی موتور","kW",.1],["model.tractionMachineRatedTorqueNm","گشتاور نامی موتور","N·m",.1]
 ];
 const hydraulicModelFields:Field[]=[
- ["model.hydraulicCylinderCount","تعداد سیلندر مرکزی","عدد",1],["model.hydraulicCylinderBoreMm","قطر داخلی سیلندر مرکزی","mm",1],
- ["model.hydraulicRodDiameterMm","قطر میله پیستون مرکزی","mm",1],["model.hydraulicCylinderStrokeMm","کورس سیلندر مرکزی","mm",10],
+ ["model.hydraulicCylinderCount","تعداد سیلندر مرکزی","عدد",1],["model.hydraulicCylinderBoreMm","قطر بدنه / بُر سیلندر مرکزی","mm",1],
+ ["model.hydraulicRodDiameterMm","قطر پلانجر / میله پیستون مرکزی","mm",1],["model.hydraulicCylinderStrokeMm","کورس سیلندر مرکزی","mm",10],
  ["model.hydraulicRopingRatio","نسبت تعلیق مرکزی","—",1],["model.hydraulicCylinderXmm","مختصات محور X جک","mm",1],["model.hydraulicCylinderYmm","مختصات محور Y جک","mm",1],
  ["model.hydraulicCylinderSpacingMm","فاصله محور جک‌ها","mm",1],["model.hydraulicCylinderUnsupportedLengthMm","طول آزاد بدون مهار جک","mm",10],
  ["model.hydraulicCylinderEndConditionFactor","ضریب شرایط انتهایی جک","—",.1],["model.hydraulicCylinderElasticModulusMPa","مدول الاستیسیته ماده جک","MPa",1000],
