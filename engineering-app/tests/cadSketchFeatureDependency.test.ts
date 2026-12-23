@@ -69,6 +69,14 @@ describe("Sketch-to-Feature provenance and revision tracking", () => {
       committedProjectRevision: replayed.revision,
       sourceSketchRevisions: { "profile-sketch": 2 },
     });
+    expect(replayed.featureHistory?.[0].parameters?.partSnapshot).toMatchObject({
+      geometryStatus: "current",
+      geometryProvenance: {
+        featureId: withSolid.featureHistory![0].id,
+        committedProjectRevision: replayed.revision,
+        sourceSketchRevisions: { "profile-sketch": 2 },
+      },
+    });
   });
 
   it("tracks every Loft section sketch and invalidates dependent downstream outputs", () => {
