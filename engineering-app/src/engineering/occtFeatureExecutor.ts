@@ -14,21 +14,39 @@ type FeatureParameters = {
 
 type OcctWorkerMeshData = {
   brep?: unknown; positions?: ArrayLike<number>; normals?: ArrayLike<number>; indices?: ArrayLike<number>;
-  volumeMm3?: unknown; faceGroups?: ArrayLike<number>; faceGroupsIndexed?: ArrayLike<number>;
+  volumeMm3?: unknown; valid?: unknown; faceGroups?: ArrayLike<number>; faceGroupsIndexed?: ArrayLike<number>;
   topologyIdentity?: NonNullable<EngineeringPart["occtMesh"]>["topologyIdentity"];
   topologyEvolution?: NonNullable<EngineeringPart["occtMesh"]>["topologyEvolution"];
 };
 
-function meshPayload(data: OcctWorkerMeshData): NonNullable<EngineeringPart["occtMesh"]> {
-  if (!data?.brep || !data?.positions || !data?.indices) throw new Error("OCCT خروجی B-rep یا مش معتبر برنگرداند.");
+export function normalizeOcctFeatureMesh(data: OcctWorkerMeshData): NonNullable<EngineeringPart["occtMesh"]> {
+  if (!data?.brep || data.valid !== true || !data.positions || !data.normals || !data.indices) {
+    throw new Error("OCCT هندسه معتبر و کامل برای بازسازی برنگرداند.");
+  }
+  const positions = Array.from(data.positions);
+  const normals = Array.from(data.normals);
+  const indices = Array.from(data.indices);
+  const volumeMm3 = Number(data.volumeMm3);
+  if (positions.length < 9 || positions.length % 3 !== 0 || positions.some(value => !Number.isFinite(Number(value)))) {
+    throw new Error("مختصات مش OCCT ناقص یا غیرمتناهی است.");
+  }
+  if (normals.length !== positions.length || normals.some(value => !Number.isFinite(Number(value)))) {
+    throw new Error("بردارهای نرمال مش OCCT با مختصات هندسه سازگار نیستند.");
+  }
+  if (indices.length < 3 || indices.length % 3 !== 0 || indices.some(value => !Number.isInteger(Number(value)) || Number(value) < 0 || Number(value) >= positions.length / 3)) {
+    throw new Error("شاخص‌های مثلث‌بندی مش OCCT نامعتبر هستند.");
+  }
+  if (!Number.isFinite(volumeMm3) || volumeMm3 < 0) {
+    throw new Error("حجم گزارش‌شده توسط OCCT معتبر نیست.");
+  }
   return {
-    positions: Array.from(data.positions as ArrayLike<number>),
-    normals: Array.from(data.normals as ArrayLike<number>),
-    indices: Array.from(data.indices as ArrayLike<number>),
+    positions,
+    normals,
+    indices,
     brep: String(data.brep),
-    volumeMm3: Number(data.volumeMm3),
-    faceGroups: data.faceGroups ? Array.from(data.faceGroups as ArrayLike<number>) : undefined,
-    faceGroupsIndexed: data.faceGroupsIndexed ? Array.from(data.faceGroupsIndexed as ArrayLike<number>) : undefined,
+    volumeMm3,
+    faceGroups: data.faceGroups ? Array.from(data.faceGroups) : undefined,
+    faceGroupsIndexed: data.faceGroupsIndexed ? Array.from(data.faceGroupsIndexed) : undefined,
     topologyIdentity: data.topologyIdentity,
     topologyEvolution: data.topologyEvolution
   };
@@ -59,7 +77,7 @@ export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
       const sketchId = String(stored.sourceSketchId || params.sourceSketchId || snapshot.cadGeometry?.sourceSketchId || "");
       const sketch = (project.sketches || []).find(item => item.id === sketchId);
       if (!sketch) throw new Error("اسکچ منبع برای بازسازی حجم پیدا نشد: " + sketchId);
-      payload = { type: workerType, sketch, operation: params.operation || snapshot.cadGeometry?.kind || "extrude", depthMm: params.depthMm || snapshot.cadGeometry?.depthMm || 100, revolveAngleDeg: params.revolveAngleDeg || snapshot.cadGeometry?.revolveAngleDeg || 360 };
+      payload = { type: workerType, sketch, operation: params.operation || snapshot.cadGeometry?.kind || "extrude", depthMm: params.depthMm ?? snapshot.cadGeometry?.depthMm ?? 100, revolveAngleDeg: params.revolveAngleDeg ?? snapshot.cadGeometry?.revolveAngleDeg ?? 360 };
     } else if (workerType === "loft-solid") {
       const ids = Array.isArray(params.sectionSketchIds) ? params.sectionSketchIds.map(String) : [];
       const sections = ids.map(id => (project.sketches || []).find(item => item.id === id)).filter(Boolean);
@@ -121,7 +139,7 @@ export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
       URL.revokeObjectURL(blobUrl);
     }
 
-    const mesh = meshPayload(result);
+    const mesh = normalizeOcctFeatureMesh(result);
     const box = bounds(mesh.positions);
     const rebuilt: EngineeringPart = {
       ...snapshot,
