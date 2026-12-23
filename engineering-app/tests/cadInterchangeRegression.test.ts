@@ -103,6 +103,6 @@ describe("engineering exchange exports", () => {
     expect(csv).toContain("exact-a;exact-b");
     expect(csv).toContain("approximate");
     expect(rows[0]).toContain("Source Project Revision");
-    expect(rows.slice(1).every(row => row.endsWith(",7"))).toBe(true);
+    expect(rows.slice(1).every(row => row.endsWith(',"7"'))).toBe(true);
   });
 });
