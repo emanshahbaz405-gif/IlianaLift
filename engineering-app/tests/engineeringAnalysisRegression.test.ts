@@ -70,7 +70,8 @@ describe("advanced engineering calculation regression", () => {
 
   it("tracks verified input evidence against the exact numeric value and marks changed inputs stale", () => {
     let project = createEngineeringProject("elevator");
-    project = updateEngineeringParameters(project, { tractionRopeCount: 6 });\n    project = updateEngineeringAnalysisEvidence(project, "model.tractionRopeCount", verifiedEvidence(6));
+    project = updateEngineeringParameters(project, { tractionRopeCount: 6 });
+    project = updateEngineeringAnalysisEvidence(project, "model.tractionRopeCount", verifiedEvidence(6));
     const verified = calculateAdvancedEngineering(project);
     expect(verified.evidenceSummary.verified).toBe(1);
     project = updateEngineeringParameters(project, { tractionRopeCount: 8 });
