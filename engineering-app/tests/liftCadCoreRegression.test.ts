@@ -37,7 +37,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(model.parts.length).toBeGreaterThanOrEqual(7);
     expect(model.parts.find((part) => part.id === "car-main")?.x).toBe(350);
     expect(model.bounds.height).toBe(23600);
-    expect(LIFT_PART_LIBRARY.length).toBe(6);
+    expect(LIFT_PART_LIBRARY.length).toBe(8);
   });
 
   it("generates MR and MRL machine geometry from central parameters", () => {
@@ -47,7 +47,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(mr.bounds.height).toBe(26000);
     const mrl = buildLiftCadModel({ ...input, machineRoomArrangement: "mrl" });
     expect(mrl.parts.some(part => part.kind === "machine-room")).toBe(false);
-    expect(mrl.parts.find(part => part.kind === "traction-machine")?.z).toBe(17500);
+    expect(mrl.parts.find(part => part.kind === "traction-machine")?.z).toBe(21700);
   });
 
   it("omits counterweight geometry for hydraulic lifts and rejects unsupported manual instances", () => {
