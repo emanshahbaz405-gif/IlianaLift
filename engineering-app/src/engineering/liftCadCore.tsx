@@ -1,10 +1,11 @@
 import type { LiftDesignInput } from "./liftDesignEngine";
 import { MANUFACTURER_REFERENCE_CATALOG } from "./manufacturerReferenceCatalog";
+import { buildHydronicMini80x5Geometry, type HydraulicJackGeometry, type HydraulicPipeRoute } from "./hydraulicJackGeometry";
 
 export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweight" | "buffer" | "machine-room" | "traction-machine" | "traction-sheave" | "hydraulic-cylinder" | "hydraulic-power-unit";
 export type CadPart = { id: string; kind: CadPartKind; name: string; x: number; y: number; z: number; width: number; depth: number; height: number; material: string; editable: boolean };
 export type CadPath = { id: string; kind: "traction-rope"; ropeIndex: number; diameterMm: number; points: Array<{ x: number; y: number; z: number }>; material: "rope-specification-unverified" };
-export type LiftCadModel = { schemaVersion: 1; units: "mm"; revision: number; parameters: LiftDesignInput; parts: CadPart[]; paths?: CadPath[]; bounds: { width: number; depth: number; height: number } };
+export type LiftCadModel = { schemaVersion: 1; units: "mm"; revision: number; parameters: LiftDesignInput; parts: CadPart[]; paths?: CadPath[]; hydraulicJackGeometry?: HydraulicJackGeometry | null; hydraulicPipeRoutes?: HydraulicPipeRoute[]; bounds: { width: number; depth: number; height: number } };
 export type CadAssemblyIssue = { severity: "error" | "warning"; partId: string; otherPartId?: string; category?: "part-interference" | "rope-interference" | "rope-crossing"; message: string };
 
 type Vec3 = { x:number; y:number; z:number };
@@ -234,7 +235,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
       }
     }
   }
-  return { schemaVersion: 1, units: "mm", revision, parameters: { ...input, machineRoomArrangement }, parts, paths, bounds: { width: overallWidth, depth: overallDepth, height: overallHeight } };
+  return { schemaVersion: 1, units: "mm", revision, parameters: { ...input, machineRoomArrangement }, parts, paths, hydraulicJackGeometry: buildHydronicMini80x5Geometry(input), hydraulicPipeRoutes: [], bounds: { width: overallWidth, depth: overallDepth, height: overallHeight } };
 }
 
 function svgFrame(content: string, title: string) {
