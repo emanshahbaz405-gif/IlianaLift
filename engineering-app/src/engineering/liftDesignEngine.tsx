@@ -215,7 +215,7 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   if (input.system === "car_lift") warnings.push("Vehicle platform dimensions, axle loads, vehicle envelope and loading geometry are not evaluated by this passenger-car model.");
   if (input.system === "industrial") warnings.push("Industrial lift duty, impact loads, goods handling and environmental conditions require application-specific calculations.");
   if (input.drive === "hydraulic" && input.speedMs > 1) warnings.push("Hydraulic drive speed selection needs specialist review for the selected duty and system architecture.");
-  if (input.drive === "hydraulic") warnings.push("This base model does not calculate cylinder force, hydraulic pressure, pump flow, oil temperature or valve/braking behaviour; use the dedicated hydraulic analysis inputs.");
+  if (input.drive === "hydraulic") warnings.push("Hydraulic jack force, pressure, pump flow and power are preliminary estimates; oil temperature, pressure losses, valve dynamics, emergency descent and complete safety verification are not modelled.");
   if(input.drive==="hydraulic"){
     if(!input.hydraulicJackType)warnings.push("نوع جک هیدرولیک انتخاب نشده است؛ مدل جک و کورس واقعی هنوز تعیین نشده‌اند.");
     if(input.hydraulicCylinderCount===undefined||input.hydraulicCylinderBoreMm===undefined)warnings.push("تعداد و قطر داخلی سیلندر هیدرولیک در مدل مرکزی ثبت نشده‌اند.");
