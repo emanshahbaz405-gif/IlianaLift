@@ -53,6 +53,8 @@ export const LIFT_CALCULATION_ASSUMPTIONS = [
 
 export type LiftDesignResult = {
   calculationModelVersion: "preliminary-2";
+  driveArrangement: "mr" | "mrl" | "hydraulic";
+  driveEnvelope: null | { arrangement: "mr" | "mrl"; machineRoomWidthMm: number; machineRoomDepthMm: number; machineRoomHeightMm: number; machineWidthMm: number; machineDepthMm: number; machineHeightMm: number; machineXmm: number; machineYmm: number };
   assumptions: typeof LIFT_CALCULATION_ASSUMPTIONS;
   valid: boolean;
   errors: string[];
@@ -94,7 +96,7 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   if (!personRatedSystem && input.ratedLoadKg === undefined && input.ratedPersons <= 0) errors.push("An explicit rated load is required for this non-passenger system.");
   if ([input.carWidthMm, input.carDepthMm, input.shaftWidthMm, input.shaftDepthMm, input.doorWidthMm].some(value => value <= 0)) errors.push("Car, shaft and door dimensions must be greater than zero.");
   if (input.carHeightMm !== undefined && (!Number.isFinite(input.carHeightMm) || input.carHeightMm <= 0)) errors.push("Car clear height must be a finite value greater than zero.");
-  const optionalDimensions = [input.doorHeightMm,input.doorThicknessMm,input.railOffsetMm,input.railWidthMm,input.railDepthMm,...(input.drive === "traction" ? [input.counterweightWidthMm,input.counterweightDepthMm,input.counterweightHeightMm] : []),input.bufferWidthMm,input.bufferDepthMm,input.bufferHeightMm];
+  const optionalDimensions = [input.doorHeightMm,input.doorThicknessMm,input.railOffsetMm,input.railWidthMm,input.railDepthMm,...(input.drive === "traction" ? [input.counterweightWidthMm,input.counterweightDepthMm,input.counterweightHeightMm,input.tractionMachineWidthMm,input.tractionMachineDepthMm,input.tractionMachineHeightMm,...((input.machineRoomArrangement ?? "mrl") === "mr" ? [input.machineRoomWidthMm,input.machineRoomDepthMm,input.machineRoomHeightMm] : [])] : []),input.bufferWidthMm,input.bufferDepthMm,input.bufferHeightMm];
   if (optionalDimensions.some(value => value !== undefined && (!Number.isFinite(value) || value <= 0))) errors.push("Optional component dimensions must be finite values greater than zero.");
   if (input.speedMs <= 0) errors.push("Rated speed must be greater than zero.");
   if (input.pitMm < 0 || input.overheadMm < 0 || input.carMassKg < 0) errors.push("Pit, overhead and car mass cannot be negative.");
@@ -129,5 +131,21 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   warnings.push(input.drive === "hydraulic" ? "Hydraulic power is a simplified car-plus-load estimate; pressure losses, pump flow, cylinder geometry, oil temperature, valve behaviour, duty cycle and safety factors are excluded." : "Traction power is a steady-state worst-case imbalance estimate; acceleration, friction, sheave losses, rope mass, duty cycle and safety factors are excluded.");
   warnings.push("Shaft clearances are envelope differences only; guide rails, brackets, counterweight, buffers, doors and installation tolerances are not checked.");
 
-  return { calculationModelVersion: "preliminary-2", assumptions: LIFT_CALCULATION_ASSUMPTIONS, valid: errors.length === 0, errors, warnings, ratedLoadKg, ratedLoadBasis: ratedLoad.basis, effectiveMovingMassKg, carAreaM2, shaftAreaM2, widthClearanceMm, depthClearanceMm, averageFloorRiseMm, idealTravelSeconds, counterweightMassEstimateKg, steadyStatePowerEstimateKw };
+  const driveArrangement = input.drive === "hydraulic" ? "hydraulic" : (input.machineRoomArrangement ?? "mrl");
+  const positive = (value: number | undefined, fallback: number) => value !== undefined && Number.isFinite(value) && value > 0 ? value : fallback;
+  const roomWidth = positive(input.machineRoomWidthMm, input.shaftWidthMm);
+  const roomDepth = positive(input.machineRoomDepthMm, input.shaftDepthMm);
+  const machineWidth = positive(input.tractionMachineWidthMm, 600);
+  const machineDepth = positive(input.tractionMachineDepthMm, 700);
+  const machineHeight = positive(input.tractionMachineHeightMm, 500);
+  const driveEnvelope = input.drive === "hydraulic" ? null : {
+    arrangement: driveArrangement as "mr" | "mrl",
+    machineRoomWidthMm: driveArrangement === "mr" ? roomWidth : input.shaftWidthMm,
+    machineRoomDepthMm: driveArrangement === "mr" ? roomDepth : input.shaftDepthMm,
+    machineRoomHeightMm: driveArrangement === "mr" ? positive(input.machineRoomHeightMm, 2200) : input.overheadMm,
+    machineWidthMm: machineWidth, machineDepthMm: machineDepth, machineHeightMm: machineHeight,
+    machineXmm: input.tractionMachineXmm ?? (driveArrangement === "mr" ? (roomWidth-machineWidth)/2 : input.shaftWidthMm-machineWidth-100),
+    machineYmm: input.tractionMachineYmm ?? (driveArrangement === "mr" ? (roomDepth-machineDepth)/2 : 100),
+  };
+  return { calculationModelVersion: "preliminary-2", assumptions: LIFT_CALCULATION_ASSUMPTIONS, valid: errors.length === 0, errors, warnings, driveArrangement, driveEnvelope, ratedLoadKg, ratedLoadBasis: ratedLoad.basis, effectiveMovingMassKg, carAreaM2, shaftAreaM2, widthClearanceMm, depthClearanceMm, averageFloorRiseMm, idealTravelSeconds, counterweightMassEstimateKg, steadyStatePowerEstimateKw };
 }

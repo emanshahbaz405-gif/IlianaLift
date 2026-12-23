@@ -35,6 +35,18 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(result.ratedLoadBasis).toBe("persons-x-75");
   });
 
+  it("exposes MR/MRL machine arrangement in the same calculation result", () => {
+    const mr = liftDesignEngine({ ...base, machineRoomArrangement: "mr", machineRoomWidthMm: 2200, machineRoomDepthMm: 2300, tractionMachineWidthMm: 700, tractionMachineDepthMm: 800, tractionMachineXmm: 750, tractionMachineYmm: 750 });
+    expect(mr.driveArrangement).toBe("mr");
+    expect(mr.driveEnvelope).toMatchObject({ arrangement: "mr", machineRoomWidthMm: 2200, machineRoomDepthMm: 2300, machineXmm: 750, machineYmm: 750 });
+    const mrl = liftDesignEngine({ ...base, machineRoomArrangement: "mrl" });
+    expect(mrl.driveArrangement).toBe("mrl");
+    expect(mrl.driveEnvelope?.machineRoomHeightMm).toBe(base.overheadMm);
+    const hydraulic = liftDesignEngine({ ...base, drive: "hydraulic" });
+    expect(hydraulic.driveArrangement).toBe("hydraulic");
+    expect(hydraulic.driveEnvelope).toBeNull();
+  });
+
   it("keeps rated capacity on whole-person increments of 75 kg", () => {
     expect(liftDesignEngine({ ...base, ratedPersons: 10 }).ratedLoadKg).toBe(750);
     expect(liftDesignEngine({ ...base, ratedPersons: 10.5 }).valid).toBe(false);
