@@ -37,7 +37,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(model.parts.length).toBeGreaterThanOrEqual(7);
     expect(model.parts.find((part) => part.id === "car-main")?.x).toBe(350);
     expect(model.bounds.height).toBe(23600);
-    expect(LIFT_PART_LIBRARY.length).toBe(9);
+    expect(LIFT_PART_LIBRARY.length).toBe(11);
   });
 
   it("generates MR and MRL machine geometry from central parameters", () => {
@@ -134,6 +134,38 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(renderCadElevation(first)).toContain("18000 mm");
     expect(renderCadIsometric(first)).toContain("ISOMETRIC MODEL");
     expect(exportCadDxf(first)).toContain("SHAFT");
+  });
+
+  it("builds a hydraulic jack stroke envelope and a catalog-dimensioned Blain power unit from central parameters", () => {
+    const hydraulic = buildLiftCadModel({
+      ...input,
+      drive: "hydraulic",
+      hydraulicJackType: "direct-acting",
+      hydraulicCylinderCount: 1,
+      hydraulicCylinderBoreMm: 100,
+      hydraulicRodDiameterMm: 60,
+      hydraulicCylinderStrokeMm: 18000,
+      hydraulicRopingRatio: 1,
+      hydraulicCylinderPlacement: "side",
+      hydraulicCylinderXmm: 100,
+      hydraulicCylinderYmm: 900,
+      hydraulicPowerUnitCatalogId: "blain-pu60",
+      hydraulicPowerUnitXmm: 2000,
+      hydraulicPowerUnitYmm: 100,
+    });
+    expect(hydraulic.parts.find(part => part.kind === "hydraulic-cylinder")).toMatchObject({
+      x: 100, y: 900, z: -1400, width: 100, depth: 100, height: 18000,
+      material: "preliminary-stroke-envelope-not-manufacturer-geometry",
+    });
+    expect(hydraulic.parts.find(part => part.kind === "hydraulic-power-unit")).toMatchObject({
+      x: 2000, y: 100, width: 630, depth: 400, height: 700,
+      material: "manufacturer-published-envelope-internal-geometry-unverified",
+    });
+    expect(hydraulic.parts.some(part => part.kind === "counterweight")).toBe(false);
+    expect(hydraulic.bounds.width).toBe(2630);
+    expect(renderCadIsometric(hydraulic)).toContain("ISOMETRIC MODEL");
+    expect(exportCadDxf(hydraulic)).toContain("HYDRAULIC-POWER-UNIT");
+    expect(validateCadAssembly(hydraulic).some(issue => issue.severity === "error")).toBe(false);
   });
 
   it("supports library instances, editable dimensions and assembly-envelope warnings", () => {
