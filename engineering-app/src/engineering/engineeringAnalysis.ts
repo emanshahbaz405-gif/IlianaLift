@@ -165,7 +165,8 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    metric("تعداد توقف مورد انتظار در سفر",expectedStops,"stops",1),metric("زمان سفر رفت‌وبرگشت تخمینی",roundTrip,"s",1),metric("فاصله زمانی اعزام گروه",interval,"s",1),metric("ظرفیت جابه‌جایی پنج‌دقیقه‌ای",handlingPerFiveMinutes*12,"persons/h",0),metric("تقاضای اوج پنج‌دقیقه‌ای",peakRequired,"persons",0)
   ]:[];
   if(p.drive==="hydraulic"){
-   const rpm=read("motorRpm",1,10000);\n   const cylinderCount=read("hydraulicCylinderCount",1,8,true);
+   const rpm=read("motorRpm",1,10000);
+   const cylinderCount=read("hydraulicCylinderCount",1,8,true);
    const boreMm=read("hydraulicCylinderBoreMm",20,500);
    const ropingRaw=read("hydraulicRopingRatio",1,2,true),ropingRatio=ropingRaw===1||ropingRaw===2?ropingRaw:1;
    if(ropingRaw!==1&&ropingRaw!==2)warnings.push("نسبت تعلیق هیدرولیک فقط در این مدل مقدماتی ۱:۱ یا ۲:۱ پشتیبانی می‌شود.");
@@ -226,8 +227,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    const tractionCapacity=Math.exp((mu as number)*(wrap as number));
    const tractionReserve=tractionCapacity/Math.max(.001,tensionRatio);
    const sheaveTorque=residual*g*(sheave as number)/2000/ratio;
-   if(tractionReserve<1)warnings.push("نسبت کشش ساده‌شده از ظرفیت مدل اصطکاکی ورودی بیشتر است؛ آرایش شیار، زاویه تماس، تعداد طناب و بارگذاری واقعی باید بازبینی شود.");
-   if(safety<1)warnings.push("شاخص MBL تعدیل‌شده کمتر از ۱ است؛ انتخاب طناب و آرایش باید فوراً بازبینی شود. این شاخص معیار پذیرش استاندارد نیست.");
+    if(safety<1)warnings.push("شاخص MBL تعدیل‌شده کمتر از ۱ است؛ انتخاب طناب و آرایش باید فوراً بازبینی شود. این شاخص معیار پذیرش استاندارد نیست.");
    if(p.tractionMachineRatedPowerKw!==undefined&&powerW/1000>p.tractionMachineRatedPowerKw)warnings.push("توان پایدار برآوردی از توان نامی ثبت‌شده ماشین بیشتر است.");
    if(p.tractionMachineRatedTorqueNm!==undefined&&motorTorque!==undefined&&motorTorque>p.tractionMachineRatedTorqueNm)warnings.push("گشتاور موتور برآوردی از گشتاور نامی ثبت‌شده ماشین بیشتر است.");
    ropeMetrics.push(
@@ -255,10 +255,11 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   assumptions.push("تحلیل ترافیک از تقریب توزیع یکنواخت مقصدها و سفر رفت‌وبرگشت در حالت up-peak استفاده می‌کند.");
   const metrics=[
    metric("بار نامی",ratedLoad,"kg",1,resolveLiftRatedLoad(p).basis),
-   metric("جرم وزنه تعادل تخمینی",counterweight,"kg",1),metric("جرم طناب تخمینی",ropeMass,"kg",1),metric("نسبت تعلیق",suspensionRatio,"—",0),
-   metric("عدم‌تعادل بدترین حالت",residual,"kg",1),metric("توان حالت پایدار بدترین حالت",powerW/1000,"kW",2),metric("گشتاور موتور در RPM ورودی",motorTorque,"N·m",1),metric("گشتاور فلکه تخمینی",sheaveTorque,"N·m",1),
-   metric("بار استاتیک هر طناب",staticRopeLoad,"kN",3),metric("ضریب دینامیکی طناب ورودی",ropeDynamicFactor,"—",2),metric("بازده سرطناب ورودی",ropeTerminationEfficiency,"—",2),metric("نسبت MBL به بار طراحی هر طناب",safety,"—",2,"شاخص غربالگری؛ بدون حکم قبولی استاندارد."),
-   metric("ظرفیت اصطکاک ساده‌شده",tractionCapacity,"—",2),metric("حاشیه نسبت کشش ساده‌شده",tractionReserve,"—",2),...railMetrics,
+   metric("جرم وزنه تعادل تخمینی",counterweight,"kg",1),
+   metric("عدم‌تعادل بدترین حالت",residual,"kg",1),
+   metric("توان حالت پایدار بدترین حالت",powerW/1000,"kW",2),
+   ...(motorTorque===undefined?[]:[metric("گشتاور موتور در RPM نامی مرکزی",motorTorque,"N·m",1)]),
+   ...ropeMetrics,...railMetrics,
    metric("مسافت شتاب‌گیری تا سرعت نامی",accelDistance,"m",2),metric("مسافت توقف با کاهش سرعت ورودی",stopDistance,"m",2),...trafficMetrics
   ];
   return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(project,p,inputs,false),invalidInputKeys);
