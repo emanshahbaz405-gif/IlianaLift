@@ -31,6 +31,43 @@ describe("traceable manufacturer reference catalog", () => {
     expect(hydraulic.filter(item => item.geometryStatus === "published-envelope-only")).toHaveLength(3);
   });
 
+  it("registers exact Montanari MGV25M machine code, ratings, sheave and envelope dimensions from Rev.5", () => {
+    const machine = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "montanari-mgv25m-mgv25152803b700");
+    expect(machine).toMatchObject({
+      manufacturer: "Montanari Giulio & C. S.r.l.",
+      partNumber: "MGV25152803B700",
+      sourceRevision: "Rev.5_03_2021",
+      category: "traction-machine",
+      geometryStatus: "reference-data-only",
+    });
+    expect(machine?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Rated power", value: 5.5, unit: "kW" }),
+      expect.objectContaining({ label: "Rated speed", value: 120, unit: "rpm" }),
+      expect.objectContaining({ label: "Rated torque", value: 385, unit: "N·m" }),
+      expect.objectContaining({ label: "Integrated traction sheave diameter", value: 210, unit: "mm" }),
+      expect.objectContaining({ label: "Machine dimension A", value: 568, unit: "mm" }),
+      expect.objectContaining({ label: "Machine dimension B", value: 301, unit: "mm" }),
+    ]));
+  });
+
+  it("registers exact Ropetex TYCLIFT 8SC part codes and source-backed rope properties", () => {
+    const eight = MANUFACTURER_REFERENCE_CATALOG.find(item => item.partNumber === "106100804140481");
+    const ten = MANUFACTURER_REFERENCE_CATALOG.find(item => item.partNumber === "106101004140481");
+    expect(eight?.category).toBe("traction-rope");
+    expect(eight?.datasheetUrl).toContain("/download/productpage/7288368");
+    expect(eight?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Rope diameter", value: 8, unit: "mm" }),
+      expect.objectContaining({ label: "Minimum breaking force", value: 40.8, unit: "kN" }),
+      expect.objectContaining({ label: "Mass per metre (converted)", value: 0.2605, unit: "kg/m" }),
+    ]));
+    expect(ten?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Rope diameter", value: 10, unit: "mm" }),
+      expect.objectContaining({ label: "Minimum breaking force", value: 63.8, unit: "kN" }),
+      expect.objectContaining({ label: "Mass per metre (converted)", value: 0.407, unit: "kg/m" }),
+    ]));
+    expect([eight, ten].every(item => item?.sourceRevision === null && item.geometryStatus === "reference-data-only")).toBe(true);
+  });
+
   it("does not mark catalogue-only references as manufacturer-verified or native CAD imports", () => {
     expect(MANUFACTURER_REFERENCE_CATALOG.every(item => item.sourceStatus === "catalogue-reference-needs-current-revision-review")).toBe(true);
     expect(MANUFACTURER_REFERENCE_CATALOG.every(item => item.geometryStatus !== "native-cad-import")).toBe(true);
