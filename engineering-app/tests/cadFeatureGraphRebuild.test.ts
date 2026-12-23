@@ -104,6 +104,26 @@ describe("dependent Feature graph rebuild regression", () => {
     expect(result.failed[0].message).toContain("نسخه پروژه");
   });
 
+  it("rejects stale geometry returned with a rebuilt disposition", async () => {
+    const project = projectWithChain([1]);
+    const result = await recomputeEngineeringFeatureGraph(project, async (item, inputs) => [{ ...inputs[0], id: item.outputPartId || inputs[0].id, geometryStatus: "stale" }]);
+    expect(result.rolledBack).toBe(true);
+    expect(result.completed).toEqual([]);
+    expect(result.failed[0].message).toContain("خروجی آن همچنان منسوخ است");
+  });
+
+  it("blocks downstream replay when a preserved snapshot is explicitly stale", async () => {
+    const project = projectWithChain([1, 2]);
+    const result = await recomputeEngineeringFeatureGraph(project, async (item, inputs) => {
+      if (item.id === "feature-1") return { parts: [{ ...inputs[0], id: item.outputPartId || inputs[0].id, geometryStatus: "stale" }], disposition: "preserved" };
+      return executeParametricStep(item, inputs);
+    });
+    expect(result.rolledBack).toBe(false);
+    expect(result.preserved).toEqual(["feature-1"]);
+    expect(result.blocked).toEqual(["feature-1", "feature-2"]);
+    expect(result.completed).toEqual([]);
+  });
+
   it("blocks downstream features when an upstream feature is suppressed", async () => {
     const project = projectWithChain([1, 2]);
     project.featureHistory![0] = { ...project.featureHistory![0], status: "suppressed" };
