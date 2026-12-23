@@ -102,6 +102,7 @@ describe("advanced engineering calculation regression", () => {
     expect(value(result, "دبی نامی پاوریونیت کاتالوگ")).toBe(35);
     expect(value(result, "توان نامی پاوریونیت کاتالوگ")).toBe(2.9);
     expect(result.warnings.some(warning => warning.includes("دبی نظری موردنیاز از دبی منتشرشده"))).toBe(true);
+    expect(result.warnings.some(warning => warning.includes("حد فشار مرکزی از بیشینه فشار منتشرشده شیر"))).toBe(true);
     expect(result.warnings.some(warning => warning.includes("ورودی قدیمی"))).toBe(false);
     expect(result.metrics.some(item => item.label.includes("طناب") || item.label.includes("فلکه") || item.label.includes("کشش ساده‌شده"))).toBe(false);
   });
