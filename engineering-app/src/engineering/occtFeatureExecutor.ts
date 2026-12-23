@@ -113,7 +113,7 @@ export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
         const pathSketch = (project.sketches || []).find(item => item.id === pathSketchId);
         const pathEntityId = String(params.pathEntityId || "");
         const pathEntity = pathSketch?.entities.find(entity => entity.id === pathEntityId);
-        if (!pathSketch || !pathEntity || pathEntity.closed || pathEntity.points.length < 2) throw new Error("اسکچ مسیر Sweep در نسخه جاری پروژه پیدا نشد یا مسیر باز معتبر ندارد.");
+        if (!pathSketch || !pathEntity || pathEntity.kind !== "polyline" || pathEntity.closed || pathEntity.points.length < 2) throw new Error("اسکچ مسیر Sweep در نسخه جاری پروژه پیدا نشد یا مسیر باز معتبر ندارد.");
         const offset = Number(pathSketch.offsetMm) || 0;
         path = pathEntity.points.map(point => pathSketch.plane === "XZ" ? ({ x: point.x, y: offset, z: point.y }) : pathSketch.plane === "YZ" ? ({ x: offset, y: point.x, z: point.y }) : ({ x: point.x, y: point.y, z: offset }));
       }
