@@ -540,9 +540,9 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
       project, sourceRevision: project.revision, parameterIssues: getProjectParameterIssues(project), calculation, parts,
       bounds: { ...elevatorCadModel.bounds },
       drawings: {
-        plan: renderCadPlan({ ...elevatorCadModel, parts: elevatorCadModel.parts.filter(part => part.geometryStatus !== "stale") }),
-        elevation: renderCadElevation({ ...elevatorCadModel, parts: elevatorCadModel.parts.filter(part => part.geometryStatus !== "stale") }),
-        isometric: renderCadIsometric({ ...elevatorCadModel, parts: elevatorCadModel.parts.filter(part => part.geometryStatus !== "stale") }),
+        plan: renderCadPlan({ ...elevatorCadModel, parts: elevatorCadModel.parts.filter(part => (part as EngineeringPart).geometryStatus !== "stale") }),
+        elevation: renderCadElevation({ ...elevatorCadModel, parts: elevatorCadModel.parts.filter(part => (part as EngineeringPart).geometryStatus !== "stale") }),
+        isometric: renderCadIsometric({ ...elevatorCadModel, parts: elevatorCadModel.parts.filter(part => (part as EngineeringPart).geometryStatus !== "stale") }),
       },
       elevatorCadModel,
     };
