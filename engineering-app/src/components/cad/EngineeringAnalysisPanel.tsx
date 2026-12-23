@@ -27,7 +27,7 @@ const tractionModelFields:Field[]=[
 const hydraulicModelFields:Field[]=[
  ["model.hydraulicCylinderCount","تعداد سیلندر مرکزی","عدد",1],["model.hydraulicCylinderBoreMm","قطر داخلی سیلندر مرکزی","mm",1],
  ["model.hydraulicRodDiameterMm","قطر میله پیستون مرکزی","mm",1],["model.hydraulicCylinderStrokeMm","کورس سیلندر مرکزی","mm",10],
- ["model.hydraulicRopingRatio","نسبت تعلیق مرکزی","—",1],["model.hydraulicCylinderXmm","مختصات X جک","mm",1],["model.hydraulicCylinderYmm","مختصات Y جک","mm",1],
+ ["model.hydraulicRopingRatio","نسبت تعلیق مرکزی","—",1],["model.hydraulicCylinderXmm","مختصات محور X جک","mm",1],["model.hydraulicCylinderYmm","مختصات محور Y جک","mm",1],
  ["model.hydraulicCylinderSpacingMm","فاصله محور جک‌ها","mm",1],["model.hydraulicCylinderUnsupportedLengthMm","طول آزاد بدون مهار جک","mm",10],
  ["model.hydraulicCylinderEndConditionFactor","ضریب شرایط انتهایی جک","—",.1],["model.hydraulicCylinderElasticModulusMPa","مدول الاستیسیته ماده جک","MPa",1000],
  ["model.hydraulicCylinderYieldStrengthMPa","تنش تسلیم ماده جک","MPa",10],["model.hydraulicPumpEfficiency","بازده پمپ مرکزی","—",.01],
