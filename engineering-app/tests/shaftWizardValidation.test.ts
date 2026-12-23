@@ -45,6 +45,13 @@ describe("elevator design wizard validation",()=>{
     expect(result.warnings.some(item=>item.includes("هشدار غربالگری"))).toBe(true);
   });
 
+  it("validates optional counterweight and buffer envelopes in their corresponding steps",()=>{
+    const counterweight=validateShaftWizard({...validInput,counterweightWidthMm:1800});
+    expect(counterweight.stepErrors[1]).toContain("عرض پاکت وزنه تعادل باید از عرض چاه کمتر باشد.");
+    const buffer=validateShaftWizard({...validInput,bufferDepthMm:2000});
+    expect(buffer.stepErrors[2]).toContain("عمق پاکت بافر نمی‌تواند از عمق چاه بیشتر باشد.");
+  });
+
   it("rejects fractional floor counts and out-of-range efficiency",()=>{
     const result=validateShaftWizard({...validInput,floors:5.5,efficiency:1.2});
     expect(result.stepErrors[0].length).toBeGreaterThan(0);

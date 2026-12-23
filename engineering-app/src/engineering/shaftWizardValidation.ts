@@ -37,6 +37,14 @@ export function validateShaftWizard(input: LiftDesignInput): ShaftWizardValidati
   if (!(input.travelMm > 0) || !Number.isFinite(input.travelMm)) add(2, "طول مسیر باید عددی مثبت باشد.");
   if (!(input.pitMm > 0) || !Number.isFinite(input.pitMm)) add(2, "عمق چاهک باید عددی مثبت باشد.");
   if (!(input.overheadMm > 0) || !Number.isFinite(input.overheadMm)) add(2, "ارتفاع بالاسری باید عددی مثبت باشد.");
+  const counterweightDimensions = [input.counterweightWidthMm,input.counterweightDepthMm,input.counterweightHeightMm];
+  if (input.drive === "traction" && counterweightDimensions.some(value => value !== undefined && (!Number.isFinite(value) || value <= 0))) add(1, "ابعاد واردشده وزنه تعادل باید عددی مثبت و متناهی باشند.");
+  if (input.drive === "traction" && input.counterweightWidthMm !== undefined && input.counterweightWidthMm >= input.shaftWidthMm) add(1, "عرض پاکت وزنه تعادل باید از عرض چاه کمتر باشد.");
+  if (input.drive === "traction" && input.counterweightDepthMm !== undefined && input.counterweightDepthMm >= input.shaftDepthMm) add(1, "عمق پاکت وزنه تعادل باید از عمق چاه کمتر باشد.");
+  const bufferDimensions = [input.bufferWidthMm,input.bufferDepthMm,input.bufferHeightMm];
+  if (bufferDimensions.some(value => value !== undefined && (!Number.isFinite(value) || value <= 0))) add(2, "ابعاد واردشده بافر باید عددی مثبت و متناهی باشند.");
+  if (input.bufferWidthMm !== undefined && input.bufferWidthMm > input.shaftWidthMm) add(2, "عرض پاکت بافر نمی‌تواند از عرض چاه بیشتر باشد.");
+  if (input.bufferDepthMm !== undefined && input.bufferDepthMm > input.shaftDepthMm) add(2, "عمق پاکت بافر نمی‌تواند از عمق چاه بیشتر باشد.");
 
   const errors = [...new Set([...stepErrors.flat(), ...calculation.errors])];
   const warnings = [...new Set([
