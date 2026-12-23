@@ -27,11 +27,14 @@ const verifiedEvidence = (verifiedValue: number): EngineeringInputEvidence => ({
 describe("advanced engineering calculation regression", () => {
   it("uses 75 kg per person and the worst full-load or empty-car traction imbalance", () => {
     let project = createEngineeringProject("elevator");
-    project = updateEngineeringParameters(project, { ratedPersons: 8, balanceFactor: 0.6, carMassKg: 900, speedMs: 1 });
+    project = updateEngineeringParameters(project, { ratedPersons: 8, balanceFactor: 0.6, carMassKg: 900, speedMs: 1, tractionRopeCount: 6, tractionRopeDiameterMm: 10, tractionRopeLinearMassKgPerM: 0.5, tractionRopeMinimumBreakingLoadKN: 40, tractionSheaveDiameterMm: 400, tractionSheaveGrooveCount: 6, tractionSuspensionRatio: 1, tractionGrooveFrictionCoefficient: 0.1, tractionWrapAngleDeg: 180, tractionRopeDynamicFactor: 1.5, tractionRopeTerminationEfficiency: 0.9, tractionMachineRatedRpm: 1500, tractionMachineRatedPowerKw: 5, tractionMachineRatedTorqueNm: 30 });
     const result = calculateAdvancedEngineering(project);
     expect(value(result, "بار نامی")).toBe(600);
     expect(value(result, "عدم‌تعادل بدترین حالت")).toBe(360);
-    expect(result.metrics.some(item => item.label === "نسبت MBL به بار طراحی هر طناب")).toBe(true);
+    expect(value(result, "بار طراحی هر طناب با ضریب دینامیکی")).toBeGreaterThan(0);
+    expect(value(result, "گشتاور فلکه تخمینی")).toBeGreaterThan(0);
+    expect(value(result, "گشتاور موتور در RPM نامی مرکزی")).toBeGreaterThan(0);
+    expect(result.metrics.some(item => item.label === "نسبت MBL تعدیل‌شده به بار طراحی")).toBe(true);
     expect(result.warnings.some(warning => warning.includes("معیار پذیرش استاندارد نیست"))).toBe(true);
   });
 
@@ -67,10 +70,10 @@ describe("advanced engineering calculation regression", () => {
 
   it("tracks verified input evidence against the exact numeric value and marks changed inputs stale", () => {
     let project = createEngineeringProject("elevator");
-    project = updateEngineeringAnalysisEvidence(project, "ropeCount", verifiedEvidence(6));
+    project = updateEngineeringParameters(project, { tractionRopeCount: 6 });\n    project = updateEngineeringAnalysisEvidence(project, "model.tractionRopeCount", verifiedEvidence(6));
     const verified = calculateAdvancedEngineering(project);
     expect(verified.evidenceSummary.verified).toBe(1);
-    project = updateEngineeringAnalysisInputs(project, { ropeCount: 8 });
+    project = updateEngineeringParameters(project, { tractionRopeCount: 8 });
     const changed = calculateAdvancedEngineering(project);
     expect(changed.evidenceSummary.stale).toBe(1);
     expect(changed.warnings.some(warning => warning.includes("منسوخ"))).toBe(true);
