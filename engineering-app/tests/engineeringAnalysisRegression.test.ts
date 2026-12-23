@@ -107,6 +107,26 @@ describe("advanced engineering calculation regression", () => {
     expect(result.metrics.some(item => item.label.includes("طناب") || item.label.includes("فلکه") || item.label.includes("کشش ساده‌شده"))).toBe(false);
   });
 
+  it("resolves plunger effective area and body diameter from the selected Hydronic MINI jack catalog", () => {
+    let project = createEngineeringProject("elevator");
+    project = updateEngineeringParameters(project, {
+      system: "home", drive: "hydraulic", ratedPersons: 4, carMassKg: 900, travelMm: 18000, speedMs: 1,
+      hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "plunger",
+      hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5", hydraulicCylinderCount: 1,
+      hydraulicRopingRatio: 1, hydraulicCylinderStrokeMm: 18000, hydraulicCylinderPlacement: "center",
+      hydraulicCylinderUnsupportedLengthMm: 3000, hydraulicCylinderEndConditionFactor: 1,
+      hydraulicCylinderElasticModulusMPa: 210000, hydraulicCylinderYieldStrengthMPa: 250,
+      hydraulicPumpEfficiency: 0.85, hydraulicMaxPressureBar: 160, hydraulicMotorRpm: 1500,
+      hydraulicPowerUnitCatalogId: "blain-pu150", hydraulicValveCatalogId: "blain-ev-3-4",
+      hydraulicRuptureValveCatalogId: "blain-r10",
+    });
+    const result = calculateAdvancedEngineering(project);
+    expect(value(result, "قطر بدنه / بُر سیلندر")).toBe(100);
+    expect(value(result, "قطر مؤثر محاسباتی")).toBe(80);
+    expect(value(result, "مساحت مؤثر هر سیلندر")).toBeCloseTo(5027, 0);
+    expect(result.warnings.some(warning => warning.includes("با مقدار کاتالوگ جک انتخاب‌شده یکسان نیست"))).toBe(false);
+  });
+
   it("tracks verified input evidence against the exact numeric value and marks changed inputs stale", () => {
     let project = createEngineeringProject("elevator");
     project = updateEngineeringParameters(project, { tractionRopeCount: 6 });
