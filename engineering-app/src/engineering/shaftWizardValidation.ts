@@ -69,6 +69,9 @@ export function validateShaftWizard(input: LiftDesignInput): ShaftWizardValidati
     ...calculation.warnings,
     ...(input.shaftWidthMm - input.carWidthMm < 100 ? ["فاصله اسمی عرضی کمتر از ۱۰۰ میلی‌متر است؛ این فقط هشدار غربالگری است و معیار ایمنی یا استاندارد محسوب نمی‌شود."] : []),
     ...(input.shaftDepthMm - input.carDepthMm < 100 ? ["فاصله اسمی عمقی کمتر از ۱۰۰ میلی‌متر است؛ جانمایی ریل، وزنه و لقی‌های نصب باید جداگانه بررسی شود."] : []),
+    ...(input.drive==="hydraulic"&&input.hydraulicCylinderPlacement!=="center"&&(input.hydraulicCylinderXmm===undefined||input.hydraulicCylinderYmm===undefined)?["برای آرایش جانبی جک، مختصات X و Y باید در مدل مرکزی ثبت شوند."]:[]),
+    ...(input.drive==="hydraulic"&&(input.hydraulicCylinderCount??0)>1&&input.hydraulicCylinderSpacingMm===undefined?["برای چند سیلندر، فاصله محورهای نصب باید از نقشه آرایش ثبت شود."]:[]),
+    ...(input.drive==="hydraulic"&&input.hydraulicPowerUnitCatalogId!==undefined&&(input.hydraulicPowerUnitXmm===undefined||input.hydraulicPowerUnitYmm===undefined)?["برای جانمایی پاوریونیت انتخاب‌شده، مختصات X و Y لازم است."]:[]),
   ])];
 
   return { errors, stepErrors, warnings, calculation };
