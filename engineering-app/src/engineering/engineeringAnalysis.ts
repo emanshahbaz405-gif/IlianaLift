@@ -185,12 +185,21 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
     return resolved;
    };
    const rpm=hydraulicValue("motorRpm",p.hydraulicMotorRpm,1,10000);
+   const cylinderCatalog=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===p.hydraulicCylinderCatalogId);
+   const catalogNumeric=(label:string)=>{const value=cylinderCatalog?.values.find(item=>item.label===label)?.value;return typeof value==="number"?value:undefined;};
+   const catalogOuterDiameter=catalogNumeric("Cylinder outer diameter"),catalogRamDiameter=catalogNumeric("Ram diameter");
+   const construction=p.hydraulicCylinderConstruction??(cylinderCatalog?.id==="hydronic-mini-jack-80x5"?"plunger":undefined);
    const cylinderCount=hydraulicValue("hydraulicCylinderCount",p.hydraulicCylinderCount,1,8,true);
-   const boreMm=hydraulicValue("hydraulicCylinderBoreMm",p.hydraulicCylinderBoreMm,20,500);
+   const boreMm=hydraulicValue("hydraulicCylinderBoreMm",p.hydraulicCylinderBoreMm??catalogOuterDiameter,20,500);
+   const rodMm=p.hydraulicRodDiameterMm??catalogRamDiameter??(inputs.hydraulicRodDiameterMm!==undefined?read("hydraulicRodDiameterMm",5,500):undefined);
+   const effectiveDiameter=construction==="plunger"?rodMm:construction==="piston"?boreMm:undefined;
    const ropingRatio=hydraulicValue("hydraulicRopingRatio",p.hydraulicRopingRatio,1,2,true);
    const pumpEfficiency=hydraulicValue("hydraulicPumpEfficiency",p.hydraulicPumpEfficiency,.1,1);
    const maxPressureBar=hydraulicValue("hydraulicMaxPressureBar",p.hydraulicMaxPressureBar,10,500);
-   const coreReady=[rpm,cylinderCount,boreMm,ropingRatio,pumpEfficiency,maxPressureBar].every(value=>value!==undefined);
+   if(!construction)warnings.push("ساختار پلانجری یا پیستونی سیلندر مشخص نشده؛ مساحت مؤثر برای محاسبه فشار انتخاب نمی‌شود.");
+   if(cylinderCatalog&&p.hydraulicRodDiameterMm!==undefined&&catalogRamDiameter!==undefined&&Math.abs(p.hydraulicRodDiameterMm-catalogRamDiameter)>.1)warnings.push("قطر پلانجر ثبت‌شده با مقدار کاتالوگ جک انتخاب‌شده یکسان نیست.");
+   if(cylinderCatalog&&p.hydraulicCylinderBoreMm!==undefined&&catalogOuterDiameter!==undefined&&Math.abs(p.hydraulicCylinderBoreMm-catalogOuterDiameter)>.1)warnings.push("قطر بدنه سیلندر ثبت‌شده با مقدار کاتالوگ جک انتخاب‌شده یکسان نیست.");
+   const coreReady=[rpm,cylinderCount,effectiveDiameter,ropingRatio,pumpEfficiency,maxPressureBar].every(value=>value!==undefined);
    const railMetrics=evaluateSimpleBeamCheck("ریل راهنما",{span:"railSupportSpacingMm",load:"railDesignLateralLoadN",sectionModulus:"railSectionModulusMm3",secondMoment:"railSecondMomentMm4",elasticModulus:"railElasticModulusMPa",yieldStrength:"railYieldStrengthMPa",allowableDeflection:"railAllowableDeflectionMm"},read,warnings,assumptions);
    const hydraulicMetrics:EngineeringMetric[]=[];
    if(coreReady){
@@ -199,7 +208,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
     if(p.hydraulicJackType==="roped"&&ratio!==2)warnings.push("آرایش جک طنابی در این مدل با نسبت ۲:۱ تعریف شده است.");
     if(p.hydraulicJackType===undefined)warnings.push("نوع جک انتخاب نشده؛ تشخیص کورس و آرایش مکانیکی نهایی ممکن نیست.");
     if(p.hydraulicCylinderPlacement===undefined)warnings.push("محل نصب جک انتخاب نشده؛ هندسه سه‌بعدی جک ساخته نمی‌شود.");
-    const areaM2=Math.PI*Math.pow(bore/2000,2),movingMass=p.carMassKg+ratedLoad;
+    const areaM2=Math.PI*Math.pow((effectiveDiameter as number)/2000,2),movingMass=p.carMassKg+ratedLoad;
     const forcePerCylinderN=movingMass*g*ratio/count,pressurePa=forcePerCylinderN/Math.max(1e-9,areaM2),pressureBar=pressurePa/100000;
     const pistonSpeed=p.speedMs/ratio,flowM3s=areaM2*count*pistonSpeed,flowLMin=flowM3s*60000;
     const powerW=pressurePa*flowM3s/efficiency,omega=2*Math.PI*rotationalSpeed/60,motorTorque=powerW/omega;
@@ -238,7 +247,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
      if(maxPressure!==undefined&&pressureLimit>maxPressure)warnings.push("حد فشار مرکزی از بیشینه فشار منتشرشده شیر ترکیدگی انتخاب‌شده بیشتر است.");
     }
     const rodRead=(key:string,min:number,max:number)=>hydraulicValue(key,
-      key==="hydraulicRodDiameterMm"?p.hydraulicRodDiameterMm:
+      key==="hydraulicRodDiameterMm"?rodMm:
       key==="hydraulicCylinderUnsupportedLengthMm"?p.hydraulicCylinderUnsupportedLengthMm:
       key==="hydraulicCylinderEndConditionFactor"?p.hydraulicCylinderEndConditionFactor:
       key==="hydraulicCylinderElasticModulusMPa"?p.hydraulicCylinderElasticModulusMPa:p.hydraulicCylinderYieldStrengthMPa,min,max);
@@ -253,8 +262,8 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
     assumptions.push("مشخصات پاوریونیت از رکورد کاتالوگ سازنده خوانده می‌شود و فقط برای مقایسه مقدماتی است؛ تطبیق پمپ، موتور، مخزن، شیر، خنک‌کاری و duty cycle لازم است.");
     hydraulicMetrics.push(
      metric("بار نامی",ratedLoad,"kg",1),metric("جرم متحرک کل کابین و بار",movingMass,"kg",1),metric("تعداد سیلندر",count,"عدد",0),
-     metric("نیروی هر سیلندر",forcePerCylinderN/1000,"kN",2),metric("قطر داخلی سیلندر ورودی",bore,"mm",1),
-     metric("مساحت پیستون هر سیلندر",areaM2*1e6,"mm²",0),metric("فشار کاری نظری",pressureBar,"bar",2),
+     metric("نیروی هر سیلندر",forcePerCylinderN/1000,"kN",2),metric("قطر بدنه / بُر سیلندر",bore,"mm",1),metric("قطر مؤثر محاسباتی",effectiveDiameter as number,"mm",1,construction==="plunger"?"قطر پلانجر از کاتالوگ/مدل مرکزی":"قطر داخلی پیستون از مدل مرکزی"),
+     metric("مساحت مؤثر هر سیلندر",areaM2*1e6,"mm²",0),metric("فشار کاری نظری",pressureBar,"bar",2),
      metric("حاشیه تا فشار حدی مرکزی",pressureMarginBar,"bar",2),metric("دبی موردنیاز پمپ",flowLMin,"L/min",1),
      metric("توان هیدرولیکی ورودی موتور",powerW/1000,"kW",2),metric("گشتاور موتور پمپ در RPM مرکزی",motorTorque,"N·m",1),
      metric("جابجایی حجمی نظری پمپ",pumpDisplacementCcRev,"cc/rev",1),
