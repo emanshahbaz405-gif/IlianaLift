@@ -1,6 +1,6 @@
 /* global describe, expect, it */
 import { createEngineeringProject, type EngineeringFeatureRecord, type EngineeringPart } from "../src/engineering/engineeringProjectModel";
-import { createOcctFeatureExecutor } from "../src/engineering/occtFeatureExecutor";
+import { createOcctFeatureExecutor, normalizeOcctFeatureMesh } from "../src/engineering/occtFeatureExecutor";
 
 const snapshot: EngineeringPart = {
   id: "legacy-output", kind: "legacy-solid", name: "Legacy solid",
@@ -27,5 +27,22 @@ describe("OCCT feature replay contract", () => {
   it("fails explicitly when a replay record has no source snapshot", async () => {
     const project = createEngineeringProject("elevator", "Missing replay snapshot");
     await expect(createOcctFeatureExecutor(project)(record("legacy-import-operation", false), [])).rejects.toThrow("Snapshot");
+  });
+
+  it("accepts only OCCT-confirmed valid geometry with consistent finite mesh buffers", () => {
+    const valid = {
+      valid: true,
+      brep: "valid-brep",
+      positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
+      normals: [0, 0, 1, 0, 0, 1, 0, 0, 1],
+      indices: [0, 1, 2],
+      volumeMm3: 1
+    };
+    expect(normalizeOcctFeatureMesh(valid).volumeMm3).toBe(1);
+    expect(() => normalizeOcctFeatureMesh({ ...valid, valid: false })).toThrow("هندسه معتبر");
+    expect(() => normalizeOcctFeatureMesh({ ...valid, indices: [0, 1, 3] })).toThrow("شاخص‌های مثلث‌بندی");
+    expect(() => normalizeOcctFeatureMesh({ ...valid, normals: [0, 0, 1] })).toThrow("بردارهای نرمال");
+    expect(() => normalizeOcctFeatureMesh({ ...valid, positions: [0, 0, Number.NaN, 1, 0, 0, 0, 1, 0] })).toThrow("مختصات مش");
+    expect(() => normalizeOcctFeatureMesh({ ...valid, volumeMm3: Number.NaN })).toThrow("حجم گزارش‌شده");
   });
 });
