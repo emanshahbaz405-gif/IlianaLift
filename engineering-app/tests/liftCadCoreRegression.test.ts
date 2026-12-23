@@ -37,7 +37,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(model.parts.length).toBeGreaterThanOrEqual(7);
     expect(model.parts.find((part) => part.id === "car-main")?.x).toBe(350);
     expect(model.bounds.height).toBe(23600);
-    expect(LIFT_PART_LIBRARY.length).toBe(8);
+    expect(LIFT_PART_LIBRARY.length).toBe(9);
   });
 
   it("generates MR and MRL machine geometry from central parameters", () => {
@@ -48,6 +48,22 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     const mrl = buildLiftCadModel({ ...input, machineRoomArrangement: "mrl" });
     expect(mrl.parts.some(part => part.kind === "machine-room")).toBe(false);
     expect(mrl.parts.find(part => part.kind === "traction-machine")?.z).toBe(21700);
+  });
+
+  it("derives 1:1 and 2:1 rope centerlines and drive sheave envelope from central parameters", () => {
+    const common = { ...input, tractionRopeCount: 4, tractionRopeDiameterMm: 10, tractionSheaveDiameterMm: 400, tractionSheaveGrooveCount: 4 };
+    const oneToOne = buildLiftCadModel({ ...common, tractionSuspensionRatio: 1 });
+    expect(oneToOne.parts.some(part => part.kind === "traction-sheave")).toBe(true);
+    expect(oneToOne.paths).toHaveLength(4);
+    expect(oneToOne.paths?.[0].points.length).toBeGreaterThan(8);
+    expect(oneToOne.paths?.[0].diameterMm).toBe(10);
+    const twoToOne = buildLiftCadModel({ ...common, tractionSuspensionRatio: 2 });
+    expect(twoToOne.paths).toHaveLength(4);
+    expect(twoToOne.paths?.[0].points.length).toBeGreaterThan(oneToOne.paths?.[0].points.length || 0);
+    expect(exportCadDxf(twoToOne)).toContain("TRACTION_ROPE");
+    expect(renderCadIsometric(twoToOne)).toContain("polyline");
+    const noManufacturerGeometry = buildLiftCadModel({ ...input, tractionSuspensionRatio: 2, tractionRopeCount: 4, tractionRopeDiameterMm: 10 });
+    expect(noManufacturerGeometry.paths).toEqual([]);
   });
 
   it("omits counterweight geometry for hydraulic lifts and rejects unsupported manual instances", () => {
