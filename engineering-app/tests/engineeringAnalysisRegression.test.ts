@@ -83,6 +83,32 @@ describe("advanced engineering calculation regression", () => {
     expect(result.metrics.some(item => item.label.includes("طناب") || item.label.includes("فلکه") || item.label.includes("کشش ساده‌شده"))).toBe(false);
   });
 
+  it("calculates hydraulic pressure, flow and power from central jack fields and compares a selected Blain power unit", () => {
+    let project = createEngineeringProject("elevator");
+    project = updateEngineeringParameters(project, {
+      system: "home", drive: "hydraulic", ratedPersons: 4, carMassKg: 900, travelMm: 18000, speedMs: 1,
+      hydraulicJackType: "roped", hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100,
+      hydraulicRodDiameterMm: 60, hydraulicCylinderStrokeMm: 36000, hydraulicRopingRatio: 2,
+      hydraulicCylinderPlacement: "twin-side", hydraulicCylinderXmm: 100, hydraulicCylinderYmm: 900,
+      hydraulicCylinderSpacingMm: 1200, hydraulicCylinderUnsupportedLengthMm: 3000,
+      hydraulicCylinderEndConditionFactor: 1, hydraulicCylinderElasticModulusMPa: 210000,
+      hydraulicCylinderYieldStrengthMPa: 250, hydraulicPumpEfficiency: 0.85,
+      hydraulicMaxPressureBar: 160, hydraulicMotorRpm: 1500,
+      hydraulicPowerUnitCatalogId: "blain-pu60", hydraulicValveCatalogId: "blain-ev-3-4",
+      hydraulicPowerUnitXmm: 2000, hydraulicPowerUnitYmm: 100, hydraulicPipeInnerDiameterMm: 25,
+    });
+    const result = calculateAdvancedEngineering(project);
+    expect(value(result, "نیروی هر سیلندر")).toBeCloseTo(2.942, 2);
+    expect(value(result, "فشار کاری نظری")).toBeCloseTo(3.746, 2);
+    expect(value(result, "دبی موردنیاز پمپ")).toBeCloseTo(1884.96, 1);
+    expect(value(result, "کورس سیلندر")).toBe(36000);
+    expect(value(result, "دبی نامی پاوریونیت کاتالوگ")).toBe(35);
+    expect(value(result, "توان نامی پاوریونیت کاتالوگ")).toBe(2.9);
+    expect(result.warnings.some(warning => warning.includes("دبی نظری موردنیاز از دبی منتشرشده"))).toBe(true);
+    expect(result.warnings.some(warning => warning.includes("ورودی قدیمی"))).toBe(false);
+    expect(result.metrics.some(item => item.label.includes("طناب") || item.label.includes("فلکه") || item.label.includes("کشش ساده‌شده"))).toBe(false);
+  });
+
   it("tracks verified input evidence against the exact numeric value and marks changed inputs stale", () => {
     let project = createEngineeringProject("elevator");
     project = updateEngineeringParameters(project, { tractionRopeCount: 6 });
