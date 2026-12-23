@@ -33,7 +33,7 @@ export function getEngineeringSafetyChecklist(project:EngineeringProjectModel):E
   :[...common,{key:"safety.traction",label:"محاسبه و آزمون کشش طناب، فلکه و سرطناب"}];
 }
 export const DEFAULT_ADVANCED_ANALYSIS_INPUTS:Record<string,number>={
- ropeCount:6,ropeLinearMassKgPerM:.5,ropeMinBreakingLoadKN:40,sheaveDiameterMm:400,motorRpm:1500,accelerationMs2:.8,decelerationMs2:1,frictionCoefficient:.1,wrapAngleDeg:180,suspensionRatio:1,ropeDynamicFactor:1.5,ropeTerminationEfficiency:.9,
+ motorRpm:1500,accelerationMs2:.8,decelerationMs2:1,
  movingMassKg:2500,driveEfficiency:.85,handrailSpeedMs:.5,populationServed:300,peakDemandPercent:.12,carLoadFactor:.8,doorCycleSeconds:8,passengerTransferSeconds:1.2,floorStopTimeSeconds:2,numberOfLifts:1,stepOccupancyFactor:.65,
  hydraulicCylinderCount:2,hydraulicCylinderBoreMm:100,hydraulicRopingRatio:1,hydraulicPumpEfficiency:.85,hydraulicMaxPressureBar:160,
  railSupportSpacingMm:0,railDesignLateralLoadN:0,railSectionModulusMm3:0,railSecondMomentMm4:0,railElasticModulusMPa:210000,railYieldStrengthMPa:0,railAllowableDeflectionMm:0,
