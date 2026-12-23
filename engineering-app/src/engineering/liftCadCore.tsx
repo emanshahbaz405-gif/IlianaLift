@@ -140,7 +140,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
           points=[{x:carXLine,y:ropeY,z:carAnchorZ},{x:carXLine,y:ropeY,z:driveCenterZ},...arc(machineCenterX,driveCenterZ,radius,Math.PI,0,ropeY),{x:cwXLine,y:ropeY,z:driveCenterZ},{x:cwXLine,y:ropeY,z:cwAnchorZ}];
         } else {
           const carPulleyZ=carAnchorZ+radius, cwPulleyZ=cwAnchorZ+radius;
-          points=[{x:carXLine-radius,y:ropeY,z:input.travelMm+input.overheadMm},{x:carXLine-radius,y:ropeY,z:carPulleyZ},...arc(carXLine,carPulleyZ,radius,Math.PI,0,ropeY),{x:machineCenterX-radius,y:ropeY,z:driveCenterZ},...arc(machineCenterX,driveCenterZ,radius,Math.PI,0,ropeY),{x:cwXLine+radius,y:ropeY,z:cwPulleyZ},...arc(cwXLine,cwPulleyZ,radius,0,-Math.PI,ropeY),{x:cwXLine+radius,y:ropeY,z:input.travelMm+input.overheadMm}];
+          points=[{x:carXLine-radius,y:ropeY,z:input.travelMm+input.overheadMm},{x:carXLine-radius,y:ropeY,z:carPulleyZ},...arc(carXLine,carPulleyZ,radius,Math.PI,2*Math.PI,ropeY),{x:machineCenterX-radius,y:ropeY,z:driveCenterZ},...arc(machineCenterX,driveCenterZ,radius,Math.PI,0,ropeY),{x:cwXLine+radius,y:ropeY,z:cwPulleyZ},...arc(cwXLine,cwPulleyZ,radius,0,-Math.PI,ropeY),{x:cwXLine-radius,y:ropeY,z:input.travelMm+input.overheadMm}];
         }
         paths.push({id:`traction-rope-${index+1}`,kind:"traction-rope",ropeIndex:index+1,diameterMm:dia,points,material:"rope-specification-unverified"});
       }
