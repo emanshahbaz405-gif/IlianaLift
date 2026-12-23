@@ -200,11 +200,13 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
     if(p.hydraulicJackType===undefined)warnings.push("نوع جک انتخاب نشده؛ تشخیص کورس و آرایش مکانیکی نهایی ممکن نیست.");
     if(p.hydraulicCylinderPlacement===undefined)warnings.push("محل نصب جک انتخاب نشده؛ هندسه سه‌بعدی جک ساخته نمی‌شود.");
     const areaM2=Math.PI*Math.pow(bore/2000,2),movingMass=p.carMassKg+ratedLoad;
-    const forcePerCylinderN=movingMass*g/(count*ratio),pressurePa=forcePerCylinderN/Math.max(1e-9,areaM2),pressureBar=pressurePa/100000;
-    const pistonSpeed=p.speedMs*ratio,flowM3s=areaM2*count*pistonSpeed,flowLMin=flowM3s*60000;
+    const forcePerCylinderN=movingMass*g*ratio/count,pressurePa=forcePerCylinderN/Math.max(1e-9,areaM2),pressureBar=pressurePa/100000;
+    const pistonSpeed=p.speedMs/ratio,flowM3s=areaM2*count*pistonSpeed,flowLMin=flowM3s*60000;
     const powerW=pressurePa*flowM3s/efficiency,omega=2*Math.PI*rotationalSpeed/60,motorTorque=powerW/omega;
     const pumpDisplacementCcRev=flowLMin*1000/rotationalSpeed,pressureMarginBar=pressureLimit-pressureBar;
-    const strokeMm=p.hydraulicCylinderStrokeMm??(p.hydraulicJackType==="telescopic"?undefined:p.travelMm*ratio);
+    const theoreticalStrokeMm=p.travelMm/ratio;
+    const strokeMm=p.hydraulicCylinderStrokeMm??(p.hydraulicJackType==="telescopic"?undefined:theoreticalStrokeMm);
+    if(strokeMm!==undefined&&strokeMm+1e-6<theoreticalStrokeMm)warnings.push("کورس ثبت‌شده سیلندر از کورس نظری لازم برای نسبت تعلیق کمتر است؛ overtravel و هندسه مهار باید بررسی شود.");
     if(strokeMm===undefined)warnings.push("کورس واقعی سیلندر برای جک تلسکوپی ثبت نشده است؛ فقط کورس نظری بر اساس نسبت تعلیق قابل نمایش است.");
     if(pressureBar>pressureLimit)warnings.push("فشار محاسبه‌شده از حد فشار مرکزی مجموعه هیدرولیک بیشتر است؛ انتخاب سیلندر، پمپ، شیر و لوله باید بازنگری شود.");
     if(p.carMassKg<=0)warnings.push("جرم خالی کابین برای محاسبه نیروی سیلندر باید با داده واقعی تکمیل شود.");
@@ -256,7 +258,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
      metric("حاشیه تا فشار حدی مرکزی",pressureMarginBar,"bar",2),metric("دبی موردنیاز پمپ",flowLMin,"L/min",1),
      metric("توان هیدرولیکی ورودی موتور",powerW/1000,"kW",2),metric("گشتاور موتور پمپ در RPM مرکزی",motorTorque,"N·m",1),
      metric("جابجایی حجمی نظری پمپ",pumpDisplacementCcRev,"cc/rev",1),
-     metric("کورس سیلندر",strokeMm??p.travelMm*ratio,"mm",0,strokeMm===undefined?"کورس نظری؛ کورس واقعی ثبت نشده":"از مدل مرکزی"),
+     metric("کورس سیلندر",strokeMm??theoreticalStrokeMm,"mm",0,strokeMm===undefined?"کورس نظری بر اساس travel / roping ratio؛ کورس واقعی ثبت نشده":"از مدل مرکزی"),
      ...(catalogFlow===undefined?[]:[metric("دبی نامی پاوریونیت کاتالوگ",catalogFlow,"L/min",1)]),
      ...(catalogPower===undefined?[]:[metric("توان نامی پاوریونیت کاتالوگ",catalogPower,"kW",2)]),
      ...(tankVolume===undefined?[]:[metric("حجم مخزن پاوریونیت کاتالوگ",tankVolume,"L",0)]),
