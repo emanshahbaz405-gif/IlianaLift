@@ -159,6 +159,7 @@ export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
       depth: Math.max(0.001, box.maxY - box.minY),
       height: Math.max(0.001, box.maxZ - box.minZ),
       sourcePartIds: [...(feature.inputPartIds || [])],
+      geometryStatus: "current",
       occtMesh: {
         ...mesh,
         topologyIdentity: reconcilePersistentTopologyNames(
