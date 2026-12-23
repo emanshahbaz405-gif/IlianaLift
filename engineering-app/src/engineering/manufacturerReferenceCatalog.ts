@@ -4,7 +4,11 @@ export type ManufacturerReferenceComponent = {
   id: string;
   manufacturer: string;
   designation: string;
-  category: "guide-rail" | "step-chain" | "hydraulic-valve" | "hydraulic-power-unit";
+  category: "guide-rail" | "step-chain" | "hydraulic-valve" | "hydraulic-power-unit" | "traction-machine" | "traction-rope";
+  partNumber?: string | null;
+  datasheetUrl?: string | null;
+  sourcePublisher?: string;
+  sourceDate?: string | null;
   sourceUrl: string;
   sourceDocument: string;
   secondarySourceUrl?: string;
@@ -247,5 +251,102 @@ export const MANUFACTURER_REFERENCE_CATALOG: readonly ManufacturerReferenceCompo
       { label: "Power", value: 11, unit: "kW" },
     ],
     note: "Only the published external envelope is available here; do not treat a cuboid as the actual tank, pump, motor and valve geometry.",
+  },
+
+  {
+    id: "montanari-mgv25m-mgv25152803b700",
+    manufacturer: "Montanari Giulio & C. S.r.l.",
+    designation: "MGV25M gearless traction machine · 120 rpm / 5.5 kW",
+    category: "traction-machine",
+    partNumber: "MGV25152803B700",
+    sourceUrl: "https://montanari-giulio.com/wp-content/uploads/2018/05/MGV25_WITHOUT_BOOSTER_MANUAL_R5_03_2021_ENG.pdf",
+    datasheetUrl: "https://montanari-giulio.com/wp-content/uploads/2018/05/MGV25_WITHOUT_BOOSTER_MANUAL_R5_03_2021_ENG.pdf",
+    sourcePublisher: "Montanari Giulio & C. S.r.l.",
+    sourceDocument: "MGV25 S-M-ML-L Installation, Use and Maintenance Manual",
+    sourceRevision: "Rev.5_03_2021",
+    sourceDate: "2021-03",
+    sourceStatus: "catalogue-reference-needs-current-revision-review",
+    geometryStatus: "reference-data-only",
+    values: [
+      { label: "Machine model", value: "MGV25M" },
+      { label: "Machine code", value: "MGV25152803B700" },
+      { label: "Rated power", value: 5.5, unit: "kW" },
+      { label: "Rated speed", value: 120, unit: "rpm" },
+      { label: "Rated torque", value: 385, unit: "N·m" },
+      { label: "Maximum torque", value: 665, unit: "N·m" },
+      { label: "Static load · downward rope load direction", value: 3400, unit: "kg" },
+      { label: "Machine mass", value: 180, unit: "kg" },
+      { label: "Duty cycle", value: "180 starts/hour · 40% ED" },
+      { label: "Integrated traction sheave diameter", value: 210, unit: "mm" },
+      { label: "Compatible rope diameter", value: 6.5, unit: "mm" },
+      { label: "Rope count range for 210 mm sheave", value: "3–8" },
+      { label: "Groove pitch for 3–8 ropes", value: 12, unit: "mm" },
+      { label: "Machine dimension A", value: 568, unit: "mm" },
+      { label: "Machine dimension B", value: 301, unit: "mm" },
+      { label: "Machine dimension C", value: 344, unit: "mm" },
+      { label: "Machine dimension E", value: 55, unit: "mm" },
+      { label: "Brake model", value: "RTW350" },
+      { label: "Brake force", value: "2 × 410", unit: "N·m" },
+      { label: "Brake coil voltage", value: 207, unit: "V DC" }
+    ],
+    note: "The machine code and variant-specific electrical/mechanical ratings are transcribed from the manufacturer's Rev.5 table. Dimensions A/B/C/E and 210 mm sheave/rope arrangement are from the manual's MGV25M dimension table. This is a source-backed reference record only: the native STEP model, installation orientation, mounting interface and current revision have not been independently imported or verified. Static load is direction-dependent; use the stated manual table and project-specific order data.",
+  },
+  {
+    id: "ropetex-tyclift-8sc-8mm-106100804140481",
+    manufacturer: "Ropetex (product brand; supplier: Mennens Nederland)",
+    designation: "TYCLIFT 8SC · 8 mm · 8×19S-IWRC",
+    category: "traction-rope",
+    partNumber: "106100804140481",
+    sourceUrl: "https://www.mennens.nl/en/products/steel-wire-ropes-fibre-ropes/steel-wire-ropes/elevator-wire-rope/elevator-rope-ropetex-tyclift-8sc-p7288368",
+    datasheetUrl: "https://www.mennens.nl/en_GB/download/productpage/7288368",
+    sourcePublisher: "Mennens Nederland",
+    sourceDocument: "Elevator Rope Ropetex TYCLIFT 8SC · product technical data sheet",
+    sourceRevision: null,
+    sourceDate: "2026-12",
+    sourceStatus: "catalogue-reference-needs-current-revision-review",
+    geometryStatus: "reference-data-only",
+    values: [
+      { label: "Rope diameter", value: 8, unit: "mm" },
+      { label: "Construction", value: "8×19S-IWRC" },
+      { label: "Tensile strength", value: "1570/1770", unit: "N/mm²" },
+      { label: "Minimum breaking force", value: 40.8, unit: "kN" },
+      { label: "Mass per 100 m", value: 26.05, unit: "kg/100m" },
+      { label: "Mass per metre (converted)", value: 0.2605, unit: "kg/m" },
+      { label: "Rope lay", value: "sZ" },
+      { label: "Finish", value: "Bright (U)" },
+      { label: "Lubrication", value: "A-1" },
+      { label: "Diameter tolerance", value: "0% / +3% for diameters ≤10 mm" },
+      { label: "Standard listed", value: "EN 12385-5 · ISO 4344" }
+    ],
+    note: "Part code, 8 mm diameter, 40.8 kN minimum breaking force and 26.05 kg/100 m mass are listed on the supplier's product PDF. The rope is branded Ropetex; Mennens is the publishing supplier. Confirm exact rope lay, end terminations, sheave compatibility, current stock configuration and the latest document before project selection. Not a verified native CAD geometry.",
+  },
+  {
+    id: "ropetex-tyclift-8sc-10mm-106101004140481",
+    manufacturer: "Ropetex (product brand; supplier: Mennens Nederland)",
+    designation: "TYCLIFT 8SC · 10 mm · 8×19S-IWRC",
+    category: "traction-rope",
+    partNumber: "106101004140481",
+    sourceUrl: "https://www.mennens.nl/en/products/steel-wire-ropes-fibre-ropes/steel-wire-ropes/elevator-wire-rope/elevator-rope-ropetex-tyclift-8sc-p7288368",
+    datasheetUrl: "https://www.mennens.nl/en_GB/download/productpage/7288368",
+    sourcePublisher: "Mennens Nederland",
+    sourceDocument: "Elevator Rope Ropetex TYCLIFT 8SC · product technical data sheet",
+    sourceRevision: null,
+    sourceDate: "2026-12",
+    sourceStatus: "catalogue-reference-needs-current-revision-review",
+    geometryStatus: "reference-data-only",
+    values: [
+      { label: "Rope diameter", value: 10, unit: "mm" },
+      { label: "Construction", value: "8×19S-IWRC" },
+      { label: "Tensile strength", value: "1570/1770", unit: "N/mm²" },
+      { label: "Minimum breaking force", value: 63.8, unit: "kN" },
+      { label: "Mass per 100 m", value: 40.7, unit: "kg/100m" },
+      { label: "Mass per metre (converted)", value: 0.407, unit: "kg/m" },
+      { label: "Rope lay", value: "sZ" },
+      { label: "Finish", value: "Bright (U)" },
+      { label: "Lubrication", value: "A-1" },
+      { label: "Diameter tolerance", value: "0% / +3% for diameters ≤10 mm" },
+      { label: "Standard listed", value: "EN 12385-5 · ISO 4344" }
+    ],
+    note: "Part code, 10 mm diameter, 63.8 kN minimum breaking force and 40.7 kg/100 m mass are listed on the supplier's product PDF. The rope is branded Ropetex; Mennens is the publishing supplier. Confirm exact rope lay, end terminations, sheave compatibility, current stock configuration and the latest document before project selection. Not a verified native CAD geometry.",
   },
 ];
