@@ -184,7 +184,7 @@ export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
       occtMesh: {
         ...mesh,
         topologyIdentity: reconcilePersistentTopologyNames(
-          feature.outputPartId || snapshot.id,
+          outputId,
           snapshot?.occtMesh?.topologyIdentity,
           mesh.topologyIdentity,
           mesh.topologyEvolution,
