@@ -118,12 +118,19 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
     if (count > 0 && dia > 0 && sheaveDia > 0 && cw && driveSheave) {
       const radius = sheaveDia / 2;
       const ropeSpan = Math.min(120, Math.max(dia * 2, 24));
-      const machineCenterX = driveSheave.x + radius, machineCenterY = driveSheave.y + Math.max(40, sheaveDia * .12) / 2;
+      const machineCenterX = driveSheave.x + radius;
       const driveCenterZ = driveSheave.z + radius;
       const carAnchorZ = input.travelMm * .45 + carHeight;
       const cwAnchorZ = input.travelMm * .45 + counterweightHeight;
       const carCenterX = carX + carW / 2, carCenterY = carY + carD / 2;
       const cwCenterX = cw.x + cw.width / 2;
+      if(ratio===2){
+        const pulleyDepth=Math.max(40,sheaveDia*.12);
+        parts.push(
+          {id:"traction-sheave-car",kind:"traction-sheave",name:"Car moving pulley envelope",x:carCenterX-radius,y:carCenterY-pulleyDepth/2,z:carAnchorZ,width:sheaveDia,depth:pulleyDepth,height:sheaveDia,material:"moving-pulley-envelope-groove-unverified",editable:false},
+          {id:"traction-sheave-counterweight",kind:"traction-sheave",name:"Counterweight moving pulley envelope",x:cwCenterX-radius,y:cw.y+cw.depth/2-pulleyDepth/2,z:cwAnchorZ,width:sheaveDia,depth:pulleyDepth,height:sheaveDia,material:"moving-pulley-envelope-groove-unverified",editable:false}
+        );
+      }
       const arc = (cx:number,cz:number,r:number,start:number,end:number,y:number) => Array.from({length:9},(_,i)=>{const a=start+(end-start)*i/8;return {x:cx+Math.cos(a)*r,y,z:cz+Math.sin(a)*r};});
       for(let index=0;index<count;index++){
         const offset=(index-(count-1)/2)*ropeSpan;
@@ -154,7 +161,7 @@ export function renderCadPlan(model: LiftCadModel, dimensions = true, showCounte
   let body = rect(shaft, "none", "#d7b76b", 4);
   model.parts.filter(p => p.kind === "car").forEach(p => { body += rect(p, "#31516b", "#e8d39b", 3); });
   model.parts.filter(p => p.kind === "machine-room").forEach(p => { body += rect(p, "none", "#8ba6c2", 2); });
-  model.parts.filter(p => p.kind === "traction-machine").forEach(p => { body += rect(p, "#b18a48", "#f0d48d", 2); });
+  model.parts.filter(p => p.kind === "traction-machine" || p.kind === "traction-sheave").forEach(p => { body += rect(p, "#b18a48", "#f0d48d", 2); });
   model.parts.filter(p => p.kind === "door").forEach(p => { body += `<path d="M${ox+p.x*s} ${oy+(model.bounds.depth-p.y-p.depth)*s}h${p.width*s}" stroke="#f1c96e" stroke-width="6"/>`; });
   model.parts.filter(p => p.kind === "guide-rail" || p.kind === "buffer").forEach(p => { body += rect(p, "#d7b76b", "#f5dfaa", 1); });
   if (showCounterweight) model.parts.filter(p => p.kind === "counterweight").forEach(p => { body += rect(p, "#9a8050", "#f0d48d", 2); });
@@ -172,6 +179,7 @@ export function renderCadElevation(model: LiftCadModel): string {
   const tractionMachine = model.parts.find(item => item.kind === "traction-machine");
   if (machineRoom) body += `<rect x="${x}" y="${top-machineRoom.height*scale}" width="${w}" height="${machineRoom.height*scale}" fill="#24394d" stroke="#8ba6c2" stroke-width="3"/><text x="${x+8}" y="${top-machineRoom.height*scale+18}" fill="#dce4ec" font-size="10">MR MACHINE ROOM</text>`;
   if (tractionMachine) body += `<rect x="${x+45}" y="${machineRoom?top-machineRoom.height*scale+35:top-p.overheadMm*scale}" width="${w-90}" height="${Math.max(12,tractionMachine.height*scale)}" fill="#b18a48" stroke="#f0d48d" stroke-width="2"/>`;
+  for(const path of model.paths||[]){const pts=path.points.map(pt=>`${x+pt.x*scale*.04},${top+(p.travelMm-pt.z)*scale}`);body+=`<polyline points="${pts.join(" ")}" fill="none" stroke="#f1d28a" stroke-width="2"/>`;}
   for (let i=0;i<p.floors;i++){const y=top+h-i/(p.floors-1)*h;body+=`<path d="M${x-75} ${y}H${x+w+75}" stroke="#8296aa"/><text x="${x-88}" y="${y+4}" fill="#dce4ec" font-size="11" text-anchor="end">${i+1}</text>`;}
   body += `<text x="${x+w+24}" y="${top+18}" fill="#d7b76b" font-size="12">OH ${p.overheadMm} mm</text><text x="${x+w+24}" y="${top+h+18}" fill="#d7b76b" font-size="12">PIT ${p.pitMm} mm</text><text x="${x}" y="${top+h+55}" fill="#d7b76b" font-size="12">TRAVEL ${p.travelMm} mm</text>`;
   return svgFrame(body, "SHAFT ELEVATION");
