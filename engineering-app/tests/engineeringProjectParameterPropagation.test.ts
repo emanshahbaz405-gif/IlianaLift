@@ -5,11 +5,50 @@ import {
   getProjectParameterIssues,
   updateEngineeringParameterDefinitions,
   updateLegacyDesignProfile,
+  type EngineeringPart,
 } from "../src/engineering/engineeringProjectModel";
 import { buildDefaultSpecs } from "../src/engineering/elevatorCatalog";
 import { calculateAdvancedEngineering } from "../src/engineering/engineeringAnalysis";
 
 describe("central engineering parameter propagation", () => {
+
+  it("invalidates active OCCT feature outputs when parametric definitions change", () => {
+    const project = createEngineeringProject("elevator");
+    const outputPart: EngineeringPart = {
+      id: "parametric-feature-output", kind: "extrusion", name: "Parametric feature output",
+      x: 0, y: 0, z: 0, width: 10, depth: 10, height: 10,
+      material: "test", editable: true, geometryStatus: "current",
+      occtMesh: {
+        positions: [0,0,0, 10,0,0, 0,10,0],
+        normals: [0,0,1, 0,0,1, 0,0,1],
+        indices: [0,1,2], brep: "current-brep", volumeMm3: 1,
+      },
+      geometryProvenance: {
+        featureId: "parametric-feature", sourceProjectRevision: project.revision,
+        committedProjectRevision: project.revision, sourceSketchRevisions: {},
+      },
+    };
+    project.additionalParts = [outputPart];
+    project.featureHistory = [{
+      id: "parametric-feature", operation: "extrusion", label: "Parametric extrusion",
+      outputPartId: outputPart.id, inputPartIds: [],
+      parameters: { partSnapshot: outputPart, operationParameters: {} },
+      createdAt: "2026-12-23T00:00:00.000Z", status: "active",
+    }];
+
+    const updated = updateEngineeringParameterDefinitions(project, [
+      { id: "shaft-width", name: "shaftWidth", expression: "2100 mm", dimension: "length", targetParameter: "shaftWidthMm" },
+    ]);
+
+    expect(updated.additionalParts[0]).toMatchObject({ geometryStatus: "stale" });
+    expect(updated.additionalParts[0].occtMesh).toBeUndefined();
+    expect(updated.additionalParts[0].geometryProvenance).toBeUndefined();
+    const snapshot = updated.featureHistory?.[0].parameters?.partSnapshot as EngineeringPart;
+    expect(snapshot).toMatchObject({ geometryStatus: "stale" });
+    expect(snapshot.occtMesh).toBeUndefined();
+    expect(snapshot.geometryProvenance).toBeUndefined();
+  });
+
   it("propagates elevator expressions into geometry, rated load, analysis and drawings", () => {
     const project = createEngineeringProject("elevator");
     const updated = updateEngineeringParameterDefinitions(project, [

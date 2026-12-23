@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ilianalift-project-core-${{ github.ref }}
@@ -33,6 +33,19 @@ jobs:
         run: npm --prefix engineering-app install --package-lock-only --ignore-scripts --no-audit --no-fund --no-progress
       - name: Install locked app dependencies
         run: npm ci --prefix engineering-app
+      - name: Verify Capacitor CLI and plist compatibility
+        working-directory: engineering-app
+        run: |
+          node - <<'NODE'
+          const plist = require('plist');
+          const xml = plist.build({ name: 'IlianaLift', version: 1 });
+          if (plist.parse(xml).name !== 'IlianaLift') throw new Error('plist parse/build compatibility failed');
+          const simplePlist = require('simple-plist');
+          if (typeof simplePlist.parse !== 'function') throw new Error('simple-plist API unavailable');
+          const xcode = require('xcode');
+          if (typeof xcode.project !== 'function') throw new Error('xcode API unavailable');
+          NODE
+          ./node_modules/.bin/cap --version
       - name: Audit production dependencies
         run: npm --prefix engineering-app audit --omit=dev --audit-level=high
       - name: Full dependency security audit
@@ -73,15 +86,3 @@ jobs:
           cloudflare/worker/src/engineering-project-store.test.js
       - name: Production build validation
         run: npm --prefix engineering-app run build
-      - name: Commit patched dependency lockfile
-        if: success()
-        run: |
-          if ! git diff --quiet -- engineering-app/package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add engineering-app/package.json engineering-app/package-lock.json
-            git commit -m "fix(deps): apply compatible npm security updates"
-            git fetch origin main
-            git rebase origin/main
-            git push origin HEAD:main
-          fi

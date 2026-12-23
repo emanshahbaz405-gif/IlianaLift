@@ -266,7 +266,9 @@ export function updateEngineeringReview(project:EngineeringProjectModel,itemId:s
 }
 
 export function updateEngineeringParameterDefinitions(project:EngineeringProjectModel,definitions:EngineeringParameterDefinition[]):EngineeringProjectModel {
-  return {...project,parametricDefinitions:definitions,revision:project.revision+1,updatedAt:new Date().toISOString()};
+  const changed=JSON.stringify(definitions)!==JSON.stringify(project.parametricDefinitions||[]);
+  const invalidated=changed?invalidateFeatureGeometry(project):{};
+  return {...project,...invalidated,parametricDefinitions:definitions,revision:project.revision+1,updatedAt:new Date().toISOString()};
 }
 
 export function evaluateProjectParameters(project:EngineeringProjectModel):EngineeringExpressionResult {
