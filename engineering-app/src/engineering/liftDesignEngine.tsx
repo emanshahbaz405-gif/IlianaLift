@@ -158,6 +158,18 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     if(input.hydraulicCylinderStrokeMm!==undefined&&(!Number.isFinite(input.hydraulicCylinderStrokeMm)||input.hydraulicCylinderStrokeMm<=0||input.hydraulicCylinderStrokeMm>50000))errors.push("Hydraulic cylinder stroke must be positive and at most 50000 mm.");
     if(input.hydraulicRopingRatio!==undefined&&input.hydraulicRopingRatio!==1&&input.hydraulicRopingRatio!==2)errors.push("Hydraulic roping ratio must be 1:1 or 2:1.");
     if(input.hydraulicCylinderPlacement==="twin-side"&&(input.hydraulicCylinderCount??0)<2)errors.push("Twin-side cylinder placement requires at least two cylinders.");
+    if((input.hydraulicCylinderCount??0)>1&&input.hydraulicCylinderSpacingMm===undefined)errors.push("Multiple hydraulic cylinders require a documented centerline spacing.");
+    if(input.hydraulicCylinderBoreMm!==undefined&&input.hydraulicCylinderPlacement){
+      const count=input.hydraulicCylinderCount??1,spacing=input.hydraulicCylinderSpacingMm??0;
+      const centerX=input.hydraulicCylinderXmm??(input.hydraulicCylinderPlacement==="center"?input.shaftWidthMm/2:undefined);
+      const centerY=input.hydraulicCylinderYmm??(input.hydraulicCylinderPlacement==="center"?input.shaftDepthMm/2:undefined);
+      if(centerX!==undefined&&centerY!==undefined){
+        for(let index=0;index<count;index++){
+          const x=centerX+(index-(count-1)/2)*spacing-input.hydraulicCylinderBoreMm/2,y=centerY-input.hydraulicCylinderBoreMm/2;
+          if(x<0||y<0||x+input.hydraulicCylinderBoreMm>input.shaftWidthMm||y+input.hydraulicCylinderBoreMm>input.shaftDepthMm)errors.push("Hydraulic cylinder envelope falls outside the shaft; review centerline coordinates and spacing.");
+        }
+      }
+    }
     if(input.hydraulicCylinderSpacingMm!==undefined&&(!Number.isFinite(input.hydraulicCylinderSpacingMm)||input.hydraulicCylinderSpacingMm<=0))errors.push("Hydraulic cylinder spacing must be positive.");
     if(input.hydraulicCylinderXmm!==undefined&&(!Number.isFinite(input.hydraulicCylinderXmm)||input.hydraulicCylinderXmm<0))errors.push("Hydraulic cylinder X position must be non-negative.");
     if(input.hydraulicCylinderYmm!==undefined&&(!Number.isFinite(input.hydraulicCylinderYmm)||input.hydraulicCylinderYmm<0))errors.push("Hydraulic cylinder Y position must be non-negative.");
