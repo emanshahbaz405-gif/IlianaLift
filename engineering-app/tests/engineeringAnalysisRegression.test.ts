@@ -66,7 +66,7 @@ describe("advanced engineering calculation regression", () => {
     let project = createEngineeringProject("elevator");
     project = updateEngineeringParameters(project, { system: "home", drive: "hydraulic", ratedPersons: 4, carMassKg: 900, travelMm: 18000, speedMs: 1 });
     project = updateEngineeringParameters(project, {
-      hydraulicJackType: "roped", hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100,
+      hydraulicJackType: "roped", hydraulicCylinderConstruction: "piston", hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100,
       hydraulicRopingRatio: 2, hydraulicPumpEfficiency: 0.85, hydraulicMaxPressureBar: 160,
       hydraulicMotorRpm: 1500, hydraulicCylinderStrokeMm: 9000, hydraulicCylinderPlacement: "side",
     });
@@ -152,7 +152,7 @@ describe("advanced engineering calculation regression", () => {
     let project = createEngineeringProject("elevator");
     project = updateEngineeringParameters(project, {
       system: "home", drive: "hydraulic", ratedPersons: 4, carMassKg: 900,
-      hydraulicJackType: "direct-acting", hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100,
+      hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "piston", hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100,
       hydraulicRopingRatio: 1, hydraulicPumpEfficiency: 0.85, hydraulicMaxPressureBar: 160,
       hydraulicMotorRpm: 1500, hydraulicRodDiameterMm: 60, hydraulicCylinderUnsupportedLengthMm: 3000,
       hydraulicCylinderEndConditionFactor: 1, hydraulicCylinderElasticModulusMPa: 210000, hydraulicCylinderYieldStrengthMPa: 250,
