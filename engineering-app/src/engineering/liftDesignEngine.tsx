@@ -189,7 +189,6 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     if(input.hydraulicJackType==="roped"&&input.hydraulicRopingRatio!==undefined&&input.hydraulicRopingRatio!==2)errors.push("Roped hydraulic jacks require a 2:1 ratio in this preliminary model.");
     if(input.hydraulicCylinderStrokeMm!==undefined&&input.hydraulicRopingRatio!==undefined&&input.hydraulicJackType!=="telescopic"&&input.hydraulicCylinderStrokeMm<input.travelMm/input.hydraulicRopingRatio)errors.push("Hydraulic cylinder stroke is shorter than the theoretical travel divided by the selected roping ratio.");
   }
-  }
   if (input.speedMs <= 0) errors.push("Rated speed must be greater than zero.");
   if (input.pitMm < 0 || input.overheadMm < 0 || input.carMassKg < 0) errors.push("Pit, overhead and car mass cannot be negative.");
   if (input.balanceFactor < 0 || input.balanceFactor > 1) errors.push("Balance factor must be between 0 and 1.");
