@@ -57,7 +57,7 @@ export function createLibraryPart(kind: CadPartKind, model: LiftCadModel, sequen
   if ((kind === "hydraulic-cylinder" || kind === "hydraulic-power-unit") && model.parameters.drive !== "hydraulic") throw new Error("Hydraulic components require a hydraulic lift configuration.");
   const powerUnitReference=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===model.parameters.hydraulicPowerUnitCatalogId);
   const referenceValue=(label:string)=>{const value=powerUnitReference?.values.find(item=>item.label===label)?.value;return typeof value==="number"?value:undefined;};
-  if(kind==="hydraulic-cylinder"&&(!model.parameters.hydraulicJackType||!model.parameters.hydraulicCylinderBoreMm||!(model.parameters.hydraulicCylinderStrokeMm??(model.parameters.hydraulicJackType==="telescopic"?undefined:model.parameters.travelMm*(model.parameters.hydraulicRopingRatio??1)))))throw new Error("Select the hydraulic jack type, cylinder bore and stroke before adding its envelope.");
+  if(kind==="hydraulic-cylinder"&&(!model.parameters.hydraulicJackType||!model.parameters.hydraulicCylinderBoreMm||!(model.parameters.hydraulicCylinderStrokeMm??(model.parameters.hydraulicJackType==="telescopic"?undefined:model.parameters.travelMm/(model.parameters.hydraulicRopingRatio??1)))))throw new Error("Select the hydraulic jack type, cylinder bore and stroke before adding its envelope.");
   if(kind==="hydraulic-power-unit"&&(!powerUnitReference||!referenceValue("Length")||!referenceValue("Width")||!referenceValue("Height")||model.parameters.hydraulicPowerUnitXmm===undefined||model.parameters.hydraulicPowerUnitYmm===undefined))throw new Error("Select a documented hydraulic power unit and enter its X/Y installation position before adding its envelope.");
   const shaft = model.parts.find(p => p.kind === "shaft")!;
   const car = model.parts.find(p => p.kind === "car")!;
@@ -163,7 +163,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
   const hydraulicCatalogDimension=(label:string):number|undefined=>{const value=hydraulicCatalog?.values.find(item=>item.label===label)?.value;return typeof value==="number"?value:undefined;};
   const hydraulicCylinderCount=Number.isInteger(input.hydraulicCylinderCount)&&input.hydraulicCylinderCount!>0?input.hydraulicCylinderCount!:0;
   const hydraulicBore=input.hydraulicCylinderBoreMm&&input.hydraulicCylinderBoreMm>0?input.hydraulicCylinderBoreMm:0;
-  const hydraulicStroke=input.hydraulicCylinderStrokeMm??(input.hydraulicJackType==="telescopic"?undefined:input.hydraulicRopingRatio?input.travelMm*input.hydraulicRopingRatio:undefined);
+  const hydraulicStroke=input.hydraulicCylinderStrokeMm??(input.hydraulicJackType==="telescopic"?undefined:input.hydraulicRopingRatio?input.travelMm/input.hydraulicRopingRatio:undefined);
   const hydraulicBaseX=input.hydraulicCylinderXmm??(input.hydraulicCylinderPlacement==="center"?shaftW/2:undefined);
   const hydraulicBaseY=input.hydraulicCylinderYmm??(input.hydraulicCylinderPlacement==="center"?shaftD/2:undefined);
   const hydraulicCylinderSpacing=input.hydraulicCylinderSpacingMm;
