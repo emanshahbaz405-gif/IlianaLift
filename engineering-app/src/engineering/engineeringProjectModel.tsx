@@ -356,7 +356,8 @@ export function updateEngineeringSketches(project: EngineeringProjectModel, sket
     const stored = feature.parameters || {};
     const operation = stored.operationParameters && typeof stored.operationParameters === "object" ? stored.operationParameters as Record<string,unknown> : {};
     const sectionIds = Array.isArray(operation.sectionSketchIds) ? operation.sectionSketchIds.map(String) : [];
-    const sketchIds = [...new Set([...(feature.sourceSketchIds || []), String(stored.sourceSketchId || operation.sourceSketchId || ""), ...sectionIds].filter(Boolean))];
+    const pathSketchId = String(operation.pathSketchId || "");
+    const sketchIds = [...new Set([...(feature.sourceSketchIds || []), String(stored.sourceSketchId || operation.sourceSketchId || ""), ...sectionIds, pathSketchId].filter(Boolean))];
     if (sketchIds.some(id => changedSketchIds.has(id))) invalidated.add(feature.id);
   }
   let changed = true;
@@ -364,7 +365,7 @@ export function updateEngineeringSketches(project: EngineeringProjectModel, sket
     changed = false;
     for (const feature of features) {
       if (invalidated.has(feature.id)) continue;
-      const dependsOnInvalidatedOutput = (feature.inputPartIds || []).some(partId => (outputOwners.get(partId) || []).some(owner => invalidated.has(owner)));
+      const dependsOnInvalidatedOutput = (feature.inputPartIds || []).some(partId => (outputOwners.get(partId) || []).some(owner => invalidated.has(owner))) || (feature.dependencies || []).some(dependencyId => invalidated.has(dependencyId));
       if (dependsOnInvalidatedOutput) { invalidated.add(feature.id); changed = true; }
     }
   }
