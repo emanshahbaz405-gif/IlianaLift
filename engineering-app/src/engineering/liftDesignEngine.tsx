@@ -185,6 +185,7 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     if(input.hydraulicPipeInnerDiameterMm!==undefined&&(!Number.isFinite(input.hydraulicPipeInnerDiameterMm)||input.hydraulicPipeInnerDiameterMm<=0))errors.push("Hydraulic pipe inner diameter must be positive.");
     if(input.hydraulicJackType==="direct-acting"&&input.hydraulicRopingRatio!==undefined&&input.hydraulicRopingRatio!==1)errors.push("Direct-acting hydraulic jacks require a 1:1 ratio in this preliminary model.");
     if(input.hydraulicJackType==="roped"&&input.hydraulicRopingRatio!==undefined&&input.hydraulicRopingRatio!==2)errors.push("Roped hydraulic jacks require a 2:1 ratio in this preliminary model.");
+    if(input.hydraulicCylinderStrokeMm!==undefined&&input.hydraulicRopingRatio!==undefined&&input.hydraulicJackType!=="telescopic"&&input.hydraulicCylinderStrokeMm<input.travelMm/input.hydraulicRopingRatio)errors.push("Hydraulic cylinder stroke is shorter than the theoretical travel divided by the selected roping ratio.");
   }
   }
   if (input.speedMs <= 0) errors.push("Rated speed must be greater than zero.");
