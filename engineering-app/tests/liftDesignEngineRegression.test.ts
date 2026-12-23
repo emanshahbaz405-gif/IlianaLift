@@ -65,13 +65,13 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
       hydraulicCylinderBoreMm: 100, hydraulicRodDiameterMm: 60, hydraulicCylinderStrokeMm: 18000,
       hydraulicRopingRatio: 1, hydraulicCylinderPlacement: "side", hydraulicPumpEfficiency: 0.85,
       hydraulicMaxPressureBar: 160, hydraulicMotorRpm: 1500, hydraulicPowerUnitCatalogId: "blain-pu60",
-      hydraulicValveCatalogId: "blain-ev-3-4",
+      hydraulicValveCatalogId: "blain-ev-3-4", hydraulicRuptureValveCatalogId: "blain-r10",
     });
     expect(configured.valid).toBe(true);
     expect(configured.hydraulicConfiguration).toMatchObject({
       completeness: "input-complete", jackType: "direct-acting", cylinderCount: 1,
       boreMm: 100, rodDiameterMm: 60, strokeMm: 18000, ropingRatio: 1,
-      powerUnitCatalogId: "blain-pu60", valveCatalogId: "blain-ev-3-4",
+      powerUnitCatalogId: "blain-pu60", valveCatalogId: "blain-ev-3-4", ruptureValveCatalogId: "blain-r10",
     });
     expect(liftDesignEngine({ ...base, drive: "hydraulic", hydraulicCylinderBoreMm: 100, hydraulicRodDiameterMm: 110 }).valid).toBe(false);
   });
