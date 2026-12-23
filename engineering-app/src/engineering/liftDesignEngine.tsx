@@ -248,7 +248,7 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     completeness: (selectedTractionValues === 0 ? "unselected" : selectedTractionValues === tractionValues.length ? "input-complete" : "partial") as "unselected" | "partial" | "input-complete",
     status: "preliminary" as const,
   };
-  const hydraulicValues=[input.hydraulicJackType,input.hydraulicCylinderConstruction,input.hydraulicCylinderCatalogId,input.hydraulicCylinderCount,input.hydraulicCylinderBoreMm,input.hydraulicRodDiameterMm,input.hydraulicCylinderStrokeMm,input.hydraulicRopingRatio,input.hydraulicCylinderPlacement,input.hydraulicPowerUnitCatalogId,input.hydraulicValveCatalogId,input.hydraulicRuptureValveCatalogId,input.hydraulicPumpEfficiency,input.hydraulicMaxPressureBar];
+  const hydraulicValues=[input.hydraulicJackType,input.hydraulicCylinderCount,input.hydraulicCylinderBoreMm,input.hydraulicRodDiameterMm,input.hydraulicCylinderStrokeMm,input.hydraulicRopingRatio,input.hydraulicCylinderPlacement,input.hydraulicPowerUnitCatalogId,input.hydraulicValveCatalogId,input.hydraulicRuptureValveCatalogId,input.hydraulicPumpEfficiency,input.hydraulicMaxPressureBar];
   const selectedHydraulicValues=hydraulicValues.filter(value=>value!==undefined).length;
   const hydraulicConfiguration=input.drive!=="hydraulic"?null:{
     jackType:input.hydraulicJackType??null,cylinderConstruction:input.hydraulicCylinderConstruction??null,cylinderCatalogId:input.hydraulicCylinderCatalogId??null,cylinderCount:input.hydraulicCylinderCount??null,boreMm:input.hydraulicCylinderBoreMm??null,
