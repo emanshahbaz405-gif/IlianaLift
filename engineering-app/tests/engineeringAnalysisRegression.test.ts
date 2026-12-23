@@ -38,6 +38,21 @@ describe("advanced engineering calculation regression", () => {
     expect(result.warnings.some(warning => warning.includes("معیار پذیرش استاندارد نیست"))).toBe(true);
   });
 
+  it("does not invent rope calculations when central manufacturer-backed inputs are missing", () => {
+    const result = calculateAdvancedEngineering(createEngineeringProject("elevator"));
+    expect(result.metrics.some(item => item.label.includes("طناب") || item.label.includes("فلکه") || item.label.includes("کشش ساده‌شده"))).toBe(false);
+    expect(result.warnings.some(warning => warning.includes("tractionRopeCount") && warning.includes("انتخاب نشده"))).toBe(true);
+  });
+
+  it("uses the central 2:1 suspension ratio for rope length, per-rope load and sheave torque", () => {
+    let project = createEngineeringProject("elevator");
+    project = updateEngineeringParameters(project, { tractionRopeCount: 6, tractionRopeDiameterMm: 10, tractionRopeLinearMassKgPerM: 0.5, tractionRopeMinimumBreakingLoadKN: 40, tractionSheaveDiameterMm: 400, tractionSheaveGrooveCount: 6, tractionSuspensionRatio: 2, tractionGrooveFrictionCoefficient: 0.1, tractionWrapAngleDeg: 180, tractionRopeDynamicFactor: 1.5, tractionRopeTerminationEfficiency: 0.9, tractionMachineRatedRpm: 1500 });
+    const result = calculateAdvancedEngineering(project);
+    expect(value(result, "جرم طناب تخمینی")).toBeCloseTo(108, 6);
+    expect(value(result, "گشتاور فلکه تخمینی")).toBeCloseTo(353.04, 1);
+    expect(value(result, "بار طراحی هر طناب با ضریب دینامیکی")).toBeGreaterThan(0);
+  });
+
   it("uses explicit freight kg capacity and does not report passenger traffic capacity for freight lifts", () => {
     let project = createEngineeringProject("elevator");
     project = updateLegacyDesignProfile(project, "freight", { ...buildDefaultSpecs("freight"), loadKg: 2750 });
