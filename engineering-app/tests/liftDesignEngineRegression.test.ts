@@ -61,7 +61,7 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     const empty = liftDesignEngine({ ...base, drive: "hydraulic" });
     expect(empty.hydraulicConfiguration).toMatchObject({ completeness: "unselected", status: "preliminary", cylinderCount: null, boreMm: null, powerUnitCatalogId: null });
     const configured = liftDesignEngine({
-      ...base, drive: "hydraulic", hydraulicJackType: "direct-acting", hydraulicCylinderCount: 1,
+      ...base, drive: "hydraulic", hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "piston", hydraulicCylinderCount: 1,
       hydraulicCylinderBoreMm: 100, hydraulicRodDiameterMm: 60, hydraulicCylinderStrokeMm: 18000,
       hydraulicRopingRatio: 1, hydraulicCylinderPlacement: "side", hydraulicPumpEfficiency: 0.85,
       hydraulicMaxPressureBar: 160, hydraulicMotorRpm: 1500, hydraulicPowerUnitCatalogId: "blain-pu60",
