@@ -16,12 +16,14 @@ const record = (workerType: string, withSnapshot = true): EngineeringFeatureReco
 });
 
 describe("OCCT feature replay contract", () => {
-  it("preserves an unsupported legacy snapshot without claiming a geometry rebuild", async () => {
+  it("preserves unsupported legacy metadata but marks snapshots without provenance as stale", async () => {
     const project = createEngineeringProject("elevator", "Legacy replay contract");
     const result = await createOcctFeatureExecutor(project)(record("legacy-import-operation"), []);
     expect(result.disposition).toBe("preserved");
-    expect(result.parts).toEqual([snapshot]);
-    expect(result.message).toContain("Snapshot");
+    expect(result.parts).toHaveLength(1);
+    expect(result.parts[0]).toMatchObject({ id: snapshot.id, geometryStatus: "stale" });
+    expect(result.parts[0].occtMesh).toBeUndefined();
+    expect(result.message).toContain("منشأ یا نسخه قابل اثبات ندارد");
   });
 
   it("fails explicitly when a replay record has no source snapshot", async () => {
