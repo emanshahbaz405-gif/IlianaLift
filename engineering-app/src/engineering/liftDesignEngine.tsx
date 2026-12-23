@@ -48,6 +48,7 @@ export type LiftDesignInput = {
   hydraulicMotorRpm?: number;
   hydraulicPowerUnitCatalogId?: string;
   hydraulicValveCatalogId?: string;
+  hydraulicRuptureValveCatalogId?: string;
   hydraulicPowerUnitXmm?: number;
   hydraulicPowerUnitYmm?: number;
   hydraulicPipeInnerDiameterMm?: number;
@@ -94,7 +95,7 @@ export type LiftDesignResult = {
   calculationModelVersion: "preliminary-2";
   driveArrangement: "mr" | "mrl" | "hydraulic";
   tractionConfiguration: null | { ropeCount: number | null; ropeDiameterMm: number | null; sheaveDiameterMm: number | null; sheaveGrooveCount: number | null; suspensionRatio: 1 | 2 | null; machineRatedRpm: number | null; machineRatedPowerKw: number | null; machineRatedTorqueNm: number | null; ropeLinearMassKgPerM: number | null; ropeMinimumBreakingLoadKN: number | null; ropeDynamicFactor: number | null; ropeTerminationEfficiency: number | null; grooveFrictionCoefficient: number | null; wrapAngleDeg: number | null; completeness: "unselected" | "partial" | "input-complete"; status: "preliminary" };
-  hydraulicConfiguration: null | { jackType: LiftDesignInput["hydraulicJackType"] | null; cylinderCount: number | null; boreMm: number | null; rodDiameterMm: number | null; strokeMm: number | null; ropingRatio: 1 | 2 | null; placement: LiftDesignInput["hydraulicCylinderPlacement"] | null; powerUnitCatalogId: string | null; valveCatalogId: string | null; pumpEfficiency: number | null; maxPressureBar: number | null; completeness: "unselected" | "partial" | "input-complete"; status: "preliminary" };
+  hydraulicConfiguration: null | { jackType: LiftDesignInput["hydraulicJackType"] | null; cylinderCount: number | null; boreMm: number | null; rodDiameterMm: number | null; strokeMm: number | null; ropingRatio: 1 | 2 | null; placement: LiftDesignInput["hydraulicCylinderPlacement"] | null; powerUnitCatalogId: string | null; valveCatalogId: string | null; ruptureValveCatalogId: string | null; pumpEfficiency: number | null; maxPressureBar: number | null; completeness: "unselected" | "partial" | "input-complete"; status: "preliminary" };
   driveEnvelope: null | { arrangement: "mr" | "mrl"; machineRoomWidthMm: number; machineRoomDepthMm: number; machineRoomHeightMm: number; machineWidthMm: number; machineDepthMm: number; machineHeightMm: number; machineXmm: number; machineYmm: number };
   assumptions: typeof LIFT_CALCULATION_ASSUMPTIONS;
   valid: boolean;
@@ -207,7 +208,8 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     if(input.hydraulicCylinderCount===undefined||input.hydraulicCylinderBoreMm===undefined)warnings.push("تعداد و قطر داخلی سیلندر هیدرولیک در مدل مرکزی ثبت نشده‌اند.");
     if(!input.hydraulicCylinderPlacement)warnings.push("آرایش نصب جک هیدرولیک انتخاب نشده است.");
     if(!input.hydraulicPowerUnitCatalogId)warnings.push("پاور یونیت از کاتالوگ سازنده انتخاب نشده است؛ حجم مخزن، دبی و توان نامی در دسترس نیستند.");
-    if(!input.hydraulicValveCatalogId)warnings.push("شیر کنترل و شیر ایمنی هیدرولیک از کاتالوگ سازنده انتخاب نشده‌اند.");
+    if(!input.hydraulicValveCatalogId)warnings.push("شیر کنترل هیدرولیک از کاتالوگ سازنده انتخاب نشده است.");
+    if(!input.hydraulicRuptureValveCatalogId)warnings.push("شیر ترکیدگی/پاراشوت هیدرولیک از کاتالوگ سازنده انتخاب نشده است.");
   }
   if (input.carMassKg === 0) warnings.push("Enter the measured or manufacturer-specified empty car mass before using the drive-load estimate.");
   if (personRatedSystem) warnings.push("The 75 kg/person value is a preliminary project assumption, not a code-approved capacity or car-area rule.");
@@ -231,12 +233,12 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     completeness: (selectedTractionValues === 0 ? "unselected" : selectedTractionValues === tractionValues.length ? "input-complete" : "partial") as "unselected" | "partial" | "input-complete",
     status: "preliminary" as const,
   };
-  const hydraulicValues=[input.hydraulicJackType,input.hydraulicCylinderCount,input.hydraulicCylinderBoreMm,input.hydraulicRodDiameterMm,input.hydraulicCylinderStrokeMm,input.hydraulicRopingRatio,input.hydraulicCylinderPlacement,input.hydraulicPowerUnitCatalogId,input.hydraulicValveCatalogId,input.hydraulicPumpEfficiency,input.hydraulicMaxPressureBar];
+  const hydraulicValues=[input.hydraulicJackType,input.hydraulicCylinderCount,input.hydraulicCylinderBoreMm,input.hydraulicRodDiameterMm,input.hydraulicCylinderStrokeMm,input.hydraulicRopingRatio,input.hydraulicCylinderPlacement,input.hydraulicPowerUnitCatalogId,input.hydraulicValveCatalogId,input.hydraulicRuptureValveCatalogId,input.hydraulicPumpEfficiency,input.hydraulicMaxPressureBar];
   const selectedHydraulicValues=hydraulicValues.filter(value=>value!==undefined).length;
   const hydraulicConfiguration=input.drive!=="hydraulic"?null:{
     jackType:input.hydraulicJackType??null,cylinderCount:input.hydraulicCylinderCount??null,boreMm:input.hydraulicCylinderBoreMm??null,
     rodDiameterMm:input.hydraulicRodDiameterMm??null,strokeMm:input.hydraulicCylinderStrokeMm??null,ropingRatio:input.hydraulicRopingRatio??null,
-    placement:input.hydraulicCylinderPlacement??null,powerUnitCatalogId:input.hydraulicPowerUnitCatalogId??null,valveCatalogId:input.hydraulicValveCatalogId??null,
+    placement:input.hydraulicCylinderPlacement??null,powerUnitCatalogId:input.hydraulicPowerUnitCatalogId??null,valveCatalogId:input.hydraulicValveCatalogId??null,ruptureValveCatalogId:input.hydraulicRuptureValveCatalogId??null,
     pumpEfficiency:input.hydraulicPumpEfficiency??null,maxPressureBar:input.hydraulicMaxPressureBar??null,
     completeness:(selectedHydraulicValues===0?"unselected":selectedHydraulicValues===hydraulicValues.length?"input-complete":"partial") as "unselected"|"partial"|"input-complete",
     status:"preliminary" as const,
