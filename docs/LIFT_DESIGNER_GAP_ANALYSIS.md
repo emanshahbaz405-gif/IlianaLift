@@ -121,3 +121,36 @@ Worker قابلیت‌هایی از جمله ساخت Solid از Sketch، Extrud
 - آرشیوهای Floot و Supabase از `main` حذف شده‌اند.
 - PR #20 باز است، ۴۷ commit جلوتر و ۳۹ commit عقب‌تر از `main`؛ mergeable هنوز نامشخص است. ادغام مستقیم توصیه نمی‌شود.
 - این بررسی فقط سورس، اسناد و شواهد CI را پوشش می‌دهد؛ آزمون میدانی آسانسور، تأیید محاسبات، بررسی زنده D1/Cloudflare و انتشار عمومی انجام نشده‌اند.
+
+## 8. Stage 2 progress — 2026-12-23
+
+**Validated implementation commit:** `3bd4635c92fa382c0ee5b5c71ad44d11634abb8b`
+
+### Implemented and tested
+
+- ShaftWizard now requires an explicit rated capacity in kg for freight, hospital, vehicle and industrial systems. Passenger, home and panoramic systems retain the project assumption of 75 kg per person.
+- The wizard exposes optional counterweight envelope dimensions for traction systems and optional buffer envelope dimensions in the pit/terminal-space step. Blank values are explicitly described as preliminary defaults, not manufacturer selections.
+- Wizard validation checks optional counterweight and buffer dimensions when supplied, including basic envelope bounds against the shaft.
+- Hydraulic CAD assemblies no longer generate a counterweight by default. The part library hides the counterweight for hydraulic drive, manual insertion is rejected, and assembly validation flags a counterweight left in a hydraulic configuration.
+- Hydraulic calculations ignore stale counterweight dimensions; switching the wizard to hydraulic clears those fields.
+- ShaftWizard labels, validation messages and assumptions are now mapped through the Persian/English translation dictionaries; unknown translation keys fall back to their source text instead of rendering as `undefined`.
+
+### Verification
+
+- Main CI: success; all 26 test files passed, TypeScript and production build passed.
+- Project-core quality: success; all 13 test files passed; full and production dependency audits both reported zero vulnerabilities.
+- OCCT exact-contact smoke: success.
+- OCCT WebAssembly integration: success.
+- Production deployment: success for API and site Workers.
+
+### Remaining Stage 2 gaps
+
+- Bring machine-room arrangement (MR/MRL), machine placement and access clearances into the central parametric model; legacy form options alone are not sufficient.
+- Add supported suspension/reeving configuration and distinguish traction machine/rope/sheave geometry from hydraulic jack, cylinder and power-unit arrangements.
+- Make counterweight side/position, number of entrances, entrance side and door arrangement explicit model parameters rather than implicit envelope defaults.
+- Add manufacturer-backed buffer type/stroke, rail sections/brackets, safety gear and governor selection with provenance and revision.
+- Extend shaft diagnostics from simple envelope bounds to full 3D component clearance and interference checks, including pit and overhead zones.
+- Ensure each new configuration parameter propagates to geometry, calculations, drawings and BOM from the same project revision, with stale outputs blocked.
+
+**Next work item:** extend the central lift design schema and migration-safe defaults for machine-room/drive arrangement and installation configuration, then connect those parameters to ShaftWizard, CAD generation, diagnostics and revision-aware outputs. Keep all unverified dimensions and assumptions visibly preliminary; do not label them construction-ready.
+
