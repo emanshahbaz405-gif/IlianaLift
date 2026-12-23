@@ -4,7 +4,36 @@ export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweig
 export type CadPart = { id: string; kind: CadPartKind; name: string; x: number; y: number; z: number; width: number; depth: number; height: number; material: string; editable: boolean };
 export type CadPath = { id: string; kind: "traction-rope"; ropeIndex: number; diameterMm: number; points: Array<{ x: number; y: number; z: number }>; material: "rope-specification-unverified" };
 export type LiftCadModel = { schemaVersion: 1; units: "mm"; revision: number; parameters: LiftDesignInput; parts: CadPart[]; paths?: CadPath[]; bounds: { width: number; depth: number; height: number } };
-export type CadAssemblyIssue = { severity: "error" | "warning"; partId: string; message: string };
+export type CadAssemblyIssue = { severity: "error" | "warning"; partId: string; otherPartId?: string; category?: "part-interference" | "rope-interference" | "rope-crossing"; message: string };
+
+type Vec3 = { x:number; y:number; z:number };
+const EPSILON = 1e-7;
+function boxOverlap3d(a:CadPart,b:CadPart):boolean {
+  return a.x < b.x+b.width-EPSILON && a.x+a.width > b.x+EPSILON && a.y < b.y+b.depth-EPSILON && a.y+a.depth > b.y+EPSILON && a.z < b.z+b.height-EPSILON && a.z+a.height > b.z+EPSILON;
+}
+function pointBoxDistanceSquared(p:Vec3,b:CadPart):number {
+  const dx=Math.max(b.x-p.x,0,p.x-(b.x+b.width)),dy=Math.max(b.y-p.y,0,p.y-(b.y+b.depth)),dz=Math.max(b.z-p.z,0,p.z-(b.z+b.height));
+  return dx*dx+dy*dy+dz*dz;
+}
+function segmentBoxClosest(a:Vec3,b:Vec3,box:CadPart):{distanceSquared:number;t:number} {
+  const at=(t:number):Vec3=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t});
+  let lo=0,hi=1;
+  for(let i=0;i<48;i++){const m1=lo+(hi-lo)/3,m2=hi-(hi-lo)/3;if(pointBoxDistanceSquared(at(m1),box)<=pointBoxDistanceSquared(at(m2),box))hi=m2;else lo=m1;}
+  const t=(lo+hi)/2,candidates=[{t:0,d:pointBoxDistanceSquared(a,box)},{t:1,d:pointBoxDistanceSquared(b,box)},{t,d:pointBoxDistanceSquared(at(t),box)}],best=candidates.reduce((x,y)=>y.d<x.d?y:x);
+  return {distanceSquared:best.d,t:best.t};
+}
+function segmentDistanceSquared(p1:Vec3,q1:Vec3,p2:Vec3,q2:Vec3):number {
+  const d1={x:q1.x-p1.x,y:q1.y-p1.y,z:q1.z-p1.z},d2={x:q2.x-p2.x,y:q2.y-p2.y,z:q2.z-p2.z},r={x:p1.x-p2.x,y:p1.y-p2.y,z:p1.z-p2.z},dot=(a:Vec3,b:Vec3)=>a.x*b.x+a.y*b.y+a.z*b.z;
+  const aa=dot(d1,d1),ee=dot(d2,d2),ff=dot(d2,r);let u=0,v=0;
+  if(aa<=EPSILON&&ee<=EPSILON)return dot(r,r);
+  if(aa<=EPSILON)v=Math.max(0,Math.min(1,ff/ee));
+  else {const cc=dot(d1,r);if(ee<=EPSILON)u=Math.max(0,Math.min(1,-cc/aa));else{const bb=dot(d1,d2),denom=aa*ee-bb*bb;if(Math.abs(denom)>EPSILON)u=Math.max(0,Math.min(1,(bb*ff-cc*ee)/denom));v=(bb*u+ff)/ee;if(v<0){v=0;u=Math.max(0,Math.min(1,-cc/aa));}else if(v>1){v=1;u=Math.max(0,Math.min(1,(bb-cc)/aa));}}}
+  const delta={x:r.x+d1.x*u-d2.x*v,y:r.y+d1.y*u-d2.y*v,z:r.z+d1.z*u-d2.z*v};return dot(delta,delta);
+}
+function intentionalPartContact(a:CadPart,b:CadPart):boolean {
+  const kinds=[a.kind,b.kind];
+  return (kinds.includes("car")&&kinds.includes("door"))||(kinds.includes("traction-machine")&&kinds.includes("traction-sheave"))||(kinds.includes("counterweight")&&kinds.includes("traction-sheave"));
+}
 
 export const LIFT_PART_LIBRARY: ReadonlyArray<{ kind: CadPartKind; nameFa: string; nameEn: string; material: string; descriptionFa: string; descriptionEn: string }> = [
   { kind: "shaft", nameFa: "پاکت چاه", nameEn: "Shaft envelope", material: "Architectural boundary", descriptionFa: "مرز هندسی چاه؛ نه دیوار اجرایی", descriptionEn: "Geometric shaft boundary; not a construction wall" },
@@ -62,6 +91,33 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
   for (const car of cars) for (const rail of rails) {
     const overlap = car.x < rail.x + rail.width && car.x + car.width > rail.x && car.y < rail.y + rail.depth && car.y + car.depth > rail.y;
     if (overlap) issues.push({ severity: "warning", partId: rail.id, message: `پاکت ریل با کابین ${car.id} تداخل هندسی دارد؛ موقعیت و نوع ریل باید بازبینی شود.` });
+  }
+  const solidParts=model.parts.filter(part=>part.kind!=="shaft"&&part.kind!=="machine-room");
+  for(let i=0;i<solidParts.length;i++)for(let j=i+1;j<solidParts.length;j++){
+    const a=solidParts[i],b=solidParts[j];if(intentionalPartContact(a,b))continue;
+    if(boxOverlap3d(a,b))issues.push({severity:"error",partId:a.id,otherPartId:b.id,category:"part-interference",message:`برخورد حجمی سه‌بعدی بین «${a.name}» و «${b.name}» تشخیص داده شد؛ فاصله‌گذاری و جانمایی باید بازبینی شود.`});
+  }
+  for(const rope of model.paths??[]){
+    if(rope.points.length<2||!Number.isFinite(rope.diameterMm)||rope.diameterMm<=0){issues.push({severity:"warning",partId:rope.id,category:"rope-interference",message:"مسیر طناب یا قطر آن برای کنترل تداخل معتبر نیست."});continue;}
+    const radius=rope.diameterMm/2;
+    for(let segment=0;segment<rope.points.length-1;segment++){
+      const start=rope.points[segment],end=rope.points[segment+1];
+      for(const part of solidParts){
+        if(part.kind==="traction-sheave")continue; // Intentional rope/sheave contact.
+        const closest=segmentBoxClosest(start,end,part);
+        if(closest.distanceSquared>radius*radius+EPSILON)continue;
+        if((part.kind==="car"||part.kind==="counterweight")&&(closest.t<1e-4||closest.t>1-1e-4))continue; // Intended tangent/termination at envelope boundary.
+        issues.push({severity:"error",partId:rope.id,otherPartId:part.id,category:"rope-interference",message:`مسیر طناب ${rope.ropeIndex} با پاکت «${part.name}» تداخل دارد؛ تماس مجاز با فلکه‌ها و مهارهای انتهایی از این گزارش حذف شده است.`});break;
+      }
+    }
+  }
+  const ropes=(model.paths??[]).filter(rope=>rope.points.length>=2&&rope.diameterMm>0);
+  for(let i=0;i<ropes.length;i++)for(let j=i+1;j<ropes.length;j++){
+    const a=ropes[i],b=ropes[j],minimum=(a.diameterMm+b.diameterMm)/2;let crossed=false;
+    for(let ai=0;ai<a.points.length-1&&!crossed;ai++)for(let bi=0;bi<b.points.length-1;bi++){
+      if(segmentDistanceSquared(a.points[ai],a.points[ai+1],b.points[bi],b.points[bi+1])<minimum*minimum-EPSILON){crossed=true;break;}
+    }
+    if(crossed)issues.push({severity:"error",partId:a.id,otherPartId:b.id,category:"rope-crossing",message:`مسیر طناب‌های ${a.ropeIndex} و ${b.ropeIndex} با یکدیگر تداخل دارند.`});
   }
   return issues;
 }
