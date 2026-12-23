@@ -83,7 +83,7 @@ function evidenceValuesForElevator(project:EngineeringProjectModel,p:LiftDesignI
  for(const key of keys)modelValues[key]=inputs[key]??defaults[key]??0;
  if(!hydraulic){
   const central:Record<string,number|undefined>={tractionRopeCount:p.tractionRopeCount,tractionRopeLinearMassKgPerM:p.tractionRopeLinearMassKgPerM,tractionRopeMinimumBreakingLoadKN:p.tractionRopeMinimumBreakingLoadKN,tractionSheaveDiameterMm:p.tractionSheaveDiameterMm,tractionGrooveFrictionCoefficient:p.tractionGrooveFrictionCoefficient,tractionWrapAngleDeg:p.tractionWrapAngleDeg,tractionSuspensionRatio:p.tractionSuspensionRatio,tractionRopeDynamicFactor:p.tractionRopeDynamicFactor,tractionRopeTerminationEfficiency:p.tractionRopeTerminationEfficiency,tractionMachineRatedRpm:p.tractionMachineRatedRpm,tractionMachineRatedPowerKw:p.tractionMachineRatedPowerKw,tractionMachineRatedTorqueNm:p.tractionMachineRatedTorqueNm};
-  for(const [key,value] of Object.entries(central))if(value!==undefined)modelValues[key]=value;
+  for(const [key,value] of Object.entries(central))modelValues["model."+key]=value??0;
  }
  for(const item of getEngineeringSafetyChecklist(project))modelValues[item.key]=1;
  return modelValues;
@@ -193,7 +193,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(project,p,inputs,true),invalidInputKeys);
   }
   const centralValue=(key:string,value:number|undefined,min:number,max:number,integer=false):number|undefined=>{
-   if(value===undefined){warnings.push("پارامتر مرکزی "+key+" انتخاب نشده است؛ محاسبه کشش و بار طناب تا ثبت داده معتبر کامل نمی‌شود.");invalidInputKeys.add(key);return undefined;}
+   if(value===undefined){warnings.push("پارامتر مرکزی "+key+" انتخاب نشده است؛ محاسبه کشش و بار طناب تا ثبت داده معتبر کامل نمی‌شود.");invalidInputKeys.add("model."+key);return undefined;}
    if(!Number.isFinite(value)||value<min||value>max||(integer&&!Number.isInteger(value))){warnings.push("پارامتر مرکزی "+key+" خارج از محدوده معتبر است.");invalidInputKeys.add(key);return undefined;}
    return value;
   };
