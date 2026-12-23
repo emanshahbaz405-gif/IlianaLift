@@ -101,14 +101,24 @@ export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
         payload = { ...params, type: workerType, brep: inputBReps[0] };
       }
     } else if (workerType === "sweep-solid") {
-      if (!params.profile || !Array.isArray(params.path)) throw new Error("پروفیل یا مسیر Sweep در تاریخچه موجود نیست.");
+      if (!params.profile) throw new Error("پروفیل Sweep در تاریخچه موجود نیست.");
       const sketchId = String(stored.sourceSketchId || params.sourceSketchId || "");
       const sketch = (project.sketches || []).find(item => item.id === sketchId);
       const profileId = String((params.profile as {id?:unknown}).id || params.profileEntityId || "");
       const profile = sketch?.entities.find(entity => entity.id === profileId);
       if (!sketch || !profile || !profile.closed) throw new Error("پروفیل بسته Sweep در اسکچ منبع فعلی پیدا نشد؛ بازسازی از Snapshot قدیمی مجاز نیست.");
-      payload = { ...params, profile, profilePlane: sketch.plane || "XY", profileOffsetMm: sketch.offsetMm || 0, type: workerType };
-    } else if (workerType === "primitive-solid") {
+      let path = Array.isArray(params.path) ? params.path : [];
+      const pathSketchId = String(params.pathSketchId || "");
+      if (pathSketchId) {
+        const pathSketch = (project.sketches || []).find(item => item.id === pathSketchId);
+        const pathEntityId = String(params.pathEntityId || "");
+        const pathEntity = pathSketch?.entities.find(entity => entity.id === pathEntityId);
+        if (!pathSketch || !pathEntity || pathEntity.closed || pathEntity.points.length < 2) throw new Error("اسکچ مسیر Sweep در نسخه جاری پروژه پیدا نشد یا مسیر باز معتبر ندارد.");
+        const offset = Number(pathSketch.offsetMm) || 0;
+        path = pathEntity.points.map(point => pathSketch.plane === "XZ" ? ({ x: point.x, y: offset, z: point.y }) : pathSketch.plane === "YZ" ? ({ x: offset, y: point.x, z: point.y }) : ({ x: point.x, y: point.y, z: offset }));
+      }
+      if (!Array.isArray(path) || path.length < 2) throw new Error("مسیر Sweep در تاریخچه موجود نیست یا کمتر از دو نقطه دارد.");
+      payload = { ...params, path, profile, profilePlane: sketch.plane || "XY", profileOffsetMm: sketch.offsetMm || 0, type: workerType };    } else if (workerType === "primitive-solid") {
       payload = { ...params, type: workerType };
     } else {
       // Preserve legacy geometry for compatibility, but never report it as a true replay.
