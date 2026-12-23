@@ -50,6 +50,7 @@ export type EngineeringPart = {
   cadGeometry?: CadGeometryDefinition;
   occtFeature?: { workerType: string; parameters: Record<string, unknown>; sourceSketchId?: string };
   occtMesh?: { positions: number[]; normals: number[]; indices: number[]; brep: string; volumeMm3: number; faceGroups?: number[]; faceGroupsIndexed?: number[]; topologyIdentity?: TopologyIdentity; topologyEvolution?: TopologyEvolutionRecord[] };
+  geometryProvenance?: { featureId: string; sourceProjectRevision: number; committedProjectRevision: number; sourceSketchRevisions: Record<string, number> };
 };
 export type EngineeringFeatureRecord = { id: string; operation: string; label: string; outputPartId?: string; inputPartIds?: string[]; dependencies?: string[]; sourceSketchIds?: string[]; sourceSketchRevisions?: Record<string,number>; parameters?: Record<string, unknown>; createdAt: string; status: "active" | "suppressed" | "removed" };
 export type EngineeringComponentDefinition = {
@@ -366,22 +367,25 @@ export function updateEngineeringFeatureOutputs(project: EngineeringProjectModel
   const outputIds = new Set((project.featureHistory || []).map(feature => feature.outputPartId).filter((id): id is string => Boolean(id)));
   const byId = new Map(parts.map(part => [part.id, part]));
   const existingIds = new Set(project.additionalParts.map(part => part.id));
-  const additionalParts = project.additionalParts.map(part => byId.get(part.id) || part);
-  for (const part of parts) if (outputIds.has(part.id) && !existingIds.has(part.id)) additionalParts.push(part);
   const rebuilt = new Set(rebuiltFeatureIds);
+  const nextRevision = project.revision + 1;
   const featureHistory = (project.featureHistory || []).map(feature => {
     if (!rebuilt.has(feature.id)) return feature;
     const stored = feature.parameters || {};
     const operationParameters = (stored.operationParameters && typeof stored.operationParameters === "object" ? stored.operationParameters : {}) as Record<string,unknown>;
     const sectionIds = Array.isArray(operationParameters.sectionSketchIds) ? operationParameters.sectionSketchIds.map(String) : [];
     const ids = feature.sourceSketchIds || [...new Set([String(stored.sourceSketchId || operationParameters.sourceSketchId || "").trim(), ...sectionIds].filter(Boolean))];
-    if (!ids.length) return feature;
     const sourceSketchRevisions = Object.fromEntries(ids.map(id => [id, project.sketches?.find(sketch => sketch.id === id)?.revision || 1]));
+    if (feature.outputPartId) {
+      const output = byId.get(feature.outputPartId);
+      if (output) byId.set(feature.outputPartId, { ...output, geometryProvenance: { featureId: feature.id, sourceProjectRevision: project.revision, committedProjectRevision: nextRevision, sourceSketchRevisions } });
+    }
     return { ...feature, sourceSketchIds: ids, sourceSketchRevisions };
   });
-  return { ...project, additionalParts, featureHistory, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  const additionalParts = project.additionalParts.map(part => byId.get(part.id) || part);
+  for (const [partId, part] of byId) if (outputIds.has(partId) && !existingIds.has(partId)) additionalParts.push(part);
+  return { ...project, additionalParts, featureHistory, revision: nextRevision, updatedAt: new Date().toISOString() };
 }
-
 export function updateEngineeringParts(project: EngineeringProjectModel, parts: EngineeringPart[]): EngineeringProjectModel {
   const baseIds = new Set(parts.filter(part => !project.additionalParts.some(extra => extra.id === part.id)).map(part => part.id));
   const additionalIds = new Set(project.additionalParts.map(part => part.id));
