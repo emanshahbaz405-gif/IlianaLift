@@ -191,3 +191,41 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(renderCadPlan(moved)).not.toBe(renderCadPlan(withPart));
   });
 });
+
+
+describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", () => {
+  const hydraulicInput = {
+    system: "passenger" as const, drive: "hydraulic" as const, floors: 6, travelMm: 18000, ratedPersons: 8,
+    carWidthMm: 1100, carDepthMm: 1400, shaftWidthMm: 1800, shaftDepthMm: 1900, doorWidthMm: 800,
+    pitMm: 1400, overheadMm: 4200, speedMs: 1, carMassKg: 900, balanceFactor: 0.45, efficiency: 0.8,
+    hydraulicJackType: "direct-acting" as const, hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5",
+    hydraulicCylinderCount: 1, hydraulicCylinderStrokeMm: 18000, hydraulicRopingRatio: 1 as const,
+    hydraulicCylinderXmm: 900, hydraulicCylinderYmm: 950,
+  };
+
+  it("reconstructs only documented 80x5 dimensions and marks the lower pressure port unresolved", () => {
+    const geometry = buildHydronicMini80x5Geometry(hydraulicInput);
+    expect(geometry).toMatchObject({
+      manufacturer: "Hydronic Lift", designation: "MINI 80x5", sourceDocument: "HL 10.01",
+      sourceRevision: "Rev.08", geometryStatus: "drawing-reconstructed-partial",
+      strokeMm: 18000, overallLengthMm: 18235,
+    });
+    expect(geometry?.features.find(feature => feature.id === "mini80x5-cylinder-shell")?.dimensions).toMatchObject({ outerDiameterMm: 100, wallThicknessMm: 5 });
+    expect(geometry?.features.find(feature => feature.id === "mini80x5-ram")?.dimensions).toMatchObject({ diameterMm: 80, effectiveAreaMm2: 5027 });
+    expect(geometry?.features.find(feature => feature.id === "mini80x5-foot-plate")?.dimensions).toMatchObject({ lengthMm: 300, widthMm: 160, thicknessMm: 20, holeSpacingXmm: 250, holeSpacingYmm: 110, mountingHoleDiameterMm: 22, centerHoleDiameterMm: 25 });
+    expect(geometry?.features.filter(feature => feature.kind === "mounting-hole")).toHaveLength(4);
+    expect(geometry?.ports[0]).toMatchObject({ position: null, connector: null, status: "unresolved-manufacturer-detail" });
+  });
+
+  it("blocks hydraulic pipe routing until real documented port IDs and hose dimensions are supplied", () => {
+    const route = {
+      id: "pressure-line-1", service: "pressure" as const, fromPortId: "mini80x5-pressure-inlet", toPortId: "power-unit-pressure-outlet",
+      innerDiameterMm: 12, outerDiameterMm: 18, minimumBendRadiusMm: 80, workingPressureBar: 50,
+      centerline: [{x:0,y:0,z:0},{x:100,y:0,z:0}], evidence: "explicit-project-routing-input" as const,
+    };
+    expect(validateHydraulicPipeRoute(route, new Set(["power-unit-pressure-outlet"]))).toEqual([
+      expect.objectContaining({ severity: "error", message: expect.stringContaining("پورت مستند") }),
+    ]);
+    expect(validateHydraulicPipeRoute(route, new Set(["mini80x5-pressure-inlet","power-unit-pressure-outlet"]))).toEqual([]);
+  });
+});
