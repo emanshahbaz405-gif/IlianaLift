@@ -40,6 +40,24 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(LIFT_PART_LIBRARY.length).toBe(6);
   });
 
+  it("omits counterweight geometry for hydraulic lifts and rejects unsupported manual instances", () => {
+    const hydraulic = buildLiftCadModel({ ...input, drive: "hydraulic" });
+    expect(hydraulic.parts.some(part => part.kind === "counterweight")).toBe(false);
+    expect(() => createLibraryPart("counterweight", hydraulic, 99)).toThrow("A counterweight is not part of the supported hydraulic lift configuration.");
+
+    const invalidAssembly = {
+      ...hydraulic,
+      parts: [...hydraulic.parts, {
+        id: "manual-counterweight", kind: "counterweight" as const, name: "Manual counterweight",
+        x: 1500, y: 700, z: 0, width: 140, depth: 420, height: 1900,
+        material: "not-selected", editable: true,
+      }],
+    };
+    expect(validateCadAssembly(invalidAssembly).some(issue =>
+      issue.severity === "error" && issue.partId === "manual-counterweight"
+    )).toBe(true);
+  });
+
   it("updates plan, elevation, isometric and DXF outputs from the same model", () => {
     const first = buildLiftCadModel(input);
     const changed = buildLiftCadModel({ ...input, shaftWidthMm: 2000, carWidthMm: 1200 });

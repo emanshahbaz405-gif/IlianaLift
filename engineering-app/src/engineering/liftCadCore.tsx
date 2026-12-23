@@ -15,6 +15,9 @@ export const LIFT_PART_LIBRARY: ReadonlyArray<{ kind: CadPartKind; nameFa: strin
 ];
 
 export function createLibraryPart(kind: CadPartKind, model: LiftCadModel, sequence: number): CadPart {
+  if (kind === "counterweight" && model.parameters.drive !== "traction") {
+    throw new Error("A counterweight is not part of the supported hydraulic lift configuration.");
+  }
   const shaft = model.parts.find(p => p.kind === "shaft")!;
   const car = model.parts.find(p => p.kind === "car")!;
   const common = { id: `${kind}-${sequence}`, kind, material: "user-configured", editable: true };
@@ -37,6 +40,11 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
   const issues: CadAssemblyIssue[] = [];
   const shaft = model.parts.find(p => p.kind === "shaft");
   if (!shaft) return [{ severity: "error", partId: "", message: "پاکت مرجع چاه در اسمبلی وجود ندارد." }];
+  if (model.parameters.drive === "hydraulic") {
+    for (const part of model.parts) if (part.kind === "counterweight") {
+      issues.push({ severity: "error", partId: part.id, message: "در پیکربندی هیدرولیک فعلی، وزنه تعادل پشتیبانی نمی‌شود و باید از اسمبلی حذف شود." });
+    }
+  }
   for (const part of model.parts) {
     if ([part.x, part.y, part.z, part.width, part.depth, part.height].some(v => !Number.isFinite(v))) issues.push({ severity: "error", partId: part.id, message: "مختصات یا اندازه غیرعددی است." });
     if (part.width <= 0 || part.depth <= 0 || part.height <= 0) issues.push({ severity: "error", partId: part.id, message: "ابعاد قطعه باید مثبت باشند." });
@@ -74,7 +82,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
     { id: "door-main", kind: "door", name: "Car entrance", x: (shaftW - Math.max(0, input.doorWidthMm)) / 2, y: carY + carD - doorThickness, z: input.travelMm * 0.45, width: Math.max(0, input.doorWidthMm), depth: doorThickness, height: doorHeight, material: "unspecified", editable: true },
     { id: "rail-left", kind: "guide-rail", name: "Guide rail L", x: carX - railOffset, y: carY + 45, z: 0, width: railWidth, depth: railDepth, height: input.travelMm, material: "not-selected", editable: true },
     { id: "rail-right", kind: "guide-rail", name: "Guide rail R", x: carX + carW + railOffset - railWidth, y: carY + 45, z: 0, width: railWidth, depth: railDepth, height: input.travelMm, material: "not-selected", editable: true },
-    { id: "counterweight-main", kind: "counterweight", name: "Counterweight envelope", x: input.drive === "traction" ? shaftW - counterweightWidth - 40 : 40, y: carY + (carD - counterweightDepth) / 2, z: input.travelMm * 0.45, width: counterweightWidth, depth: counterweightDepth, height: counterweightHeight, material: "not-selected", editable: true },
+    ...(input.drive === "traction" ? [{ id: "counterweight-main", kind: "counterweight" as const, name: "Counterweight envelope", x: shaftW - counterweightWidth - 40, y: carY + (carD - counterweightDepth) / 2, z: input.travelMm * 0.45, width: counterweightWidth, depth: counterweightDepth, height: counterweightHeight, material: "not-selected", editable: true }] : []),
     { id: "buffer-car", kind: "buffer", name: "Car buffer set", x: carX + carW / 2 - bufferWidth / 2, y: carY + carD / 2 - bufferDepth / 2, z: -input.pitMm, width: bufferWidth, depth: bufferDepth, height: bufferHeight, material: "not-selected", editable: true },
   ];
   return { schemaVersion: 1, units: "mm", revision, parameters: { ...input }, parts, bounds: { width: shaftW, depth: shaftD, height: input.travelMm + input.pitMm + input.overheadMm } };
