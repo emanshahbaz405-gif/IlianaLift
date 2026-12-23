@@ -65,20 +65,17 @@ describe("advanced engineering calculation regression", () => {
   it("calculates hydraulic cylinder force, pressure, flow and pump power without traction rope metrics", () => {
     let project = createEngineeringProject("elevator");
     project = updateEngineeringParameters(project, { system: "home", drive: "hydraulic", ratedPersons: 4, carMassKg: 900, travelMm: 18000, speedMs: 1 });
-    project = updateEngineeringAnalysisInputs(project, {
-      hydraulicCylinderCount: 2,
-      hydraulicCylinderBoreMm: 100,
-      hydraulicRopingRatio: 2,
-      hydraulicPumpEfficiency: 0.85,
-      hydraulicMaxPressureBar: 160,
-      motorRpm: 1500,
+    project = updateEngineeringParameters(project, {
+      hydraulicJackType: "roped", hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100,
+      hydraulicRopingRatio: 2, hydraulicPumpEfficiency: 0.85, hydraulicMaxPressureBar: 160,
+      hydraulicMotorRpm: 1500, hydraulicCylinderStrokeMm: 36000, hydraulicCylinderPlacement: "side",
     });
     const result = calculateAdvancedEngineering(project);
     expect(value(result, "بار نامی")).toBe(300);
     expect(value(result, "نیروی هر سیلندر")).toBeCloseTo(2.942, 2);
     expect(value(result, "فشار کاری نظری")).toBeCloseTo(3.746, 2);
     expect(value(result, "دبی موردنیاز پمپ")).toBeCloseTo(1884.96, 1);
-    expect(value(result, "کورس نظری سیلندر")).toBe(36000);
+    expect(value(result, "کورس سیلندر")).toBe(36000);
     expect(value(result, "توان هیدرولیکی ورودی موتور")).toBeCloseTo(13.85, 1);
     expect(result.metrics.some(item => item.label.includes("طناب") || item.label.includes("فلکه") || item.label.includes("کشش ساده‌شده"))).toBe(false);
   });
@@ -132,8 +129,13 @@ describe("advanced engineering calculation regression", () => {
 
   it("calculates Euler buckling screening for a hydraulic cylinder only with documented geometry and material inputs", () => {
     let project = createEngineeringProject("elevator");
-    project = updateEngineeringParameters(project, { system: "home", drive: "hydraulic", ratedPersons: 4, carMassKg: 900 });
-    project = updateEngineeringAnalysisInputs(project, { hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100, hydraulicRodDiameterMm: 60, hydraulicCylinderUnsupportedLengthMm: 3000, hydraulicCylinderEndConditionFactor: 1, hydraulicCylinderElasticModulusMPa: 210000, hydraulicCylinderYieldStrengthMPa: 250 });
+    project = updateEngineeringParameters(project, {
+      system: "home", drive: "hydraulic", ratedPersons: 4, carMassKg: 900,
+      hydraulicJackType: "direct-acting", hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100,
+      hydraulicRopingRatio: 1, hydraulicPumpEfficiency: 0.85, hydraulicMaxPressureBar: 160,
+      hydraulicMotorRpm: 1500, hydraulicRodDiameterMm: 60, hydraulicCylinderUnsupportedLengthMm: 3000,
+      hydraulicCylinderEndConditionFactor: 1, hydraulicCylinderElasticModulusMPa: 210000, hydraulicCylinderYieldStrengthMPa: 250,
+    });
     const result = calculateAdvancedEngineering(project);
     expect(value(result, "بار بحرانی اویلر هر جک")).toBeGreaterThan(0);
     expect(value(result, "نسبت بار بحرانی به نیروی جک")).toBeGreaterThan(1);
