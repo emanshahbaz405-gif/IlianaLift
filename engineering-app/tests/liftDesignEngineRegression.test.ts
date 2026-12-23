@@ -50,7 +50,7 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
   it("keeps traction reeving and machine ratings in the central calculation result without inventing missing specifications", () => {
     const empty = liftDesignEngine(base);
     expect(empty.tractionConfiguration).toMatchObject({ completeness: "unselected", status: "preliminary", ropeCount: null, sheaveDiameterMm: null });
-    const configured = liftDesignEngine({ ...base, tractionRopeCount: 6, tractionRopeDiameterMm: 10, tractionSheaveDiameterMm: 400, tractionSheaveGrooveCount: 6, tractionSuspensionRatio: 2, tractionMachineRatedRpm: 150, tractionMachineRatedPowerKw: 7.5, tractionMachineRatedTorqueNm: 480 });
+    const configured = liftDesignEngine({ ...base, tractionRopeCount: 6, tractionRopeDiameterMm: 10, tractionSheaveDiameterMm: 400, tractionSheaveGrooveCount: 6, tractionSuspensionRatio: 2, tractionMachineRatedRpm: 150, tractionMachineRatedPowerKw: 7.5, tractionMachineRatedTorqueNm: 480, tractionRopeLinearMassKgPerM: 0.5, tractionRopeMinimumBreakingLoadKN: 40, tractionRopeDynamicFactor: 1.5, tractionRopeTerminationEfficiency: 0.9, tractionGrooveFrictionCoefficient: 0.1, tractionWrapAngleDeg: 180 });
     expect(configured.tractionConfiguration).toMatchObject({ completeness: "input-complete", ropeCount: 6, sheaveDiameterMm: 400, suspensionRatio: 2, machineRatedPowerKw: 7.5 });
     expect(liftDesignEngine({ ...base, tractionRopeCount: 3.5 }).valid).toBe(false);
     expect(liftDesignEngine({ ...base, tractionRopeCount: 8, tractionSheaveGrooveCount: 6 }).valid).toBe(false);
