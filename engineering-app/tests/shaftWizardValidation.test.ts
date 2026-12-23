@@ -19,6 +19,15 @@ describe("elevator design wizard validation",()=>{
     expect(result.calculation.assumptions.some(item=>item.id==="rated-load-per-person")).toBe(true);
   });
 
+  it("requires explicit kilogram capacity for freight and other non-person-rated systems",()=>{
+    const missing=validateShaftWizard({...validInput,system:"freight",ratedLoadKg:undefined});
+    expect(missing.stepErrors[0]).toContain("برای آسانسورهای غیرنفر‌بر، ظرفیت بار اسمی باید به‌صورت کیلوگرم و صریح وارد شود.");
+    const explicit=validateShaftWizard({...validInput,system:"freight",ratedLoadKg:2000});
+    expect(explicit.errors).toEqual([]);
+    expect(explicit.calculation.ratedLoadKg).toBe(2000);
+    expect(explicit.calculation.ratedLoadBasis).toBe("explicit-load");
+  });
+
   it("blocks invalid geometry and assigns errors to the geometry step",()=>{
     const result=validateShaftWizard({...validInput,shaftWidthMm:1000,carWidthMm:1100,doorWidthMm:1200});
     expect(result.errors.length).toBeGreaterThan(0);

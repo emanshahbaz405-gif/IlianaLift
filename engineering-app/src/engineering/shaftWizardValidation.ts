@@ -1,4 +1,4 @@
-import { liftDesignEngine, type LiftDesignInput } from "./liftDesignEngine";
+import { isPersonRatedLiftSystem, liftDesignEngine, type LiftDesignInput } from "./liftDesignEngine";
 
 export type ShaftWizardStep = 0 | 1 | 2;
 
@@ -17,7 +17,11 @@ export function validateShaftWizard(input: LiftDesignInput): ShaftWizardValidati
   const add = (step: ShaftWizardStep, message: string) => stepErrors[step].push(message);
 
   if (!Number.isInteger(input.floors) || input.floors < 2) add(0, "تعداد توقف باید عدد صحیح و حداقل ۲ باشد.");
-  if (!Number.isInteger(input.ratedPersons) || input.ratedPersons < 1) add(0, "ظرفیت نفر باید عدد صحیح و مثبت باشد.");
+  if (isPersonRatedLiftSystem(input.system)) {
+    if (!Number.isInteger(input.ratedPersons) || input.ratedPersons < 1) add(0, "ظرفیت نفر باید عدد صحیح و مثبت باشد.");
+  } else if (!(Number.isFinite(input.ratedLoadKg) && (input.ratedLoadKg || 0) > 0)) {
+    add(0, "برای آسانسورهای غیرنفر‌بر، ظرفیت بار اسمی باید به‌صورت کیلوگرم و صریح وارد شود.");
+  }
   if (!(input.speedMs > 0) || !Number.isFinite(input.speedMs)) add(0, "سرعت نامی باید عددی مثبت باشد.");
   if (!(input.carMassKg >= 0) || !Number.isFinite(input.carMassKg)) add(0, "جرم کابین باید صفر یا مثبت باشد.");
   if (!(input.balanceFactor >= 0 && input.balanceFactor <= 1)) add(0, "ضریب تعادل باید بین صفر و یک باشد.");
