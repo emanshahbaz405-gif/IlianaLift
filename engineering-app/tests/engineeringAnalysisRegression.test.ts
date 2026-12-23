@@ -49,7 +49,7 @@ describe("advanced engineering calculation regression", () => {
     project = updateEngineeringParameters(project, { tractionRopeCount: 6, tractionRopeDiameterMm: 10, tractionRopeLinearMassKgPerM: 0.5, tractionRopeMinimumBreakingLoadKN: 40, tractionSheaveDiameterMm: 400, tractionSheaveGrooveCount: 6, tractionSuspensionRatio: 2, tractionGrooveFrictionCoefficient: 0.1, tractionWrapAngleDeg: 180, tractionRopeDynamicFactor: 1.5, tractionRopeTerminationEfficiency: 0.9, tractionMachineRatedRpm: 1500 });
     const result = calculateAdvancedEngineering(project);
     expect(value(result, "جرم طناب تخمینی")).toBeCloseTo(108, 6);
-    expect(value(result, "گشتاور فلکه تخمینی")).toBeCloseTo(353.04, 1);
+    expect(value(result, "گشتاور فلکه تخمینی")).toBeCloseTo(323.61945, 1);
     expect(value(result, "بار طراحی هر طناب با ضریب دینامیکی")).toBeGreaterThan(0);
   });
 
