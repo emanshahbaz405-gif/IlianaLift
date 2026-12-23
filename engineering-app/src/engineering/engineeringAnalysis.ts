@@ -214,7 +214,27 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
     if(!catalog)warnings.push("پاور یونیت سازنده انتخاب نشده؛ دبی، توان و حجم مخزن نامی برای مقایسه در دسترس نیست.");
     if(catalogFlow!==undefined&&flowLMin>catalogFlow)warnings.push("دبی نظری موردنیاز از دبی منتشرشده پاوریونیت انتخاب‌شده بیشتر است.");
     if(catalogPower!==undefined&&powerW/1000>catalogPower)warnings.push("توان نظری موتور از توان منتشرشده پاوریونیت انتخاب‌شده بیشتر است.");
-    if(p.hydraulicValveCatalogId===undefined)warnings.push("شیر کنترل و شیر ایمنی سازنده انتخاب نشده‌اند؛ کنترل سازگاری فشار/دبی و عملکرد ایمنی انجام نشده است.");
+    const controlValve=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===p.hydraulicValveCatalogId);
+    const ruptureValve=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===p.hydraulicRuptureValveCatalogId);
+    const catalogRangeMax=(item:typeof MANUFACTURER_REFERENCE_CATALOG[number]|undefined,label:string):number|undefined=>{
+     const value=item?.values.find(entry=>entry.label===label)?.value;
+     if(typeof value==="number")return value;
+     const match=typeof value==="string"?value.match(/([0-9]+(?:\\.[0-9]+)?)\\s*[–-]\\s*([0-9]+(?:\\.[0-9]+)?)/):null;
+     return match?Number(match[2]):undefined;
+    };
+    if(!controlValve)warnings.push("شیر کنترل از کاتالوگ سازنده انتخاب نشده است؛ سازگاری فشار و دبی بررسی نشده است.");
+    else if(controlValve.id==="blain-r10")warnings.push("Blain R10 شیر ترکیدگی است و جایگزین شیر کنترل سرعت/جهت نیست.");
+    else{
+     const maxFlow=catalogRangeMax(controlValve,"Flow range"),maxPressure=catalogRangeMax(controlValve,"Valve pressure range")??catalogRangeMax(controlValve,"Working pressure");
+     if(maxFlow!==undefined&&flowLMin>maxFlow)warnings.push("دبی نظری از بیشینه دبی منتشرشده شیر کنترل انتخاب‌شده بیشتر است.");
+     if(maxPressure!==undefined&&pressureBar>maxPressure)warnings.push("فشار نظری از بیشینه فشار منتشرشده شیر کنترل انتخاب‌شده بیشتر است.");
+    }
+    if(!ruptureValve)warnings.push("شیر ترکیدگی/پاراشوت از کاتالوگ سازنده انتخاب نشده است.");
+    else{
+     const maxFlow=catalogRangeMax(ruptureValve,"Flow range"),maxPressure=catalogRangeMax(ruptureValve,"Working pressure");
+     if(maxFlow!==undefined&&flowLMin>maxFlow)warnings.push("دبی نظری از بیشینه دبی منتشرشده شیر ترکیدگی انتخاب‌شده بیشتر است.");
+     if(maxPressure!==undefined&&pressureBar>maxPressure)warnings.push("فشار نظری از بیشینه فشار منتشرشده شیر ترکیدگی انتخاب‌شده بیشتر است.");
+    }
     const rodRead=(key:string,min:number,max:number)=>hydraulicValue(key,
       key==="hydraulicRodDiameterMm"?p.hydraulicRodDiameterMm:
       key==="hydraulicCylinderUnsupportedLengthMm"?p.hydraulicCylinderUnsupportedLengthMm:
