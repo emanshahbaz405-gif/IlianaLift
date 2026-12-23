@@ -68,16 +68,21 @@ export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
     const stored = (feature.parameters || {}) as FeatureParameters;
     const params = stored.operationParameters || {};
     const snapshot = stored.partSnapshot;
-    if (!snapshot) throw new Error("Snapshot قطعه برای بازسازی این Feature در تاریخچه موجود نیست.");
     const workerType = String(stored.workerType || feature.operation || "");
     const inputBReps = inputs.map(part => part.occtMesh?.brep || "");
+    const outputId = feature.outputPartId || snapshot?.id || feature.id;
+    const outputBase: EngineeringPart = snapshot || inputs[0] || {
+      id: outputId, kind: "cad-solid", name: feature.label || feature.operation,
+      x: 0, y: 0, z: 0, width: 1, depth: 1, height: 1,
+      material: "user-defined", editable: true
+    };
     let payload: Record<string, unknown> = { type: workerType };
 
     if (workerType === "build-sketch-solid") {
-      const sketchId = String(stored.sourceSketchId || params.sourceSketchId || snapshot.cadGeometry?.sourceSketchId || "");
+      const sketchId = String(stored.sourceSketchId || params.sourceSketchId || snapshot?.cadGeometry?.sourceSketchId || "");
       const sketch = (project.sketches || []).find(item => item.id === sketchId);
       if (!sketch) throw new Error("اسکچ منبع برای بازسازی حجم پیدا نشد: " + sketchId);
-      payload = { type: workerType, sketch, operation: params.operation || snapshot.cadGeometry?.kind || "extrude", depthMm: params.depthMm ?? snapshot.cadGeometry?.depthMm ?? 100, revolveAngleDeg: params.revolveAngleDeg ?? snapshot.cadGeometry?.revolveAngleDeg ?? 360 };
+      payload = { type: workerType, sketch, operation: params.operation || snapshot?.cadGeometry?.kind || "extrude", depthMm: params.depthMm ?? snapshot?.cadGeometry?.depthMm ?? 100, revolveAngleDeg: params.revolveAngleDeg ?? snapshot?.cadGeometry?.revolveAngleDeg ?? 360 };
     } else if (workerType === "loft-solid") {
       const ids = Array.isArray(params.sectionSketchIds) ? params.sectionSketchIds.map(String) : [];
       const sections = ids.map(id => (project.sketches || []).find(item => item.id === id)).filter(Boolean);
@@ -121,11 +126,27 @@ export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
       payload = { ...params, path, profile, profilePlane: sketch.plane || "XY", profileOffsetMm: sketch.offsetMm || 0, type: workerType };    } else if (workerType === "primitive-solid") {
       payload = { ...params, type: workerType };
     } else {
-      // Preserve legacy geometry for compatibility, but never report it as a true replay.
+      if (!snapshot) throw new Error("برای Feature قدیمیِ فاقد تعریف بازسازی، Snapshot در دسترس نیست؛ بازسازی متوقف شد.");
+      const provenance = snapshot.geometryProvenance;
+      const sketchVersionsMatch = (feature.sourceSketchIds || []).every(id => {
+        const current = (project.sketches || []).find(item => item.id === id);
+        return Boolean(current) && Number(feature.sourceSketchRevisions?.[id] || 0) === (Number(current?.revision) || 1);
+      });
+      const verified = provenance?.featureId === feature.id
+        && Number.isFinite(provenance.committedProjectRevision)
+        && provenance.committedProjectRevision <= project.revision
+        && sketchVersionsMatch
+        && snapshot.geometryStatus !== "stale"
+        && Boolean(snapshot.occtMesh?.brep);
+      const preserved = verified
+        ? { ...snapshot, id: outputId, geometryStatus: "current" as const }
+        : { ...snapshot, id: outputId, occtMesh: undefined, geometryStatus: "stale" as const, geometryProvenance: undefined };
       return {
-        parts: [{ ...snapshot, id: feature.outputPartId || snapshot.id }],
+        parts: [preserved],
         disposition: "preserved",
-        message: "تعریف بازاجرای این نوع Feature موجود نیست؛ Snapshot قبلی حفظ شد."
+        message: verified
+          ? "بازاجرای این Feature پشتیبانی نمی‌شود؛ Snapshot دارای منشأ معتبر حفظ شد و به‌عنوان بازسازی جدید گزارش نشد."
+          : "Snapshot قدیمی منشأ یا نسخه قابل اثبات ندارد؛ فقط فراداده حفظ شد و هندسه منسوخ/مسدود است."
       };
     }
 
@@ -152,8 +173,8 @@ export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
     const mesh = normalizeOcctFeatureMesh(result);
     const box = bounds(mesh.positions);
     const rebuilt: EngineeringPart = {
-      ...snapshot,
-      id: feature.outputPartId || snapshot.id,
+      ...outputBase,
+      id: outputId,
       x: box.minX, y: box.minY, z: box.minZ,
       width: Math.max(0.001, box.maxX - box.minX),
       depth: Math.max(0.001, box.maxY - box.minY),
@@ -164,7 +185,7 @@ export function createOcctFeatureExecutor(project: EngineeringProjectModel) {
         ...mesh,
         topologyIdentity: reconcilePersistentTopologyNames(
           feature.outputPartId || snapshot.id,
-          snapshot.occtMesh?.topologyIdentity,
+          snapshot?.occtMesh?.topologyIdentity,
           mesh.topologyIdentity,
           mesh.topologyEvolution,
           feature.id,
