@@ -84,7 +84,7 @@ describe("advanced engineering calculation regression", () => {
     let project = createEngineeringProject("elevator");
     project = updateEngineeringParameters(project, {
       system: "home", drive: "hydraulic", ratedPersons: 4, carMassKg: 900, travelMm: 18000, speedMs: 1,
-      hydraulicJackType: "roped", hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100,
+      hydraulicJackType: "roped", hydraulicCylinderConstruction: "piston", hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100,
       hydraulicRodDiameterMm: 60, hydraulicCylinderStrokeMm: 9000, hydraulicRopingRatio: 2,
       hydraulicCylinderPlacement: "twin-side", hydraulicCylinderXmm: 900, hydraulicCylinderYmm: 950,
       hydraulicCylinderSpacingMm: 1500, hydraulicCylinderUnsupportedLengthMm: 3000,
