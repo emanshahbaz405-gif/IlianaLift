@@ -18,8 +18,12 @@
 ## Verification
 - Calculation results now carry the resolved MR/MRL arrangement and the same machine/room envelope dimensions and plan coordinates used by CAD generation. Hydraulic projects explicitly report a hydraulic arrangement and no traction machine envelope.
 - Added regression coverage for MR/MRL calculation metadata, generated geometry and placement validation.
-- Latest verified geometry commit: `0c0ad3d277a9714fafc6211cdd3e65bfdf63801e`.
-- CI: 26/26 test files and 196/196 tests passed; TypeScript and production build passed.
+- Latest verified implementation commit: `ab4077aa2be4cc774b32f9401b576c46c0fe2a83`.
+- CI: 26/26 test files and 197/197 tests passed; TypeScript and production build passed.
 - Project core quality: 13/13 test files and 64/64 tests passed; production and full dependency audits reported zero vulnerabilities.
 - OCCT WebAssembly integration: 4/4 browser tests passed. Exact-contact smoke test: 2/2 browser tests passed.
 - The calculation output records the preliminary drive envelope only; it does not calculate motor sizing, torque, suspension, rope reeving, braking or manufacturer-specific performance.
+
+
+## Release note
+The final calculation-metadata commit passed CI and browser checks. A production deployment for that final commit has not yet been confirmed; the preceding geometry commit had a successful production deployment. Keep the final calculation changes as verified source until deployment is explicitly run and checked.
