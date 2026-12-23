@@ -68,14 +68,14 @@ describe("advanced engineering calculation regression", () => {
     project = updateEngineeringParameters(project, {
       hydraulicJackType: "roped", hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100,
       hydraulicRopingRatio: 2, hydraulicPumpEfficiency: 0.85, hydraulicMaxPressureBar: 160,
-      hydraulicMotorRpm: 1500, hydraulicCylinderStrokeMm: 36000, hydraulicCylinderPlacement: "side",
+      hydraulicMotorRpm: 1500, hydraulicCylinderStrokeMm: 9000, hydraulicCylinderPlacement: "side",
     });
     const result = calculateAdvancedEngineering(project);
     expect(value(result, "بار نامی")).toBe(300);
-    expect(value(result, "نیروی هر سیلندر")).toBeCloseTo(2.942, 2);
-    expect(value(result, "فشار کاری نظری")).toBeCloseTo(3.746, 2);
-    expect(value(result, "دبی موردنیاز پمپ")).toBeCloseTo(1884.96, 1);
-    expect(value(result, "کورس سیلندر")).toBe(36000);
+    expect(value(result, "نیروی هر سیلندر")).toBeCloseTo(11.768, 2);
+    expect(value(result, "فشار کاری نظری")).toBeCloseTo(14.98, 2);
+    expect(value(result, "دبی موردنیاز پمپ")).toBeCloseTo(471.24, 1);
+    expect(value(result, "کورس سیلندر")).toBe(9000);
     expect(value(result, "توان هیدرولیکی ورودی موتور")).toBeCloseTo(13.85, 1);
     expect(result.metrics.some(item => item.label.includes("طناب") || item.label.includes("فلکه") || item.label.includes("کشش ساده‌شده"))).toBe(false);
   });
