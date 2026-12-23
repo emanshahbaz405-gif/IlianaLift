@@ -282,7 +282,7 @@ export default function CadAdvancedTools({parts,assemblies,sketches,joints,toler
   if(!active){setOcctMessage(tr("ابتدا اسکچ مقطع Sweep را انتخاب کنید."));return;}
   const profileEntity=[...active.entities].reverse().find(e=>e.closed);
   if(!profileEntity){setOcctMessage(tr("اسکچ مقطع باید بسته باشد."));return;}
-  try{const path=JSON.parse(sweepPathText);if(!Array.isArray(path)||path.length<2)throw new Error(tr("مسیر باید آرایه‌ای از حداقل دو نقطه سه‌بعدی باشد."));await runOcctFeature({type:"sweep-solid",profile:profileEntity,profilePlane:active.plane,profileOffsetMm:active.offsetMm||0,path,sourceSketchId:active.id,sourcePartIds:[]},"occt-sweep-result","حجم Sweep");}catch(error){setOcctMessage(error instanceof Error?error.message:"مسیر Sweep معتبر نیست.");}
+  try{const pathEntity=[...active.entities].reverse().find(entity=>!entity.closed&&entity.points.length>=2);const path=pathEntity?undefined:JSON.parse(sweepPathText);if(!pathEntity&&(!Array.isArray(path)||path.length<2))throw new Error(tr("مسیر باید آرایه‌ای از حداقل دو نقطه سه‌بعدی باشد یا یک مسیر باز در اسکچ تعریف شود."));await runOcctFeature({type:"sweep-solid",profile:profileEntity,profilePlane:active.plane,profileOffsetMm:active.offsetMm||0,path,pathSketchId:pathEntity?active.id:undefined,pathEntityId:pathEntity?.id,sourceSketchId:active.id,sourcePartIds:[]},"occt-sweep-result","حجم Sweep");}catch(error){setOcctMessage(error instanceof Error?error.message:"مسیر Sweep معتبر نیست.");}
  };
  const makePrimitiveOperation=()=>runOcctFeature({type:"primitive-solid",primitive:primitiveType,parameters:{...primitiveSize,origin:{x:0,y:0,z:0}}},"occt-primitive-result",primitiveType==="box"?"حجم مکعب‌مستطیل دقیق":"حجم استوانه دقیق");
  const makeHoleOperation=()=>{
