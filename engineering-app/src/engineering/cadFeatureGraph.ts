@@ -140,10 +140,14 @@ export async function recomputeEngineeringFeatureGraph(
         ? {parts:execution,disposition:"rebuilt"}
         : execution;
       if(!result||!Array.isArray(result.parts)||result.parts.some(part=>!part?.id)){throw new Error("Feature executor خروجی قطعات معتبر برنگرداند.");}
+      if(result.disposition==="rebuilt"&&result.parts.some(part=>part.geometryStatus==="stale"))throw new Error("Feature به‌عنوان بازسازی‌شده گزارش شد، اما خروجی آن همچنان منسوخ است.");
       const outputIds=new Set(result.parts.map(part=>part.id));
       if(feature.outputPartId&&!outputIds.has(feature.outputPartId)){throw new Error("شناسه خروجی Feature با outputPartId ثبت‌شده مطابقت ندارد.");}
       workingParts=[...workingParts.filter(part=>!outputIds.has(part.id)&&!(feature.outputPartId&&part.id===feature.outputPartId)),...result.parts];
-      if(result.disposition==="preserved")preserved.push(feature.id);else completed.push(feature.id);
+      if(result.disposition==="preserved"){
+        preserved.push(feature.id);
+        if(result.parts.some(part=>part.geometryStatus==="stale")){blocked.push(feature.id);blockedSet.add(feature.id);continue;}
+      }else completed.push(feature.id);
       processedSet.add(feature.id);
     }catch(error){
       failed.push({featureId:feature.id,message:error instanceof Error?error.message:String(error)});
