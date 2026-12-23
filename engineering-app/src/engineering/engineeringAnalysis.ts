@@ -194,7 +194,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   }
   const centralValue=(key:string,value:number|undefined,min:number,max:number,integer=false):number|undefined=>{
    if(value===undefined){warnings.push("پارامتر مرکزی "+key+" انتخاب نشده است؛ محاسبه کشش و بار طناب تا ثبت داده معتبر کامل نمی‌شود.");invalidInputKeys.add("model."+key);return undefined;}
-   if(!Number.isFinite(value)||value<min||value>max||(integer&&!Number.isInteger(value))){warnings.push("پارامتر مرکزی "+key+" خارج از محدوده معتبر است.");invalidInputKeys.add(key);return undefined;}
+   if(!Number.isFinite(value)||value<min||value>max||(integer&&!Number.isInteger(value))){warnings.push("پارامتر مرکزی "+key+" خارج از محدوده معتبر است.");invalidInputKeys.add("model."+key);return undefined;}
    return value;
   };
   const ropeCount=centralValue("tractionRopeCount",p.tractionRopeCount,1,24,true);
@@ -245,7 +245,6 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   if(p.tractionMachineRatedTorqueNm===undefined)warnings.push("گشتاور نامی موتور در مدل مرکزی ثبت نشده؛ امکان کنترل ظرفیت گشتاور موتور وجود ندارد.");
   if(p.tractionMachineRatedRpm===undefined)warnings.push("سرعت نامی موتور در مدل مرکزی ثبت نشده؛ گشتاور موتور قابل محاسبه نیست.");
   const railMetrics=evaluateSimpleBeamCheck("ریل راهنما",{span:"railSupportSpacingMm",load:"railDesignLateralLoadN",sectionModulus:"railSectionModulusMm3",secondMoment:"railSecondMomentMm4",elasticModulus:"railElasticModulusMPa",yieldStrength:"railYieldStrengthMPa",allowableDeflection:"railAllowableDeflectionMm"},read,warnings,assumptions);
-  if(tractionReserve<1)warnings.push("نسبت کشش ساده‌شده از ظرفیت مدل اصطکاکی ورودی بیشتر است؛ آرایش شیار، زاویه تماس، تعداد طناب و بارگذاری واقعی باید بازبینی شود.");
   warnings.push("ضریب MBL به‌تنهایی معیار پذیرش استاندارد نیست؛ ضریب دینامیکی، نوع طناب، سرطناب، خمشی فلکه و نسخه استاندارد باید جداگانه بررسی شوند.");
   assumptions.push("بار نامی در سیستم‌های نفرمحور از تعداد نفرات × ۷۵ کیلوگرم و در سیستم‌های باربری از ظرفیت kg مستند محاسبه می‌شود.");
   assumptions.push("جرم طناب با طول حرکت × تعداد طناب × نسبت تعلیق تخمین زده شده؛ طول واقعی، طناب‌های جبران، جرم سرطناب و اتصالات لحاظ نشده‌اند.");
