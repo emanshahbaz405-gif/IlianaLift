@@ -1,6 +1,7 @@
 import type { LiftDesignInput } from "./liftDesignEngine";
+import { MANUFACTURER_REFERENCE_CATALOG } from "./manufacturerReferenceCatalog";
 
-export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweight" | "buffer" | "machine-room" | "traction-machine" | "traction-sheave";
+export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweight" | "buffer" | "machine-room" | "traction-machine" | "traction-sheave" | "hydraulic-cylinder" | "hydraulic-power-unit";
 export type CadPart = { id: string; kind: CadPartKind; name: string; x: number; y: number; z: number; width: number; depth: number; height: number; material: string; editable: boolean };
 export type CadPath = { id: string; kind: "traction-rope"; ropeIndex: number; diameterMm: number; points: Array<{ x: number; y: number; z: number }>; material: "rope-specification-unverified" };
 export type LiftCadModel = { schemaVersion: 1; units: "mm"; revision: number; parameters: LiftDesignInput; parts: CadPart[]; paths?: CadPath[]; bounds: { width: number; depth: number; height: number } };
@@ -45,12 +46,15 @@ export const LIFT_PART_LIBRARY: ReadonlyArray<{ kind: CadPartKind; nameFa: strin
   { kind: "machine-room", nameFa: "موتورخانه", nameEn: "Machine room", material: "Architectural envelope", descriptionFa: "پاکت مفهومی موتورخانه کششی MR", descriptionEn: "Preliminary traction machine-room envelope" },
   { kind: "traction-sheave", nameFa: "فلکه کشش و هرزگرد", nameEn: "Traction sheaves", material: "Preliminary envelope", descriptionFa: "پاکت هندسی فلکه؛ پروفیل شیار و سازنده تأیید نشده", descriptionEn: "Sheave envelope; groove profile and manufacturer are unverified" },
   { kind: "traction-machine", nameFa: "ماشین کششی", nameEn: "Traction machine", material: "Manufacturer not selected", descriptionFa: "پاکت اولیه ماشین کششی؛ بدون تأیید سازنده", descriptionEn: "Preliminary traction machine envelope; manufacturer not selected" },
+  { kind: "hydraulic-cylinder", nameFa: "جک و سیلندر هیدرولیک", nameEn: "Hydraulic jack stroke envelope", material: "Preliminary stroke envelope", descriptionFa: "پاکت کورس جک؛ هندسه واقعی سیلندر، مهار و تلرانس سازنده هنوز تأیید نشده", descriptionEn: "Stroke envelope only; cylinder construction, anchorage and manufacturer tolerances are unverified" },
+  { kind: "hydraulic-power-unit", nameFa: "پاور یونیت هیدرولیک", nameEn: "Hydraulic power unit", material: "Manufacturer catalogue envelope", descriptionFa: "پاکت بیرونی منتشرشده سازنده؛ اجزای داخلی مدل نشده‌اند", descriptionEn: "Published manufacturer envelope only; internal components are not modelled" },
 ];
 
 export function createLibraryPart(kind: CadPartKind, model: LiftCadModel, sequence: number): CadPart {
   if (kind === "counterweight" && model.parameters.drive !== "traction") {
     throw new Error("A counterweight is not part of the supported hydraulic lift configuration.");
   }
+  if ((kind === "hydraulic-cylinder" || kind === "hydraulic-power-unit") && model.parameters.drive !== "hydraulic") throw new Error("Hydraulic components require a hydraulic lift configuration.");
   const shaft = model.parts.find(p => p.kind === "shaft")!;
   const car = model.parts.find(p => p.kind === "car")!;
   const common = { id: `${kind}-${sequence}`, kind, material: "user-configured", editable: true };
@@ -64,6 +68,8 @@ export function createLibraryPart(kind: CadPartKind, model: LiftCadModel, sequen
     "machine-room": { name: "Additional machine room", x: 0, y: 0, z: model.parameters.travelMm + model.parameters.overheadMm, width: model.parameters.machineRoomWidthMm || shaft.width, depth: model.parameters.machineRoomDepthMm || shaft.depth, height: model.parameters.machineRoomHeightMm || 2200 },
     "traction-sheave": { name: "Additional traction sheave", x: model.parameters.tractionMachineXmm ?? 100, y: model.parameters.tractionMachineYmm ?? 100, z: model.parameters.travelMm + model.parameters.overheadMm - 250, width: model.parameters.tractionSheaveDiameterMm || 400, depth: model.parameters.tractionSheaveDiameterMm || 400, height: 100 },
     "traction-machine": { name: "Additional traction machine", x: model.parameters.tractionMachineXmm ?? 100, y: model.parameters.tractionMachineYmm ?? 100, z: model.parameters.travelMm + model.parameters.overheadMm - (model.parameters.tractionMachineHeightMm || 500), width: model.parameters.tractionMachineWidthMm || 600, depth: model.parameters.tractionMachineDepthMm || 700, height: model.parameters.tractionMachineHeightMm || 500 },
+    "hydraulic-cylinder": { name: "Additional hydraulic jack envelope", x: model.parameters.hydraulicCylinderXmm ?? 0, y: model.parameters.hydraulicCylinderYmm ?? 0, z: -model.parameters.pitMm, width: model.parameters.hydraulicCylinderBoreMm ?? 100, depth: model.parameters.hydraulicCylinderBoreMm ?? 100, height: model.parameters.hydraulicCylinderStrokeMm ?? model.parameters.travelMm, },
+    "hydraulic-power-unit": { name: "Additional hydraulic power unit envelope", x: model.parameters.hydraulicPowerUnitXmm ?? 0, y: model.parameters.hydraulicPowerUnitYmm ?? 0, z: 0, width: 630, depth: 400, height: 700 },
   };
   return { ...common, ...presets[kind] };
 }
