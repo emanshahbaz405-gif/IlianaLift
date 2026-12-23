@@ -49,9 +49,14 @@ describe("Sketch-to-Feature provenance and revision tracking", () => {
 
     expect(edited.sketches?.[0].revision).toBe(2);
     expect(stale.staleSketches).toEqual([{ featureId: withSolid.featureHistory![0].id, sketchId: "profile-sketch", recordedRevision: 1, currentRevision: 2 }]);
+    expect(edited.additionalParts[0].occtMesh).toBeUndefined();
+    expect(edited.additionalParts[0].geometryStatus).toBe("stale");
+    expect(edited.featureHistory?.[0].parameters?.partSnapshot).toMatchObject({ geometryStatus: "stale" });
 
     const preserved = updateEngineeringFeatureOutputs(edited, [solid()], []);
     expect(buildEngineeringFeatureGraph(preserved).staleSketches).toHaveLength(1);
+    expect(preserved.additionalParts[0].occtMesh).toBeUndefined();
+    expect(preserved.additionalParts[0].geometryStatus).toBe("stale");
 
     const replayed = updateEngineeringFeatureOutputs(preserved, [solid()], [withSolid.featureHistory![0].id]);
     expect(buildEngineeringFeatureGraph(replayed).staleSketches).toHaveLength(0);
@@ -62,6 +67,17 @@ describe("Sketch-to-Feature provenance and revision tracking", () => {
       committedProjectRevision: replayed.revision,
       sourceSketchRevisions: { "profile-sketch": 2 },
     });
+  });
+
+  it("tracks every Loft section sketch and invalidates dependent downstream outputs", () => {
+    const sectionA = sketch();
+    const sectionB = { ...sketch(), id: "section-b", name: "Section B", entities: [{ ...sketch().entities[0], id: "profile-b", points: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }] }] };
+    const withSketches = updateEngineeringSketches(createEngineeringProject("elevator"), [sectionA, sectionB]);
+    const loft = addEngineeringPart(withSketches, { ...solid(), id: "loft-output", name: "Loft output", cadGeometry: undefined, occtFeature: { workerType: "loft-solid", sourceSketchId: sectionA.id, parameters: { sectionSketchIds: [sectionA.id, sectionB.id] } } });
+    const downstream = addEngineeringPart(loft, { ...solid(), id: "downstream-output", name: "Downstream output", sourcePartIds: ["loft-output"], cadGeometry: undefined, occtFeature: { workerType: "transform-solid", parameters: { operation: "translate", value: 10 } } });
+    expect(downstream.featureHistory?.[0].sourceSketchIds).toEqual([sectionA.id, sectionB.id]);
+    const changed = updateEngineeringSketches(downstream, [{ ...sectionA, entities: [{ ...sectionA.entities[0], points: [{ x: 0, y: 0 }, { x: 25, y: 0 }, { x: 25, y: 10 }, { x: 0, y: 10 }] }] }, sectionB]);
+    expect(changed.additionalParts.filter(part => part.id === "loft-output" || part.id === "downstream-output").every(part => part.geometryStatus === "stale" && !part.occtMesh)).toBe(true);
   });
 
   it("blocks recompute preflight when a referenced source sketch is missing", () => {
