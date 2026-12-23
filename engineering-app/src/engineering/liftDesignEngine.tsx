@@ -220,6 +220,7 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   if (input.drive === "hydraulic") warnings.push("Hydraulic jack force, pressure, pump flow and power are preliminary estimates; oil temperature, pressure losses, valve dynamics, emergency descent and complete safety verification are not modelled.");
   if(input.drive==="hydraulic"){
     if(!input.hydraulicJackType)warnings.push("نوع جک هیدرولیک انتخاب نشده است؛ مدل جک و کورس واقعی هنوز تعیین نشده‌اند.");
+    if(!input.hydraulicCylinderConstruction)warnings.push("ساختار پلانجری یا پیستونی سیلندر مشخص نشده است؛ مساحت مؤثر هیدرولیک قابل تعیین نیست.");
     if(input.hydraulicCylinderCount===undefined||input.hydraulicCylinderBoreMm===undefined)warnings.push("تعداد و قطر داخلی سیلندر هیدرولیک در مدل مرکزی ثبت نشده‌اند.");
     if(!input.hydraulicCylinderPlacement)warnings.push("آرایش نصب جک هیدرولیک انتخاب نشده است.");
     if(!input.hydraulicPowerUnitCatalogId)warnings.push("پاور یونیت از کاتالوگ سازنده انتخاب نشده است؛ حجم مخزن، دبی و توان نامی در دسترس نیستند.");
@@ -248,7 +249,7 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     completeness: (selectedTractionValues === 0 ? "unselected" : selectedTractionValues === tractionValues.length ? "input-complete" : "partial") as "unselected" | "partial" | "input-complete",
     status: "preliminary" as const,
   };
-  const hydraulicValues=[input.hydraulicJackType,input.hydraulicCylinderCount,input.hydraulicCylinderBoreMm,input.hydraulicRodDiameterMm,input.hydraulicCylinderStrokeMm,input.hydraulicRopingRatio,input.hydraulicCylinderPlacement,input.hydraulicPowerUnitCatalogId,input.hydraulicValveCatalogId,input.hydraulicRuptureValveCatalogId,input.hydraulicPumpEfficiency,input.hydraulicMaxPressureBar];
+  const hydraulicValues=[input.hydraulicJackType,input.hydraulicCylinderConstruction,input.hydraulicCylinderCount,input.hydraulicCylinderBoreMm,input.hydraulicRodDiameterMm,input.hydraulicCylinderStrokeMm,input.hydraulicRopingRatio,input.hydraulicCylinderPlacement,input.hydraulicPowerUnitCatalogId,input.hydraulicValveCatalogId,input.hydraulicRuptureValveCatalogId,input.hydraulicPumpEfficiency,input.hydraulicMaxPressureBar];
   const selectedHydraulicValues=hydraulicValues.filter(value=>value!==undefined).length;
   const hydraulicConfiguration=input.drive!=="hydraulic"?null:{
     jackType:input.hydraulicJackType??null,cylinderConstruction:input.hydraulicCylinderConstruction??null,cylinderCatalogId:input.hydraulicCylinderCatalogId??null,cylinderCount:input.hydraulicCylinderCount??null,boreMm:input.hydraulicCylinderBoreMm??null,
