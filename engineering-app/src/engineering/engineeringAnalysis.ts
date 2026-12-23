@@ -227,13 +227,13 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
     else{
      const maxFlow=catalogRangeMax(controlValve,"Flow range"),maxPressure=catalogRangeMax(controlValve,"Valve pressure range")??catalogRangeMax(controlValve,"Working pressure");
      if(maxFlow!==undefined&&flowLMin>maxFlow)warnings.push("دبی نظری از بیشینه دبی منتشرشده شیر کنترل انتخاب‌شده بیشتر است.");
-     if(maxPressure!==undefined&&pressureBar>maxPressure)warnings.push("فشار نظری از بیشینه فشار منتشرشده شیر کنترل انتخاب‌شده بیشتر است.");
+     if(maxPressure!==undefined&&pressureLimit>maxPressure)warnings.push("حد فشار مرکزی از بیشینه فشار منتشرشده شیر کنترل انتخاب‌شده بیشتر است.");
     }
     if(!ruptureValve)warnings.push("شیر ترکیدگی/پاراشوت از کاتالوگ سازنده انتخاب نشده است.");
     else{
      const maxFlow=catalogRangeMax(ruptureValve,"Flow range"),maxPressure=catalogRangeMax(ruptureValve,"Working pressure");
      if(maxFlow!==undefined&&flowLMin>maxFlow)warnings.push("دبی نظری از بیشینه دبی منتشرشده شیر ترکیدگی انتخاب‌شده بیشتر است.");
-     if(maxPressure!==undefined&&pressureBar>maxPressure)warnings.push("فشار نظری از بیشینه فشار منتشرشده شیر ترکیدگی انتخاب‌شده بیشتر است.");
+     if(maxPressure!==undefined&&pressureLimit>maxPressure)warnings.push("حد فشار مرکزی از بیشینه فشار منتشرشده شیر ترکیدگی انتخاب‌شده بیشتر است.");
     }
     const rodRead=(key:string,min:number,max:number)=>hydraulicValue(key,
       key==="hydraulicRodDiameterMm"?p.hydraulicRodDiameterMm:
