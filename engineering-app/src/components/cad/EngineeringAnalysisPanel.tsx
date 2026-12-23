@@ -68,10 +68,11 @@ export default function EngineeringAnalysisPanel({project,onChange,onEvidenceCha
   :[
     ["model.riseMm","ارتفاع صعود پله‌برقی","mm",10],["model.inclinationDeg","زاویه شیب","deg",.1],["model.stepWidthMm","عرض گام","mm",10],["model.stepPitchMm","گام پله","mm",1],["model.speedMs","سرعت پله","m/s",.01]
    ];
- const modelValue=(key:string):number=>{
+ const modelValue=(key:string):number|undefined=>{
   const field=key.replace("model.","");
   if(type==="elevator"&&field==="ratedLoadKg")return resolveLiftRatedLoad(modelParams as LiftDesignInput).ratedLoadKg;
-  return Number((modelParams as unknown as Record<string,number>)[field]??0);
+  const value=(modelParams as unknown as Record<string,number|undefined>)[field];
+  return typeof value==="number"&&Number.isFinite(value)?value:undefined;
  };
  const summary=result.evidenceSummary;
  const safetyItems=getEngineeringSafetyChecklist(project);
