@@ -47,6 +47,16 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(hydraulic.driveEnvelope).toBeNull();
   });
 
+  it("keeps traction reeving and machine ratings in the central calculation result without inventing missing specifications", () => {
+    const empty = liftDesignEngine(base);
+    expect(empty.tractionConfiguration).toMatchObject({ completeness: "unselected", status: "preliminary", ropeCount: null, sheaveDiameterMm: null });
+    const configured = liftDesignEngine({ ...base, tractionRopeCount: 6, tractionRopeDiameterMm: 10, tractionSheaveDiameterMm: 400, tractionSheaveGrooveCount: 6, tractionSuspensionRatio: 2, tractionMachineRatedRpm: 150, tractionMachineRatedPowerKw: 7.5, tractionMachineRatedTorqueNm: 480 });
+    expect(configured.tractionConfiguration).toMatchObject({ completeness: "input-complete", ropeCount: 6, sheaveDiameterMm: 400, suspensionRatio: 2, machineRatedPowerKw: 7.5 });
+    expect(liftDesignEngine({ ...base, tractionRopeCount: 3.5 }).valid).toBe(false);
+    expect(liftDesignEngine({ ...base, tractionRopeCount: 8, tractionSheaveGrooveCount: 6 }).valid).toBe(false);
+    expect(liftDesignEngine({ ...base, drive: "hydraulic" }).tractionConfiguration).toBeNull();
+  });
+
   it("keeps rated capacity on whole-person increments of 75 kg", () => {
     expect(liftDesignEngine({ ...base, ratedPersons: 10 }).ratedLoadKg).toBe(750);
     expect(liftDesignEngine({ ...base, ratedPersons: 10.5 }).valid).toBe(false);
