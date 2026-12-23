@@ -219,7 +219,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
     const catalogRangeMax=(item:typeof MANUFACTURER_REFERENCE_CATALOG[number]|undefined,label:string):number|undefined=>{
      const value=item?.values.find(entry=>entry.label===label)?.value;
      if(typeof value==="number")return value;
-     const match=typeof value==="string"?value.match(/([0-9]+(?:\\.[0-9]+)?)\\s*[–-]\\s*([0-9]+(?:\\.[0-9]+)?)/):null;
+     const match=typeof value==="string"?value.match(/([0-9]+(?:\.[0-9]+)?)\s*[–-]\s*([0-9]+(?:\.[0-9]+)?)/):null;
      return match?Number(match[2]):undefined;
     };
     if(!controlValve)warnings.push("شیر کنترل از کاتالوگ سازنده انتخاب نشده است؛ سازگاری فشار و دبی بررسی نشده است.");
