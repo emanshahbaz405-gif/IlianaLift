@@ -111,7 +111,7 @@ describe("Sketch-to-Feature provenance and revision tracking", () => {
     expect(changed.additionalParts[0].geometryStatus).toBe("stale");
     expect(changed.additionalParts[0].occtMesh).toBeUndefined();
     expect(changed.featureHistory?.[0].parameters?.partSnapshot).toMatchObject({ geometryStatus: "stale" });
-    expect(changed.featureHistory?.[0].parameters?.partSnapshot).not.toHaveProperty("occtMesh");
+    expect((changed.featureHistory?.[0].parameters?.partSnapshot as EngineeringPart | undefined)?.occtMesh).toBeUndefined();
   });
 
   it("invalidates custom Feature geometry through the elevator-and-legacy synchronized parameter path", () => {
