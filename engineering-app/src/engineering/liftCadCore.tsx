@@ -164,11 +164,11 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
   const hydraulicCylinderCount=Number.isInteger(input.hydraulicCylinderCount)&&input.hydraulicCylinderCount!>0?input.hydraulicCylinderCount!:0;
   const hydraulicBore=input.hydraulicCylinderBoreMm&&input.hydraulicCylinderBoreMm>0?input.hydraulicCylinderBoreMm:0;
   const hydraulicStroke=input.hydraulicCylinderStrokeMm??(input.hydraulicJackType==="telescopic"?undefined:input.hydraulicRopingRatio?input.travelMm*input.hydraulicRopingRatio:undefined);
-  const hydraulicBaseX=input.hydraulicCylinderXmm??(input.hydraulicCylinderPlacement==="center"?(shaftW-hydraulicBore)/2:undefined);
-  const hydraulicBaseY=input.hydraulicCylinderYmm??(input.hydraulicCylinderPlacement==="center"?(shaftD-hydraulicBore)/2:undefined);
+  const hydraulicBaseX=input.hydraulicCylinderXmm??(input.hydraulicCylinderPlacement==="center"?shaftW/2:undefined);
+  const hydraulicBaseY=input.hydraulicCylinderYmm??(input.hydraulicCylinderPlacement==="center"?shaftD/2:undefined);
   const hydraulicCylinderSpacing=input.hydraulicCylinderSpacingMm;
   const hydraulicCylinderParts:CadPart[]=input.drive==="hydraulic"&&input.hydraulicJackType!==undefined&&hydraulicCylinderCount>0&&hydraulicBore>0&&hydraulicStroke!==undefined&&hydraulicStroke>0&&hydraulicBaseX!==undefined&&hydraulicBaseY!==undefined&&(hydraulicCylinderCount===1||(hydraulicCylinderSpacing!==undefined&&hydraulicCylinderSpacing>0))
-    ?Array.from({length:hydraulicCylinderCount},(_,index)=>({id:`hydraulic-cylinder-${index+1}`,kind:"hydraulic-cylinder" as const,name:`Hydraulic jack ${index+1} · preliminary stroke envelope`,x:hydraulicBaseX+(index-(hydraulicCylinderCount-1)/2)*(hydraulicCylinderSpacing??0),y:hydraulicBaseY,z:-input.pitMm,width:hydraulicBore,depth:hydraulicBore,height:hydraulicStroke,material:"preliminary-stroke-envelope-not-manufacturer-geometry",editable:false}))
+    ?Array.from({length:hydraulicCylinderCount},(_,index)=>({id:`hydraulic-cylinder-${index+1}`,kind:"hydraulic-cylinder" as const,name:`Hydraulic jack ${index+1} · preliminary stroke envelope`,x:hydraulicBaseX+(index-(hydraulicCylinderCount-1)/2)*(hydraulicCylinderSpacing??0)-hydraulicBore/2,y:hydraulicBaseY-hydraulicBore/2,z:-input.pitMm,width:hydraulicBore,depth:hydraulicBore,height:hydraulicStroke,material:"preliminary-stroke-envelope-not-manufacturer-geometry",editable:false}))
     :[];
   const hydraulicPowerUnitLength=hydraulicCatalogDimension("Length"),hydraulicPowerUnitWidth=hydraulicCatalogDimension("Width"),hydraulicPowerUnitHeight=hydraulicCatalogDimension("Height");
   const hydraulicPowerUnitPart:CadPart[] = input.drive==="hydraulic"&&hydraulicCatalog&&hydraulicPowerUnitLength&&hydraulicPowerUnitWidth&&hydraulicPowerUnitHeight&&input.hydraulicPowerUnitXmm!==undefined&&input.hydraulicPowerUnitYmm!==undefined
