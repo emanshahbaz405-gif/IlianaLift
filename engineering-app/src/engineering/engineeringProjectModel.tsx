@@ -417,7 +417,7 @@ export function updateEngineeringFeatureOutputs(project: EngineeringProjectModel
     const stored = feature.parameters || {};
     const operationParameters = (stored.operationParameters && typeof stored.operationParameters === "object" ? stored.operationParameters : {}) as Record<string,unknown>;
     const sectionIds = Array.isArray(operationParameters.sectionSketchIds) ? operationParameters.sectionSketchIds.map(String) : [];
-    const ids = feature.sourceSketchIds || [...new Set([String(stored.sourceSketchId || operationParameters.sourceSketchId || "").trim(), ...sectionIds].filter(Boolean))];
+    const ids = [...new Set([...(feature.sourceSketchIds || []), String(stored.sourceSketchId || operationParameters.sourceSketchId || "").trim(), ...sectionIds, String(operationParameters.pathSketchId || "").trim()].filter(Boolean))];
     const sourceSketchRevisions = Object.fromEntries(ids.map(id => [id, project.sketches?.find(sketch => sketch.id === id)?.revision || 1]));
     if (feature.outputPartId) {
       const output = byId.get(feature.outputPartId);
