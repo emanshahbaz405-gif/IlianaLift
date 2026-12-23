@@ -85,7 +85,7 @@ describe("advanced engineering calculation regression", () => {
     project = updateEngineeringParameters(project, {
       system: "home", drive: "hydraulic", ratedPersons: 4, carMassKg: 900, travelMm: 18000, speedMs: 1,
       hydraulicJackType: "roped", hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100,
-      hydraulicRodDiameterMm: 60, hydraulicCylinderStrokeMm: 36000, hydraulicRopingRatio: 2,
+      hydraulicRodDiameterMm: 60, hydraulicCylinderStrokeMm: 9000, hydraulicRopingRatio: 2,
       hydraulicCylinderPlacement: "twin-side", hydraulicCylinderXmm: 900, hydraulicCylinderYmm: 950,
       hydraulicCylinderSpacingMm: 1500, hydraulicCylinderUnsupportedLengthMm: 3000,
       hydraulicCylinderEndConditionFactor: 1, hydraulicCylinderElasticModulusMPa: 210000,
@@ -95,10 +95,10 @@ describe("advanced engineering calculation regression", () => {
       hydraulicPowerUnitXmm: 2000, hydraulicPowerUnitYmm: 100, hydraulicPipeInnerDiameterMm: 25,
     });
     const result = calculateAdvancedEngineering(project);
-    expect(value(result, "نیروی هر سیلندر")).toBeCloseTo(2.942, 2);
-    expect(value(result, "فشار کاری نظری")).toBeCloseTo(3.746, 2);
-    expect(value(result, "دبی موردنیاز پمپ")).toBeCloseTo(1884.96, 1);
-    expect(value(result, "کورس سیلندر")).toBe(36000);
+    expect(value(result, "نیروی هر سیلندر")).toBeCloseTo(11.768, 2);
+    expect(value(result, "فشار کاری نظری")).toBeCloseTo(14.98, 2);
+    expect(value(result, "دبی موردنیاز پمپ")).toBeCloseTo(471.24, 1);
+    expect(value(result, "کورس سیلندر")).toBe(9000);
     expect(value(result, "دبی نامی پاوریونیت کاتالوگ")).toBe(35);
     expect(value(result, "توان نامی پاوریونیت کاتالوگ")).toBe(2.9);
     expect(result.warnings.some(warning => warning.includes("دبی نظری موردنیاز از دبی منتشرشده"))).toBe(true);
