@@ -3,6 +3,8 @@ import {
   addEngineeringPart,
   createEngineeringProject,
   updateEngineeringFeatureOutputs,
+  updateEngineeringParameters,
+  updateElevatorParametersAndLegacyDesign,
   updateEngineeringSketches,
   type EngineeringPart,
 } from "../src/engineering/engineeringProjectModel";
@@ -91,6 +93,24 @@ describe("Sketch-to-Feature provenance and revision tracking", () => {
     expect(changed.additionalParts[0].geometryStatus).toBe("stale");
     expect(changed.additionalParts[0].occtMesh).toBeUndefined();
     expect(buildEngineeringFeatureGraph(changed).staleSketches).toEqual([{ featureId: sweep.featureHistory![0].id, sketchId: pathSketch.id, recordedRevision: 1, currentRevision: 2 }]);
+  });
+
+  it("invalidates custom Feature geometry and its saved Snapshot when elevator parameters change", () => {
+    const initial = updateEngineeringSketches(createEngineeringProject("elevator"), [sketch()]);
+    const withSolid = addEngineeringPart(initial, solid());
+    const changed = updateEngineeringParameters(withSolid, { carWidthMm: 1250 });
+    expect(changed.revision).toBe(withSolid.revision + 1);
+    expect(changed.additionalParts[0].geometryStatus).toBe("stale");
+    expect(changed.additionalParts[0].occtMesh).toBeUndefined();
+    expect(changed.featureHistory?.[0].parameters?.partSnapshot).toMatchObject({ geometryStatus: "stale" });
+    expect(changed.featureHistory?.[0].parameters?.partSnapshot).not.toHaveProperty("occtMesh");
+  });
+
+  it("invalidates custom Feature geometry through the elevator-and-legacy synchronized parameter path", () => {
+    const initial = addEngineeringPart(createEngineeringProject("elevator"), solid());
+    const changed = updateElevatorParametersAndLegacyDesign(initial, { carWidthMm: 1300 });
+    expect(changed.additionalParts[0].geometryStatus).toBe("stale");
+    expect(changed.additionalParts[0].occtMesh).toBeUndefined();
   });
 
   it("blocks recompute preflight when a referenced source sketch is missing", () => {
