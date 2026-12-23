@@ -26,6 +26,21 @@ describe("OCCT feature replay contract", () => {
     expect(result.message).toContain("منشأ یا نسخه قابل اثبات ندارد");
   });
 
+  it("preserves a legacy Snapshot only when its feature provenance is verifiable", async () => {
+    const project = createEngineeringProject("elevator", "Verified legacy snapshot");
+    const verifiedSnapshot: EngineeringPart = {
+      ...snapshot,
+      geometryStatus: "current",
+      occtMesh: { positions: [0,0,0, 10,0,0, 0,10,0], normals: [0,0,1, 0,0,1, 0,0,1], indices: [0,1,2], brep: "verified-brep", volumeMm3: 1 },
+      geometryProvenance: { featureId: "legacy-feature", sourceProjectRevision: project.revision, committedProjectRevision: project.revision, sourceSketchRevisions: {} }
+    };
+    const feature = { ...record("legacy-import-operation"), parameters: { workerType: "legacy-import-operation", operationParameters: {}, partSnapshot: verifiedSnapshot } };
+    const result = await createOcctFeatureExecutor(project)(feature, []);
+    expect(result.disposition).toBe("preserved");
+    expect(result.parts[0]).toMatchObject({ geometryStatus: "current", geometryProvenance: verifiedSnapshot.geometryProvenance });
+    expect(result.parts[0].occtMesh?.brep).toBe("verified-brep");
+  });
+
   it("fails explicitly when a replay record has no source snapshot", async () => {
     const project = createEngineeringProject("elevator", "Missing replay snapshot");
     await expect(createOcctFeatureExecutor(project)(record("legacy-import-operation", false), [])).rejects.toThrow("Snapshot");
