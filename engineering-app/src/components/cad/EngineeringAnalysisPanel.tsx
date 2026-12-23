@@ -15,6 +15,15 @@ type Field=readonly [string,string,string,number];
 
 const elevatorMotionFields:Field[]=[["accelerationMs2","شتاب","m/s²",.1],["decelerationMs2","کاهش سرعت ترمز","m/s²",.1]];
 const elevatorTrafficFields:Field[]=[["populationServed","جمعیت تحت پوشش","نفر",10],["peakDemandPercent","تقاضای اوج پنج‌دقیقه‌ای","نسبت",.01],["carLoadFactor","ضریب بارگیری کابین","نسبت",.05],["doorCycleSeconds","زمان چرخه درب","s",.5],["passengerTransferSeconds","زمان جابه‌جایی هر مسافر","s",.1],["floorStopTimeSeconds","زمان توقف هر طبقه","s",.5],["numberOfLifts","تعداد آسانسورهای گروه","عدد",1]];
+const tractionModelFields:Field[]=[
+ ["model.tractionRopeCount","تعداد طناب مرکزی","عدد",1],["model.tractionRopeDiameterMm","قطر طناب مرکزی","mm",.1],
+ ["model.tractionRopeLinearMassKgPerM","جرم واحد طول طناب","kg/m",.01],["model.tractionRopeMinimumBreakingLoadKN","حداقل نیروی گسیختگی طناب","kN",.1],
+ ["model.tractionSheaveDiameterMm","قطر فلکه کشش","mm",1],["model.tractionSheaveGrooveCount","تعداد شیار فلکه","عدد",1],
+ ["model.tractionSuspensionRatio","نسبت تعلیق","—",1],["model.tractionGrooveFrictionCoefficient","ضریب اصطکاک شیار","—",.01],
+ ["model.tractionWrapAngleDeg","زاویه تماس طناب","deg",1],["model.tractionRopeDynamicFactor","ضریب دینامیکی طناب","—",.01],
+ ["model.tractionRopeTerminationEfficiency","بازده سرطناب","—",.01],["model.tractionMachineRatedRpm","سرعت نامی موتور","rpm",1],
+ ["model.tractionMachineRatedPowerKw","توان نامی موتور","kW",.1],["model.tractionMachineRatedTorqueNm","گشتاور نامی موتور","N·m",.1]
+];
 const hydraulicFields:Field[]=[
  ["hydraulicCylinderCount","تعداد سیلندر","عدد",1],["hydraulicCylinderBoreMm","قطر داخلی سیلندر","mm",1],["hydraulicRopingRatio","نسبت تعلیق هیدرولیک ۱:۱ یا ۲:۱","—",1],
  ["hydraulicPumpEfficiency","بازده پمپ","—",.01],["hydraulicMaxPressureBar","حد فشار مجاز مجموعه","bar",1],["hydraulicRodDiameterMm","قطر میله پیستون","mm",1],["hydraulicCylinderUnsupportedLengthMm","طول آزاد بدون مهار جک","mm",10],["hydraulicCylinderEndConditionFactor","ضریب شرایط انتهایی جک","—",.1],["hydraulicCylinderElasticModulusMPa","مدول الاستیسیته ماده جک","MPa",1000],["hydraulicCylinderYieldStrengthMPa","تنش تسلیم ماده جک","MPa",10]
@@ -62,8 +71,7 @@ export default function EngineeringAnalysisPanel({project,onChange,onEvidenceCha
     ["model.carMassKg","جرم خالی کابین","kg",1],["model.travelMm","طول مسیر حرکت","mm",10],["model.speedMs","سرعت نامی","m/s",.05],
     ...(isPersonRatedLiftSystem((modelParams as LiftDesignInput).system)?[["model.ratedPersons","تعداد نفرات نامی","نفر",1] as Field]:[["model.ratedLoadKg","ظرفیت بار نامی صریح","kg",10] as Field]),
     ["model.efficiency","بازده محرکه","—",.01],
-    ...((modelParams as LiftDesignInput).drive==="hydraulic"?[]:[["model.balanceFactor","ضریب تعادل وزنه","—",.01] as Field,
-      ["model.tractionRopeCount","تعداد طناب مرکزی","عدد",1],["model.tractionRopeDiameterMm","قطر طناب مرکزی","mm",.1],["model.tractionRopeLinearMassKgPerM","جرم واحد طول طناب","kg/m",.01],["model.tractionRopeMinimumBreakingLoadKN","حداقل نیروی گسیختگی طناب","kN",.1],["model.tractionSheaveDiameterMm","قطر فلکه کشش","mm",1],["model.tractionSheaveGrooveCount","تعداد شیار فلکه","عدد",1],["model.tractionSuspensionRatio","نسبت تعلیق","—",1],["model.tractionGrooveFrictionCoefficient","ضریب اصطکاک شیار","—",.01],["model.tractionWrapAngleDeg","زاویه تماس طناب","deg",1],["model.tractionRopeDynamicFactor","ضریب دینامیکی طناب","—",.01],["model.tractionRopeTerminationEfficiency","بازده سرطناب","—",.01],["model.tractionMachineRatedRpm","سرعت نامی موتور","rpm",1],["model.tractionMachineRatedPowerKw","توان نامی موتور","kW",.1],["model.tractionMachineRatedTorqueNm","گشتاور نامی موتور","N·m",.1] as Field[]])
+    ...((modelParams as LiftDesignInput).drive==="hydraulic"?[]:[["model.balanceFactor","ضریب تعادل وزنه","—",.01] as Field,...tractionModelFields])
    ]
   :[
     ["model.riseMm","ارتفاع صعود پله‌برقی","mm",10],["model.inclinationDeg","زاویه شیب","deg",.1],["model.stepWidthMm","عرض گام","mm",10],["model.stepPitchMm","گام پله","mm",1],["model.speedMs","سرعت پله","m/s",.01]
