@@ -72,7 +72,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
       ...model,
       parts: [...model.parts, {
         id: "rope-obstruction", kind: "buffer" as const, name: "Rope obstruction",
-        x: 880, y: 930, z: 15000, width: 120, depth: 120, height: 300,
+        x: model.parts.find(part => part.kind === "car")!.x + 100, y: model.parts.find(part => part.kind === "car")!.y + 100, z: model.parts.find(part => part.kind === "car")!.z + 100, width: 120, depth: 120, height: 300,
         material: "test", editable: true,
       }],
     };
