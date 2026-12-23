@@ -91,7 +91,7 @@ describe("advanced engineering calculation regression", () => {
       hydraulicCylinderEndConditionFactor: 1, hydraulicCylinderElasticModulusMPa: 210000,
       hydraulicCylinderYieldStrengthMPa: 250, hydraulicPumpEfficiency: 0.85,
       hydraulicMaxPressureBar: 160, hydraulicMotorRpm: 1500,
-      hydraulicPowerUnitCatalogId: "blain-pu60", hydraulicValveCatalogId: "blain-ev-3-4",
+      hydraulicPowerUnitCatalogId: "blain-pu60", hydraulicValveCatalogId: "blain-ev-3-4", hydraulicRuptureValveCatalogId: "blain-r10",
       hydraulicPowerUnitXmm: 2000, hydraulicPowerUnitYmm: 100, hydraulicPipeInnerDiameterMm: 25,
     });
     const result = calculateAdvancedEngineering(project);
