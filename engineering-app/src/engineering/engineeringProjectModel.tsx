@@ -202,6 +202,25 @@ export function duplicateEngineeringProject(project: EngineeringProjectModel, su
   };
 }
 
+function invalidateFeatureGeometry(project: EngineeringProjectModel): Pick<EngineeringProjectModel, "additionalParts" | "featureHistory"> {
+  const activeOutputIds = new Set((project.featureHistory || [])
+    .filter(feature => feature.status === "active" && feature.outputPartId)
+    .map(feature => feature.outputPartId as string));
+  const additionalParts = project.additionalParts.map(part => activeOutputIds.has(part.id)
+    ? { ...part, occtMesh: undefined, geometryStatus: "stale" as const, geometryProvenance: undefined }
+    : part);
+  const featureHistory = (project.featureHistory || []).map(feature => {
+    if (feature.status !== "active" || !feature.outputPartId) return feature;
+    const stored = feature.parameters || {};
+    const snapshot = stored.partSnapshot && typeof stored.partSnapshot === "object"
+      ? stored.partSnapshot as EngineeringPart : undefined;
+    return snapshot
+      ? { ...feature, parameters: { ...stored, partSnapshot: { ...snapshot, occtMesh: undefined, geometryStatus: "stale" as const, geometryProvenance: undefined } } }
+      : feature;
+  });
+  return { additionalParts, featureHistory };
+}
+
 export function updateLegacyDesignProfile(project: EngineeringProjectModel, category: ElevatorCategory, specs: Specs): EngineeringProjectModel {
   const now = new Date().toISOString();
   if (category === "escalator" || project.equipmentType !== "elevator") {
@@ -209,8 +228,10 @@ export function updateLegacyDesignProfile(project: EngineeringProjectModel, cate
   }
   const parameters = { ...(project.parameters as LiftDesignInput), ...legacySpecsToLiftParameters(category, specs) };
   const synchronizedSpecs = liftParametersToLegacySpecs(category, parameters, specs);
+  const parameterChanged = JSON.stringify(parameters) !== JSON.stringify(project.parameters);
+  const invalidated = parameterChanged ? invalidateFeatureGeometry(project) : {};
   return {
-    ...project,
+    ...project, ...invalidated,
     legacyDesign: { category, specs: synchronizedSpecs },
     parameters: parameters as EngineeringParameters,
     revision: project.revision + 1,
@@ -229,8 +250,9 @@ export function updateElevatorParametersAndLegacyDesign(
     : parameters.system === "panoramic" ? "passenger" : parameters.system;
   const currentSpecs = project.legacyDesign?.specs || buildDefaultSpecs(category);
   const specs = liftParametersToLegacySpecs(category, parameters, currentSpecs);
+  const invalidated = JSON.stringify(parameters) !== JSON.stringify(project.parameters) ? invalidateFeatureGeometry(project) : {};
   return {
-    ...project,
+    ...project, ...invalidated,
     parameters,
     legacyDesign: { category, specs },
     revision: project.revision + 1,
@@ -311,9 +333,11 @@ export function updateEngineeringParameters<T extends EngineeringProjectModel>(
   project: T,
   patch: Partial<EngineeringParameters>,
 ): T {
+  const parameters = { ...project.parameters, ...patch } as EngineeringParameters;
+  const invalidated = JSON.stringify(parameters) !== JSON.stringify(project.parameters) ? invalidateFeatureGeometry(project) : {};
   return {
-    ...project,
-    parameters: { ...project.parameters, ...patch } as EngineeringParameters,
+    ...project, ...invalidated,
+    parameters,
     revision: project.revision + 1,
     updatedAt: new Date().toISOString(),
   };
@@ -510,9 +534,9 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
       project, sourceRevision: project.revision, parameterIssues: getProjectParameterIssues(project), calculation, parts,
       bounds: { ...elevatorCadModel.bounds },
       drawings: {
-        plan: renderCadPlan(elevatorCadModel),
-        elevation: renderCadElevation(elevatorCadModel),
-        isometric: renderCadIsometric(elevatorCadModel),
+        plan: renderCadPlan({ ...elevatorCadModel, parts: elevatorCadModel.parts.filter(part => part.geometryStatus !== "stale") }),
+        elevation: renderCadElevation({ ...elevatorCadModel, parts: elevatorCadModel.parts.filter(part => part.geometryStatus !== "stale") }),
+        isometric: renderCadIsometric({ ...elevatorCadModel, parts: elevatorCadModel.parts.filter(part => part.geometryStatus !== "stale") }),
       },
       elevatorCadModel,
     };
