@@ -66,6 +66,49 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(noManufacturerGeometry.paths).toEqual([]);
   });
 
+  it("reports 3D solid interferences with component identities while ignoring intended machine/sheave assembly contact", () => {
+    const model = buildLiftCadModel({ ...input, tractionSheaveDiameterMm: 400 });
+    const withObstruction = {
+      ...model,
+      parts: [...model.parts, {
+        id: "rope-obstruction", kind: "buffer" as const, name: "Rope obstruction",
+        x: 880, y: 930, z: 15000, width: 120, depth: 120, height: 300,
+        material: "test", editable: true,
+      }],
+    };
+    const issues = validateCadAssembly(withObstruction);
+    expect(issues.some(issue => issue.category === "part-interference" && issue.otherPartId === "rope-obstruction")).toBe(true);
+    const defaultIssues = validateCadAssembly(model);
+    expect(defaultIssues.some(issue => issue.category === "part-interference" && issue.otherPartId === "traction-sheave-drive")).toBe(false);
+  });
+
+  it("detects rope-to-solid collisions and rope crossings but exempts intended sheave contact", () => {
+    const common = { ...input, tractionRopeCount: 2, tractionRopeDiameterMm: 10, tractionSheaveDiameterMm: 400, tractionSheaveGrooveCount: 2, tractionSuspensionRatio: 1 as const };
+    const model = buildLiftCadModel(common);
+    const rope = model.paths?.[0];
+    expect(rope).toBeDefined();
+    const point = rope!.points[1];
+    const obstruction = {
+      ...model,
+      parts: [...model.parts, {
+        id: "rope-block", kind: "buffer" as const, name: "Rope block",
+        x: point.x-30, y: point.y-30, z: point.z-30, width: 60, depth: 60, height: 60,
+        material: "test", editable: true,
+      }],
+    };
+    expect(validateCadAssembly(obstruction).some(issue => issue.category === "rope-interference" && issue.otherPartId === "rope-block")).toBe(true);
+    const crossing = {
+      ...model,
+      paths: [
+        { ...rope!, id: "rope-a", ropeIndex: 1, points: [{x:0,y:0,z:1000},{x:100,y:100,z:1000}] },
+        { ...rope!, id: "rope-b", ropeIndex: 2, points: [{x:0,y:100,z:1000},{x:100,y:0,z:1000}] },
+      ],
+    };
+    expect(validateCadAssembly(crossing).some(issue => issue.category === "rope-crossing")).toBe(true);
+    const intendedContact = validateCadAssembly(model);
+    expect(intendedContact.some(issue => issue.category === "rope-interference" && issue.otherPartId?.includes("sheave"))).toBe(false);
+  });
+
   it("omits counterweight geometry for hydraulic lifts and rejects unsupported manual instances", () => {
     const hydraulic = buildLiftCadModel({ ...input, drive: "hydraulic" });
     expect(hydraulic.parts.some(part => part.kind === "counterweight")).toBe(false);
