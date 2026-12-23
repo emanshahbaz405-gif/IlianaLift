@@ -80,6 +80,19 @@ describe("Sketch-to-Feature provenance and revision tracking", () => {
     expect(changed.additionalParts.filter(part => part.id === "loft-output" || part.id === "downstream-output").every(part => part.geometryStatus === "stale" && !part.occtMesh)).toBe(true);
   });
 
+  it("tracks and invalidates the independent Sweep path sketch", () => {
+    const profileSketch = sketch();
+    const pathSketch = { ...sketch(), id: "sweep-path", name: "Sweep path", entities: [{ id: "open-path", kind: "polyline" as const, points: [{ x: 0, y: 0 }, { x: 0, y: 50 }, { x: 20, y: 80 }], closed: false }] };
+    const base = updateEngineeringSketches(createEngineeringProject("elevator"), [profileSketch, pathSketch]);
+    const sweep = addEngineeringPart(base, { ...solid(), id: "sweep-output", name: "Sweep output", cadGeometry: undefined, occtFeature: { workerType: "sweep-solid", sourceSketchId: profileSketch.id, parameters: { profileEntityId: "profile", pathSketchId: pathSketch.id, pathEntityId: "open-path", path: [] } } });
+    expect(sweep.featureHistory?.[0].sourceSketchIds).toEqual([profileSketch.id, pathSketch.id]);
+    const editedPath = { ...pathSketch, entities: [{ ...pathSketch.entities[0], points: [{ x: 0, y: 0 }, { x: 0, y: 70 }, { x: 20, y: 100 }] }] };
+    const changed = updateEngineeringSketches(sweep, [profileSketch, editedPath]);
+    expect(changed.additionalParts[0].geometryStatus).toBe("stale");
+    expect(changed.additionalParts[0].occtMesh).toBeUndefined();
+    expect(buildEngineeringFeatureGraph(changed).staleSketches).toEqual([{ featureId: sweep.featureHistory![0].id, sketchId: pathSketch.id, recordedRevision: 1, currentRevision: 2 }]);
+  });
+
   it("blocks recompute preflight when a referenced source sketch is missing", () => {
     const initial = updateEngineeringSketches(createEngineeringProject("elevator"), [sketch()]);
     const withSolid = addEngineeringPart(initial, solid());
