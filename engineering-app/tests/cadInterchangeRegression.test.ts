@@ -93,7 +93,7 @@ describe("engineering exchange exports", () => {
     const exactB = { ...cubePart("exact-b", true), name: "Duplicate name" };
     const approximate = cubePart("approximate", false);
     approximate.sourceReference = "unverified-source";
-    const csv = exportEngineeringBomCsv([exactA, exactB, approximate]);
+    const csv = exportEngineeringBomCsv([exactA, exactB, approximate], 7);
     const rows = csv.replace(/^\uFEFF/, "").split("\r\n");
     expect(rows).toHaveLength(3);
     expect(csv).toContain("OCCT B-rep volume");
@@ -102,5 +102,7 @@ describe("engineering exchange exports", () => {
     expect(csv).toContain("Rev C");
     expect(csv).toContain("exact-a;exact-b");
     expect(csv).toContain("approximate");
+    expect(rows[0]).toContain("Source Project Revision");
+    expect(rows.slice(1).every(row => row.endsWith(",7"))).toBe(true);
   });
 });
