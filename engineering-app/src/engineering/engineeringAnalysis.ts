@@ -208,7 +208,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   const ropeTerminationEfficiency=centralValue("tractionRopeTerminationEfficiency",p.tractionRopeTerminationEfficiency,.1,1);
   const rpm=centralValue("tractionMachineRatedRpm",p.tractionMachineRatedRpm,1,10000);
   const wrap=wrapDeg===undefined?undefined:wrapDeg*Math.PI/180;
-  const ropeInputsReady=[ropeCount,ropeLinear,mbl,sheave,mu,wrap,suspensionRatio,ropeDynamicFactor,ropeTerminationEfficiency,rpm].every(value=>value!==undefined);
+  const ropeInputsReady=[ropeCount,ropeLinear,mbl,sheave,mu,wrap,suspensionRatio,ropeDynamicFactor,ropeTerminationEfficiency].every(value=>value!==undefined);
   const counterweight=p.carMassKg+ratedLoad*p.balanceFactor;
   const residual=Math.max(ratedLoad*(1-p.balanceFactor),ratedLoad*p.balanceFactor);
   const powerW=residual*g*p.speedMs/efficiency;
