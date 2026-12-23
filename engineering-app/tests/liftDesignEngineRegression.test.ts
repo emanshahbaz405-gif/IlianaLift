@@ -57,6 +57,25 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(liftDesignEngine({ ...base, drive: "hydraulic" }).tractionConfiguration).toBeNull();
   });
 
+  it("keeps hydraulic jack, cylinder and power unit selection in the central result without defaults", () => {
+    const empty = liftDesignEngine({ ...base, drive: "hydraulic" });
+    expect(empty.hydraulicConfiguration).toMatchObject({ completeness: "unselected", status: "preliminary", cylinderCount: null, boreMm: null, powerUnitCatalogId: null });
+    const configured = liftDesignEngine({
+      ...base, drive: "hydraulic", hydraulicJackType: "direct-acting", hydraulicCylinderCount: 1,
+      hydraulicCylinderBoreMm: 100, hydraulicRodDiameterMm: 60, hydraulicCylinderStrokeMm: 18000,
+      hydraulicRopingRatio: 1, hydraulicCylinderPlacement: "side", hydraulicPumpEfficiency: 0.85,
+      hydraulicMaxPressureBar: 160, hydraulicMotorRpm: 1500, hydraulicPowerUnitCatalogId: "blain-pu60",
+      hydraulicValveCatalogId: "blain-ev-3-4",
+    });
+    expect(configured.valid).toBe(true);
+    expect(configured.hydraulicConfiguration).toMatchObject({
+      completeness: "input-complete", jackType: "direct-acting", cylinderCount: 1,
+      boreMm: 100, rodDiameterMm: 60, strokeMm: 18000, ropingRatio: 1,
+      powerUnitCatalogId: "blain-pu60", valveCatalogId: "blain-ev-3-4",
+    });
+    expect(liftDesignEngine({ ...base, drive: "hydraulic", hydraulicCylinderBoreMm: 100, hydraulicRodDiameterMm: 110 }).valid).toBe(false);
+  });
+
   it("keeps rated capacity on whole-person increments of 75 kg", () => {
     expect(liftDesignEngine({ ...base, ratedPersons: 10 }).ratedLoadKg).toBe(750);
     expect(liftDesignEngine({ ...base, ratedPersons: 10.5 }).valid).toBe(false);
