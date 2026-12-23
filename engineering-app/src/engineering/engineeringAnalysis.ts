@@ -2,6 +2,7 @@ import { getProjectParameterIssues, resolveProjectParameterValues, type Engineer
 import { isPersonRatedLiftSystem, liftDesignEngine, resolveLiftRatedLoad, type LiftDesignInput } from "./liftDesignEngine";
 import { calculateEscalator, type EscalatorInput } from "./escalatorDesignEngine";
 import { isManufacturerEvidenceVerified } from "./manufacturerEvidence";
+import { MANUFACTURER_REFERENCE_CATALOG } from "./manufacturerReferenceCatalog";
 
 export type EngineeringMetric={label:string;value:number;unit:string;precision?:number;note?:string};
 export type EngineeringEvidenceSummary={total:number;verified:number;unverified:number;stale:number;rejected:number;unverifiedKeys:string[]};
@@ -35,9 +36,7 @@ export function getEngineeringSafetyChecklist(project:EngineeringProjectModel):E
 export const DEFAULT_ADVANCED_ANALYSIS_INPUTS:Record<string,number>={
  motorRpm:1500,accelerationMs2:.8,decelerationMs2:1,
  movingMassKg:2500,driveEfficiency:.85,handrailSpeedMs:.5,populationServed:300,peakDemandPercent:.12,carLoadFactor:.8,doorCycleSeconds:8,passengerTransferSeconds:1.2,floorStopTimeSeconds:2,numberOfLifts:1,stepOccupancyFactor:.65,
- hydraulicCylinderCount:2,hydraulicCylinderBoreMm:100,hydraulicRopingRatio:1,hydraulicPumpEfficiency:.85,hydraulicMaxPressureBar:160,
  railSupportSpacingMm:0,railDesignLateralLoadN:0,railSectionModulusMm3:0,railSecondMomentMm4:0,railElasticModulusMPa:210000,railYieldStrengthMPa:0,railAllowableDeflectionMm:0,
- hydraulicRodDiameterMm:0,hydraulicCylinderUnsupportedLengthMm:0,hydraulicCylinderEndConditionFactor:1,hydraulicCylinderElasticModulusMPa:210000,hydraulicCylinderYieldStrengthMPa:0,
  trussSupportSpanMm:0,trussDesignLoadN:0,trussSectionModulusMm3:0,trussSecondMomentMm4:0,trussElasticModulusMPa:210000,trussYieldStrengthMPa:0,trussAllowableDeflectionMm:0
 };
 const g=9.80665;
@@ -76,11 +75,21 @@ function evidenceValuesForElevator(project:EngineeringProjectModel,p:LiftDesignI
  if(isPersonRatedLiftSystem(p.system))modelValues["model.ratedPersons"]=p.ratedPersons;else modelValues["model.ratedLoadKg"]=ratedLoad;
  if(!hydraulic)modelValues["model.balanceFactor"]=p.balanceFactor;
  const trafficKeys=isPersonRatedLiftSystem(p.system)?["populationServed","peakDemandPercent","carLoadFactor","doorCycleSeconds","passengerTransferSeconds","floorStopTimeSeconds","numberOfLifts"]:[];
- const keys=hydraulic
-  ?["hydraulicCylinderCount","hydraulicCylinderBoreMm","hydraulicRopingRatio","hydraulicPumpEfficiency","hydraulicMaxPressureBar","hydraulicRodDiameterMm","hydraulicCylinderUnsupportedLengthMm","hydraulicCylinderEndConditionFactor","hydraulicCylinderElasticModulusMPa","hydraulicCylinderYieldStrengthMPa","motorRpm","accelerationMs2","decelerationMs2","railSupportSpacingMm","railDesignLateralLoadN","railSectionModulusMm3","railSecondMomentMm4","railElasticModulusMPa","railYieldStrengthMPa","railAllowableDeflectionMm",...trafficKeys]
-  :["accelerationMs2","decelerationMs2","railSupportSpacingMm","railDesignLateralLoadN","railSectionModulusMm3","railSecondMomentMm4","railElasticModulusMPa","railYieldStrengthMPa","railAllowableDeflectionMm",...trafficKeys];
+ const keys=["accelerationMs2","decelerationMs2","railSupportSpacingMm","railDesignLateralLoadN","railSectionModulusMm3","railSecondMomentMm4","railElasticModulusMPa","railYieldStrengthMPa","railAllowableDeflectionMm",...trafficKeys];
  const defaults:Record<string,number>={...DEFAULT_ADVANCED_ANALYSIS_INPUTS};
  for(const key of keys)modelValues[key]=inputs[key]??defaults[key]??0;
+ if(hydraulic){
+  const central:Record<string,number|undefined>={
+   hydraulicCylinderCount:p.hydraulicCylinderCount,hydraulicCylinderBoreMm:p.hydraulicCylinderBoreMm,hydraulicRodDiameterMm:p.hydraulicRodDiameterMm,
+   hydraulicCylinderStrokeMm:p.hydraulicCylinderStrokeMm,hydraulicRopingRatio:p.hydraulicRopingRatio,hydraulicCylinderXmm:p.hydraulicCylinderXmm,
+   hydraulicCylinderYmm:p.hydraulicCylinderYmm,hydraulicCylinderSpacingMm:p.hydraulicCylinderSpacingMm,
+   hydraulicCylinderUnsupportedLengthMm:p.hydraulicCylinderUnsupportedLengthMm,hydraulicCylinderEndConditionFactor:p.hydraulicCylinderEndConditionFactor,
+   hydraulicCylinderElasticModulusMPa:p.hydraulicCylinderElasticModulusMPa,hydraulicCylinderYieldStrengthMPa:p.hydraulicCylinderYieldStrengthMPa,
+   hydraulicPumpEfficiency:p.hydraulicPumpEfficiency,hydraulicMaxPressureBar:p.hydraulicMaxPressureBar,hydraulicMotorRpm:p.hydraulicMotorRpm,
+   hydraulicPowerUnitXmm:p.hydraulicPowerUnitXmm,hydraulicPowerUnitYmm:p.hydraulicPowerUnitYmm,hydraulicPipeInnerDiameterMm:p.hydraulicPipeInnerDiameterMm
+  };
+  for(const [key,value] of Object.entries(central))modelValues["model."+key]=value??0;
+ }
  if(!hydraulic){
   const central:Record<string,number|undefined>={tractionRopeCount:p.tractionRopeCount,tractionRopeLinearMassKgPerM:p.tractionRopeLinearMassKgPerM,tractionRopeMinimumBreakingLoadKN:p.tractionRopeMinimumBreakingLoadKN,tractionSheaveDiameterMm:p.tractionSheaveDiameterMm,tractionGrooveFrictionCoefficient:p.tractionGrooveFrictionCoefficient,tractionWrapAngleDeg:p.tractionWrapAngleDeg,tractionSuspensionRatio:p.tractionSuspensionRatio,tractionRopeDynamicFactor:p.tractionRopeDynamicFactor,tractionRopeTerminationEfficiency:p.tractionRopeTerminationEfficiency,tractionMachineRatedRpm:p.tractionMachineRatedRpm,tractionMachineRatedPowerKw:p.tractionMachineRatedPowerKw,tractionMachineRatedTorqueNm:p.tractionMachineRatedTorqueNm};
   for(const [key,value] of Object.entries(central))modelValues["model."+key]=value??0;
@@ -165,32 +174,80 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    metric("تعداد توقف مورد انتظار در سفر",expectedStops,"stops",1),metric("زمان سفر رفت‌وبرگشت تخمینی",roundTrip,"s",1),metric("فاصله زمانی اعزام گروه",interval,"s",1),metric("ظرفیت جابه‌جایی پنج‌دقیقه‌ای",handlingPerFiveMinutes*12,"persons/h",0),metric("تقاضای اوج پنج‌دقیقه‌ای",peakRequired,"persons",0)
   ]:[];
   if(p.drive==="hydraulic"){
-   const rpm=read("motorRpm",1,10000);
-   const cylinderCount=read("hydraulicCylinderCount",1,8,true);
-   const boreMm=read("hydraulicCylinderBoreMm",20,500);
-   const ropingRaw=read("hydraulicRopingRatio",1,2,true),ropingRatio=ropingRaw===1||ropingRaw===2?ropingRaw:1;
-   if(ropingRaw!==1&&ropingRaw!==2)warnings.push("نسبت تعلیق هیدرولیک فقط در این مدل مقدماتی ۱:۱ یا ۲:۱ پشتیبانی می‌شود.");
-   const pumpEfficiency=read("hydraulicPumpEfficiency",.1,1),maxPressureBar=read("hydraulicMaxPressureBar",10,500);
-   const areaM2=Math.PI*Math.pow(boreMm/2000,2),movingMass=p.carMassKg+ratedLoad;
-   const forcePerCylinderN=movingMass*g/(cylinderCount*ropingRatio),pressurePa=forcePerCylinderN/Math.max(1e-9,areaM2),pressureBar=pressurePa/100000;
-   const pistonSpeed=p.speedMs*ropingRatio,flowM3s=areaM2*cylinderCount*pistonSpeed,flowLMin=flowM3s*60000;
-   const powerW=pressurePa*flowM3s/pumpEfficiency,omega=2*Math.PI*rpm/60,motorTorque=powerW/omega;
-   const pumpDisplacementCcRev=flowLMin*1000/rpm,pressureMarginBar=maxPressureBar-pressureBar;
+   const hydraulicValue=(key:string,value:number|undefined,min:number,max:number,integer=false):number|undefined=>{
+    let resolved=value;
+    if(resolved===undefined&&inputs[key]!==undefined){
+     warnings.push("ورودی قدیمی "+key+" از تحلیل پروژه خوانده شد؛ برای تثبیت مدل، آن را به مدل مرکزی ShaftWizard منتقل کنید.");
+     resolved=read(key,min,max,integer);
+    }
+    if(resolved===undefined){warnings.push("پارامتر مرکزی "+key+" انتخاب نشده است؛ محاسبه هیدرولیک کامل نیست.");invalidInputKeys.add("model."+key);return undefined;}
+    if(!Number.isFinite(resolved)||resolved<min||resolved>max||(integer&&!Number.isInteger(resolved))){warnings.push("پارامتر مرکزی "+key+" خارج از محدوده معتبر است.");invalidInputKeys.add("model."+key);return undefined;}
+    return resolved;
+   };
+   const rpm=hydraulicValue("motorRpm",p.hydraulicMotorRpm,1,10000);
+   const cylinderCount=hydraulicValue("hydraulicCylinderCount",p.hydraulicCylinderCount,1,8,true);
+   const boreMm=hydraulicValue("hydraulicCylinderBoreMm",p.hydraulicCylinderBoreMm,20,500);
+   const ropingRatio=hydraulicValue("hydraulicRopingRatio",p.hydraulicRopingRatio,1,2,true);
+   const pumpEfficiency=hydraulicValue("hydraulicPumpEfficiency",p.hydraulicPumpEfficiency,.1,1);
+   const maxPressureBar=hydraulicValue("hydraulicMaxPressureBar",p.hydraulicMaxPressureBar,10,500);
+   const coreReady=[rpm,cylinderCount,boreMm,ropingRatio,pumpEfficiency,maxPressureBar].every(value=>value!==undefined);
    const railMetrics=evaluateSimpleBeamCheck("ریل راهنما",{span:"railSupportSpacingMm",load:"railDesignLateralLoadN",sectionModulus:"railSectionModulusMm3",secondMoment:"railSecondMomentMm4",elasticModulus:"railElasticModulusMPa",yieldStrength:"railYieldStrengthMPa",allowableDeflection:"railAllowableDeflectionMm"},read,warnings,assumptions);
-   const cylinderBucklingMetrics=evaluateHydraulicCylinderBuckling(forcePerCylinderN,read,warnings,assumptions);
-   if(pressureBar>maxPressureBar)warnings.push("فشار محاسبه‌شده از حد فشار ورودی اعلام‌شده برای مجموعه هیدرولیک بیشتر است؛ انتخاب سیلندر، پمپ، شیر و لوله باید بازنگری شود.");
-   if(p.carMassKg<=0)warnings.push("جرم خالی کابین برای محاسبه نیروی سیلندر باید با داده واقعی تکمیل شود.");
-   assumptions.push("مدل هیدرولیک از نیروی وزن کابین و بار نامی استفاده می‌کند؛ اصطکاک آب‌بند، افت فشار، افت شیر و لوله، دمای روغن، سیکل کاری و رفتار اضطراری لحاظ نشده‌اند.");
-   assumptions.push("در نسبت تعلیق ۲:۱، نیروی سیلندر نصف و سرعت و طول کورس پیستون دو برابر حرکت کابین در نظر گرفته شده است؛ آرایش واقعی سیم‌بکسل باید تأیید شود.");
-   assumptions.push("فشار حدی ورودی باید از دیتاشیت سیلندر، پمپ، شیر و اتصالات انتخاب‌شده استخراج و مستند شود.");
-   const metrics=[
-    metric("بار نامی",ratedLoad,"kg",1),metric("جرم متحرک کل کابین و بار",movingMass,"kg",1),metric("تعداد سیلندر",cylinderCount,"عدد",0),metric("نیروی هر سیلندر",forcePerCylinderN/1000,"kN",2),
-    metric("قطر داخلی سیلندر ورودی",boreMm,"mm",1),metric("مساحت پیستون هر سیلندر",areaM2*1e6,"mm²",0),metric("فشار کاری نظری",pressureBar,"bar",2),metric("حاشیه تا فشار حدی ورودی",pressureMarginBar,"bar",2),
-    metric("دبی موردنیاز پمپ",flowLMin,"L/min",1),metric("توان هیدرولیکی ورودی موتور",powerW/1000,"kW",2),metric("گشتاور موتور پمپ در RPM ورودی",motorTorque,"N·m",1),metric("جابجایی حجمی نظری پمپ",pumpDisplacementCcRev,"cc/rev",1),
-    metric("کورس نظری سیلندر",p.travelMm*ropingRatio,"mm",0),metric("مسافت توقف نظری",stopDistance,"m",2),...trafficMetrics,...railMetrics,...cylinderBucklingMetrics
-   ];
-   assumptions.push("این خروجی برآورد مقدماتی فشار، دبی و توان است؛ محاسبه کامل ایمنی هیدرولیک، شیر ترکیدگی، پاراشوت، جک تلسکوپی، پایداری ستون، کمانش، نشتی و الزامات استاندارد نیست.");
-   return finalize(project,metrics,warnings,assumptions,evidenceValuesForElevator(project,p,inputs,true),invalidInputKeys);
+   const hydraulicMetrics:EngineeringMetric[]=[];
+   if(coreReady){
+    const count=cylinderCount as number,bore=boreMm as number,ratio=ropingRatio as number,efficiency=pumpEfficiency as number,pressureLimit=maxPressureBar as number,rotationalSpeed=rpm as number;
+    if(p.hydraulicJackType==="direct-acting"&&ratio!==1)warnings.push("آرایش جک مستقیم با نسبت تعلیق غیر از ۱:۱ سازگار نیست.");
+    if(p.hydraulicJackType==="roped"&&ratio!==2)warnings.push("آرایش جک طنابی در این مدل با نسبت ۲:۱ تعریف شده است.");
+    if(p.hydraulicJackType===undefined)warnings.push("نوع جک انتخاب نشده؛ تشخیص کورس و آرایش مکانیکی نهایی ممکن نیست.");
+    if(p.hydraulicCylinderPlacement===undefined)warnings.push("محل نصب جک انتخاب نشده؛ هندسه سه‌بعدی جک ساخته نمی‌شود.");
+    const areaM2=Math.PI*Math.pow(bore/2000,2),movingMass=p.carMassKg+ratedLoad;
+    const forcePerCylinderN=movingMass*g/(count*ratio),pressurePa=forcePerCylinderN/Math.max(1e-9,areaM2),pressureBar=pressurePa/100000;
+    const pistonSpeed=p.speedMs*ratio,flowM3s=areaM2*count*pistonSpeed,flowLMin=flowM3s*60000;
+    const powerW=pressurePa*flowM3s/efficiency,omega=2*Math.PI*rotationalSpeed/60,motorTorque=powerW/omega;
+    const pumpDisplacementCcRev=flowLMin*1000/rotationalSpeed,pressureMarginBar=pressureLimit-pressureBar;
+    const strokeMm=p.hydraulicCylinderStrokeMm??(p.hydraulicJackType==="telescopic"?undefined:p.travelMm*ratio);
+    if(strokeMm===undefined)warnings.push("کورس واقعی سیلندر برای جک تلسکوپی ثبت نشده است؛ فقط کورس نظری بر اساس نسبت تعلیق قابل نمایش است.");
+    if(pressureBar>pressureLimit)warnings.push("فشار محاسبه‌شده از حد فشار مرکزی مجموعه هیدرولیک بیشتر است؛ انتخاب سیلندر، پمپ، شیر و لوله باید بازنگری شود.");
+    if(p.carMassKg<=0)warnings.push("جرم خالی کابین برای محاسبه نیروی سیلندر باید با داده واقعی تکمیل شود.");
+    const catalog=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===p.hydraulicPowerUnitCatalogId);
+    const catalogNumber=(label:string)=>{const value=catalog?.values.find(item=>item.label===label)?.value;return typeof value==="number"?value:undefined;};
+    const catalogFlow=catalogNumber("Flow"),catalogPower=catalogNumber("Power"),tankVolume=catalogNumber("Oil tank volume");
+    if(!catalog)warnings.push("پاور یونیت سازنده انتخاب نشده؛ دبی، توان و حجم مخزن نامی برای مقایسه در دسترس نیست.");
+    if(catalogFlow!==undefined&&flowLMin>catalogFlow)warnings.push("دبی نظری موردنیاز از دبی منتشرشده پاوریونیت انتخاب‌شده بیشتر است.");
+    if(catalogPower!==undefined&&powerW/1000>catalogPower)warnings.push("توان نظری موتور از توان منتشرشده پاوریونیت انتخاب‌شده بیشتر است.");
+    if(p.hydraulicValveCatalogId===undefined)warnings.push("شیر کنترل و شیر ایمنی سازنده انتخاب نشده‌اند؛ کنترل سازگاری فشار/دبی و عملکرد ایمنی انجام نشده است.");
+    const rodRead=(key:string,min:number,max:number)=>hydraulicValue(key,
+      key==="hydraulicRodDiameterMm"?p.hydraulicRodDiameterMm:
+      key==="hydraulicCylinderUnsupportedLengthMm"?p.hydraulicCylinderUnsupportedLengthMm:
+      key==="hydraulicCylinderEndConditionFactor"?p.hydraulicCylinderEndConditionFactor:
+      key==="hydraulicCylinderElasticModulusMPa"?p.hydraulicCylinderElasticModulusMPa:p.hydraulicCylinderYieldStrengthMPa,min,max);
+    const bucklingReader:AnalysisInputReader=(key,min,max,integer=false)=>rodRead(key,min,max)??0;
+    const cylinderBucklingMetrics=evaluateHydraulicCylinderBuckling(forcePerCylinderN,bucklingReader,warnings,assumptions);
+    if(p.hydraulicPipeInnerDiameterMm&&p.hydraulicPipeInnerDiameterMm>0){
+     const pipeArea=Math.PI*Math.pow(p.hydraulicPipeInnerDiameterMm/2000,2),flowVelocity=flowM3s/pipeArea;
+     hydraulicMetrics.push(metric("سرعت جریان نظری در لوله",flowVelocity,"m/s",2,"بدون معیار پذیرش؛ افت فشار و الزامات سازنده باید جداگانه بررسی شوند."));
+    } else warnings.push("قطر داخلی لوله هیدرولیک انتخاب نشده؛ سرعت جریان و افت فشار خط قابل ارزیابی نیست.");
+    assumptions.push("نیروی جک، فشار و دبی از جرم کابین و بار نامی، تعداد سیلندر، قطر داخلی، نسبت تعلیق و سرعت مدل مرکزی محاسبه شده‌اند؛ اصطکاک آب‌بند، افت شیر و لوله، دمای روغن، سیکل کاری و رفتار اضطراری لحاظ نشده‌اند.");
+    assumptions.push("در نسبت ۲:۱، نیروی هر جک نصف و سرعت پیستون دو برابر سرعت کابین فرض شده است؛ مسیر واقعی سیم‌بکسل و اتصالات باید با نقشه سازنده تأیید شود.");
+    assumptions.push("مشخصات پاوریونیت از رکورد کاتالوگ سازنده خوانده می‌شود و فقط برای مقایسه مقدماتی است؛ تطبیق پمپ، موتور، مخزن، شیر، خنک‌کاری و duty cycle لازم است.");
+    hydraulicMetrics.push(
+     metric("بار نامی",ratedLoad,"kg",1),metric("جرم متحرک کل کابین و بار",movingMass,"kg",1),metric("تعداد سیلندر",count,"عدد",0),
+     metric("نیروی هر سیلندر",forcePerCylinderN/1000,"kN",2),metric("قطر داخلی سیلندر ورودی",bore,"mm",1),
+     metric("مساحت پیستون هر سیلندر",areaM2*1e6,"mm²",0),metric("فشار کاری نظری",pressureBar,"bar",2),
+     metric("حاشیه تا فشار حدی مرکزی",pressureMarginBar,"bar",2),metric("دبی موردنیاز پمپ",flowLMin,"L/min",1),
+     metric("توان هیدرولیکی ورودی موتور",powerW/1000,"kW",2),metric("گشتاور موتور پمپ در RPM مرکزی",motorTorque,"N·m",1),
+     metric("جابجایی حجمی نظری پمپ",pumpDisplacementCcRev,"cc/rev",1),
+     metric("کورس سیلندر",strokeMm??p.travelMm*ratio,"mm",0,strokeMm===undefined?"کورس نظری؛ کورس واقعی ثبت نشده":"از مدل مرکزی"),
+     ...(catalogFlow===undefined?[]:[metric("دبی نامی پاوریونیت کاتالوگ",catalogFlow,"L/min",1)]),
+     ...(catalogPower===undefined?[]:[metric("توان نامی پاوریونیت کاتالوگ",catalogPower,"kW",2)]),
+     ...(tankVolume===undefined?[]:[metric("حجم مخزن پاوریونیت کاتالوگ",tankVolume,"L",0)]),
+     ...hydraulicMetrics,...railMetrics,...cylinderBucklingMetrics
+    );
+   } else {
+    warnings.push("محاسبات اصلی هیدرولیک تا ثبت تعداد سیلندر، قطر داخلی، نسبت تعلیق، بازده پمپ، حد فشار و سرعت موتور در مدل مرکزی ناقص می‌ماند.");
+    hydraulicMetrics.push(metric("بار نامی",ratedLoad,"kg",1));
+   }
+   assumptions.push("این خروجی برآورد مقدماتی فشار، دبی و توان است؛ محاسبه کامل شیر ترکیدگی، پاراشوت، جک تلسکوپی، پایداری ستون، کمانش، نشتی و الزامات استاندارد نیست.");
+   return finalize(project,hydraulicMetrics,warnings,assumptions,evidenceValuesForElevator(project,p,inputs,true),invalidInputKeys);
   }
   const centralValue=(key:string,value:number|undefined,min:number,max:number,integer=false):number|undefined=>{
    if(value===undefined){warnings.push("پارامتر مرکزی "+key+" انتخاب نشده است؛ محاسبه کشش و بار طناب تا ثبت داده معتبر کامل نمی‌شود.");invalidInputKeys.add("model."+key);return undefined;}
