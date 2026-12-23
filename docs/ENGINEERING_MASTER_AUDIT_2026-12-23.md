@@ -202,3 +202,31 @@
 main شامل زیرساخت قابل‌توجهی برای مدل پارامتریک، CAD/OCCT، محاسبات، اسمبلی، کتابخانه سازندگان و خروجی‌هاست. شکاف اصلی، تکمیل و اعتبارسنجی گردش کار end-to-end و افزایش دقت داده‌های سازندگان/محاسبات/نقشه‌هاست؛ نه شروع یک پروژه جدید.
 
 **این سند baseline اجرایی بخش طراحی و مهندسی است. تمام اصلاحات بعدی باید به‌صورت commit مستقیم روی `main` و با حفظ این معیارها انجام شوند.**
+
+## 8. P0 closure record — 2026-12-23
+
+**Validated application source commit:** `e24333b0ac44045b8ee84c4aef46cf6735eb4b0e`  
+**Branch:** `main`
+
+### Acceptance evidence
+
+- **OCCT WebAssembly integration:** passed in Chromium, 4/4 tests. The run covered real OCCT BREP round-trip, Boolean, Fillet, Shell, Loft, topology/contact cases, assembly placement/scale and Feature Graph replay through the real OCCT worker executor. Reproducible BREP/geometry artifact: `occt-wasm-reference-fixtures`, artifact ID `17641483147`.
+- **OCCT exact contact smoke:** passed, 2/2 browser tests.
+- **Main CI:** passed. ESLint completed with 0 errors and 3 non-blocking warnings; TypeScript passed; 26 test files and 191 tests passed; Vite production build passed.
+- **Project-core quality:** passed. 13 test files and 64 tests passed. The full npm dependency audit reported 0 vulnerabilities; production-only audit also reported 0.
+- **Capacitor/plist compatibility:** passed on Node 22 with the pinned patched `plist@5.0.1`; runtime smoke checks for `plist`, `simple-plist`, `xcode` and the Capacitor CLI passed. The prior incompatible npm remediation suggestion was not used.
+- **Feature invalidation:** changes to parametric expression definitions now invalidate active Feature output meshes and embedded snapshots. The regression test verifies stale status and removal of stale OCCT mesh/provenance.
+- **BOM traceability:** BOM CSV now includes `Source Project Revision`, populated from the current project revision; the regression test checks every exported BOM row.
+- **Export gating:** active Feature outputs with stale geometry or missing provenance remain excluded from DXF, BOM, IFC, OBJ, URDF and assembly export paths. Drawing-sheet HTML records the model revision; calculation results expose their source revision.
+- **Production deployment:** the protected deployment workflow passed its live D1 schema/migration-ledger preflight, built the frontend and deployed both `ilianalift-api` and `ilianalift-site`. This workflow did not execute D1 migrations; it verified the existing production schema and migration ledger before deployment.
+
+### Non-blocking observations
+
+- Three ESLint warnings remain: Fast Refresh export warnings in `Elevator3DView.tsx` and `ElevatorSheet.tsx`, and a missing `lang` dependency warning in `DashboardPage.tsx`. They did not fail lint, typecheck, tests or build; they should be handled in the appropriate UI stabilization work.
+- The P0 result establishes tested source/CI consistency and safe stale-output handling. It does **not** certify elevator calculations, manufacturer component selections, construction drawings, statutory compliance or installation safety.
+- Existing drawing/export limitations remain: envelope-based DXF views and tessellated IFC are not full manufacturing drawings or exact B-rep BIM exchange. Independent engineering review and manufacturer evidence remain required.
+
+### P0 disposition
+
+**P0 is complete against the acceptance gates listed above. Stage 1 is closed.** The next implementation sequence is Stage 2: complete the professional elevator design environment and ShaftWizard, preserving the single parametric source of truth and revision/stale-output controls. APK creation remains deferred until the final release stage.
+
