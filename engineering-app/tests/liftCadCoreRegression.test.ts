@@ -177,7 +177,11 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
       hydraulicCylinderConstruction: "plunger", hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5",
       hydraulicCylinderCount: 1, hydraulicRopingRatio: 1, hydraulicCylinderPlacement: "center",
     });
-    expect(catalogJack.parts.find(part => part.kind === "hydraulic-cylinder")).toMatchObject({ width: 100, depth: 100, height: input.travelMm });
+    expect(catalogJack.parts.find(part => part.kind === "hydraulic-cylinder")).toMatchObject({ width: 100, depth: 100, height: input.travelMm + 235, material: "manufacturer-dimensioned-partial-not-native-brep" });
+    expect(catalogJack.parts.find(part => part.kind === "hydraulic-footplate")).toMatchObject({ x: 750, y: 870, z: -1420, width: 300, depth: 160, height: 20 });
+    expect(validateCadAssembly(catalogJack).some(issue => issue.severity === "warning" && issue.message.includes("کلاس پیچ/انکر"))).toBe(true);
+    const outOfShaftJack = buildLiftCadModel({ ...input, drive: "hydraulic", hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "plunger", hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5", hydraulicCylinderCount: 1, hydraulicRopingRatio: 1, hydraulicCylinderPlacement: "side", hydraulicCylinderXmm: 100, hydraulicCylinderYmm: 80 });
+    expect(validateCadAssembly(outOfShaftJack).some(issue => issue.severity === "error" && issue.partId === "hydraulic-footplate-main")).toBe(true);
   });
 
   it("supports library instances, editable dimensions and assembly-envelope warnings", () => {
