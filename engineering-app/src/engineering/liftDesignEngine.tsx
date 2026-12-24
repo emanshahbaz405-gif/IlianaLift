@@ -232,13 +232,13 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     ? (hydraulicRequiredJackForcePerCylinderN / (hydraulicAreaPerCylinder as number)) * 10 : null;
   const hydraulicCylinderSpeedMs = hydraulicRatio ? input.speedMs * hydraulicRatio : null;
   const hydraulicRequiredFlowLMin = hydraulicTotalArea !== null && hydraulicCylinderSpeedMs !== null
-    ? hydraulicTotalArea * hydraulicCylinderSpeedMs * 60 / 1_000_000 : null;
+    ? hydraulicTotalArea * hydraulicCylinderSpeedMs * 1000 * 60 / 1_000_000 : null;
   const hydraulicPumpEfficiency = input.hydraulicPumpEfficiency ?? null;
   const hydraulicEstimatedMotorPowerKw = hydraulicRequiredPressureBar !== null && hydraulicRequiredFlowLMin !== null && hydraulicPumpEfficiency !== null
     ? hydraulicRequiredPressureBar * hydraulicRequiredFlowLMin / 600 / hydraulicPumpEfficiency : null;
   const hydraulicRequiredCylinderStrokeMm = hydraulicRatio && input.hydraulicJackType !== "telescopic" ? input.travelMm / hydraulicRatio : null;
   const hydraulicMaxStaticPressureBar = hydraulicCatalogNumber("Maximum static pressure") !== undefined ? (hydraulicCatalogNumber("Maximum static pressure") as number) * 10 : null;
-  const hydraulicPressureLimit = input.hydraulicMaxPressureBar ?? hydraulicMaxStaticPressureBar;
+  const hydraulicPressureLimit = hydraulicMaxStaticPressureBar !== null && input.hydraulicMaxPressureBar !== undefined ? Math.min(input.hydraulicMaxPressureBar, hydraulicMaxStaticPressureBar) : input.hydraulicMaxPressureBar ?? hydraulicMaxStaticPressureBar;
   const hydraulicPressureExceeded = hydraulicRequiredPressureBar !== null && hydraulicPressureLimit !== null && hydraulicRequiredPressureBar > hydraulicPressureLimit;
   const hydraulicCalculation = input.drive !== "hydraulic" ? null : {
     construction: input.hydraulicCylinderConstruction ?? null, ropingRatio: hydraulicRatio, cylinderCount: hydraulicCount,
