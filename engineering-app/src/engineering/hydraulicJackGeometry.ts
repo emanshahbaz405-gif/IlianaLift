@@ -69,8 +69,8 @@ export function buildHydronicMini80x5Geometry(input: LiftDesignInput): Hydraulic
   const overallLengthAllowance = number("Overall length allowance"), maxStaticPressureMPa = number("Maximum static pressure");
   const dampingStrokeMm = number("Damping stroke"), plateThickness = number("Foot plate thickness");
   const mountingHoleDiameter = number("Mounting hole diameter"), centerHoleDiameter = number("Center hole diameter");
-  const headHeight = number("Head height"), thread = text("Ram top thread");
-  const required = [ramDiameter, ramWall, ramArea, cylinderDiameter, cylinderWall, plateLength, plateWidth, holeSpacingX, holeSpacingY, overallLengthAllowance, maxStaticPressureMPa, dampingStrokeMm, plateThickness, mountingHoleDiameter, centerHoleDiameter, headHeight];
+  const headHeight = number("Head height"), headOuterDiameter = number("Head outer diameter"), thread = text("Ram top thread");
+  const required = [ramDiameter, ramWall, ramArea, cylinderDiameter, cylinderWall, plateLength, plateWidth, holeSpacingX, holeSpacingY, overallLengthAllowance, maxStaticPressureMPa, dampingStrokeMm, plateThickness, mountingHoleDiameter, centerHoleDiameter, headHeight, headOuterDiameter];
   if (!catalog || required.some(value => value === undefined) || !thread) return null;
   const stroke = positive(input.hydraulicCylinderStrokeMm, input.hydraulicJackType === "telescopic" ? 0 : input.travelMm / (input.hydraulicRopingRatio ?? 1));
   if (stroke <= 0) return null;
@@ -81,7 +81,7 @@ export function buildHydronicMini80x5Geometry(input: LiftDesignInput): Hydraulic
   const features: HydraulicJackFeature[] = [
     { id: "mini80x5-cylinder-shell", kind: "cylinder", origin: { x, y, z }, axis: "z", dimensions: { outerDiameterMm: cylinderDiameter, wallThicknessMm: cylinderWall, strokeMm: stroke, drawingOverallLengthMm: stroke + overallLengthAllowance }, evidence: "manufacturer-dimensioned-reconstruction" },
     { id: "mini80x5-ram", kind: "ram", origin: { x, y, z: z + stroke }, axis: "z", dimensions: { diameterMm: ramDiameter, wallThicknessMm: ramWall, effectiveAreaMm2: ramArea, threadNominalMm, threadDesignation: threadNominalMm }, evidence: "manufacturer-dimensioned-reconstruction" },
-    { id: "mini80x5-head", kind: "head", origin: { x, y, z: z + stroke - headHeight }, axis: "z", dimensions: { outerDiameterMm: number("Cylinder dimension E"), heightMm: headHeight, ramDiameterMm: ramDiameter }, evidence: "manufacturer-dimensioned-reconstruction" },
+    { id: "mini80x5-head", kind: "head", origin: { x, y, z: z + stroke - headHeight }, axis: "z", dimensions: { outerDiameterMm: headOuterDiameter, heightMm: headHeight, ramDiameterMm: ramDiameter }, evidence: "manufacturer-dimensioned-reconstruction" },
     { id: "mini80x5-foot-plate", kind: "foot-plate", origin: { x, y, z: z - plateThickness }, axis: "z", dimensions: { lengthMm: plateLength, widthMm: plateWidth, thicknessMm: plateThickness, holeSpacingXmm: holeSpacingX, holeSpacingYmm: holeSpacingY, mountingHoleDiameterMm: mountingHoleDiameter, centerHoleDiameterMm: centerHoleDiameter }, evidence: "manufacturer-dimensioned-reconstruction" },
     ...[[-holeSpacingX/2,-holeSpacingY/2],[holeSpacingX/2,-holeSpacingY/2],[-holeSpacingX/2,holeSpacingY/2],[holeSpacingX/2,holeSpacingY/2]].map(([dx,dy],i)=>({ id:`mini80x5-foot-hole-${i+1}`, kind:"mounting-hole" as const, origin:{x:x+dx,y:y+dy,z:z-plateThickness}, axis:"z" as const, dimensions:{diameterMm:mountingHoleDiameter}, evidence:"manufacturer-dimensioned-reconstruction" as const })),
     { id: "mini80x5-foot-center-hole", kind: "center-hole", origin: { x, y, z: z - plateThickness }, axis: "z", dimensions: { diameterMm: centerHoleDiameter }, evidence: "manufacturer-dimensioned-reconstruction" },
