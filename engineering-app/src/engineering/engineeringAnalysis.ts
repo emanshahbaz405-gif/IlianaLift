@@ -190,6 +190,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    const cylinderCatalog=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===p.hydraulicCylinderCatalogId);
    const catalogNumeric=(label:string)=>{const value=cylinderCatalog?.values.find(item=>item.label===label)?.value;return typeof value==="number"?value:undefined;};
    const catalogOuterDiameter=catalogNumeric("Cylinder outer diameter"),catalogRamDiameter=catalogNumeric("Ram diameter");
+   const catalogMaxStaticPressureMPa=catalogNumeric("Maximum static pressure"),catalogDampingStrokeMm=catalogNumeric("Damping stroke");
    const construction=p.hydraulicCylinderConstruction??(cylinderCatalog?.id==="hydronic-mini-jack-80x5"?"plunger":undefined);
    const cylinderCount=hydraulicValue("hydraulicCylinderCount",p.hydraulicCylinderCount,1,8,true);
    const boreMm=hydraulicValue("hydraulicCylinderBoreMm",p.hydraulicCylinderBoreMm??catalogOuterDiameter,20,500);
@@ -220,6 +221,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
     if(strokeMm!==undefined&&strokeMm+1e-6<theoreticalStrokeMm)warnings.push("کورس ثبت‌شده سیلندر از کورس نظری لازم برای نسبت تعلیق کمتر است؛ overtravel و هندسه مهار باید بررسی شود.");
     if(strokeMm===undefined)warnings.push("کورس واقعی سیلندر برای جک تلسکوپی ثبت نشده است؛ فقط کورس نظری بر اساس نسبت تعلیق قابل نمایش است.");
     if(pressureBar>pressureLimit)warnings.push("فشار محاسبه‌شده از حد فشار مرکزی مجموعه هیدرولیک بیشتر است؛ انتخاب سیلندر، پمپ، شیر و لوله باید بازنگری شود.");
+    if(catalogMaxStaticPressureMPa!==undefined&&pressureBar>catalogMaxStaticPressureMPa*10)warnings.push("فشار کاری نظری از حداکثر فشار استاتیک اعلام‌شده در کاتالوگ جک بیشتر است؛ انتخاب جک و فشارهای گذرا باید با سازنده بازبینی شود.");
     if(p.carMassKg<=0)warnings.push("جرم خالی کابین برای محاسبه نیروی سیلندر باید با داده واقعی تکمیل شود.");
     const catalog=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===p.hydraulicPowerUnitCatalogId);
     const catalogNumber=(label:string)=>{const value=catalog?.values.find(item=>item.label===label)?.value;return typeof value==="number"?value:undefined;};
@@ -267,6 +269,8 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
      metric("نیروی هر سیلندر",forcePerCylinderN/1000,"kN",2),metric("قطر بدنه / بُر سیلندر",bore,"mm",1),metric("قطر مؤثر محاسباتی",effectiveDiameter as number,"mm",1,construction==="plunger"?"قطر پلانجر از کاتالوگ/مدل مرکزی":"قطر داخلی پیستون از مدل مرکزی"),
      metric("مساحت مؤثر هر سیلندر",areaM2*1e6,"mm²",0),metric("فشار کاری نظری",pressureBar,"bar",2),
      metric("حاشیه تا فشار حدی مرکزی",pressureMarginBar,"bar",2),metric("دبی موردنیاز پمپ",flowLMin,"L/min",1),
+      ...(catalogMaxStaticPressureMPa===undefined?[]:[metric("حداکثر فشار استاتیک اعلام‌شده جک",catalogMaxStaticPressureMPa*10,"bar",1,"تبدیل مقدار کاتالوگ MPa به bar؛ این مقدار جایگزین فشار کاری مجاز مجموعه یا تنظیم شیر اطمینان نیست.")]),
+      ...(catalogDampingStrokeMm===undefined?[]:[metric("کورس میرایی اعلام‌شده جک",catalogDampingStrokeMm,"mm",0)]),
      metric("توان هیدرولیکی ورودی موتور",powerW/1000,"kW",2),metric("گشتاور موتور پمپ در RPM مرکزی",motorTorque,"N·m",1),
      metric("جابجایی حجمی نظری پمپ",pumpDisplacementCcRev,"cc/rev",1),
      metric("کورس سیلندر",strokeMm??theoreticalStrokeMm,"mm",0,strokeMm===undefined?"کورس نظری بر اساس travel / roping ratio؛ کورس واقعی ثبت نشده":"از مدل مرکزی"),
