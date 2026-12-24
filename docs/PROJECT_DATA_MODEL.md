@@ -30,7 +30,9 @@ All project list/read/update/delete SQL is scoped by authenticated `user_id`. An
 
 ## Relationship to the CAD model
 
-The CAD workbench currently has a separate in-memory `EngineeringProjectModel` type with its own `schemaVersion: 2`. It is not yet serialized into this D1 project document. Version 1 in this document covers the saved designer inputs and project metadata only; it must not be interpreted as persistence of the full CAD feature graph, meshes, B-rep data or assemblies. Integrating that CAD payload requires a separate size/storage design and migration.
+The CAD workbench uses a separate `EngineeringProjectModel` (`schemaVersion: 2`) and dedicated `/api/engineering-projects` endpoints. Its full model snapshots are persisted in the separate `engineering_projects`, `engineering_project_snapshots` and `engineering_project_chunks` tables; typed arrays and `ArrayBuffer` values are serialized explicitly. Documents are limited to 5 MiB, split into 24 KiB chunks, and protected by per-chunk and whole-document SHA-256 checks. Saves use project revisions and return HTTP 409 on a stale `expectedRevision`.
+
+This separation is intentional: the schema-v1 `elevator_projects` document described above still contains only legacy designer inputs and project metadata. It must not be interpreted as the storage location for the CAD feature graph, meshes, B-rep data or assemblies. The dedicated engineering-project snapshot store is the persistence path for those CAD records. Neither persistence nor a successful round-trip certifies engineering calculations, geometry or standards compliance.
 
 ## Local draft recovery
 
