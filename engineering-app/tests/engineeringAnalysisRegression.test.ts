@@ -127,6 +127,20 @@ describe("advanced engineering calculation regression", () => {
     expect(result.warnings.some(warning => warning.includes("با مقدار کاتالوگ جک انتخاب‌شده یکسان نیست"))).toBe(false);
   });
 
+  it("compares Hydronic MINI 80x5 pressure against its published maximum static pressure", () => {
+    let project = createEngineeringProject("elevator");
+    project = updateEngineeringParameters(project, {
+      system: "home", drive: "hydraulic", ratedPersons: 4, carMassKg: 5000, travelMm: 18000, speedMs: 1,
+      hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "plunger",
+      hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5", hydraulicCylinderCount: 1,
+      hydraulicRopingRatio: 1, hydraulicCylinderStrokeMm: 18000, hydraulicCylinderPlacement: "center",
+      hydraulicPumpEfficiency: 0.85, hydraulicMaxPressureBar: 160, hydraulicMotorRpm: 1500,
+    });
+    const result = calculateAdvancedEngineering(project);
+    expect(value(result, "حداکثر فشار استاتیک اعلام‌شده جک")).toBe(50);
+    expect(result.warnings.some(warning => warning.includes("حداکثر فشار استاتیک اعلام‌شده در کاتالوگ جک"))).toBe(true);
+  });
+
   it("tracks verified input evidence against the exact numeric value and marks changed inputs stale", () => {
     let project = createEngineeringProject("elevator");
     project = updateEngineeringParameters(project, { tractionRopeCount: 6 });
