@@ -2,7 +2,7 @@ import type { LiftDesignInput } from "./liftDesignEngine";
 import { MANUFACTURER_REFERENCE_CATALOG } from "./manufacturerReferenceCatalog";
 import { buildHydronicMini80x5Geometry, type HydraulicJackGeometry, type HydraulicPipeRoute } from "./hydraulicJackGeometry";
 
-export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweight" | "buffer" | "machine-room" | "traction-machine" | "traction-sheave" | "hydraulic-cylinder" | "hydraulic-power-unit";
+export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweight" | "buffer" | "machine-room" | "traction-machine" | "traction-sheave" | "hydraulic-cylinder" | "hydraulic-footplate" | "hydraulic-power-unit";
 export type CadPart = { id: string; kind: CadPartKind; name: string; x: number; y: number; z: number; width: number; depth: number; height: number; material: string; editable: boolean };
 export type CadPath = { id: string; kind: "traction-rope"; ropeIndex: number; diameterMm: number; points: Array<{ x: number; y: number; z: number }>; material: "rope-specification-unverified" };
 export type LiftCadModel = { schemaVersion: 1; units: "mm"; revision: number; parameters: LiftDesignInput; parts: CadPart[]; paths?: CadPath[]; hydraulicJackGeometry?: HydraulicJackGeometry | null; hydraulicPipeRoutes?: HydraulicPipeRoute[]; bounds: { width: number; depth: number; height: number } };
@@ -34,7 +34,7 @@ function segmentDistanceSquared(p1:Vec3,q1:Vec3,p2:Vec3,q2:Vec3):number {
 }
 function intentionalPartContact(a:CadPart,b:CadPart):boolean {
   const kinds=[a.kind,b.kind];
-  return (kinds.includes("car")&&kinds.includes("door"))||(kinds.includes("traction-machine")&&kinds.includes("traction-sheave"))||(kinds.includes("counterweight")&&kinds.includes("traction-sheave"));
+  return (kinds.includes("car")&&kinds.includes("door"))||(kinds.includes("traction-machine")&&kinds.includes("traction-sheave"))||(kinds.includes("counterweight")&&kinds.includes("traction-sheave"))||(kinds.includes("hydraulic-cylinder")&&kinds.includes("hydraulic-footplate"));
 }
 
 export const LIFT_PART_LIBRARY: ReadonlyArray<{ kind: CadPartKind; nameFa: string; nameEn: string; material: string; descriptionFa: string; descriptionEn: string }> = [
@@ -94,7 +94,7 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
       issues.push({ severity: "error", partId: part.id, message: "در پیکربندی هیدرولیک فعلی، وزنه تعادل پشتیبانی نمی‌شود و باید از اسمبلی حذف شود." });
     }
   }
-  if(model.parameters.drive!=="hydraulic")for(const part of model.parts)if(part.kind==="hydraulic-cylinder"||part.kind==="hydraulic-power-unit")issues.push({severity:"error",partId:part.id,message:"قطعه هیدرولیک در پروژه کششی قرار گرفته است؛ محرکه و اسمبلی باید هم‌نوع باشند."});
+  if(model.parameters.drive!=="hydraulic")for(const part of model.parts)if(part.kind==="hydraulic-cylinder"||part.kind==="hydraulic-footplate"||part.kind==="hydraulic-power-unit")issues.push({severity:"error",partId:part.id,message:"قطعه هیدرولیک در پروژه کششی قرار گرفته است؛ محرکه و اسمبلی باید هم‌نوع باشند."});
   for (const part of model.parts) {
     if ([part.x, part.y, part.z, part.width, part.depth, part.height].some(v => !Number.isFinite(v))) issues.push({ severity: "error", partId: part.id, message: "مختصات یا اندازه غیرعددی است." });
     if (part.width <= 0 || part.depth <= 0 || part.height <= 0) issues.push({ severity: "error", partId: part.id, message: "ابعاد قطعه باید مثبت باشند." });
@@ -105,6 +105,14 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
   for (const car of cars) for (const rail of rails) {
     const overlap = car.x < rail.x + rail.width && car.x + car.width > rail.x && car.y < rail.y + rail.depth && car.y + car.depth > rail.y;
     if (overlap) issues.push({ severity: "warning", partId: rail.id, message: `پاکت ریل با کابین ${car.id} تداخل هندسی دارد؛ موقعیت و نوع ریل باید بازبینی شود.` });
+  }
+  const footplate=model.parts.find(part=>part.kind==="hydraulic-footplate");
+  if(footplate&&(footplate.x<0||footplate.y<0||footplate.x+footplate.width>shaft.width||footplate.y+footplate.depth>shaft.depth))issues.push({severity:"error",partId:footplate.id,message:"صفحه زیر جک و الگوی سوراخ‌های مهار از محدوده چاه خارج شده‌اند؛ مختصات مرکز جک باید اصلاح شود."});
+  if(model.hydraulicJackGeometry){
+    const holes=model.hydraulicJackGeometry.features.filter(feature=>feature.kind==="mounting-hole");
+    if(holes.length!==4)issues.push({severity:"error",partId:footplate?.id??"hydraulic-cylinder-1",message:"الگوی مهار جک Hydronic باید دقیقاً چهار سوراخ مستند داشته باشد."});
+    if(footplate)for(const hole of holes){const radius=(hole.dimensions.diameterMm??0)/2;if(hole.origin.x-radius<footplate.x||hole.origin.x+radius>footplate.x+footplate.width||hole.origin.y-radius<footplate.y||hole.origin.y+radius>footplate.y+footplate.depth)issues.push({severity:"error",partId:footplate.id,message:"یکی از سوراخ‌های مهار خارج از محدوده صفحه زیر جک قرار گرفته است."});}
+    if(footplate)issues.push({severity:"warning",partId:footplate.id,message:"ابعاد صفحه و چهار سوراخ مهار از نقشه بازسازی شده‌اند؛ کلاس پیچ/انکر، عمق کاشت، مقاومت بتن و محاسبه بار مهار هنوز تأیید نشده‌اند."});
   }
   const solidParts=model.parts.filter(part=>part.kind!=="shaft"&&part.kind!=="machine-room");
   for(let i=0;i<solidParts.length;i++)for(let j=i+1;j<solidParts.length;j++){
@@ -164,16 +172,22 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
   const machineY = input.tractionMachineYmm ?? (machineRoomArrangement === "mr" ? (machineRoomDepth - tractionMachineDepth) / 2 : 100);
   const hydraulicCylinderCatalog=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===input.hydraulicCylinderCatalogId);
   const hydraulicCylinderCatalogValue=(label:string):number|undefined=>{const value=hydraulicCylinderCatalog?.values.find(item=>item.label===label)?.value;return typeof value==="number"?value:undefined;};
+  const hydraulicJackGeometry=buildHydronicMini80x5Geometry(input);
   const hydraulicCatalog=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===input.hydraulicPowerUnitCatalogId);
   const hydraulicCatalogDimension=(label:string):number|undefined=>{const value=hydraulicCatalog?.values.find(item=>item.label===label)?.value;return typeof value==="number"?value:undefined;};
   const hydraulicCylinderCount=Number.isInteger(input.hydraulicCylinderCount)&&input.hydraulicCylinderCount!>0?input.hydraulicCylinderCount!:0;
   const hydraulicBore=input.hydraulicCylinderBoreMm??hydraulicCylinderCatalogValue("Cylinder outer diameter")??0;
-  const hydraulicStroke=input.hydraulicCylinderStrokeMm??(input.hydraulicJackType==="telescopic"?undefined:input.hydraulicRopingRatio?input.travelMm/input.hydraulicRopingRatio:undefined);
+  const hydraulicGeometryCylinder=hydraulicJackGeometry?.features.find(feature=>feature.kind==="cylinder");
+  const hydraulicGeometryFootplate=hydraulicJackGeometry?.features.find(feature=>feature.kind==="foot-plate");
+  const hydraulicStroke=hydraulicJackGeometry?.strokeMm??input.hydraulicCylinderStrokeMm??(input.hydraulicJackType==="telescopic"?undefined:input.hydraulicRopingRatio?input.travelMm/input.hydraulicRopingRatio:undefined);
   const hydraulicBaseX=input.hydraulicCylinderXmm??(input.hydraulicCylinderPlacement==="center"?shaftW/2:undefined);
   const hydraulicBaseY=input.hydraulicCylinderYmm??(input.hydraulicCylinderPlacement==="center"?shaftD/2:undefined);
   const hydraulicCylinderSpacing=input.hydraulicCylinderSpacingMm;
-  const hydraulicCylinderParts:CadPart[]=input.drive==="hydraulic"&&input.hydraulicJackType!==undefined&&hydraulicCylinderCount>0&&hydraulicBore>0&&hydraulicStroke!==undefined&&hydraulicStroke>0&&hydraulicBaseX!==undefined&&hydraulicBaseY!==undefined&&(hydraulicCylinderCount===1||(hydraulicCylinderSpacing!==undefined&&hydraulicCylinderSpacing>0))
-    ?Array.from({length:hydraulicCylinderCount},(_,index)=>({id:`hydraulic-cylinder-${index+1}`,kind:"hydraulic-cylinder" as const,name:`Hydraulic jack ${index+1} · preliminary stroke envelope`,x:hydraulicBaseX+(index-(hydraulicCylinderCount-1)/2)*(hydraulicCylinderSpacing??0)-hydraulicBore/2,y:hydraulicBaseY-hydraulicBore/2,z:-input.pitMm,width:hydraulicBore,depth:hydraulicBore,height:hydraulicStroke,material:"preliminary-stroke-envelope-not-manufacturer-geometry",editable:false}))
+  const hydraulicCylinderParts:CadPart[]=input.drive==="hydraulic"&&input.hydraulicJackType!==undefined&&hydraulicCylinderCount>0&&hydraulicBore>0&&hydraulicStroke!==undefined&&hydraulicStroke>0&&hydraulicBaseX!==undefined&&hydraulicBaseY!==undefined&&(hydraulicCylinderCount===1||(hydraulicCylinderSpacing!==undefined&&Number.isFinite(hydraulicCylinderSpacing)&&hydraulicCylinderSpacing>0))
+    ?Array.from({length:hydraulicCylinderCount},(_,index)=>({id:`hydraulic-cylinder-${index+1}`,kind:"hydraulic-cylinder" as const,name:`Hydraulic jack ${index+1} · ${hydraulicJackGeometry?"manufacturer-dimensioned partial envelope":"preliminary stroke envelope"}`,x:(hydraulicCylinderCount===1&&hydraulicGeometryCylinder?hydraulicGeometryCylinder.origin.x:hydraulicBaseX+(index-(hydraulicCylinderCount-1)/2)*(hydraulicCylinderSpacing??0))-hydraulicBore/2,y:(hydraulicCylinderCount===1&&hydraulicGeometryCylinder?hydraulicGeometryCylinder.origin.y:hydraulicBaseY)-hydraulicBore/2,z:-input.pitMm,width:hydraulicBore,depth:hydraulicBore,height:hydraulicJackGeometry?.overallLengthMm??hydraulicStroke,material:hydraulicJackGeometry?"manufacturer-dimensioned-partial-not-native-brep":"preliminary-stroke-envelope-not-manufacturer-geometry",editable:false}))
+    :[];
+  const hydraulicFootplateParts:CadPart[]=input.drive==="hydraulic"&&hydraulicCylinderCount===1&&hydraulicJackGeometry&&hydraulicGeometryFootplate
+    ?[{id:"hydraulic-footplate-main",kind:"hydraulic-footplate",name:"Hydronic MINI 80x5 · dimensioned foot plate with four mounting holes",x:hydraulicGeometryFootplate.origin.x-hydraulicGeometryFootplate.dimensions.lengthMm/2,y:hydraulicGeometryFootplate.origin.y-hydraulicGeometryFootplate.dimensions.widthMm/2,z:hydraulicGeometryFootplate.origin.z,width:hydraulicGeometryFootplate.dimensions.lengthMm,depth:hydraulicGeometryFootplate.dimensions.widthMm,height:hydraulicGeometryFootplate.dimensions.thicknessMm,material:"manufacturer-dimensioned-footplate-hole-pattern-retained-in-reference-geometry",editable:false}]
     :[];
   const hydraulicPowerUnitLength=hydraulicCatalogDimension("Length"),hydraulicPowerUnitWidth=hydraulicCatalogDimension("Width"),hydraulicPowerUnitHeight=hydraulicCatalogDimension("Height");
   const hydraulicPowerUnitPart:CadPart[] = input.drive==="hydraulic"&&hydraulicCatalog&&hydraulicPowerUnitLength&&hydraulicPowerUnitWidth&&hydraulicPowerUnitHeight&&input.hydraulicPowerUnitXmm!==undefined&&input.hydraulicPowerUnitYmm!==undefined
@@ -191,6 +205,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
     ...(input.drive === "traction" ? [{ id: "traction-machine-main", kind: "traction-machine" as const, name: "Traction machine envelope", x: machineX, y: machineY, z: machineRoomArrangement === "mr" ? input.travelMm + input.overheadMm + (machineRoomHeight - tractionMachineHeight) / 2 : input.travelMm + input.overheadMm - tractionMachineHeight, width: tractionMachineWidth, depth: tractionMachineDepth, height: tractionMachineHeight, material: "manufacturer-not-selected", editable: true }] : []),
     ...(input.drive === "traction" && input.tractionSheaveDiameterMm && input.tractionSheaveDiameterMm > 0 ? [{ id: "traction-sheave-drive", kind: "traction-sheave" as const, name: "Drive sheave envelope", x: machineX + tractionMachineWidth / 2 - input.tractionSheaveDiameterMm / 2, y: machineY + tractionMachineDepth / 2 - Math.max(40, input.tractionSheaveDiameterMm * 0.12) / 2, z: (machineRoomArrangement === "mr" ? input.travelMm + input.overheadMm + (machineRoomHeight - tractionMachineHeight) / 2 : input.travelMm + input.overheadMm - tractionMachineHeight) + tractionMachineHeight / 2 - input.tractionSheaveDiameterMm / 2, width: input.tractionSheaveDiameterMm, depth: Math.max(40, input.tractionSheaveDiameterMm * 0.12), height: input.tractionSheaveDiameterMm, material: "sheave-envelope-groove-unverified", editable: false }] : []),
     ...hydraulicCylinderParts,
+    ...hydraulicFootplateParts,
     ...hydraulicPowerUnitPart,
   ];
   const overallWidth = Math.max(shaftW, ...(machineRoomArrangement === "mr" && input.drive === "traction" ? [machineRoomWidth] : []), ...hydraulicPowerUnitPart.map(part=>part.x+part.width));
@@ -235,7 +250,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
       }
     }
   }
-  return { schemaVersion: 1, units: "mm", revision, parameters: { ...input, machineRoomArrangement }, parts, paths, hydraulicJackGeometry: buildHydronicMini80x5Geometry(input), hydraulicPipeRoutes: [], bounds: { width: overallWidth, depth: overallDepth, height: overallHeight } };
+  return { schemaVersion: 1, units: "mm", revision, parameters: { ...input, machineRoomArrangement }, parts, paths, hydraulicJackGeometry, hydraulicPipeRoutes: [], bounds: { width: overallWidth, depth: overallDepth, height: overallHeight } };
 }
 
 function svgFrame(content: string, title: string) {
@@ -251,7 +266,7 @@ export function renderCadPlan(model: LiftCadModel, dimensions = true, showCounte
   model.parts.filter(p => p.kind === "car").forEach(p => { body += rect(p, "#31516b", "#e8d39b", 3); });
   model.parts.filter(p => p.kind === "machine-room").forEach(p => { body += rect(p, "none", "#8ba6c2", 2); });
   model.parts.filter(p => p.kind === "traction-machine" || p.kind === "traction-sheave").forEach(p => { body += rect(p, "#b18a48", "#f0d48d", 2); });
-  model.parts.filter(p => p.kind === "hydraulic-cylinder" || p.kind === "hydraulic-power-unit").forEach(p => { body += rect(p, "#4b8c8a", "#b2e0d9", 2); });
+  model.parts.filter(p => p.kind === "hydraulic-cylinder" || p.kind === "hydraulic-footplate" || p.kind === "hydraulic-power-unit").forEach(p => { body += rect(p, "#4b8c8a", "#b2e0d9", 2); });
   model.parts.filter(p => p.kind === "door").forEach(p => { body += `<path d="M${ox+p.x*s} ${oy+(model.bounds.depth-p.y-p.depth)*s}h${p.width*s}" stroke="#f1c96e" stroke-width="6"/>`; });
   model.parts.filter(p => p.kind === "guide-rail" || p.kind === "buffer").forEach(p => { body += rect(p, "#d7b76b", "#f5dfaa", 1); });
   if (showCounterweight) model.parts.filter(p => p.kind === "counterweight").forEach(p => { body += rect(p, "#9a8050", "#f0d48d", 2); });
@@ -269,7 +284,7 @@ export function renderCadElevation(model: LiftCadModel): string {
   const tractionMachine = model.parts.find(item => item.kind === "traction-machine");
   if (machineRoom) body += `<rect x="${x}" y="${top-machineRoom.height*scale}" width="${w}" height="${machineRoom.height*scale}" fill="#24394d" stroke="#8ba6c2" stroke-width="3"/><text x="${x+8}" y="${top-machineRoom.height*scale+18}" fill="#dce4ec" font-size="10">MR MACHINE ROOM</text>`;
   if (tractionMachine) body += `<rect x="${x+45}" y="${machineRoom?top-machineRoom.height*scale+35:top-p.overheadMm*scale}" width="${w-90}" height="${Math.max(12,tractionMachine.height*scale)}" fill="#b18a48" stroke="#f0d48d" stroke-width="2"/>`;
-  for(const part of model.parts.filter(item=>item.kind==="hydraulic-cylinder"||item.kind==="hydraulic-power-unit")){
+  for(const part of model.parts.filter(item=>item.kind==="hydraulic-cylinder"||item.kind==="hydraulic-footplate"||item.kind==="hydraulic-power-unit")){
     const px=x+part.x*scale*.04,py=top+(p.travelMm-part.z-part.height)*scale,pw=Math.max(8,part.width*scale*.04),ph=Math.max(10,part.height*scale);
     body+=`<rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="#4b8c8a" stroke="#b2e0d9" stroke-width="2"/>`;
   }
@@ -286,7 +301,7 @@ export function renderCadIsometric(model: LiftCadModel): string {
   let body = model.parts.filter(p=>p.kind==="shaft").map(p=>box(p,"#647b91")).join("");
   body += model.parts.filter(p=>p.kind==="car").map(p=>box(p,"#31516b")).join("");
   body += model.parts.filter(p=>p.kind==="traction-sheave").map(p=>box(p,"#d1a34b")).join("");
-  body += model.parts.filter(p=>p.kind==="hydraulic-cylinder"||p.kind==="hydraulic-power-unit").map(p=>box(p,"#4b8c8a")).join("");
+  body += model.parts.filter(p=>p.kind==="hydraulic-cylinder"||p.kind==="hydraulic-footplate"||p.kind==="hydraulic-power-unit").map(p=>box(p,"#4b8c8a")).join("");
   if(model.hydraulicJackGeometry){
     const jack=model.hydraulicJackGeometry;
     const base=jack.features.find(feature=>feature.kind==="foot-plate");
