@@ -1,4 +1,5 @@
 import type { LiftDesignInput } from "./liftDesignEngine";
+import { MANUFACTURER_REFERENCE_CATALOG } from "./manufacturerReferenceCatalog";
 
 export type HydraulicVec3 = { x: number; y: number; z: number };
 export type HydraulicJackFeature = {
@@ -9,12 +10,15 @@ export type HydraulicJackFeature = {
   dimensions: Record<string, number>;
   evidence: "manufacturer-dimensioned-reconstruction";
 };
-export type HydraulicJackPort = {
+export type HydraulicPortReference = {
   id: string;
-  role: "pressure-inlet";
   position: HydraulicVec3 | null;
   connector: string | null;
-  status: "unresolved-manufacturer-detail";
+  status: "verified-manufacturer-detail" | "unresolved-manufacturer-detail";
+  evidence: "manufacturer-datasheet" | "approved-project-drawing" | "unverified";
+};
+export type HydraulicJackPort = HydraulicPortReference & {
+  role: "pressure-inlet";
   reason: string;
 };
 export type HydraulicJackGeometry = {
@@ -40,40 +44,76 @@ export type HydraulicPipeRoute = {
   minimumBendRadiusMm: number;
   workingPressureBar: number;
   centerline: HydraulicVec3[];
-  evidence: "explicit-project-routing-input";
+  specificationEvidence: "manufacturer-datasheet" | "approved-project-drawing" | "unverified";
 };
 export type HydraulicPipeRouteIssue = { severity: "error" | "warning"; routeId: string; message: string };
 
 const positive = (v: number | undefined, fallback: number) => Number.isFinite(v) && (v ?? 0) > 0 ? v as number : fallback;
 
-/** Reconstructs only dimensions explicitly published in Hydronic HL 10.01 Rev.08. */
+/** Reconstructs the selected Hydronic jack from the shared manufacturer catalog; no dimensions are duplicated here. */
 export function buildHydronicMini80x5Geometry(input: LiftDesignInput): HydraulicJackGeometry | null {
   if (input.drive !== "hydraulic" || input.hydraulicCylinderCatalogId !== "hydronic-mini-jack-80x5") return null;
+  const catalog = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === input.hydraulicCylinderCatalogId);
+  const number = (label: string) => {
+    const value = catalog?.values.find(item => item.label === label)?.value;
+    return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
+  };
+  const text = (label: string) => {
+    const value = catalog?.values.find(item => item.label === label)?.value;
+    return typeof value === "string" ? value : undefined;
+  };
+  const ramDiameter = number("Ram diameter"), ramWall = number("Ram wall thickness"), ramArea = number("Ram effective area");
+  const cylinderDiameter = number("Cylinder outer diameter"), cylinderWall = number("Cylinder wall thickness");
+  const plateLength = number("Cylinder dimension A"), plateWidth = number("Cylinder dimension B");
+  const holeSpacingX = number("Cylinder dimension C"), holeSpacingY = number("Cylinder dimension E");
+  const overallLengthAllowance = number("Overall length allowance"), maxStaticPressureMPa = number("Maximum static pressure");
+  const dampingStrokeMm = number("Damping stroke"), plateThickness = number("Foot plate thickness");
+  const mountingHoleDiameter = number("Mounting hole diameter"), centerHoleDiameter = number("Center hole diameter");
+  const headHeight = number("Head height"), thread = text("Ram top thread");
+  const required = [ramDiameter, ramWall, ramArea, cylinderDiameter, cylinderWall, plateLength, plateWidth, holeSpacingX, holeSpacingY, overallLengthAllowance, maxStaticPressureMPa, dampingStrokeMm, plateThickness, mountingHoleDiameter, centerHoleDiameter, headHeight];
+  if (!catalog || required.some(value => value === undefined) || !thread) return null;
   const stroke = positive(input.hydraulicCylinderStrokeMm, input.hydraulicJackType === "telescopic" ? 0 : input.travelMm / (input.hydraulicRopingRatio ?? 1));
   if (stroke <= 0) return null;
   const x = input.hydraulicCylinderXmm ?? input.shaftWidthMm / 2;
   const y = input.hydraulicCylinderYmm ?? input.shaftDepthMm / 2;
   const z = -input.pitMm;
+  const threadNominalMm = Number(thread.match(/\\d+(?:\\.\\d+)?/)?.[0] ?? 0);
   const features: HydraulicJackFeature[] = [
-    { id: "mini80x5-cylinder-shell", kind: "cylinder", origin: { x, y, z }, axis: "z", dimensions: { outerDiameterMm: 100, wallThicknessMm: 5, strokeMm: stroke, drawingOverallLengthMm: stroke + 235 }, evidence: "manufacturer-dimensioned-reconstruction" },
-    { id: "mini80x5-ram", kind: "ram", origin: { x, y, z: z + stroke }, axis: "z", dimensions: { diameterMm: 80, wallThicknessMm: 5, effectiveAreaMm2: 5027, threadNominalMm: 30, threadDesignation: 30 }, evidence: "manufacturer-dimensioned-reconstruction" },
-    { id: "mini80x5-head", kind: "head", origin: { x, y, z: z + stroke - 147 }, axis: "z", dimensions: { outerDiameterMm: 110, heightMm: 147, ramDiameterMm: 80 }, evidence: "manufacturer-dimensioned-reconstruction" },
-    { id: "mini80x5-foot-plate", kind: "foot-plate", origin: { x, y, z: z - 20 }, axis: "z", dimensions: { lengthMm: 300, widthMm: 160, thicknessMm: 20, holeSpacingXmm: 250, holeSpacingYmm: 110, mountingHoleDiameterMm: 22, centerHoleDiameterMm: 25 }, evidence: "manufacturer-dimensioned-reconstruction" },
-    ...[[-125,-55],[125,-55],[-125,55],[125,55]].map(([dx,dy],i)=>({ id:`mini80x5-foot-hole-${i+1}`, kind:"mounting-hole" as const, origin:{x:x+dx,y:y+dy,z:z-20}, axis:"z" as const, dimensions:{diameterMm:22}, evidence:"manufacturer-dimensioned-reconstruction" as const })),
-    { id: "mini80x5-foot-center-hole", kind: "center-hole", origin: { x, y, z: z - 20 }, axis: "z", dimensions: { diameterMm: 25 }, evidence: "manufacturer-dimensioned-reconstruction" },
+    { id: "mini80x5-cylinder-shell", kind: "cylinder", origin: { x, y, z }, axis: "z", dimensions: { outerDiameterMm: cylinderDiameter, wallThicknessMm: cylinderWall, strokeMm: stroke, drawingOverallLengthMm: stroke + overallLengthAllowance }, evidence: "manufacturer-dimensioned-reconstruction" },
+    { id: "mini80x5-ram", kind: "ram", origin: { x, y, z: z + stroke }, axis: "z", dimensions: { diameterMm: ramDiameter, wallThicknessMm: ramWall, effectiveAreaMm2: ramArea, threadNominalMm, threadDesignation: threadNominalMm }, evidence: "manufacturer-dimensioned-reconstruction" },
+    { id: "mini80x5-head", kind: "head", origin: { x, y, z: z + stroke - headHeight }, axis: "z", dimensions: { outerDiameterMm: number("Cylinder dimension E"), heightMm: headHeight, ramDiameterMm: ramDiameter }, evidence: "manufacturer-dimensioned-reconstruction" },
+    { id: "mini80x5-foot-plate", kind: "foot-plate", origin: { x, y, z: z - plateThickness }, axis: "z", dimensions: { lengthMm: plateLength, widthMm: plateWidth, thicknessMm: plateThickness, holeSpacingXmm: holeSpacingX, holeSpacingYmm: holeSpacingY, mountingHoleDiameterMm: mountingHoleDiameter, centerHoleDiameterMm: centerHoleDiameter }, evidence: "manufacturer-dimensioned-reconstruction" },
+    ...[[-holeSpacingX/2,-holeSpacingY/2],[holeSpacingX/2,-holeSpacingY/2],[-holeSpacingX/2,holeSpacingY/2],[holeSpacingX/2,holeSpacingY/2]].map(([dx,dy],i)=>({ id:`mini80x5-foot-hole-${i+1}`, kind:"mounting-hole" as const, origin:{x:x+dx,y:y+dy,z:z-plateThickness}, axis:"z" as const, dimensions:{diameterMm:mountingHoleDiameter}, evidence:"manufacturer-dimensioned-reconstruction" as const })),
+    { id: "mini80x5-foot-center-hole", kind: "center-hole", origin: { x, y, z: z - plateThickness }, axis: "z", dimensions: { diameterMm: centerHoleDiameter }, evidence: "manufacturer-dimensioned-reconstruction" },
   ];
   return {
     manufacturer: "Hydronic Lift", designation: "MINI 80x5", sourceDocument: "HL 10.01", sourceRevision: "Rev.08", sourceDate: "2023-03",
-    geometryStatus: "drawing-reconstructed-partial", strokeMm: stroke, overallLengthMm: stroke + 235, features,
-    ports: [{ id: "mini80x5-pressure-inlet", role: "pressure-inlet", position: null, connector: null, status: "unresolved-manufacturer-detail", reason: "جدول سازنده برای مدل 80x5 مقدار d3 اتصال را خالی گذاشته و مختصات/رزوه پورت در نقشه به‌صورت قابل‌استفاده برای CAD تعیین نشده است؛ اتصال لوله تا دریافت نقشه تکمیلی یا تأیید کتبی سازنده قفل است." }],
+    geometryStatus: "drawing-reconstructed-partial", strokeMm: stroke, overallLengthMm: stroke + overallLengthAllowance,
+    maxStaticPressureMPa, dampingStrokeMm, features,
+    ports: [{ id: "mini80x5-pressure-inlet", role: "pressure-inlet", position: null, connector: null, status: "unresolved-manufacturer-detail", evidence: "unverified", reason: "جدول سازنده برای مدل 80x5 مقدار d3 اتصال را خالی گذاشته و مختصات/رزوه پورت در نقشه به‌صورت قابل‌استفاده برای CAD تعیین نشده است؛ اتصال لوله تا دریافت نقشه تکمیلی یا تأیید کتبی سازنده قفل است." }],
     limitations: ["هندسه از نقشه اندازه‌گذاری‌شده بازسازی شده و فایل native STEP/IGES نیست.", "ابعاد اتصال پایین و پورت مدل 80x5 نامشخص است؛ d3 مدل‌های 80x7.5 و 80x12 به این مدل تعمیم داده نشده‌اند.", "آب‌بندها، جزئیات داخلی، تلرانس‌ها و توپولوژی B-rep بازسازی نشده‌اند.", "قطعه برای ساخت یا تأیید انطباق قابل استفاده نیست."],
   };
 }
 
-/** A pipe route is accepted only when both real, documented port locations and connector specs are supplied. */
-export function validateHydraulicPipeRoute(route: HydraulicPipeRoute, knownPortIds: ReadonlySet<string>): HydraulicPipeRouteIssue[] {
+/** A route requires resolved port coordinates/connectors and source-backed hose specifications. */
+export function validateHydraulicPipeRoute(route: HydraulicPipeRoute, ports: ReadonlyMap<string, HydraulicPortReference>): HydraulicPipeRouteIssue[] {
   const issues: HydraulicPipeRouteIssue[] = [];
-  if (!knownPortIds.has(route.fromPortId) || !knownPortIds.has(route.toPortId)) issues.push({ severity: "error", routeId: route.id, message: "مبدأ یا مقصد مسیر به پورت مستند و شناخته‌شده متصل نیست." });
+  const from = ports.get(route.fromPortId), to = ports.get(route.toPortId);
+  if (!from || !to) {
+    issues.push({ severity: "error", routeId: route.id, message: "مبدأ یا مقصد مسیر به پورت مستند و شناخته‌شده متصل نیست." });
+  } else {
+    for (const port of [from, to]) {
+      if (port.status !== "verified-manufacturer-detail" || !port.position || !port.connector || port.evidence === "unverified") {
+        issues.push({ severity: "error", routeId: route.id, message: "پورت هیدرولیک تا ثبت مختصات و مشخصات اتصال تأییدشده از سازنده یا نقشه مصوب قابل استفاده نیست." });
+      }
+    }
+    if (from.position && to.position && route.centerline.length >= 2) {
+      const first = route.centerline[0], last = route.centerline[route.centerline.length - 1];
+      const distance = (a: HydraulicVec3, b: HydraulicVec3) => Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+      if (distance(first, from.position) > 1 || distance(last, to.position) > 1) issues.push({ severity: "error", routeId: route.id, message: "ابتدا و انتهای خط مرکزی لوله باید حداکثر با خطای ۱ میلی‌متر به مختصات پورت‌ها منطبق باشند." });
+    }
+  }
+  if (route.specificationEvidence === "unverified") issues.push({ severity: "error", routeId: route.id, message: "مشخصات شلنگ و فشار کاری باید به دیتاشیت سازنده یا نقشه مصوب مستند باشند." });
   if (![route.innerDiameterMm, route.outerDiameterMm, route.minimumBendRadiusMm, route.workingPressureBar].every(v => Number.isFinite(v) && v > 0)) issues.push({ severity: "error", routeId: route.id, message: "قطر داخلی/خارجی، شعاع خم و فشار کاری باید از دیتاشیت سازنده معتبر باشند." });
   if (route.outerDiameterMm <= route.innerDiameterMm) issues.push({ severity: "error", routeId: route.id, message: "قطر خارجی باید از قطر داخلی بزرگ‌تر باشد." });
   if (route.centerline.length < 2 || route.centerline.some(p => ![p.x,p.y,p.z].every(Number.isFinite))) issues.push({ severity: "error", routeId: route.id, message: "مسیر باید حداقل دو نقطه سه‌بعدی معتبر داشته باشد." });
