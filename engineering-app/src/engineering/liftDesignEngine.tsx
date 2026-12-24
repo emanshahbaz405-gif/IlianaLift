@@ -1,3 +1,5 @@
+import { MANUFACTURER_REFERENCE_CATALOG } from "./manufacturerReferenceCatalog";
+
 export type LiftDesignInput = {
   system: "passenger" | "freight" | "hospital" | "panoramic" | "home" | "car_lift" | "industrial";
   drive: "traction" | "hydraulic";
