@@ -30,19 +30,20 @@ export function validateShaftWizard(input: LiftDesignInput): ShaftWizardValidati
     const arrangement = input.machineRoomArrangement ?? "mrl";
     if (arrangement !== "mr" && arrangement !== "mrl") add(0, "آرایش موتورخانه باید MR یا MRL باشد.");
     const roomDimensions = [input.machineRoomWidthMm, input.machineRoomDepthMm, input.machineRoomHeightMm];
-    if (arrangement === "mr" && roomDimensions.some(value => value !== undefined && (!Number.isFinite(value) || value <= 0))) add(0, "ابعاد موتورخانه MR باید مقادیر مثبت و متناهی باشند.");
+    if (arrangement === "mr" && roomDimensions.some(value => value === undefined)) add(2, "برای آرایش MR، عرض، عمق و ارتفاع موتورخانه باید صریح وارد شوند.");
+    if (arrangement === "mr" && roomDimensions.some(value => value !== undefined && (!Number.isFinite(value) || value <= 0))) add(2, "ابعاد موتورخانه MR باید مقادیر مثبت و متناهی باشند.");
     const machineDimensions = [input.tractionMachineWidthMm, input.tractionMachineDepthMm, input.tractionMachineHeightMm];
-    if (machineDimensions.some(value => value !== undefined && (!Number.isFinite(value) || value <= 0))) add(0, "ابعاد پاکت ماشین کششی باید مقادیر مثبت و متناهی باشند.");
-    if (input.tractionMachineXmm !== undefined && (!Number.isFinite(input.tractionMachineXmm) || input.tractionMachineXmm < 0)) add(0, "مختصات X ماشین کششی باید صفر یا مثبت باشد.");
-    if (input.tractionMachineYmm !== undefined && (!Number.isFinite(input.tractionMachineYmm) || input.tractionMachineYmm < 0)) add(0, "مختصات Y ماشین کششی باید صفر یا مثبت باشد.");
+    if (machineDimensions.some(value => value !== undefined && (!Number.isFinite(value) || value <= 0))) add(2, "ابعاد پاکت ماشین کششی باید مقادیر مثبت و متناهی باشند.");
+    if (input.tractionMachineXmm !== undefined && (!Number.isFinite(input.tractionMachineXmm) || input.tractionMachineXmm < 0)) add(2, "مختصات X ماشین کششی باید صفر یا مثبت باشد.");
+    if (input.tractionMachineYmm !== undefined && (!Number.isFinite(input.tractionMachineYmm) || input.tractionMachineYmm < 0)) add(2, "مختصات Y ماشین کششی باید صفر یا مثبت باشد.");
     const roomW = arrangement === "mr" ? (input.machineRoomWidthMm ?? input.shaftWidthMm) : input.shaftWidthMm;
     const roomD = arrangement === "mr" ? (input.machineRoomDepthMm ?? input.shaftDepthMm) : input.shaftDepthMm;
     const machineW = input.tractionMachineWidthMm ?? 600;
     const machineD = input.tractionMachineDepthMm ?? 700;
     const machineX = input.tractionMachineXmm ?? (arrangement === "mr" ? (roomW-machineW)/2 : roomW-machineW-100);
     const machineY = input.tractionMachineYmm ?? (arrangement === "mr" ? (roomD-machineD)/2 : 100);
-    if (machineX < 0 || machineY < 0 || machineX+machineW > roomW || machineY+machineD > roomD) add(0, "پاکت ماشین کششی در محدوده موتورخانه یا فضای بالاسری قابل جانمایی نیست.");
-    if (arrangement === "mrl" && input.tractionMachineHeightMm !== undefined && input.tractionMachineHeightMm > input.overheadMm) add(0, "ارتفاع پاکت ماشین MRL از فضای بالاسری واردشده بیشتر است.");
+    if (machineX < 0 || machineY < 0 || machineX+machineW > roomW || machineY+machineD > roomD) add(2, "پاکت ماشین کششی در محدوده موتورخانه یا فضای بالاسری قابل جانمایی نیست.");
+    if (arrangement === "mrl" && input.tractionMachineHeightMm !== undefined && input.tractionMachineHeightMm > input.overheadMm) add(2, "ارتفاع پاکت ماشین MRL از فضای بالاسری واردشده بیشتر است.");
   }
 
   for (const key of GEOMETRY_KEYS) {
