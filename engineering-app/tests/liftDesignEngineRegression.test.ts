@@ -87,7 +87,7 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(calc.effectiveAreaPerCylinderMm2).toBe(5027);
     expect(calc.requiredCarForceN).toBeCloseTo(1500 * 9.80665, 5);
     expect(calc.requiredJackForcePerCylinderN).toBeCloseTo(1500 * 9.80665, 5);
-    expect(calc.requiredPressureBar).toBeCloseTo((1500 * 9.80665 / 5027) / 100, 4);
+    expect(calc.requiredPressureBar).toBeCloseTo((1500 * 9.80665 / 5027) * 10, 4);
     expect(calc.cylinderSpeedMs).toBe(1);
     expect(calc.requiredFlowLMin).toBeCloseTo(5027 * 1000 * 60 / 1_000_000, 4);
     expect(calc.estimatedMotorPowerKw).toBeCloseTo(1500 * 9.80665 / 1000 / 0.85, 4);
