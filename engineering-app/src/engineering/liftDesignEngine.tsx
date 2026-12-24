@@ -227,10 +227,11 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   const hydraulicRatio = input.hydraulicRopingRatio ?? null;
   const hydraulicTotalArea = hydraulicAreaPerCylinder !== null && hydraulicCount !== null ? hydraulicAreaPerCylinder * hydraulicCount : null;
   const hydraulicRequiredCarForceN = (input.carMassKg + ratedLoadKg) * 9.80665;
-  const hydraulicRequiredJackForcePerCylinderN = hydraulicCount && hydraulicRatio ? hydraulicRequiredCarForceN / hydraulicRatio / hydraulicCount : null;
+  // A jack-mounted moving sheave in 2:1 roping halves ram stroke/speed and doubles the force transmitted to the jack.
+  const hydraulicRequiredJackForcePerCylinderN = hydraulicCount && hydraulicRatio ? hydraulicRequiredCarForceN * hydraulicRatio / hydraulicCount : null;
   const hydraulicRequiredPressureBar = hydraulicTotalArea && hydraulicRequiredJackForcePerCylinderN !== null
     ? (hydraulicRequiredJackForcePerCylinderN / (hydraulicAreaPerCylinder as number)) * 10 : null;
-  const hydraulicCylinderSpeedMs = hydraulicRatio ? input.speedMs * hydraulicRatio : null;
+  const hydraulicCylinderSpeedMs = hydraulicRatio ? input.speedMs / hydraulicRatio : null;
   const hydraulicRequiredFlowLMin = hydraulicTotalArea !== null && hydraulicCylinderSpeedMs !== null
     ? hydraulicTotalArea * hydraulicCylinderSpeedMs * 1000 * 60 / 1_000_000 : null;
   const hydraulicPumpEfficiency = input.hydraulicPumpEfficiency ?? null;
