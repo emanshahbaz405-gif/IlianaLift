@@ -1,5 +1,5 @@
 /* global describe, expect, it */
-import { buildHydronicMini80x5Geometry, validateHydraulicPipeRoute } from "../src/engineering/hydraulicJackGeometry";
+import { buildHydronicMini80x5Geometry, validateHydraulicPipeRoute, type HydraulicPortReference } from "../src/engineering/hydraulicJackGeometry";
 import {
   buildLiftCadModel,
   createLibraryPart,
@@ -209,7 +209,7 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
     expect(geometry).toMatchObject({
       manufacturer: "Hydronic Lift", designation: "MINI 80x5", sourceDocument: "HL 10.01",
       sourceRevision: "Rev.08", geometryStatus: "drawing-reconstructed-partial",
-      strokeMm: 18000, overallLengthMm: 18235,
+      strokeMm: 18000, overallLengthMm: 18235, maxStaticPressureMPa: 5, dampingStrokeMm: 35,
     });
     expect(geometry?.features.find(feature => feature.id === "mini80x5-cylinder-shell")?.dimensions).toMatchObject({ outerDiameterMm: 100, wallThicknessMm: 5 });
     expect(geometry?.features.find(feature => feature.id === "mini80x5-ram")?.dimensions).toMatchObject({ diameterMm: 80, effectiveAreaMm2: 5027 });
@@ -222,11 +222,28 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
     const route = {
       id: "pressure-line-1", service: "pressure" as const, fromPortId: "mini80x5-pressure-inlet", toPortId: "power-unit-pressure-outlet",
       innerDiameterMm: 12, outerDiameterMm: 18, minimumBendRadiusMm: 80, workingPressureBar: 50,
-      centerline: [{x:0,y:0,z:0},{x:100,y:0,z:0}], evidence: "explicit-project-routing-input" as const,
+      centerline: [{x:0,y:0,z:0},{x:100,y:0,z:0}], specificationEvidence: "manufacturer-datasheet" as const,
     };
-    expect(validateHydraulicPipeRoute(route, new Set(["power-unit-pressure-outlet"]))).toEqual([
-      expect.objectContaining({ severity: "error", message: expect.stringContaining("پورت مستند") }),
+    const geometry = buildHydronicMini80x5Geometry(hydraulicInput)!;
+    const jackPort = geometry.ports[0];
+    const powerUnitPort: HydraulicPortReference = {
+      id: "power-unit-pressure-outlet", position: {x:100,y:0,z:0}, connector: "G1/2",
+      status: "verified-manufacturer-detail", evidence: "approved-project-drawing",
+    };
+    const unresolvedPorts = new Map<string, HydraulicPortReference>([
+      [jackPort.id, jackPort], [powerUnitPort.id, powerUnitPort],
     ]);
-    expect(validateHydraulicPipeRoute(route, new Set(["mini80x5-pressure-inlet","power-unit-pressure-outlet"]))).toEqual([]);
+    expect(validateHydraulicPipeRoute(route, unresolvedPorts).some(issue =>
+      issue.severity === "error" && issue.message.includes("مختصات و مشخصات اتصال تأییدشده"),
+    )).toBe(true);
+
+    const hypotheticallyVerifiedJackPort: HydraulicPortReference = {
+      ...jackPort, position: {x:0,y:0,z:0}, connector: "manufacturer-confirmed-port",
+      status: "verified-manufacturer-detail", evidence: "manufacturer-datasheet",
+    };
+    const verifiedPorts = new Map<string, HydraulicPortReference>([
+      [hypotheticallyVerifiedJackPort.id, hypotheticallyVerifiedJackPort], [powerUnitPort.id, powerUnitPort],
+    ]);
+    expect(validateHydraulicPipeRoute(route, verifiedPorts)).toEqual([]);
   });
 });
