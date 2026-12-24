@@ -12,6 +12,7 @@ export type HydraulicJackFeature = {
 };
 export type HydraulicPortReference = {
   id: string;
+  ownerPartId?: string;
   position: HydraulicVec3 | null;
   connector: string | null;
   status: "verified-manufacturer-detail" | "unresolved-manufacturer-detail";
