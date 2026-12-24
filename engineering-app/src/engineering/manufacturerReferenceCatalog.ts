@@ -281,7 +281,15 @@ export const MANUFACTURER_REFERENCE_CATALOG: readonly ManufacturerReferenceCompo
       { label: "Cylinder dimension F", value: 22, unit: "mm" },
       { label: "Weight formula", value: "20 × stroke(m) + 22", unit: "kg" },
       { label: "Cylinder oil volume", value: 5, unit: "L/m" },
-      { label: "Ram oil volume", value: 1.3, unit: "L/m" }
+      { label: "Ram oil volume", value: 1.3, unit: "L/m" },
+      { label: "Maximum static pressure", value: 5, unit: "MPa" },
+      { label: "Damping stroke", value: 35, unit: "mm" },
+      { label: "Overall length allowance", value: 235, unit: "mm" },
+      { label: "Foot plate thickness", value: 20, unit: "mm" },
+      { label: "Mounting hole diameter", value: 22, unit: "mm" },
+      { label: "Center hole diameter", value: 25, unit: "mm" },
+      { label: "Head height", value: 147, unit: "mm" },
+      { label: "Ram top thread", value: "M30" }
     ],
     note: "The manufacturer table identifies this by MINI jack type and ram size, not by a separate order/part number; partNumber is intentionally null. The 80 mm ram is the effective pressure area diameter for this plunger-type reference; 100 mm is the published cylinder outside diameter. Do not treat the outer diameter as the hydraulic bore. Current revision and exact configuration must be confirmed with Hydronic Lift before selection.",
   },
