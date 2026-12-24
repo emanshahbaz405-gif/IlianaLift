@@ -27,6 +27,11 @@ describe("legacy lift designer and advanced CAD workflow integration", () => {
     const updated = updateElevatorParametersAndLegacyDesign(legacy, { carWidthMm: 1300, carDepthMm: 1600, shaftWidthMm: 1950, floors: 7, travelMm: 18000, pitMm: 1600, overheadMm: 4400 });
     expect(updated.legacyDesign?.specs).toMatchObject({ cabinWidthMm: 1300, cabinDepthMm: 1600, stops: 7, floorHeightMm: 3000, shaftClearanceWidthMm: 650, pitDepthMm: 1600, overheadHeightMm: 4400, finish: "glass", doorType: "telescopic" });
     expect(updated.revision).toBe(legacy.revision + 1);
+    const derived = deriveEngineeringProject(updated);
+    expect(derived.sourceRevision).toBe(updated.revision);
+    expect(derived.parts.find(part => part.id === "car-main")?.width).toBe(1300);
+    expect(derived.parts.find(part => part.id === "shaft-main")?.width).toBe(1950);
+    expect(derived.drawings.plan).not.toBe(deriveEngineeringProject(legacy).drawings.plan);
   });
 
   it("normalizes passenger capacity to 75 kg per person in both legacy and central models", () => {
