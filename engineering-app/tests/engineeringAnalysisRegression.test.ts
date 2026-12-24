@@ -109,6 +109,29 @@ describe("advanced engineering calculation regression", () => {
     expect(result.metrics.some(item => item.label.includes("طناب") || item.label.includes("فلکه") || item.label.includes("کشش ساده‌شده"))).toBe(false);
   });
 
+  it("compares Hydronic family power-unit demand against its published flow, motor, pressure and tank ranges", () => {
+    let project = createEngineeringProject("elevator");
+    project = updateEngineeringParameters(project, {
+      system: "home", drive: "hydraulic", ratedPersons: 4, carMassKg: 900, travelMm: 18000, speedMs: 1,
+      hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "plunger",
+      hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5", hydraulicCylinderCount: 1,
+      hydraulicRopingRatio: 1, hydraulicCylinderStrokeMm: 18000, hydraulicCylinderPlacement: "center",
+      hydraulicPumpEfficiency: 0.85, hydraulicMaxPressureBar: 160, hydraulicMotorRpm: 1500,
+      hydraulicPowerUnitCatalogId: "hydronic-home-power-units",
+      hydraulicValveCatalogId: "blain-ev-3-4", hydraulicRuptureValveCatalogId: "blain-r10",
+    });
+    const result = calculateAdvancedEngineering(project);
+    expect(value(result, "حد پایین بازه دبی پاوریونیت مرجع")).toBe(8);
+    expect(value(result, "حد بالای بازه دبی پاوریونیت مرجع")).toBe(35);
+    expect(value(result, "حد پایین بازه توان پاوریونیت مرجع")).toBe(0.7);
+    expect(value(result, "حد بالای بازه توان پاوریونیت مرجع")).toBe(4.5);
+    expect(value(result, "بیشینه فشار کاری پاوریونیت مرجع")).toBe(70);
+    expect(value(result, "حد پایین بازه حجم روغن مخزن پاوریونیت مرجع")).toBe(20);
+    expect(value(result, "حد بالای بازه حجم روغن مخزن پاوریونیت مرجع")).toBe(70);
+    expect(result.warnings.some(warning => warning.includes("پاور یونیت فقط مرجع اطلاعاتی است"))).toBe(true);
+    expect(result.warnings.some(warning => warning.includes("دبی نظری موردنیاز از سقف بازه منتشرشده"))).toBe(true);
+  });
+
   it("resolves plunger effective area and body diameter from the selected Hydronic MINI jack catalog", () => {
     let project = createEngineeringProject("elevator");
     project = updateEngineeringParameters(project, {

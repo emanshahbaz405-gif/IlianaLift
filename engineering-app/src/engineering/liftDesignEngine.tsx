@@ -91,6 +91,7 @@ export const LIFT_CALCULATION_ASSUMPTIONS = [
   { id: "rated-load-per-person", value: "75 kg/person", scope: "passenger, home and panoramic rated load", limitation: "Preliminary project assumption; explicit kg capacity is used for freight, hospital, vehicle and industrial systems." },
   { id: "ideal-travel-time", value: "travel distance / rated speed", scope: "ideal travel time", limitation: "Excludes acceleration, deceleration, leveling, stops and door time." },
   { id: "steady-state-power", value: "traction: worst full/empty load imbalance × gravity × speed / efficiency; hydraulic: pressure × pump flow / pump efficiency, with pressure from car load, reeving and total effective cylinder area", scope: "steady-state power estimate", limitation: "Preliminary only; excludes acceleration, pressure losses, friction, oil temperature, valve dynamics, duty cycle, unequal cylinder loading and safety factors." },
+  { id: "hydraulic-reeving", value: "1:1: jack force equals supported car load; 2:1 with a jack-mounted moving sheave: jack force ×2, ram speed and stroke ÷2", scope: "hydraulic kinematic assumption", limitation: "The 2:1 relation is valid only for the defined moving-sheave-on-jack rope topology; rope anchorage and reeving must be confirmed from the approved drawing." },
   { id: "counterweight-estimate", value: "car mass + rated load × balance factor", scope: "counterweight mass estimate", limitation: "Does not replace manufacturer-specific suspension and balance calculations." },
   { id: "shaft-clearance-envelope", value: "shaft dimensions − car dimensions", scope: "nominal envelope clearance", limitation: "Does not check rails, brackets, counterweight, buffers, doors or installation tolerances." },
 ] as const;
@@ -100,7 +101,7 @@ export type LiftDesignResult = {
   driveArrangement: "mr" | "mrl" | "hydraulic";
   tractionConfiguration: null | { ropeCount: number | null; ropeDiameterMm: number | null; sheaveDiameterMm: number | null; sheaveGrooveCount: number | null; suspensionRatio: 1 | 2 | null; machineRatedRpm: number | null; machineRatedPowerKw: number | null; machineRatedTorqueNm: number | null; ropeLinearMassKgPerM: number | null; ropeMinimumBreakingLoadKN: number | null; ropeDynamicFactor: number | null; ropeTerminationEfficiency: number | null; grooveFrictionCoefficient: number | null; wrapAngleDeg: number | null; completeness: "unselected" | "partial" | "input-complete"; status: "preliminary" };
   hydraulicConfiguration: null | { jackType: LiftDesignInput["hydraulicJackType"] | null; cylinderConstruction: LiftDesignInput["hydraulicCylinderConstruction"] | null; cylinderCatalogId: string | null; cylinderCount: number | null; boreMm: number | null; rodDiameterMm: number | null; strokeMm: number | null; ropingRatio: 1 | 2 | null; placement: LiftDesignInput["hydraulicCylinderPlacement"] | null; powerUnitCatalogId: string | null; valveCatalogId: string | null; ruptureValveCatalogId: string | null; pumpEfficiency: number | null; maxPressureBar: number | null; completeness: "unselected" | "partial" | "input-complete"; status: "preliminary" };
-  hydraulicCalculation: null | { construction: LiftDesignInput["hydraulicCylinderConstruction"] | null; ropingRatio: 1 | 2 | null; cylinderCount: number | null; effectiveAreaPerCylinderMm2: number | null; totalEffectiveAreaMm2: number | null; annularReturnAreaPerCylinderMm2: number | null; requiredCarForceN: number; requiredJackForcePerCylinderN: number | null; requiredPressureBar: number | null; carSpeedMs: number; cylinderSpeedMs: number | null; requiredFlowLMin: number | null; pumpEfficiency: number | null; estimatedMotorPowerKw: number | null; requiredCylinderStrokeMm: number | null; status: "unselected" | "partial" | "calculated" | "pressure-limit-exceeded"; basis: "catalogue-effective-area" | "input-dimensions" | "incomplete" };
+  hydraulicCalculation: null | { construction: LiftDesignInput["hydraulicCylinderConstruction"] | null; ropingRatio: 1 | 2 | null; cylinderCount: number | null; effectiveAreaPerCylinderMm2: number | null; totalEffectiveAreaMm2: number | null; annularReturnAreaPerCylinderMm2: number | null; requiredCarForceN: number; requiredJackForcePerCylinderN: number | null; requiredPressureBar: number | null; carSpeedMs: number; cylinderSpeedMs: number | null; requiredFlowLMin: number | null; pumpEfficiency: number | null; estimatedMotorPowerKw: number | null; requiredCylinderStrokeMm: number | null; pressureLimitBar: number | null; status: "unselected" | "partial" | "calculated" | "pressure-limit-exceeded"; basis: "catalogue-effective-area" | "input-dimensions" | "incomplete" };
   driveEnvelope: null | { arrangement: "mr" | "mrl"; machineRoomWidthMm: number; machineRoomDepthMm: number; machineRoomHeightMm: number; machineWidthMm: number; machineDepthMm: number; machineHeightMm: number; machineXmm: number; machineYmm: number };
   assumptions: typeof LIFT_CALCULATION_ASSUMPTIONS;
   valid: boolean;
@@ -239,7 +240,22 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     ? hydraulicRequiredPressureBar * hydraulicRequiredFlowLMin / 600 / hydraulicPumpEfficiency : null;
   const hydraulicRequiredCylinderStrokeMm = hydraulicRatio && input.hydraulicJackType !== "telescopic" ? input.travelMm / hydraulicRatio : null;
   const hydraulicMaxStaticPressureBar = hydraulicCatalogNumber("Maximum static pressure") !== undefined ? (hydraulicCatalogNumber("Maximum static pressure") as number) * 10 : null;
-  const hydraulicPressureLimit = hydraulicMaxStaticPressureBar !== null && input.hydraulicMaxPressureBar !== undefined ? Math.min(input.hydraulicMaxPressureBar, hydraulicMaxStaticPressureBar) : input.hydraulicMaxPressureBar ?? hydraulicMaxStaticPressureBar;
+  const hydraulicValveCatalog = input.hydraulicValveCatalogId ? MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === input.hydraulicValveCatalogId) : undefined;
+  const hydraulicPowerUnitCatalog = input.hydraulicPowerUnitCatalogId ? MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === input.hydraulicPowerUnitCatalogId) : undefined;
+  const hydraulicRangeMaximum = (catalog: typeof MANUFACTURER_REFERENCE_CATALOG[number] | undefined, label: string): number | undefined => {
+    const value = catalog?.values.find(item => item.label === label)?.value;
+    if (typeof value === "number" && Number.isFinite(value) && value > 0) return value;
+    if (typeof value !== "string") return undefined;
+    const range = value.match(/([0-9]+(?:\.[0-9]+)?)\s*[–-]\s*([0-9]+(?:\.[0-9]+)?)/);
+    if (range) return Number(range[2]);
+    const upper = value.match(/(?:up to|تا)\s*([0-9]+(?:\.[0-9]+)?)/i);
+    return upper ? Number(upper[1]) : undefined;
+  };
+  const hydraulicValvePressureLimitBar = hydraulicRangeMaximum(hydraulicValveCatalog, "Valve pressure range") ?? hydraulicRangeMaximum(hydraulicValveCatalog, "Working pressure");
+  const hydraulicPowerUnitPressureLimitBar = hydraulicRangeMaximum(hydraulicPowerUnitCatalog, "Operating pressure");
+  const hydraulicPressureLimits = [input.hydraulicMaxPressureBar, hydraulicMaxStaticPressureBar, hydraulicValvePressureLimitBar, hydraulicPowerUnitPressureLimitBar]
+    .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0);
+  const hydraulicPressureLimit = hydraulicPressureLimits.length ? Math.min(...hydraulicPressureLimits) : null;
   const hydraulicPressureExceeded = hydraulicRequiredPressureBar !== null && hydraulicPressureLimit !== null && hydraulicRequiredPressureBar > hydraulicPressureLimit;
   const hydraulicCalculation = input.drive !== "hydraulic" ? null : {
     construction: input.hydraulicCylinderConstruction ?? null, ropingRatio: hydraulicRatio, cylinderCount: hydraulicCount,
@@ -248,7 +264,7 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     requiredJackForcePerCylinderN: hydraulicRequiredJackForcePerCylinderN, requiredPressureBar: hydraulicRequiredPressureBar,
     carSpeedMs: input.speedMs, cylinderSpeedMs: hydraulicCylinderSpeedMs, requiredFlowLMin: hydraulicRequiredFlowLMin,
     pumpEfficiency: hydraulicPumpEfficiency, estimatedMotorPowerKw: hydraulicEstimatedMotorPowerKw,
-    requiredCylinderStrokeMm: hydraulicRequiredCylinderStrokeMm,
+    requiredCylinderStrokeMm: hydraulicRequiredCylinderStrokeMm, pressureLimitBar: hydraulicPressureLimit,
     status: hydraulicPressureExceeded ? "pressure-limit-exceeded" as const : hydraulicRequiredPressureBar !== null && hydraulicRequiredFlowLMin !== null
       ? hydraulicEstimatedMotorPowerKw !== null ? "calculated" as const : "partial" as const : hydraulicAreaPerCylinder !== null || hydraulicCount !== null || hydraulicRatio !== null ? "partial" as const : "unselected" as const,
     basis: hydraulicAreaFromCatalog !== undefined ? "catalogue-effective-area" as const : hydraulicAreaPerCylinder !== null ? "input-dimensions" as const : "incomplete" as const,

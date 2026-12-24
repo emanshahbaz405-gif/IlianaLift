@@ -228,22 +228,30 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
     const catalogRangeMax=(item:typeof MANUFACTURER_REFERENCE_CATALOG[number]|undefined,label:string):number|undefined=>{
      const value=item?.values.find(entry=>entry.label===label)?.value;
      if(typeof value==="number")return value;
-     const match=typeof value==="string"?value.match(/([0-9]+(?:\.[0-9]+)?)\s*[–-]\s*([0-9]+(?:\.[0-9]+)?)/):null;
-     return match?Number(match[2]):undefined;
+     if(typeof value!=="string")return undefined;
+     const match=value.match(/([0-9]+(?:\.[0-9]+)?)\s*[–-]\s*([0-9]+(?:\.[0-9]+)?)/);
+     if(match)return Number(match[2]);
+     const upper=value.match(/(?:up to|تا)\s*([0-9]+(?:\.[0-9]+)?)/i);
+     return upper?Number(upper[1]):undefined;
     };
     const catalogRangeMin=(item:typeof MANUFACTURER_REFERENCE_CATALOG[number]|undefined,label:string):number|undefined=>{
      const value=item?.values.find(entry=>entry.label===label)?.value;
      if(typeof value==="number")return value;
-     const match=typeof value==="string"?value.match(/([0-9]+(?:\.[0-9]+)?)\s*[–-]\s*([0-9]+(?:\.[0-9]+)?)/):null;
+     if(typeof value!=="string")return undefined;
+     const match=value.match(/([0-9]+(?:\.[0-9]+)?)\s*[–-]\s*([0-9]+(?:\.[0-9]+)?)/);
      return match?Number(match[1]):undefined;
     };
-    const catalogFlowMin=catalogRangeMin(catalog,"Flow range"),catalogFlow=catalogRangeMax(catalog,"Flow range");
-    const catalogPowerMin=catalogRangeMin(catalog,"Power range"),catalogPower=catalogRangeMax(catalog,"Power range");
+    const catalogFlowMin=catalogRangeMin(catalog,flowRangeLabel),catalogFlow=catalogRangeMax(catalog,flowRangeLabel);
+    const catalogPowerMin=catalogRangeMin(catalog,powerRangeLabel),catalogPower=catalogRangeMax(catalog,powerRangeLabel);
+    const catalogTankRangeMin=catalogRangeMin(catalog,"Working oil tank capacity"),catalogTankRangeMax=catalogRangeMax(catalog,"Working oil tank capacity");
+    const catalogOperatingPressure=catalogRangeMax(catalog,"Operating pressure");
     const tankVolume=catalogNumber("Tank volume (2025 brochure)")??catalogNumber("Oil volume")??catalogNumber("Oil tank volume");
     if(!catalog)warnings.push("پاور یونیت سازنده انتخاب نشده؛ بازه دبی، توان و حجم مخزن برای مقایسه در دسترس نیست.");
     else if(catalog.geometryStatus==="reference-data-only")warnings.push("پاور یونیت فقط مرجع اطلاعاتی است؛ ابعاد و پیکربندی سفارش برای جانمایی CAD تأیید نشده‌اند.");
     if(catalogFlow!==undefined&&flowLMin>catalogFlow)warnings.push("دبی نظری موردنیاز از سقف بازه منتشرشده پاوریونیت مرجع بیشتر است؛ انتخاب PU60 یا هر مدل دیگر هنوز قطعی نیست.");
     if(catalogPower!==undefined&&powerW/1000>catalogPower)warnings.push("توان نظری موتور از سقف بازه توان منتشرشده پاوریونیت مرجع بیشتر است؛ پیکربندی موتور/پمپ باید تأیید شود.");
+    if(catalogOperatingPressure!==undefined&&pressureBar>catalogOperatingPressure)warnings.push("فشار کاری نظری از بیشینه فشار کاری منتشرشده پاوریونیت مرجع بیشتر است.");
+    if(catalogOperatingPressure!==undefined&&pressureLimit>catalogOperatingPressure)warnings.push("حد فشار مرکزی از بیشینه فشار کاری منتشرشده پاوریونیت مرجع بیشتر است.");
     const controlValve=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===p.hydraulicValveCatalogId);
     const ruptureValve=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===p.hydraulicRuptureValveCatalogId);
     if(!controlValve)warnings.push("شیر کنترل از کاتالوگ سازنده انتخاب نشده است؛ سازگاری فشار و دبی بررسی نشده است.");
@@ -288,6 +296,9 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
      ...(catalogPowerMin===undefined?[]:[metric("حد پایین بازه توان پاوریونیت مرجع",catalogPowerMin,"kW",2)]),
      ...(catalogPower===undefined?[]:[metric("حد بالای بازه توان پاوریونیت مرجع",catalogPower,"kW",2)]),
      ...(tankVolume===undefined?[]:[metric("حجم مخزن پاوریونیت کاتالوگ",tankVolume,"L",0)]),
+     ...(catalogTankRangeMin===undefined?[]:[metric("حد پایین بازه حجم روغن مخزن پاوریونیت مرجع",catalogTankRangeMin,"L",0)]),
+     ...(catalogTankRangeMax===undefined?[]:[metric("حد بالای بازه حجم روغن مخزن پاوریونیت مرجع",catalogTankRangeMax,"L",0)]),
+     ...(catalogOperatingPressure===undefined?[]:[metric("بیشینه فشار کاری پاوریونیت مرجع",catalogOperatingPressure,"bar",1)]),
      ...hydraulicMetrics,...railMetrics,...cylinderBucklingMetrics
     );
    } else {

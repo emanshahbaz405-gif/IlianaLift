@@ -80,10 +80,11 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     const result = liftDesignEngine({
       ...base, drive: "hydraulic", hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "plunger",
       hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5", hydraulicCylinderCount: 1, hydraulicRopingRatio: 1,
-      hydraulicCylinderPlacement: "center", hydraulicPumpEfficiency: 0.85,
+      hydraulicCylinderPlacement: "center", hydraulicPumpEfficiency: 0.85, hydraulicMaxPressureBar: 160,
     });
     const calc = result.hydraulicCalculation!;
     expect(calc.basis).toBe("catalogue-effective-area");
+    expect(calc.pressureLimitBar).toBe(50);
     expect(calc.effectiveAreaPerCylinderMm2).toBe(5027);
     expect(calc.requiredCarForceN).toBeCloseTo(1500 * 9.80665, 5);
     expect(calc.requiredJackForcePerCylinderN).toBeCloseTo(1500 * 9.80665, 5);
@@ -100,12 +101,14 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
       ...base, drive: "hydraulic", hydraulicJackType: "roped", hydraulicCylinderConstruction: "piston",
       hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100, hydraulicRodDiameterMm: 60,
       hydraulicCylinderStrokeMm: 9000, hydraulicRopingRatio: 2, hydraulicCylinderPlacement: "twin-side",
-      hydraulicCylinderSpacingMm: 700, hydraulicPumpEfficiency: 0.85,
+      hydraulicCylinderSpacingMm: 700, hydraulicPumpEfficiency: 0.85, hydraulicMaxPressureBar: 160,
+      hydraulicPowerUnitCatalogId: "hydronic-home-power-units", hydraulicValveCatalogId: "blain-ev-3-4",
     });
     const calc = result.hydraulicCalculation!;
     const pistonArea = Math.PI * 100 * 100 / 4;
     const annularArea = Math.PI * (100 * 100 - 60 * 60) / 4;
     expect(calc.basis).toBe("input-dimensions");
+    expect(calc.pressureLimitBar).toBe(70);
     expect(calc.effectiveAreaPerCylinderMm2).toBeCloseTo(pistonArea, 6);
     expect(calc.annularReturnAreaPerCylinderMm2).toBeCloseTo(annularArea, 6);
     expect(calc.requiredJackForcePerCylinderN).toBeCloseTo(1500 * 9.80665 * 2 / 2, 5);
