@@ -137,7 +137,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(exportCadDxf(first)).toContain("SHAFT");
   });
 
-  it("builds a hydraulic jack stroke envelope and a catalog-dimensioned Blain power unit from central parameters", () => {
+  it("builds a hydraulic jack envelope and keeps conflicting Blain power-unit dimensions reference-only", () => {
     const hydraulic = buildLiftCadModel({
       ...input,
       drive: "hydraulic",
@@ -158,12 +158,12 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
       x: 100, y: 900, z: -1400, width: 100, depth: 100, height: 18000,
       material: "preliminary-stroke-envelope-not-manufacturer-geometry",
     });
-    expect(hydraulic.parts.find(part => part.kind === "hydraulic-power-unit")).toMatchObject({
-      x: 2000, y: 100, width: 630, depth: 400, height: 700,
-      material: "manufacturer-published-envelope-internal-geometry-unverified",
-    });
+    expect(hydraulic.parts.find(part => part.kind === "hydraulic-power-unit")).toBeUndefined();
+    expect(validateCadAssembly(hydraulic).some(issue => issue.severity === "warning" && issue.message.includes("ابعاد منابع"))).toBe(true);
+    expect(() => createLibraryPart("hydraulic-power-unit", hydraulic, 100)).toThrow("Select a documented hydraulic power unit");
+
     expect(hydraulic.parts.some(part => part.kind === "counterweight")).toBe(false);
-    expect(hydraulic.bounds.width).toBe(2630);
+    expect(hydraulic.bounds.width).toBe(1800);
     expect(renderCadIsometric(hydraulic)).toContain("ISOMETRIC MODEL");
     expect(exportCadDxf(hydraulic)).toContain("HYDRAULIC-POWER-UNIT");
     expect(validateCadAssembly(hydraulic).some(issue => issue.severity === "error")).toBe(false);

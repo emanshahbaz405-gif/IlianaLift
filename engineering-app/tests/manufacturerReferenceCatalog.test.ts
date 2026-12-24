@@ -27,8 +27,34 @@ describe("traceable manufacturer reference catalog", () => {
   it("retains the documented hydraulic catalogue families without fabricating CAD geometry", () => {
     const hydraulic = MANUFACTURER_REFERENCE_CATALOG.filter(item => item.manufacturer === "Blain Hydraulics GmbH");
     expect(hydraulic.map(item => item.designation)).toEqual(expect.arrayContaining(["EV valve · 3/4 inch", "KV1P / KV1S / KV2P / KV2S", "R10 / R10L / R10+DK+ES", "PU60", "PU150", "PU250"]));
-    expect(hydraulic.filter(item => item.geometryStatus === "reference-data-only")).toHaveLength(3);
-    expect(hydraulic.filter(item => item.geometryStatus === "published-envelope-only")).toHaveLength(3);
+    expect(hydraulic.filter(item => item.geometryStatus === "reference-data-only")).toHaveLength(6);
+    expect(hydraulic.filter(item => item.geometryStatus === "published-envelope-only")).toHaveLength(0);
+    const pu60 = hydraulic.find(item => item.id === "blain-pu60");
+    expect(pu60?.values.find(value => value.label === "Length")?.value).toContain("630 (current webpage) / 600 (2025 brochure)");
+    expect(pu60?.geometryStatus).toBe("reference-data-only");
+    expect(pu60?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Flow range", value: "10–35", unit: "L/min" }),
+      expect.objectContaining({ label: "Power range", value: "1.5–2.9", unit: "kW" }),
+    ]));
+    const ev = hydraulic.find(item => item.id === "blain-ev-3-4");
+    expect(ev?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Available models", value: "EV0 / EV1 / EV10 / EV100" }),
+      expect.objectContaining({ label: "Up-speed capability EV0 / EV1", value: 0.16, unit: "m/s" }),
+    ]));
+  });
+
+  it("registers Hydronic homelift power-unit ranges without inventing a model or CAD envelope", () => {
+    const unit = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "hydronic-home-power-units");
+    expect(unit).toMatchObject({
+      manufacturer: "Hydronic Lift S.r.l.",
+      category: "hydraulic-power-unit",
+      geometryStatus: "reference-data-only",
+    });
+    expect(unit?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Pump flow range", value: "8–35", unit: "L/min" }),
+      expect.objectContaining({ label: "Motor power range", value: "0.7–4.5", unit: "kW" }),
+      expect.objectContaining({ label: "Operating pressure", value: "up to 70", unit: "bar" }),
+    ]));
   });
 
   it("registers Hydronic MINI 80x5 jack dimensions without inventing an order part number", () => {

@@ -90,7 +90,7 @@ export type LiftDesignInput = {
 export const LIFT_CALCULATION_ASSUMPTIONS = [
   { id: "rated-load-per-person", value: "75 kg/person", scope: "passenger, home and panoramic rated load", limitation: "Preliminary project assumption; explicit kg capacity is used for freight, hospital, vehicle and industrial systems." },
   { id: "ideal-travel-time", value: "travel distance / rated speed", scope: "ideal travel time", limitation: "Excludes acceleration, deceleration, leveling, stops and door time." },
-  { id: "steady-state-power", value: "traction: worst full/empty load imbalance × gravity × speed / efficiency; hydraulic: car plus rated load × gravity × speed / efficiency", scope: "steady-state power estimate", limitation: "Excludes acceleration, friction, rope mass, sheave losses, hydraulic pressure losses, duty cycle and safety factors." },
+  { id: "steady-state-power", value: "traction: worst full/empty load imbalance × gravity × speed / efficiency; hydraulic: pressure × pump flow / pump efficiency, with pressure from car load, reeving and total effective cylinder area", scope: "steady-state power estimate", limitation: "Preliminary only; excludes acceleration, pressure losses, friction, oil temperature, valve dynamics, duty cycle, unequal cylinder loading and safety factors." },
   { id: "counterweight-estimate", value: "car mass + rated load × balance factor", scope: "counterweight mass estimate", limitation: "Does not replace manufacturer-specific suspension and balance calculations." },
   { id: "shaft-clearance-envelope", value: "shaft dimensions − car dimensions", scope: "nominal envelope clearance", limitation: "Does not check rails, brackets, counterweight, buffers, doors or installation tolerances." },
 ] as const;
@@ -253,10 +253,11 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     basis: hydraulicAreaFromCatalog !== undefined ? "catalogue-effective-area" as const : hydraulicAreaPerCylinder !== null ? "input-dimensions" as const : "incomplete" as const,
   };
   if (input.drive === "hydraulic" && hydraulicPressureExceeded) errors.push("Calculated hydraulic operating pressure exceeds the configured or selected manufacturer's pressure limit.");
+  if (input.drive === "hydraulic" && hydraulicCount !== null && hydraulicCount > 1) warnings.push("Equal load sharing between hydraulic cylinders is assumed; cylinder synchronization and unequal load distribution are not modelled.");
   if (input.drive === "hydraulic" && hydraulicAreaPerCylinder !== null && hydraulicRequiredFlowLMin !== null && hydraulicPumpEfficiency === null) warnings.push("Hydraulic motor power is not calculated because hydraulic pump efficiency has not been specified.");
 
   const effectiveMovingMassKg = input.drive === "hydraulic" ? input.carMassKg + ratedLoadKg : ratedLoadKg * Math.max(input.balanceFactor, 1 - input.balanceFactor);
-  const steadyStatePowerEstimateKw = input.efficiency > 0 ? Math.abs(effectiveMovingMassKg * 9.80665 * input.speedMs / input.efficiency) / 1000 : 0;
+  const steadyStatePowerEstimateKw = input.drive === "hydraulic" && hydraulicEstimatedMotorPowerKw !== null ? hydraulicEstimatedMotorPowerKw : input.efficiency > 0 ? Math.abs(effectiveMovingMassKg * 9.80665 * input.speedMs / input.efficiency) / 1000 : 0;
 
   if (widthClearanceMm <= 0 || depthClearanceMm <= 0) warnings.push("The entered car envelope does not fit inside the entered shaft envelope.");
   if (input.doorWidthMm >= input.carWidthMm) warnings.push("Door width is equal to or greater than car width; review the entrance geometry.");
@@ -266,7 +267,7 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   if (input.system === "car_lift") warnings.push("Vehicle platform dimensions, axle loads, vehicle envelope and loading geometry are not evaluated by this passenger-car model.");
   if (input.system === "industrial") warnings.push("Industrial lift duty, impact loads, goods handling and environmental conditions require application-specific calculations.");
   if (input.drive === "hydraulic" && input.speedMs > 1) warnings.push("Hydraulic drive speed selection needs specialist review for the selected duty and system architecture.");
-  if (input.drive === "hydraulic") warnings.push("Hydraulic jack force, pressure, pump flow and power are preliminary estimates; oil temperature, pressure losses, valve dynamics, emergency descent and complete safety verification are not modelled.");
+  if (input.drive === "hydraulic") warnings.push("Hydraulic sizing is preliminary: pressure is based on static car load and ideal reeving; pump flow uses effective cylinder area and cylinder speed. Pressure losses, acceleration, oil temperature, valve dynamics, emergency descent, duty cycle and safety factors are not modelled.");
   if(input.drive==="hydraulic"){
     if(!input.hydraulicJackType)warnings.push("نوع جک هیدرولیک انتخاب نشده است؛ مدل جک و کورس واقعی هنوز تعیین نشده‌اند.");
     if(!input.hydraulicCylinderConstruction)warnings.push("ساختار پلانجری یا پیستونی سیلندر مشخص نشده است؛ مساحت مؤثر هیدرولیک قابل تعیین نیست.");

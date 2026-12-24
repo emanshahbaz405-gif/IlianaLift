@@ -92,6 +92,7 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(calc.requiredFlowLMin).toBeCloseTo(5027 * 1000 * 60 / 1_000_000, 4);
     expect(calc.estimatedMotorPowerKw).toBeCloseTo(1500 * 9.80665 / 1000 / 0.85, 4);
     expect(calc.status).toBe("calculated");
+    expect(result.steadyStatePowerEstimateKw).toBeCloseTo(calc.estimatedMotorPowerKw!, 8);
   });
 
   it("calculates piston hydraulic lift in 2:1 reeving and exposes annular return area separately", () => {
@@ -120,7 +121,7 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     const result = liftDesignEngine({
       ...base, drive: "hydraulic", hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "plunger",
       hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5", hydraulicCylinderCount: 1, hydraulicRopingRatio: 1,
-      hydraulicCylinderPlacement: "center", hydraulicPumpEfficiency: 0.85, carMassKg: 3000,
+      hydraulicCylinderPlacement: "center", hydraulicPumpEfficiency: 0.85, hydraulicMaxPressureBar: 160, carMassKg: 3000,
     });
     expect(result.hydraulicCalculation?.status).toBe("pressure-limit-exceeded");
     expect(result.valid).toBe(false);

@@ -49,7 +49,7 @@ export const LIFT_PART_LIBRARY: ReadonlyArray<{ kind: CadPartKind; nameFa: strin
   { kind: "traction-machine", nameFa: "ماشین کششی", nameEn: "Traction machine", material: "Manufacturer not selected", descriptionFa: "پاکت اولیه ماشین کششی؛ بدون تأیید سازنده", descriptionEn: "Preliminary traction machine envelope; manufacturer not selected" },
   { kind: "hydraulic-cylinder", nameFa: "جک و سیلندر هیدرولیک", nameEn: "Hydraulic jack stroke envelope", material: "Preliminary stroke envelope", descriptionFa: "پاکت کورس جک؛ هندسه واقعی سیلندر، مهار و تلرانس سازنده هنوز تأیید نشده", descriptionEn: "Stroke envelope only; cylinder construction, anchorage and manufacturer tolerances are unverified" },
   { kind: "hydraulic-footplate", nameFa: "صفحه زیر جک هیدرولیک", nameEn: "Hydraulic jack footplate", material: "Manufacturer dimensioned reference", descriptionFa: "ابعاد صفحه و الگوی سوراخ‌های مهار فقط در صورت وجود نقشه سازنده", descriptionEn: "Footplate and anchor-hole pattern only when manufacturer drawing data is available" },
-  { kind: "hydraulic-power-unit", nameFa: "پاور یونیت هیدرولیک", nameEn: "Hydraulic power unit", material: "Manufacturer catalogue envelope", descriptionFa: "پاکت بیرونی منتشرشده سازنده؛ اجزای داخلی مدل نشده‌اند", descriptionEn: "Published manufacturer envelope only; internal components are not modelled" },
+  { kind: "hydraulic-power-unit", nameFa: "پاور یونیت هیدرولیک", nameEn: "Hydraulic power unit", material: "Manufacturer catalogue envelope", descriptionFa: "مرجع اطلاعاتی سازنده؛ تا تأیید ابعاد سفارش، در CAD جانمایی نمی‌شود", descriptionEn: "Manufacturer reference only; CAD placement is blocked until order-specific dimensions are confirmed" },
 ];
 
 export function createLibraryPart(kind: CadPartKind, model: LiftCadModel, sequence: number): CadPart {
@@ -109,6 +109,7 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
     const overlap = car.x < rail.x + rail.width && car.x + car.width > rail.x && car.y < rail.y + rail.depth && car.y + car.depth > rail.y;
     if (overlap) issues.push({ severity: "warning", partId: rail.id, message: `پاکت ریل با کابین ${car.id} تداخل هندسی دارد؛ موقعیت و نوع ریل باید بازبینی شود.` });
   }
+  if(model.parameters.drive==="hydraulic"&&model.parameters.hydraulicPowerUnitCatalogId&&!model.parts.some(part=>part.kind==="hydraulic-power-unit"))issues.push({severity:"warning",partId:"hydraulic-power-unit-main",message:"پاور یونیت فقط به‌صورت مرجع کاتالوگی ثبت شده است؛ ابعاد منابع یا پیکربندی سفارش هنوز تأیید نشده و تا دریافت نقشه عمومی سازنده در CAD جانمایی نمی‌شود."});
   const footplate=model.parts.find(part=>part.kind==="hydraulic-footplate");
   if(footplate&&(footplate.x<0||footplate.y<0||footplate.x+footplate.width>shaft.width||footplate.y+footplate.depth>shaft.depth))issues.push({severity:"error",partId:footplate.id,message:"صفحه زیر جک و الگوی سوراخ‌های مهار از محدوده چاه خارج شده‌اند؛ مختصات مرکز جک باید اصلاح شود."});
   if(model.hydraulicJackGeometry){
@@ -304,7 +305,7 @@ export function renderCadIsometric(model: LiftCadModel): string {
   let body = model.parts.filter(p=>p.kind==="shaft").map(p=>box(p,"#647b91")).join("");
   body += model.parts.filter(p=>p.kind==="car").map(p=>box(p,"#31516b")).join("");
   body += model.parts.filter(p=>p.kind==="traction-sheave").map(p=>box(p,"#d1a34b")).join("");
-  body += model.parts.filter(p=>p.kind==="hydraulic-cylinder"||p.kind==="hydraulic-footplate"||p.kind==="hydraulic-power-unit").map(p=>box(p,"#4b8c8a")).join("");
+  body += model.parts.filter(p=>p.kind==="hydraulic-cylinder"||p.kind==="hydraulic-power-unit").map(p=>box(p,"#4b8c8a")).join("");
   if(model.hydraulicJackGeometry){
     const jack=model.hydraulicJackGeometry;
     const base=jack.features.find(feature=>feature.kind==="foot-plate");
