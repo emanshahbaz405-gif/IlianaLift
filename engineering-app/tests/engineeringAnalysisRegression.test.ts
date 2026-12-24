@@ -231,6 +231,27 @@ describe("advanced engineering calculation regression", () => {
     expect(result.warnings.some(warning => warning.includes("بررسی سازه‌ای خرپای پله‌برقی انجام نشد"))).toBe(false);
   });
 
+  it("rejects Hydronic 691900G06 when calculated pump flow exceeds its documented 23 L/min ceiling", () => {
+    let project = createEngineeringProject("elevator");
+    project = updateEngineeringParameters(project, {
+      system: "home", drive: "hydraulic", ratedPersons: 4, carMassKg: 900, travelMm: 18000, speedMs: 0.12,
+      hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "plunger",
+      hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5", hydraulicCylinderCount: 1,
+      hydraulicRopingRatio: 1, hydraulicCylinderStrokeMm: 18000, hydraulicCylinderPlacement: "center",
+      hydraulicPumpEfficiency: 0.85, hydraulicMaxPressureBar: 50, hydraulicMotorRpm: 1500,
+      hydraulicPowerUnitCatalogId: "hydronic-mhy4-ev10-3-4",
+      hydraulicRuptureValveCatalogId: "hydronic-691900g06-jack-rupture-valve",
+    });
+    const highFlow = calculateAdvancedEngineering(project);
+    expect(value(highFlow, "دبی موردنیاز پمپ")).toBeGreaterThan(23);
+    expect(highFlow.warnings.some(warning => warning.includes("دبی نظری از بیشینه دبی منتشرشده شیر ترکیدگی"))).toBe(true);
+
+    project = updateEngineeringParameters(project, { speedMs: 0.06 });
+    const lowerFlow = calculateAdvancedEngineering(project);
+    expect(value(lowerFlow, "دبی موردنیاز پمپ")).toBeLessThan(23);
+    expect(lowerFlow.warnings.some(warning => warning.includes("دبی نظری از بیشینه دبی منتشرشده شیر ترکیدگی"))).toBe(false);
+  });
+
   it("exports a printable calculation report with model revision, evidence status and limitations", () => {
     const project = updateEngineeringParameters(createEngineeringProject("elevator", "Report <fixture>"), { ratedPersons: 8 });
     const result = calculateAdvancedEngineering(project);
