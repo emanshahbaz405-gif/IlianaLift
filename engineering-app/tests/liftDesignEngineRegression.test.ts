@@ -76,6 +76,57 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(liftDesignEngine({ ...base, drive: "hydraulic", hydraulicCylinderBoreMm: 100, hydraulicRodDiameterMm: 110 }).valid).toBe(false);
   });
 
+  it("calculates plunger hydraulic force, effective area, pressure, cylinder speed, flow and motor power for 1:1", () => {
+    const result = liftDesignEngine({
+      ...base, drive: "hydraulic", hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "plunger",
+      hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5", hydraulicCylinderCount: 1, hydraulicRopingRatio: 1,
+      hydraulicCylinderPlacement: "center", hydraulicPumpEfficiency: 0.85,
+    });
+    const calc = result.hydraulicCalculation!;
+    expect(calc.basis).toBe("catalogue-effective-area");
+    expect(calc.effectiveAreaPerCylinderMm2).toBe(5027);
+    expect(calc.requiredCarForceN).toBeCloseTo(1500 * 9.80665, 5);
+    expect(calc.requiredJackForcePerCylinderN).toBeCloseTo(1500 * 9.80665, 5);
+    expect(calc.requiredPressureBar).toBeCloseTo((1500 * 9.80665 / 5027) / 100, 4);
+    expect(calc.cylinderSpeedMs).toBe(1);
+    expect(calc.requiredFlowLMin).toBeCloseTo(5027 * 1000 * 60 / 1_000_000, 4);
+    expect(calc.estimatedMotorPowerKw).toBeCloseTo(1500 * 9.80665 / 1000 / 0.85, 4);
+    expect(calc.status).toBe("calculated");
+  });
+
+  it("calculates piston hydraulic lift in 2:1 reeving and exposes annular return area separately", () => {
+    const result = liftDesignEngine({
+      ...base, drive: "hydraulic", hydraulicJackType: "roped", hydraulicCylinderConstruction: "piston",
+      hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100, hydraulicRodDiameterMm: 60,
+      hydraulicCylinderStrokeMm: 9000, hydraulicRopingRatio: 2, hydraulicCylinderPlacement: "twin-side",
+      hydraulicCylinderSpacingMm: 700, hydraulicPumpEfficiency: 0.85,
+    });
+    const calc = result.hydraulicCalculation!;
+    const pistonArea = Math.PI * 100 * 100 / 4;
+    const annularArea = Math.PI * (100 * 100 - 60 * 60) / 4;
+    expect(calc.basis).toBe("input-dimensions");
+    expect(calc.effectiveAreaPerCylinderMm2).toBeCloseTo(pistonArea, 6);
+    expect(calc.annularReturnAreaPerCylinderMm2).toBeCloseTo(annularArea, 6);
+    expect(calc.requiredJackForcePerCylinderN).toBeCloseTo(1500 * 9.80665 / 2 / 2, 5);
+    expect(calc.requiredPressureBar).toBeCloseTo((1500 * 9.80665 / 4 / pistonArea) * 10, 4);
+    expect(calc.cylinderSpeedMs).toBe(2);
+    expect(calc.requiredFlowLMin).toBeCloseTo(pistonArea * 2 * 1000 * 60 * 2 / 1_000_000, 4);
+    expect(calc.estimatedMotorPowerKw).toBeCloseTo(1500 * 9.80665 / 1000 / 0.85, 4);
+    expect(calc.requiredCylinderStrokeMm).toBe(9000);
+    expect(calc.status).toBe("calculated");
+  });
+
+  it("rejects a hydraulic calculation that exceeds the selected manufacturer's static pressure limit", () => {
+    const result = liftDesignEngine({
+      ...base, drive: "hydraulic", hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "plunger",
+      hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5", hydraulicCylinderCount: 1, hydraulicRopingRatio: 1,
+      hydraulicCylinderPlacement: "center", hydraulicPumpEfficiency: 0.85, carMassKg: 3000,
+    });
+    expect(result.hydraulicCalculation?.status).toBe("pressure-limit-exceeded");
+    expect(result.valid).toBe(false);
+    expect(result.errors.some(error => error.includes("pressure limit"))).toBe(true);
+  });
+
   it("keeps rated capacity on whole-person increments of 75 kg", () => {
     expect(liftDesignEngine({ ...base, ratedPersons: 10 }).ratedLoadKg).toBe(750);
     expect(liftDesignEngine({ ...base, ratedPersons: 10.5 }).valid).toBe(false);
