@@ -225,18 +225,27 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
     if(p.carMassKg<=0)warnings.push("جرم خالی کابین برای محاسبه نیروی سیلندر باید با داده واقعی تکمیل شود.");
     const catalog=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===p.hydraulicPowerUnitCatalogId);
     const catalogNumber=(label:string)=>{const value=catalog?.values.find(item=>item.label===label)?.value;return typeof value==="number"?value:undefined;};
-    const catalogFlow=catalogNumber("Flow"),catalogPower=catalogNumber("Power"),tankVolume=catalogNumber("Oil tank volume");
-    if(!catalog)warnings.push("پاور یونیت سازنده انتخاب نشده؛ دبی، توان و حجم مخزن نامی برای مقایسه در دسترس نیست.");
-    if(catalogFlow!==undefined&&flowLMin>catalogFlow)warnings.push("دبی نظری موردنیاز از دبی منتشرشده پاوریونیت انتخاب‌شده بیشتر است.");
-    if(catalogPower!==undefined&&powerW/1000>catalogPower)warnings.push("توان نظری موتور از توان منتشرشده پاوریونیت انتخاب‌شده بیشتر است.");
-    const controlValve=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===p.hydraulicValveCatalogId);
-    const ruptureValve=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===p.hydraulicRuptureValveCatalogId);
     const catalogRangeMax=(item:typeof MANUFACTURER_REFERENCE_CATALOG[number]|undefined,label:string):number|undefined=>{
      const value=item?.values.find(entry=>entry.label===label)?.value;
      if(typeof value==="number")return value;
      const match=typeof value==="string"?value.match(/([0-9]+(?:\.[0-9]+)?)\s*[–-]\s*([0-9]+(?:\.[0-9]+)?)/):null;
      return match?Number(match[2]):undefined;
     };
+    const catalogRangeMin=(item:typeof MANUFACTURER_REFERENCE_CATALOG[number]|undefined,label:string):number|undefined=>{
+     const value=item?.values.find(entry=>entry.label===label)?.value;
+     if(typeof value==="number")return value;
+     const match=typeof value==="string"?value.match(/([0-9]+(?:\.[0-9]+)?)\s*[–-]\s*([0-9]+(?:\.[0-9]+)?)/):null;
+     return match?Number(match[1]):undefined;
+    };
+    const catalogFlowMin=catalogRangeMin(catalog,"Flow range"),catalogFlow=catalogRangeMax(catalog,"Flow range");
+    const catalogPowerMin=catalogRangeMin(catalog,"Power range"),catalogPower=catalogRangeMax(catalog,"Power range");
+    const tankVolume=catalogNumber("Tank volume (2025 brochure)")??catalogNumber("Oil volume")??catalogNumber("Oil tank volume");
+    if(!catalog)warnings.push("پاور یونیت سازنده انتخاب نشده؛ بازه دبی، توان و حجم مخزن برای مقایسه در دسترس نیست.");
+    else if(catalog.geometryStatus==="reference-data-only")warnings.push("پاور یونیت فقط مرجع اطلاعاتی است؛ ابعاد و پیکربندی سفارش برای جانمایی CAD تأیید نشده‌اند.");
+    if(catalogFlow!==undefined&&flowLMin>catalogFlow)warnings.push("دبی نظری موردنیاز از سقف بازه منتشرشده پاوریونیت مرجع بیشتر است؛ انتخاب PU60 یا هر مدل دیگر هنوز قطعی نیست.");
+    if(catalogPower!==undefined&&powerW/1000>catalogPower)warnings.push("توان نظری موتور از سقف بازه توان منتشرشده پاوریونیت مرجع بیشتر است؛ پیکربندی موتور/پمپ باید تأیید شود.");
+    const controlValve=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===p.hydraulicValveCatalogId);
+    const ruptureValve=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===p.hydraulicRuptureValveCatalogId);
     if(!controlValve)warnings.push("شیر کنترل از کاتالوگ سازنده انتخاب نشده است؛ سازگاری فشار و دبی بررسی نشده است.");
     else if(controlValve.id==="blain-r10")warnings.push("Blain R10 شیر ترکیدگی است و جایگزین شیر کنترل سرعت/جهت نیست.");
     else{
@@ -274,8 +283,10 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
      metric("توان هیدرولیکی ورودی موتور",powerW/1000,"kW",2),metric("گشتاور موتور پمپ در RPM مرکزی",motorTorque,"N·m",1),
      metric("جابجایی حجمی نظری پمپ",pumpDisplacementCcRev,"cc/rev",1),
      metric("کورس سیلندر",strokeMm??theoreticalStrokeMm,"mm",0,strokeMm===undefined?"کورس نظری بر اساس travel / roping ratio؛ کورس واقعی ثبت نشده":"از مدل مرکزی"),
-     ...(catalogFlow===undefined?[]:[metric("دبی نامی پاوریونیت کاتالوگ",catalogFlow,"L/min",1)]),
-     ...(catalogPower===undefined?[]:[metric("توان نامی پاوریونیت کاتالوگ",catalogPower,"kW",2)]),
+     ...(catalogFlowMin===undefined?[]:[metric("حد پایین بازه دبی پاوریونیت مرجع",catalogFlowMin,"L/min",1)]),
+     ...(catalogFlow===undefined?[]:[metric("حد بالای بازه دبی پاوریونیت مرجع",catalogFlow,"L/min",1)]),
+     ...(catalogPowerMin===undefined?[]:[metric("حد پایین بازه توان پاوریونیت مرجع",catalogPowerMin,"kW",2)]),
+     ...(catalogPower===undefined?[]:[metric("حد بالای بازه توان پاوریونیت مرجع",catalogPower,"kW",2)]),
      ...(tankVolume===undefined?[]:[metric("حجم مخزن پاوریونیت کاتالوگ",tankVolume,"L",0)]),
      ...hydraulicMetrics,...railMetrics,...cylinderBucklingMetrics
     );

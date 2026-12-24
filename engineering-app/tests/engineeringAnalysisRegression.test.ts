@@ -80,7 +80,7 @@ describe("advanced engineering calculation regression", () => {
     expect(result.metrics.some(item => item.label.includes("طناب") || item.label.includes("فلکه") || item.label.includes("کشش ساده‌شده"))).toBe(false);
   });
 
-  it("calculates hydraulic pressure, flow and power from central jack fields and compares a selected Blain power unit", () => {
+  it("calculates hydraulic pressure and flow and compares demand with a provisional Blain PU60 reference range", () => {
     let project = createEngineeringProject("elevator");
     project = updateEngineeringParameters(project, {
       system: "home", drive: "hydraulic", ratedPersons: 4, carMassKg: 900, travelMm: 18000, speedMs: 1,
@@ -99,9 +99,11 @@ describe("advanced engineering calculation regression", () => {
     expect(value(result, "فشار کاری نظری")).toBeCloseTo(14.98, 2);
     expect(value(result, "دبی موردنیاز پمپ")).toBeCloseTo(471.24, 1);
     expect(value(result, "کورس سیلندر")).toBe(9000);
-    expect(value(result, "دبی نامی پاوریونیت کاتالوگ")).toBe(35);
-    expect(value(result, "توان نامی پاوریونیت کاتالوگ")).toBe(2.9);
-    expect(result.warnings.some(warning => warning.includes("دبی نظری موردنیاز از دبی منتشرشده"))).toBe(true);
+    expect(value(result, "حد پایین بازه دبی پاوریونیت مرجع")).toBe(10);
+    expect(value(result, "حد بالای بازه دبی پاوریونیت مرجع")).toBe(35);
+    expect(value(result, "حد پایین بازه توان پاوریونیت مرجع")).toBe(1.5);
+    expect(value(result, "حد بالای بازه توان پاوریونیت مرجع")).toBe(2.9);
+    expect(result.warnings.some(warning => warning.includes("دبی نظری موردنیاز از سقف بازه منتشرشده"))).toBe(true);
     expect(result.warnings.some(warning => warning.includes("حد فشار مرکزی از بیشینه فشار منتشرشده شیر"))).toBe(true);
     expect(result.warnings.some(warning => warning.includes("ورودی قدیمی"))).toBe(false);
     expect(result.metrics.some(item => item.label.includes("طناب") || item.label.includes("فلکه") || item.label.includes("کشش ساده‌شده"))).toBe(false);
