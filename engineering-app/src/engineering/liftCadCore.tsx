@@ -49,7 +49,7 @@ export const LIFT_PART_LIBRARY: ReadonlyArray<{ kind: CadPartKind; nameFa: strin
   { kind: "traction-machine", nameFa: "ماشین کششی", nameEn: "Traction machine", material: "Manufacturer not selected", descriptionFa: "پاکت اولیه ماشین کششی؛ بدون تأیید سازنده", descriptionEn: "Preliminary traction machine envelope; manufacturer not selected" },
   { kind: "hydraulic-cylinder", nameFa: "جک و سیلندر هیدرولیک", nameEn: "Hydraulic jack stroke envelope", material: "Preliminary stroke envelope", descriptionFa: "پاکت کورس جک؛ هندسه واقعی سیلندر، مهار و تلرانس سازنده هنوز تأیید نشده", descriptionEn: "Stroke envelope only; cylinder construction, anchorage and manufacturer tolerances are unverified" },
   { kind: "hydraulic-footplate", nameFa: "صفحه زیر جک هیدرولیک", nameEn: "Hydraulic jack footplate", material: "Manufacturer dimensioned reference", descriptionFa: "ابعاد صفحه و الگوی سوراخ‌های مهار فقط در صورت وجود نقشه سازنده", descriptionEn: "Footplate and anchor-hole pattern only when manufacturer drawing data is available" },
-  { kind: "hydraulic-power-unit", nameFa: "پاور یونیت هیدرولیک", nameEn: "Hydraulic power unit", material: "Manufacturer catalogue envelope", descriptionFa: "مرجع اطلاعاتی سازنده؛ تا تأیید ابعاد سفارش، در CAD جانمایی نمی‌شود", descriptionEn: "Manufacturer reference only; CAD placement is blocked until order-specific dimensions are confirmed" },
+  { kind: "hydraulic-power-unit", nameFa: "پاور یونیت هیدرولیک", nameEn: "Hydraulic power unit", material: "Manufacturer catalogue envelope", descriptionFa: "پاکت بیرونی مستند سازنده؛ فقط برای جانمایی مقدماتی و پس از تأیید نسخه سفارش", descriptionEn: "Documented manufacturer envelope for preliminary layout only; confirm the ordered revision" },
 ];
 
 export function createLibraryPart(kind: CadPartKind, model: LiftCadModel, sequence: number): CadPart {
@@ -110,6 +110,7 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
     if (overlap) issues.push({ severity: "warning", partId: rail.id, message: `پاکت ریل با کابین ${car.id} تداخل هندسی دارد؛ موقعیت و نوع ریل باید بازبینی شود.` });
   }
   if(model.parameters.drive==="hydraulic"&&model.parameters.hydraulicPowerUnitCatalogId&&!model.parts.some(part=>part.kind==="hydraulic-power-unit"))issues.push({severity:"warning",partId:"hydraulic-power-unit-main",message:"پاور یونیت فقط به‌صورت مرجع کاتالوگی ثبت شده است؛ ابعاد منابع یا پیکربندی سفارش هنوز تأیید نشده و تا دریافت نقشه عمومی سازنده در CAD جانمایی نمی‌شود."});
+  if(model.parts.some(part=>part.kind==="hydraulic-power-unit")&&MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===model.parameters.hydraulicPowerUnitCatalogId)?.geometryStatus==="published-envelope-only")issues.push({severity:"warning",partId:"hydraulic-power-unit-main",message:"پاور یونیت فقط با پاکت بیرونی کاتالوگ مدل شده است؛ اجزای داخلی، محل دقیق پورت‌ها و نسخه جاری سفارش تأیید نشده‌اند."});
   const footplate=model.parts.find(part=>part.kind==="hydraulic-footplate");
   if(footplate&&(footplate.x<0||footplate.y<0||footplate.x+footplate.width>shaft.width||footplate.y+footplate.depth>shaft.depth))issues.push({severity:"error",partId:footplate.id,message:"صفحه زیر جک و الگوی سوراخ‌های مهار از محدوده چاه خارج شده‌اند؛ مختصات مرکز جک باید اصلاح شود."});
   if(model.hydraulicJackGeometry){

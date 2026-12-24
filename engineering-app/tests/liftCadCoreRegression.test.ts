@@ -137,6 +137,23 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(exportCadDxf(first)).toContain("SHAFT");
   });
 
+  it("places the documented Hydronic MHY4 external envelope but warns that its ports remain unresolved", () => {
+    const model = buildLiftCadModel({
+      ...input, drive: "hydraulic", hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "plunger",
+      hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5", hydraulicCylinderCount: 1, hydraulicRopingRatio: 1,
+      hydraulicCylinderPlacement: "center", hydraulicPowerUnitCatalogId: "hydronic-mhy4-ev10-3-4",
+      hydraulicPowerUnitXmm: 2000, hydraulicPowerUnitYmm: 100,
+    });
+    expect(model.parts.find(part => part.kind === "hydraulic-power-unit")).toMatchObject({
+      x: 2000, y: 100, width: 600, depth: 300, height: 640,
+      material: "manufacturer-published-envelope-internal-geometry-unverified",
+    });
+    expect(validateCadAssembly(model).some(issue => issue.severity === "warning" && issue.message.includes("محل دقیق پورت‌ها"))).toBe(true);
+    expect(model.hydraulicJackGeometry?.ports[0]).toMatchObject({
+      status: "unresolved-manufacturer-detail", position: null, connector: null,
+    });
+  });
+
   it("builds a hydraulic jack envelope and keeps conflicting Blain power-unit dimensions reference-only", () => {
     const hydraulic = buildLiftCadModel({
       ...input,

@@ -247,9 +247,10 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
     const catalogPowerMin=catalogRangeMin(catalog,powerRangeLabel),catalogPower=catalogRangeMax(catalog,powerRangeLabel);
     const catalogTankRangeMin=catalogRangeMin(catalog,"Working oil tank capacity"),catalogTankRangeMax=catalogRangeMax(catalog,"Working oil tank capacity");
     const catalogOperatingPressure=catalogRangeMax(catalog,"Operating pressure");
-    const tankVolume=catalogNumber("Tank volume (2025 brochure)")??catalogNumber("Oil volume")??catalogNumber("Oil tank volume");
+    const tankVolume=catalogNumber("Maximum total oil capacity")??catalogNumber("Tank volume (2025 brochure)")??catalogNumber("Oil volume")??catalogNumber("Oil tank volume");
     if(!catalog)warnings.push("پاور یونیت سازنده انتخاب نشده؛ بازه دبی، توان و حجم مخزن برای مقایسه در دسترس نیست.");
     else if(catalog.geometryStatus==="reference-data-only")warnings.push("پاور یونیت فقط مرجع اطلاعاتی است؛ ابعاد و پیکربندی سفارش برای جانمایی CAD تأیید نشده‌اند.");
+    else if(catalog.geometryStatus==="published-envelope-only")warnings.push("پاور یونیت فقط با پاکت بیرونی کاتالوگ مدل شده است؛ اجزای داخلی و مختصات پورت‌ها تأیید نشده‌اند.");
     if(catalogFlow!==undefined&&flowLMin>catalogFlow)warnings.push("دبی نظری موردنیاز از سقف بازه منتشرشده پاوریونیت مرجع بیشتر است؛ انتخاب PU60 یا هر مدل دیگر هنوز قطعی نیست.");
     if(catalogPower!==undefined&&powerW/1000>catalogPower)warnings.push("توان نظری موتور از سقف بازه توان منتشرشده پاوریونیت مرجع بیشتر است؛ پیکربندی موتور/پمپ باید تأیید شود.");
     if(catalogOperatingPressure!==undefined&&pressureBar>catalogOperatingPressure)warnings.push("فشار کاری نظری از بیشینه فشار کاری منتشرشده پاوریونیت مرجع بیشتر است.");

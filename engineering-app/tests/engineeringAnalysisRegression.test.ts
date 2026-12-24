@@ -109,6 +109,26 @@ describe("advanced engineering calculation regression", () => {
     expect(result.metrics.some(item => item.label.includes("طناب") || item.label.includes("فلکه") || item.label.includes("کشش ساده‌شده"))).toBe(false);
   });
 
+  it("uses the documented MHY4 EV10 power-unit ranges and total oil capacity", () => {
+    let project = createEngineeringProject("elevator");
+    project = updateEngineeringParameters(project, {
+      system: "home", drive: "hydraulic", ratedPersons: 4, carMassKg: 900, travelMm: 18000, speedMs: 0.12,
+      hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "plunger",
+      hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5", hydraulicCylinderCount: 1,
+      hydraulicRopingRatio: 1, hydraulicCylinderStrokeMm: 18000, hydraulicCylinderPlacement: "center",
+      hydraulicPumpEfficiency: 0.85, hydraulicMaxPressureBar: 160, hydraulicMotorRpm: 1500,
+      hydraulicPowerUnitCatalogId: "hydronic-mhy4-ev10-3-4",
+    });
+    const result = calculateAdvancedEngineering(project);
+    expect(value(result, "حد پایین بازه دبی پاوریونیت مرجع")).toBe(8);
+    expect(value(result, "حد بالای بازه دبی پاوریونیت مرجع")).toBe(35);
+    expect(value(result, "حد پایین بازه توان پاوریونیت مرجع")).toBe(1.1);
+    expect(value(result, "حد بالای بازه توان پاوریونیت مرجع")).toBe(3);
+    expect(value(result, "حجم مخزن پاوریونیت کاتالوگ")).toBe(42);
+    expect(value(result, "حد بالای بازه حجم روغن مخزن پاوریونیت مرجع")).toBe(38);
+    expect(result.warnings.some(warning => warning.includes("پاکت بیرونی کاتالوگ"))).toBe(true);
+  });
+
   it("compares Hydronic family power-unit demand against its published flow, motor, pressure and tank ranges", () => {
     let project = createEngineeringProject("elevator");
     project = updateEngineeringParameters(project, {

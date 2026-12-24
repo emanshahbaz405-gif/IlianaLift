@@ -43,6 +43,25 @@ describe("traceable manufacturer reference catalog", () => {
     ]));
   });
 
+  it("records the legacy Hydronic MHY4 EV10 envelope and connection alternatives without resolving port coordinates", () => {
+    const unit = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "hydronic-mhy4-ev10-3-4");
+    expect(unit).toMatchObject({
+      manufacturer: "Hydronic Lift S.r.l.",
+      designation: "MHY4 power unit with EV10 3/4 inch valve",
+      geometryStatus: "published-envelope-only",
+      sourceRevision: "Rev.D",
+      sourceDate: "2015-09",
+    });
+    expect(unit?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Length", value: 600, unit: "mm" }),
+      expect.objectContaining({ label: "Width", value: 300, unit: "mm" }),
+      expect.objectContaining({ label: "Height", value: 640, unit: "mm" }),
+      expect.objectContaining({ label: "Pump flow range", value: "8–35", unit: "L/min" }),
+      expect.objectContaining({ label: "Hose connection options", value: "M30x2 male; BSP 1/2 in male; BSP 3/4 in male" }),
+      expect.objectContaining({ label: "Port coordinate status", value: "Not dimensioned; pressure/return role not assigned" }),
+    ]));
+  });
+
   it("registers Hydronic homelift power-unit ranges without inventing a model or CAD envelope", () => {
     const unit = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "hydronic-home-power-units");
     expect(unit).toMatchObject({
