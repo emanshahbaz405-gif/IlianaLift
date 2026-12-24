@@ -278,6 +278,7 @@ export const MANUFACTURER_REFERENCE_CATALOG: readonly ManufacturerReferenceCompo
       { label: "Cylinder dimension B", value: 160, unit: "mm" },
       { label: "Cylinder dimension C", value: 250, unit: "mm" },
       { label: "Cylinder dimension E", value: 110, unit: "mm" },
+      { label: "Head outer diameter", value: 110, unit: "mm" },
       { label: "Cylinder dimension F", value: 22, unit: "mm" },
       { label: "Weight formula", value: "20 × stroke(m) + 22", unit: "kg" },
       { label: "Cylinder oil volume", value: 5, unit: "L/m" },
