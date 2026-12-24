@@ -114,7 +114,7 @@ describe("advanced engineering calculation regression", () => {
     project = updateEngineeringParameters(project, {
       system: "home", drive: "hydraulic", ratedPersons: 4, carMassKg: 900, travelMm: 18000, speedMs: 0.12,
       hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "plunger",
-      hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5", hydraulicCylinderCount: 1,
+      hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5", hydraulicCylinderCount: 1, hydraulicCylinderBoreMm: 100, hydraulicRodDiameterMm: 80,
       hydraulicRopingRatio: 1, hydraulicCylinderStrokeMm: 18000, hydraulicCylinderPlacement: "center",
       hydraulicPumpEfficiency: 0.85, hydraulicMaxPressureBar: 160, hydraulicMotorRpm: 1500,
       hydraulicPowerUnitCatalogId: "hydronic-mhy4-ev10-3-4",
