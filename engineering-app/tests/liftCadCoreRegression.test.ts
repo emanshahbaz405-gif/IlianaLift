@@ -267,4 +267,26 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
     ]);
     expect(validateHydraulicPipeRoute(route, verifiedPorts)).toEqual([]);
   });
+
+  it("detects hydraulic hose centerline interference with CAD equipment envelopes", () => {
+    const model = buildLiftCadModel(hydraulicInput);
+    model.parts.push({
+      id: "hydraulic-hose-obstacle", kind: "buffer", name: "test obstacle",
+      x: 100, y: 100, z: 100, width: 100, depth: 100, height: 100,
+      material: "test", editable: false,
+    });
+    model.hydraulicPortReferences = [
+      { id: "route-start", position: {x:0,y:150,z:150}, connector: "test", status: "verified-manufacturer-detail", evidence: "approved-project-drawing" },
+      { id: "route-end", position: {x:300,y:150,z:150}, connector: "test", status: "verified-manufacturer-detail", evidence: "approved-project-drawing" },
+    ];
+    model.hydraulicPipeRoutes = [{
+      id: "test-pressure-route", service: "pressure", fromPortId: "route-start", toPortId: "route-end",
+      innerDiameterMm: 10, outerDiameterMm: 20, minimumBendRadiusMm: 60, workingPressureBar: 50,
+      centerline: [{x:0,y:150,z:150},{x:300,y:150,z:150}],
+      specificationEvidence: "manufacturer-datasheet",
+    }];
+    expect(validateCadAssembly(model).some(issue =>
+      issue.category === "hydraulic-pipe-interference" && issue.otherPartId === "hydraulic-hose-obstacle",
+    )).toBe(true);
+  });
 });
