@@ -30,6 +30,8 @@ export type HydraulicJackGeometry = {
   geometryStatus: "drawing-reconstructed-partial";
   strokeMm: number;
   overallLengthMm: number;
+  maxStaticPressureMPa: number;
+  dampingStrokeMm: number;
   features: HydraulicJackFeature[];
   ports: HydraulicJackPort[];
   limitations: string[];
@@ -54,9 +56,9 @@ const positive = (v: number | undefined, fallback: number) => Number.isFinite(v)
 export function buildHydronicMini80x5Geometry(input: LiftDesignInput): HydraulicJackGeometry | null {
   if (input.drive !== "hydraulic" || input.hydraulicCylinderCatalogId !== "hydronic-mini-jack-80x5") return null;
   const catalog = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === input.hydraulicCylinderCatalogId);
-  const number = (label: string) => {
+  const number = (label: string): number => {
     const value = catalog?.values.find(item => item.label === label)?.value;
-    return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
+    return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : Number.NaN;
   };
   const text = (label: string) => {
     const value = catalog?.values.find(item => item.label === label)?.value;
@@ -71,13 +73,13 @@ export function buildHydronicMini80x5Geometry(input: LiftDesignInput): Hydraulic
   const mountingHoleDiameter = number("Mounting hole diameter"), centerHoleDiameter = number("Center hole diameter");
   const headHeight = number("Head height"), headOuterDiameter = number("Head outer diameter"), thread = text("Ram top thread");
   const required = [ramDiameter, ramWall, ramArea, cylinderDiameter, cylinderWall, plateLength, plateWidth, holeSpacingX, holeSpacingY, overallLengthAllowance, maxStaticPressureMPa, dampingStrokeMm, plateThickness, mountingHoleDiameter, centerHoleDiameter, headHeight, headOuterDiameter];
-  if (!catalog || required.some(value => value === undefined) || !thread) return null;
+  if (!catalog || required.some(value => !Number.isFinite(value)) || !thread) return null;
   const stroke = positive(input.hydraulicCylinderStrokeMm, input.hydraulicJackType === "telescopic" ? 0 : input.travelMm / (input.hydraulicRopingRatio ?? 1));
   if (stroke <= 0) return null;
   const x = input.hydraulicCylinderXmm ?? input.shaftWidthMm / 2;
   const y = input.hydraulicCylinderYmm ?? input.shaftDepthMm / 2;
   const z = -input.pitMm;
-  const threadNominalMm = Number(thread.match(/\\d+(?:\\.\\d+)?/)?.[0] ?? 0);
+  const threadNominalMm = Number(thread.match(/\d+(?:\.\d+)?/)?.[0] ?? 0);
   const features: HydraulicJackFeature[] = [
     { id: "mini80x5-cylinder-shell", kind: "cylinder", origin: { x, y, z }, axis: "z", dimensions: { outerDiameterMm: cylinderDiameter, wallThicknessMm: cylinderWall, strokeMm: stroke, drawingOverallLengthMm: stroke + overallLengthAllowance }, evidence: "manufacturer-dimensioned-reconstruction" },
     { id: "mini80x5-ram", kind: "ram", origin: { x, y, z: z + stroke }, axis: "z", dimensions: { diameterMm: ramDiameter, wallThicknessMm: ramWall, effectiveAreaMm2: ramArea, threadNominalMm, threadDesignation: threadNominalMm }, evidence: "manufacturer-dimensioned-reconstruction" },
