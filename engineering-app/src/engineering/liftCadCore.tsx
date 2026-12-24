@@ -1,12 +1,12 @@
 import type { LiftDesignInput } from "./liftDesignEngine";
 import { MANUFACTURER_REFERENCE_CATALOG } from "./manufacturerReferenceCatalog";
-import { buildHydronicMini80x5Geometry, type HydraulicJackGeometry, type HydraulicPipeRoute } from "./hydraulicJackGeometry";
+import { buildHydronicMini80x5Geometry, validateHydraulicPipeRoute, type HydraulicJackGeometry, type HydraulicPipeRoute, type HydraulicPortReference } from "./hydraulicJackGeometry";
 
 export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweight" | "buffer" | "machine-room" | "traction-machine" | "traction-sheave" | "hydraulic-cylinder" | "hydraulic-footplate" | "hydraulic-power-unit";
 export type CadPart = { id: string; kind: CadPartKind; name: string; x: number; y: number; z: number; width: number; depth: number; height: number; material: string; editable: boolean };
 export type CadPath = { id: string; kind: "traction-rope"; ropeIndex: number; diameterMm: number; points: Array<{ x: number; y: number; z: number }>; material: "rope-specification-unverified" };
-export type LiftCadModel = { schemaVersion: 1; units: "mm"; revision: number; parameters: LiftDesignInput; parts: CadPart[]; paths?: CadPath[]; hydraulicJackGeometry?: HydraulicJackGeometry | null; hydraulicPipeRoutes?: HydraulicPipeRoute[]; bounds: { width: number; depth: number; height: number } };
-export type CadAssemblyIssue = { severity: "error" | "warning"; partId: string; otherPartId?: string; category?: "part-interference" | "rope-interference" | "rope-crossing"; message: string };
+export type LiftCadModel = { schemaVersion: 1; units: "mm"; revision: number; parameters: LiftDesignInput; parts: CadPart[]; paths?: CadPath[]; hydraulicJackGeometry?: HydraulicJackGeometry | null; hydraulicPipeRoutes?: HydraulicPipeRoute[]; hydraulicPortReferences?: HydraulicPortReference[]; bounds: { width: number; depth: number; height: number } };
+export type CadAssemblyIssue = { severity: "error" | "warning"; partId: string; otherPartId?: string; category?: "part-interference" | "rope-interference" | "rope-crossing" | "hydraulic-pipe-interference"; message: string };
 
 type Vec3 = { x:number; y:number; z:number };
 const EPSILON = 1e-7;
@@ -123,6 +123,28 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
   for(let i=0;i<solidParts.length;i++)for(let j=i+1;j<solidParts.length;j++){
     const a=solidParts[i],b=solidParts[j];if(intentionalPartContact(a,b))continue;
     if(boxOverlap3d(a,b))issues.push({severity:"error",partId:a.id,otherPartId:b.id,category:"part-interference",message:`برخورد حجمی سه‌بعدی بین «${a.name}» و «${b.name}» تشخیص داده شد؛ فاصله‌گذاری و جانمایی باید بازبینی شود.`});
+  }
+  const hydraulicPorts = new Map<string, HydraulicPortReference>();
+  for (const port of [...(model.hydraulicJackGeometry?.ports ?? []), ...(model.hydraulicPortReferences ?? [])]) hydraulicPorts.set(port.id, port);
+  for (const route of model.hydraulicPipeRoutes ?? []) {
+    for (const routeIssue of validateHydraulicPipeRoute(route, hydraulicPorts)) {
+      issues.push({ severity: routeIssue.severity, partId: route.id, category: "hydraulic-pipe-interference", message: routeIssue.message });
+    }
+    if (route.centerline.length < 2 || !Number.isFinite(route.outerDiameterMm) || route.outerDiameterMm <= 0) continue;
+    const radius = route.outerDiameterMm / 2;
+    for (let segment = 0; segment < route.centerline.length - 1; segment++) {
+      const start = route.centerline[segment], end = route.centerline[segment + 1];
+      for (const part of solidParts) {
+        const closest = segmentBoxClosest(start, end, part);
+        if (closest.distanceSquared > radius * radius + EPSILON) continue;
+        const fromPort = hydraulicPorts.get(route.fromPortId), toPort = hydraulicPorts.get(route.toPortId);
+        const intentionalStartConnection = segment === 0 && fromPort?.ownerPartId === part.id && closest.t <= 1e-4;
+        const intentionalEndConnection = segment === route.centerline.length - 2 && toPort?.ownerPartId === part.id && closest.t >= 1 - 1e-4;
+        if (intentionalStartConnection || intentionalEndConnection) continue;
+        issues.push({ severity: "error", partId: route.id, otherPartId: part.id, category: "hydraulic-pipe-interference", message: `مسیر شیلنگ هیدرولیک «${route.id}» با پاکت «${part.name}» تداخل حجمی دارد؛ مسیر، فاصله ایمن و محل اتصال باید بازبینی شود.` });
+        break;
+      }
+    }
   }
   for(const rope of model.paths??[]){
     if(rope.points.length<2||!Number.isFinite(rope.diameterMm)||rope.diameterMm<=0){issues.push({severity:"warning",partId:rope.id,category:"rope-interference",message:"مسیر طناب یا قطر آن برای کنترل تداخل معتبر نیست."});continue;}
@@ -255,7 +277,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
       }
     }
   }
-  return { schemaVersion: 1, units: "mm", revision, parameters: { ...input, machineRoomArrangement }, parts, paths, hydraulicJackGeometry, hydraulicPipeRoutes: [], bounds: { width: overallWidth, depth: overallDepth, height: overallHeight } };
+  return { schemaVersion: 1, units: "mm", revision, parameters: { ...input, machineRoomArrangement }, parts, paths, hydraulicJackGeometry, hydraulicPipeRoutes: [], hydraulicPortReferences: hydraulicJackGeometry?.ports ?? [], bounds: { width: overallWidth, depth: overallDepth, height: overallHeight } };
 }
 
 function svgFrame(content: string, title: string) {
