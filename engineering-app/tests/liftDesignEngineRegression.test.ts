@@ -152,7 +152,7 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(result.effectiveMovingMassKg).toBe(1200);
     expect(result.counterweightMassEstimateKg).toBe(0);
     expect(result.steadyStatePowerEstimateKw).toBeCloseTo(1200 * 9.80665 / 0.8 / 1000, 8);
-    expect(result.warnings.some(warning => warning.includes("Hydraulic jack force"))).toBe(true);
+    expect(result.warnings.some(warning => warning.includes("Hydraulic sizing is preliminary"))).toBe(true);
     expect(result.warnings.some(warning => warning.includes("نوع جک هیدرولیک انتخاب نشده"))).toBe(true);
   });
 
