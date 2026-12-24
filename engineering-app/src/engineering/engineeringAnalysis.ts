@@ -241,6 +241,8 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
      const match=value.match(/([0-9]+(?:\.[0-9]+)?)\s*[–-]\s*([0-9]+(?:\.[0-9]+)?)/);
      return match?Number(match[1]):undefined;
     };
+    const flowRangeLabel=catalog?.values.some(item=>item.label==="Flow range")?"Flow range":"Pump flow range";
+    const powerRangeLabel=catalog?.values.some(item=>item.label==="Power range")?"Power range":"Motor power range";
     const catalogFlowMin=catalogRangeMin(catalog,flowRangeLabel),catalogFlow=catalogRangeMax(catalog,flowRangeLabel);
     const catalogPowerMin=catalogRangeMin(catalog,powerRangeLabel),catalogPower=catalogRangeMax(catalog,powerRangeLabel);
     const catalogTankRangeMin=catalogRangeMin(catalog,"Working oil tank capacity"),catalogTankRangeMax=catalogRangeMax(catalog,"Working oil tank capacity");
