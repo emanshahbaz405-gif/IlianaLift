@@ -227,7 +227,7 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   const hydraulicRequiredCarForceN = (input.carMassKg + ratedLoadKg) * 9.80665;
   const hydraulicRequiredJackForcePerCylinderN = hydraulicCount && hydraulicRatio ? hydraulicRequiredCarForceN / hydraulicRatio / hydraulicCount : null;
   const hydraulicRequiredPressureBar = hydraulicTotalArea && hydraulicRequiredJackForcePerCylinderN !== null
-    ? (hydraulicRequiredJackForcePerCylinderN / (hydraulicAreaPerCylinder as number)) / 100_000 : null;
+    ? (hydraulicRequiredJackForcePerCylinderN / (hydraulicAreaPerCylinder as number)) * 10 : null;
   const hydraulicCylinderSpeedMs = hydraulicRatio ? input.speedMs * hydraulicRatio : null;
   const hydraulicRequiredFlowLMin = hydraulicTotalArea !== null && hydraulicCylinderSpeedMs !== null
     ? hydraulicTotalArea * hydraulicCylinderSpeedMs * 60 / 1_000_000 : null;
