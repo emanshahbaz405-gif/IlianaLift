@@ -1,4 +1,5 @@
 /* global describe, expect, it */
+import { buildHydronicMini80x5Geometry, validateHydraulicPipeRoute } from "../src/engineering/hydraulicJackGeometry";
 import {
   buildLiftCadModel,
   createLibraryPart,
