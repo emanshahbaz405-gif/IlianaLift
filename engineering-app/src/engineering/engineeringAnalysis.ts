@@ -245,7 +245,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
     const powerRangeLabel=catalog?.values.some(item=>item.label==="Power range")?"Power range":"Motor power range";
     const catalogFlowMin=catalogRangeMin(catalog,flowRangeLabel),catalogFlow=catalogRangeMax(catalog,flowRangeLabel);
     const catalogPowerMin=catalogRangeMin(catalog,powerRangeLabel),catalogPower=catalogRangeMax(catalog,powerRangeLabel);
-    const catalogTankRangeMin=catalogRangeMin(catalog,"Working oil tank capacity"),catalogTankRangeMax=catalogRangeMax(catalog,"Working oil tank capacity");
+    const catalogTankRangeMin=catalogRangeMin(catalog,"Working oil tank capacity")??catalogRangeMin(catalog,"Working oil volume"),catalogTankRangeMax=catalogRangeMax(catalog,"Working oil tank capacity")??catalogRangeMax(catalog,"Working oil volume");
     const catalogOperatingPressure=catalogRangeMax(catalog,"Operating pressure");
     const tankVolume=catalogNumber("Maximum total oil capacity")??catalogNumber("Tank volume (2025 brochure)")??catalogNumber("Oil volume")??catalogNumber("Oil tank volume");
     if(!catalog)warnings.push("پاور یونیت سازنده انتخاب نشده؛ بازه دبی، توان و حجم مخزن برای مقایسه در دسترس نیست.");
