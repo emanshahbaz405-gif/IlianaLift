@@ -30,9 +30,28 @@ describe("elevator design wizard validation",()=>{
 
   it("validates MR/MRL machine envelopes and machine placement against the selected space", () => {
     const mr = validateShaftWizard({ ...validInput, machineRoomArrangement: "mr", machineRoomWidthMm: 2200, machineRoomDepthMm: 2300, tractionMachineWidthMm: 700, tractionMachineDepthMm: 800, tractionMachineXmm: 1800 });
-    expect(mr.stepErrors[0]).toContain("پاکت ماشین کششی در محدوده موتورخانه یا فضای بالاسری قابل جانمایی نیست.");
+    expect(mr.stepErrors[2]).toContain("پاکت ماشین کششی در محدوده موتورخانه یا فضای بالاسری قابل جانمایی نیست.");
     const invalidMrl = validateShaftWizard({ ...validInput, machineRoomArrangement: "mrl", tractionMachineHeightMm: 5000 });
-    expect(invalidMrl.stepErrors[0]).toContain("ارتفاع پاکت ماشین MRL از فضای بالاسری واردشده بیشتر است.");
+    expect(invalidMrl.stepErrors[2]).toContain("ارتفاع پاکت ماشین MRL از فضای بالاسری واردشده بیشتر است.");
+  });
+
+  it("requires explicit dimensions for a separate MR machine room and accepts a fully dimensioned envelope", () => {
+    const missingRoom = validateShaftWizard({ ...validInput, machineRoomArrangement: "mr" });
+    expect(missingRoom.stepErrors[2]).toContain("برای آرایش MR، عرض، عمق و ارتفاع موتورخانه باید صریح وارد شوند.");
+
+    const dimensionedRoom = validateShaftWizard({
+      ...validInput,
+      machineRoomArrangement: "mr",
+      machineRoomWidthMm: 2200,
+      machineRoomDepthMm: 2300,
+      machineRoomHeightMm: 2400,
+      tractionMachineWidthMm: 700,
+      tractionMachineDepthMm: 800,
+      tractionMachineHeightMm: 600,
+      tractionMachineXmm: 750,
+      tractionMachineYmm: 750,
+    });
+    expect(dimensionedRoom.stepErrors[2]).toEqual([]);
   });
 
   it("blocks invalid geometry and assigns errors to the geometry step",()=>{
