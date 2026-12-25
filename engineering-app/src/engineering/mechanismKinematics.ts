@@ -88,7 +88,8 @@ export function solveElevatorTractionPose(
 export type EscalatorTrackDefinition = {
   kind: "escalator-chain";
   /** Ordered millimetre coordinates of a closed chain centreline, including both return paths. */
-  closedPath: Vector3Mm[];
+  /** Optional explicit chain centerline. When omitted, a tangent two-sprocket loop is generated from the centers and pitch data. */
+  closedPath?: Vector3Mm[];
   chainPitchMm: number;
   sprocketToothCount: number;
   driveSprocketCenter: Vector3Mm;
@@ -96,6 +97,16 @@ export type EscalatorTrackDefinition = {
   chainSpacingMm: number;
   rollerAxleOffsetMm: number;
   initialChainPhaseMm?: number;
+};
+
+export type EscalatorSprocketTrackGeometry = {
+  closedPath: Vector3Mm[];
+  driveSprocketRadiusMm: number;
+  idlerSprocketRadiusMm: number;
+  forwardRunCenterline: Vector3Mm[];
+  returnRunCenterline: Vector3Mm[];
+  driveSprocketArc: Vector3Mm[];
+  idlerSprocketArc: Vector3Mm[];
 };
 
 export type EscalatorChainPose = {
@@ -109,6 +120,7 @@ export type EscalatorChainPose = {
   leftChainLinkPositions: Vector3Mm[];
   rightChainLinkPositions: Vector3Mm[];
   stepRollerPairs: Array<{ leading: Vector3Mm; trailing: Vector3Mm }>;
+  sprocketTrackGeometry?: EscalatorSprocketTrackGeometry;
 };
 
 const distance3 = (a: Vector3Mm, b: Vector3Mm): number => Math.hypot(b.x-a.x, b.y-a.y, b.z-a.z);
@@ -123,6 +135,58 @@ function sampleClosedPolyline(path: Vector3Mm[], distanceMm: number, cumulative:
   return lerp3(path[segment - 1], path[segment], segmentLength > 0 ? (wrapped - startDistance) / segmentLength : 0);
 }
 
+export function buildEscalatorSprocketTrackGeometry(
+  definition: Pick<EscalatorTrackDefinition, "chainPitchMm" | "sprocketToothCount" | "driveSprocketCenter" | "idlerSprocketCenter">,
+  arcSegments = 96,
+): EscalatorSprocketTrackGeometry {
+  finitePositive(definition.chainPitchMm, "Step-chain pitch");
+  if (!Number.isInteger(definition.sprocketToothCount) || definition.sprocketToothCount < 6) throw new Error("Sprocket tooth count must be an integer of at least six.");
+  if (!Number.isInteger(arcSegments) || arcSegments < 12 || arcSegments > 512) throw new Error("Sprocket arc segments must be between 12 and 512.");
+  const drive = definition.driveSprocketCenter;
+  const idler = definition.idlerSprocketCenter;
+  for (const center of [drive, idler]) if (![center.x, center.y, center.z].every(Number.isFinite)) throw new Error("Sprocket centers must have finite coordinates.");
+  if (Math.abs(drive.y - idler.y) > 1e-7) throw new Error("Drive and idler sprockets must share one chain plane.");
+  const radius = definition.chainPitchMm / (2 * Math.sin(Math.PI / definition.sprocketToothCount));
+  const axis = unit3(idler.x - drive.x, idler.z - drive.z);
+  const centerDistance = Math.hypot(idler.x - drive.x, idler.z - drive.z);
+  if (centerDistance <= radius * 2 + 1e-7) throw new Error("Drive and idler sprocket pitch circles must not overlap.");
+  const normal = { x: -axis.z, z: axis.x };
+  const point = (center: Vector3Mm, sign: number): Vector3Mm => ({
+    x: center.x + normal.x * radius * sign,
+    y: center.y,
+    z: center.z + normal.z * radius * sign,
+  });
+  const driveUpper = point(drive, 1);
+  const idlerUpper = point(idler, 1);
+  const idlerLower = point(idler, -1);
+  const driveLower = point(drive, -1);
+  const upperAngle = Math.atan2(normal.z, normal.x);
+  const lowerAngle = upperAngle - Math.PI;
+  const arc = (center: Vector3Mm, startAngle: number): Vector3Mm[] =>
+    Array.from({ length: arcSegments + 1 }, (_, index) => {
+      const angle = startAngle - Math.PI * index / arcSegments;
+      return { x: center.x + Math.cos(angle) * radius, y: center.y, z: center.z + Math.sin(angle) * radius };
+    });
+  const idlerArc = arc(idler, upperAngle);
+  const driveArc = arc(drive, lowerAngle);
+  const closedPath: Vector3Mm[] = [driveUpper, idlerUpper, ...idlerArc.slice(1), driveLower, ...driveArc.slice(1)];
+  return {
+    closedPath,
+    driveSprocketRadiusMm: radius,
+    idlerSprocketRadiusMm: radius,
+    forwardRunCenterline: [driveUpper, idlerUpper],
+    returnRunCenterline: [idlerLower, driveLower],
+    driveSprocketArc: driveArc,
+    idlerSprocketArc: idlerArc,
+  };
+}
+
+function unit3(x: number, z: number): { x: number; z: number } {
+  const length = Math.hypot(x, z);
+  if (!Number.isFinite(length) || length <= 1e-9) throw new Error("Drive and idler sprocket centers must be distinct.");
+  return { x: x / length, z: z / length };
+}
+
 export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, chainTravelMm: number): EscalatorChainPose {
   if (!Number.isFinite(chainTravelMm)) throw new Error("Chain travel must be finite.");
   finitePositive(definition.chainPitchMm, "Step-chain pitch");
@@ -131,7 +195,8 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
   for (const center of [definition.driveSprocketCenter, definition.idlerSprocketCenter]) if (![center.x, center.y, center.z].every(Number.isFinite)) throw new Error("Sprocket centers must have finite coordinates.");
   if (!Number.isInteger(definition.sprocketToothCount) || definition.sprocketToothCount < 6) throw new Error("Sprocket tooth count must be an integer of at least six.");
   if (definition.closedPath.length < 4) throw new Error("A closed step-chain path requires at least three distinct points and a closing point.");
-  const path = definition.closedPath;
+  const sprocketTrackGeometry = definition.closedPath ? undefined : buildEscalatorSprocketTrackGeometry(definition);
+  const path = definition.closedPath ?? sprocketTrackGeometry!.closedPath;
   if (distance3(path[0], path[path.length - 1]) > 1e-6) throw new Error("Step-chain path must be explicitly closed.");
   const cumulative = [0];
   for (let index = 1; index < path.length; index++) {
@@ -162,6 +227,6 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
   return {
     pathLengthMm, linkCount, chainTravelMm, driveSprocketRadiusMm, idlerSprocketRadiusMm,
     driveSprocketAngleRad: chainTravelMm / driveSprocketRadiusMm,
-    linkPositions, leftChainLinkPositions, rightChainLinkPositions, stepRollerPairs,
+    linkPositions, leftChainLinkPositions, rightChainLinkPositions, stepRollerPairs, sprocketTrackGeometry,
   };
 }
