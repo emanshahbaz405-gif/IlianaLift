@@ -876,6 +876,10 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
       else if (joint.kind === "cylindrical" || joint.kind === "slider" || joint.kind === "screw") {
         const u = basisU.clone().applyQuaternion(parentQ), v = basisV.clone().applyQuaternion(parentQ);
         values.push(delta.dot(u), delta.dot(v));
+        // A driven slider fixes its axial coordinate for this frame; an undriven
+        // slider/cylindrical joint retains its permitted axial degree of freedom.
+        // A screw always couples its axial lead displacement to its rotation.
+        if ((joint.kind === "slider" && joint.motionDriven) || joint.kind === "screw") values.push(delta.dot(worldAxis));
       } else values.push(delta.x, delta.y, delta.z);
 
       if (["fixed", "slider"].includes(joint.kind)) {
