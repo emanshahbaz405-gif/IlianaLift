@@ -227,7 +227,13 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
   const tractionMachineDepth = positiveDimension(input.tractionMachineDepthMm, 700);
   const tractionMachineHeight = positiveDimension(input.tractionMachineHeightMm, 500);
   const tractionSheaveFaceWidth = positiveDimension(input.tractionSheaveFaceWidthMm, Math.max(40, positiveDimension(input.tractionSheaveDiameterMm, 400) * 0.12));
-  const machineX = input.tractionMachineXmm ?? (machineRoomArrangement === "mr" ? (machineRoomWidth - tractionMachineWidth) / 2 : shaftW - tractionMachineWidth - 100);
+  const ropeSheaveRadius = positiveDimension(input.tractionSheaveDiameterMm, 400) / 2;
+  const defaultCounterweightCenterX = shaftW - counterweightWidth - 40 + counterweightWidth / 2;
+  const counterweightCenterX = input.tractionSuspensionRatio === 2
+    ? Math.min(defaultCounterweightCenterX, shaftW - ropeSheaveRadius - (input.tractionRopeAnchorWidthMm ?? 0) / 2 - 10)
+    : defaultCounterweightCenterX;
+  const reevingMachineCenterX = input.tractionSuspensionRatio === 2 ? (carCenterX + counterweightCenterX) / 2 : undefined;
+  const machineX = input.tractionMachineXmm ?? (machineRoomArrangement === "mr" ? (machineRoomWidth - tractionMachineWidth) / 2 : (reevingMachineCenterX === undefined ? shaftW - tractionMachineWidth - 100 : reevingMachineCenterX - tractionMachineWidth / 2));
   const machineY = input.tractionMachineYmm ?? (machineRoomArrangement === "mr" ? (machineRoomDepth - tractionMachineDepth) / 2 : carCenterY - tractionMachineDepth / 2);
   const hydraulicCylinderCatalog=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===input.hydraulicCylinderCatalogId);
   const hydraulicCylinderCatalogValue=(label:string):number|undefined=>{const value=hydraulicCylinderCatalog?.values.find(item=>item.label===label)?.value;return typeof value==="number"?value:undefined;};
@@ -258,7 +264,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
     { id: "door-main", kind: "door", name: "Car entrance", x: (shaftW - Math.max(0, input.doorWidthMm)) / 2, y: carY + carD - doorThickness, z: carZ, width: Math.max(0, input.doorWidthMm), depth: doorThickness, height: doorHeight, material: "unspecified", editable: true },
     { id: "rail-left", kind: "guide-rail", name: "Guide rail L", x: carX - railOffset, y: carY + 45, z: 0, width: railWidth, depth: railDepth, height: input.travelMm, material: "not-selected", editable: true },
     { id: "rail-right", kind: "guide-rail", name: "Guide rail R", x: carX + carW + railOffset - railWidth, y: carY + 45, z: 0, width: railWidth, depth: railDepth, height: input.travelMm, material: "not-selected", editable: true },
-    ...(input.drive === "traction" ? [{ id: "counterweight-main", kind: "counterweight" as const, name: "Counterweight envelope", x: shaftW - counterweightWidth - 40, y: carY + (carD - counterweightDepth) / 2, z: counterweightZ, width: counterweightWidth, depth: counterweightDepth, height: counterweightHeight, material: "not-selected", editable: true }] : []),
+    ...(input.drive === "traction" ? [{ id: "counterweight-main", kind: "counterweight" as const, name: "Counterweight envelope", x: counterweightCenterX - counterweightWidth / 2, y: carY + (carD - counterweightDepth) / 2, z: counterweightZ, width: counterweightWidth, depth: counterweightDepth, height: counterweightHeight, material: "not-selected", editable: true }] : []),
     { id: "buffer-car", kind: "buffer", name: "Car buffer set", x: carX + carW / 2 - bufferWidth / 2, y: carY + carD / 2 - bufferDepth / 2, z: -input.pitMm, width: bufferWidth, depth: bufferDepth, height: bufferHeight, material: "not-selected", editable: true },
     ...(input.drive === "traction" && machineRoomArrangement === "mr" ? [{ id: "machine-room-main", kind: "machine-room" as const, name: "Machine room envelope", x: 0, y: 0, z: input.travelMm + input.overheadMm, width: machineRoomWidth, depth: machineRoomDepth, height: machineRoomHeight, material: "architectural-envelope", editable: true }] : []),
     ...(input.drive === "traction" ? [{ id: "traction-machine-main", kind: "traction-machine" as const, name: "Traction machine envelope", x: machineX, y: machineY, z: machineRoomArrangement === "mr" ? input.travelMm + input.overheadMm + (machineRoomHeight - tractionMachineHeight) / 2 : input.travelMm + input.overheadMm - tractionMachineHeight, width: tractionMachineWidth, depth: tractionMachineDepth, height: tractionMachineHeight, material: "manufacturer-not-selected", editable: true }] : []),
@@ -312,7 +318,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
       const driveCenterZ = driveSheave.z + radius;
       const carAnchorZ = carZ + carHeight;
       const cwAnchorZ = counterweightZ + counterweightHeight;
-      const cwCenterX = cw.x + cw.width / 2;
+      const cwCenterX = counterweightCenterX;
       if(ratio===2){
         const pulleyDepth=tractionSheaveFaceWidth;
         parts.push(
