@@ -82,16 +82,16 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     const project = createEngineeringProject("elevator", "Central elevator mechanism");
     const updated = updateEngineeringMechanism(project, elevator("2:1"), Math.PI / 2);
     const derived = deriveEngineeringProject(updated);
-    expect(derived.mechanismPose?.reeving).toBe("2:1");
-    expect(derived.mechanismPose?.carDisplacementMm).toBeCloseTo(-updated.mechanismDefinition!.kind === "elevator-traction" ? -updated.mechanismDefinition.sheavePitchRadiusMm * Math.PI / 4 : 0, 8);
+    expect(derived.mechanismPose && "reeving" in derived.mechanismPose ? derived.mechanismPose.reeving : undefined).toBe("2:1");
+    expect(derived.mechanismPose && "carDisplacementMm" in derived.mechanismPose ? derived.mechanismPose.carDisplacementMm : undefined).toBeCloseTo(-250 * Math.PI / 4, 8);
   });
 
   it("stores and derives escalator chain pose through the central project model", () => {
     const project = createEngineeringProject("escalator", "Central escalator mechanism");
     const updated = updateEngineeringMechanism(project, escalator, 150);
     const derived = deriveEngineeringProject(updated);
-    expect(derived.mechanismPose?.linkCount).toBe(12);
-    expect(derived.mechanismPose?.linkPositions).toHaveLength(12);
+    expect(derived.mechanismPose && "linkCount" in derived.mechanismPose ? derived.mechanismPose.linkCount : undefined).toBe(12);
+    expect(derived.mechanismPose && "linkPositions" in derived.mechanismPose ? derived.mechanismPose.linkPositions : []).toHaveLength(12);
   });
 
 });
