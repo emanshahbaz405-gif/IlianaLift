@@ -3,6 +3,8 @@ import {
   solveElevatorTractionPose,
   solveEscalatorChainPose,
   buildEscalatorSprocketTrackGeometry,
+  applyEscalatorChainManufacturerProfile,
+  ESCALATOR_CHAIN_MANUFACTURER_PROFILES,
   type ElevatorTractionDefinition,
   type EscalatorTrackDefinition,
 } from "../src/engineering/mechanismKinematics";
@@ -244,7 +246,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
       const pose = solveEscalatorChainPose(definition, travel);
       expect(pose.sprocketEngagement.drive.maxRadialPitchDeviationMm).toBeLessThan(1e-6);
       expect(pose.sprocketEngagement.idler.maxRadialPitchDeviationMm).toBeLessThan(1e-6);
-      expect(pose.sprocketEngagement.drive.contactState).toBe("seated-with-clearance");
+      expect(pose.sprocketEngagement.drive.contactState).toBe("pocket-clearance-only");
       expect(pose.sprocketEngagement.idler.contactState).toBe("seated-with-clearance");
       expect(pose.sprocketEngagement.drive.remainingSideClearanceMm).toBeCloseTo(4,5);
       expect(pose.sprocketEngagement.idler.remainingSideClearanceMm).toBeCloseTo(4,5);
@@ -415,6 +417,23 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     const rollerNearRail=derived.parts.filter(part=>part.kind==="step-roller" && Math.abs(part.y+part.depth/2-railCenterY)<1e-6 && part.x+part.width>=(firstRail?.x || 0) && part.x<=(firstRail?.x || 0)+(firstRail?.width || 0)).sort((a,b)=>Math.abs(a.x+a.width/2-((firstRail?.x || 0)+(firstRail?.width || 0)/2))-Math.abs(b.x+b.width/2-((firstRail?.x || 0)+(firstRail?.width || 0)/2)))[0];
     expect(rollerNearRail).toBeDefined();
     expect(detectMeshInterferences([firstRail!,rollerNearRail!])).toEqual([]);
+  });
+
+  it("applies only the published Donghua C-13T chain dimensions and does not invent a sprocket profile", () => {
+    const source = ESCALATOR_CHAIN_MANUFACTURER_PROFILES.find(profile => profile.id === "donghua-c-13t-14-29");
+    expect(source).toBeDefined();
+    expect(source?.manufacturer).toContain("Donghua");
+    expect(source?.pitchMm).toBe(68.4);
+    expect(source?.rollerDiameterMm).toBe(32);
+    expect(source?.innerPlateWidthMm).toBe(20.6);
+    expect(source?.pinDiameterMm).toBe(14.29);
+    expect(source?.sprocketToothProfileStatus).toBe("not-published-in-sourced-chain-datasheet");
+    const configured = applyEscalatorChainManufacturerProfile(escalator, "donghua-c-13t-14-29");
+    expect(configured.manufacturerProfileId).toBe("donghua-c-13t-14-29");
+    expect(configured.chainPitchMm).toBe(68.4);
+    expect(configured.rollerDiameterMm).toBe(32);
+    expect(configured.sprocketToothPocketWidthMm).toBeUndefined();
+    expect(configured.rollerWidthMm).toBe(escalator.rollerWidthMm);
   });
 
   it("creates revision-tracked closed OCCT sweep features for both continuous T-section guide rails", () => {
