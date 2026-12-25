@@ -297,7 +297,7 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
     if ([part.x, part.y, part.z, part.width, part.depth, part.height].some(v => !Number.isFinite(v))) issues.push({ severity: "error", partId: part.id, message: "مختصات یا اندازه غیرعددی است." });
     if (part.width <= 0 || part.depth <= 0 || part.height <= 0) issues.push({ severity: "error", partId: part.id, message: "ابعاد قطعه باید مثبت باشند." });
     const outsideMachineRoom = (part.kind === "traction-machine" || part.kind === "maintenance-access" || part.kind === "machine-extraction-path") && model.parameters.drive === "traction" && model.parameters.machineRoomArrangement === "mr";
-    const outsideShaft = part.kind === "machine-room" || part.kind === "hydraulic-power-unit" || part.kind === "hydraulic-support" || outsideMachineRoom;
+    const outsideShaft = part.kind === "machine-room" || part.kind === "hydraulic-power-unit" || part.kind === "hydraulic-footplate" || part.kind === "hydraulic-support" || outsideMachineRoom;
     if (part.kind !== "shaft" && !outsideShaft) {
       const outsideXY = part.x < 0 || part.y < 0 || part.x + part.width > shaft.width || part.y + part.depth > shaft.depth;
       const outsideZ = part.z < shaft.z - EPSILON || part.z + part.height > shaft.z + shaft.height + EPSILON;
@@ -322,6 +322,7 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
   for(const footplate of footplates)if(footplate.x<0||footplate.y<0||footplate.x+footplate.width>shaft.width||footplate.y+footplate.depth>shaft.depth)issues.push({severity:"error",partId:footplate.id,message:"صفحه زیر جک و الگوی سوراخ‌های مهار از محدوده چاه خارج شده‌اند؛ مختصات مرکز جک باید اصلاح شود."});
   if(model.parameters.drive==="hydraulic"&&supports.length!==model.parts.filter(part=>part.kind==="hydraulic-cylinder").length)issues.push({severity:"error",partId:"hydraulic-support",message:"برای هر جک باید یک پاکت تکیه‌گاه سازه‌ای مستقل تعریف شود."});
   for(const support of supports){
+    if(support.x<0||support.y<0||support.x+support.width>shaft.width||support.y+support.depth>shaft.depth)issues.push({severity:"error",partId:support.id,category:"shaft-boundary",message:"پاکت پلان تکیه‌گاه سازه‌ای جک از محدوده چاهک خارج شده است."});
     const footplate=footplates.find(part=>part.id===support.attachmentPartId);
     if(!footplate)issues.push({severity:"error",partId:support.id,message:"تکیه‌گاه سازه‌ای به صفحه زیرجک متناظر متصل نشده است."});
     else if(support.width<footplate.width||support.depth<footplate.depth)issues.push({severity:"error",partId:support.id,message:"ابعاد پلان تکیه‌گاه از صفحه زیرجک کوچک‌تر است؛ انتقال بار و لبه‌گیری باید اصلاح شود."});
