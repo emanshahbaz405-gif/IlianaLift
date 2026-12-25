@@ -242,6 +242,14 @@ export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearan
       if(accessRequiredWidth<(machineCrossSection-EPSILON)){findings.push("عرض پاکت خروج از عرض مقطع ماشین کمتر است؛ بیرون‌آوری بدون چرخش/بازکردن قطعات قابل اثبات نیست.");status="blocked";}
       if((model.parameters.machineAccessDoorWidthMm??0)<accessRequiredWidth){findings.push("عرض آزاد در دسترسی از عرض مسیر سرویس/خروج کمتر است.");status="blocked";}
       if((model.parameters.machineExtractionPathHeightMm??0)<machine.height){findings.push("ارتفاع پاکت مسیر خروج از ارتفاع ماشین کمتر است.");status="blocked";}
+      const accessBounds=arrangement==="mr"?room:shaft;
+      if(!accessBounds||[maintenanceWork,extractionPath].some(part=>part.width<=0||part.depth<=0||part.height<=0||
+        part.x<accessBounds.x-EPSILON||part.y<accessBounds.y-EPSILON||part.z<accessBounds.z-EPSILON||
+        part.x+part.width>accessBounds.x+accessBounds.width+EPSILON||part.y+part.depth>accessBounds.y+accessBounds.depth+EPSILON||
+        part.z+part.height>accessBounds.z+accessBounds.height+EPSILON)){
+        findings.push("پاکت کار یا مسیر خروج از محدوده سه‌بعدی موتورخانه/چاه خارج شده یا ابعاد مؤثر آن صفر/منفی است.");
+        status="blocked";
+      }
       const obstacles=model.parts.filter(part=>![machine.id,maintenanceWork.id,extractionPath.id,"shaft-main","machine-room-main"].includes(part.id)&&
         (boxOverlap3d(maintenanceWork,part)||boxOverlap3d(extractionPath,part)));
       if(obstacles.length){findings.push("مسیر یا فضای کار تعمیراتی با قطعات زیر تداخل دارد: "+obstacles.map(part=>part.id).join("، "));status="blocked";}
