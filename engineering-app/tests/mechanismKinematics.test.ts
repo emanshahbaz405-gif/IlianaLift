@@ -44,6 +44,8 @@ const escalator: EscalatorTrackDefinition = {
   sprocketToothCount: 12,
   driveSprocketCenter: { x: 200, y: 0, z: 0 },
   idlerSprocketCenter: { x: 200, y: 0, z: 200 },
+  chainSpacingMm: 800,
+  rollerAxleOffsetMm: 200,
 };
 
 describe("Central elevator and escalator mechanism kinematics", () => {
@@ -75,6 +77,10 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(pose.pathLengthMm).toBe(1200);
     expect(pose.linkCount).toBe(12);
     expect(pose.linkPositions).toHaveLength(12);
+    expect(pose.leftChainLinkPositions).toHaveLength(12);
+    expect(pose.rightChainLinkPositions).toHaveLength(12);
+    expect(pose.stepRollerPairs).toHaveLength(12);
+    expect(pose.rightChainLinkPositions[0].y - pose.leftChainLinkPositions[0].y).toBeCloseTo(800, 8);
     expect(pose.driveSprocketRadiusMm).toBeCloseTo(100 / (2 * Math.sin(Math.PI / 12)), 8);
     expect(pose.driveSprocketAngleRad).toBeCloseTo(150 / pose.driveSprocketRadiusMm, 8);
   });
@@ -83,6 +89,8 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     const initial = solveEscalatorChainPose(escalator, 0);
     const looped = solveEscalatorChainPose(escalator, initial.pathLengthMm);
     expect(looped.linkPositions).toEqual(initial.linkPositions);
+    expect(looped.leftChainLinkPositions).toEqual(initial.leftChainLinkPositions);
+    expect(looped.rightChainLinkPositions).toEqual(initial.rightChainLinkPositions);
   });
 
   it("rejects an open escalator chain path", () => {
