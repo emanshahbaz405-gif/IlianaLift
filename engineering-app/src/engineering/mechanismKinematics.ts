@@ -1,6 +1,7 @@
 export type Vector3Mm = { x: number; y: number; z: number };
 
 export type ElevatorTractionDefinition = {
+  kind: "elevator-traction";
   reeving: "1:1" | "2:1";
   sheavePitchRadiusMm: number;
   ropeCount: number;
@@ -64,6 +65,7 @@ export function solveElevatorTractionPose(
 }
 
 export type EscalatorTrackDefinition = {
+  kind: "escalator-chain";
   /** Ordered millimetre coordinates of a closed chain centreline, including both return paths. */
   closedPath: Vector3Mm[];
   chainPitchMm: number;
