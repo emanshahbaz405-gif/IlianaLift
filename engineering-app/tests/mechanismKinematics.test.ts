@@ -350,6 +350,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     const curvedStart = leftRail[curvedIndex], curvedEnd = leftRail[curvedIndex+1];
     const curvedSegment = derived.parts.find(part=>part.id==="step-guide-rail-left-segment-"+(curvedIndex+1));
     expect(curvedSegment?.rotationY).toBeCloseTo(-Math.atan2(curvedEnd.z-curvedStart.z,curvedEnd.x-curvedStart.x),8);
+    expect((curvedSegment?.x || 0) + (curvedSegment?.width || 0)/2).toBeCloseTo((curvedStart.x+curvedEnd.x)/2,8);
     expect((curvedSegment?.z || 0) + (curvedSegment?.height || 0)).toBeCloseTo((curvedStart.z+curvedEnd.z)/2-25.5,8);
     expect(derived.mechanismPose && "rollerRailContact" in derived.mechanismPose ? derived.mechanismPose.rollerRailContact : undefined).toEqual({status:"clearance",nominalGapMm:0.5});
     expect(derived.parts.filter(part=>part.kind==="step-roller")).toHaveLength(96);
