@@ -78,7 +78,7 @@ r_{i,\max}=0.505d_1+0.069\sqrt[3]{d_1},\quad
 
 These are limiting profiles, not a single manufacturer-specific tooth contour. A production tooth should be selected within the allowed envelope and validated against the actual roller, chain phase, clearances and contact pattern.
 
-**Equation validation hold:** the scanned page appears to print both equations as transcribed above, but for ordinary tooth counts (for example z=12 and d1=32 mm) the stated r_e,min evaluates to 82.94 mm while r_e,max evaluates to 53.76 mm. The resulting lower limit exceeds the upper limit. Do not implement these two r_e equations as a numeric acceptance envelope until the source equation is checked against a clearer official copy or the issuing body/manufacturer. The other independently readable values and the pitch-circle equation remain useful reference data.
+**Equation interpretation hold:** the scanned page prints the two r_e expressions under separate minimum- and maximum-tooth-form cases. For z=12 and d1=32 mm, the expressions evaluate to 53.76 mm and 82.94 mm respectively, so their printed subscripts appear counterintuitive if treated as direct scalar bounds. Related roller-chain references reproduce the same pair with the max/min assignment reversed. Preserve both equations as separate profile-case equations; do not normalize them into a single lower/upper numeric interval or implement a production contour until the figure and intended arc definitions are verified against an authoritative drawing.
 
 ### Sprocket width and quality notes
 
@@ -111,3 +111,9 @@ These are limiting profiles, not a single manufacturer-specific tooth contour. A
 ## Status
 
 The original archive has been downloaded and retained; the RAR5 container has been safely extracted. The embedded PDF is scanned, so the document API's text extractor returned zero text chunks. This engineering note is a manual extraction of the key chain and sprocket data above; full OCR of all Chinese prose and tables remains a separate ingestion improvement.
+
+## External source cross-checks
+
+- Donghua's official escalator-step-chain drawing and catalogue list C-13T dimensions and the 127.4 kN minimum / 140 kN average tensile strengths: https://www.dhchain.us/wp-content/files_mf/reduced-escalatorstepchains.pdf
+- TraceParts lists the manufacturer CAD item C-13T-14.29 and the same chain data: https://www.traceparts.com/en/product/hangzhou-donghua-chain-group-coltd-escalator-step-chains?CatalogPath=TRACEPARTS%3ATP01005001002002&Product=50-21092015-088647
+- China's National Standard Information Public Service Platform identifies JB/T 8545-2010 as the current recommended industry standard and records that it replaces JB/T 8545-1997: https://std.samr.gov.cn/hb/search/stdHBDetailed?id=8B1827F1A424BB19E05397BE0A0AB44A
