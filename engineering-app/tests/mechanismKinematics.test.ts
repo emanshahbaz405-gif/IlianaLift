@@ -6,6 +6,7 @@ import {
   type EscalatorTrackDefinition,
 } from "../src/engineering/mechanismKinematics";
 import { createEngineeringProject, deriveEngineeringProject, updateEngineeringMechanism, updateElevatorParametersAndLegacyDesign } from "../src/engineering/engineeringProjectModel";
+import { buildPulleyRopePath, solvePulleyCommonTangent } from "../src/engineering/pulleyRopeGeometry";
 
 const elevator = (reeving: "1:1" | "2:1"): ElevatorTractionDefinition => ({
   kind: "elevator-traction",
@@ -47,6 +48,59 @@ const escalator: EscalatorTrackDefinition = {
   chainSpacingMm: 800,
   rollerAxleOffsetMm: 200,
 };
+
+describe("Pulley rope geometry", () => {
+  it("constructs an open rope path with tangent contacts and an explicit upper wrap", () => {
+    const start = { x: -200, y: 0, z: 0 };
+    const end = { x: 200, y: 0, z: 0 };
+    const center = { x: 0, y: 0, z: 0 };
+    const radius = 50;
+    const path = buildPulleyRopePath(start, end, [{ center, radiusMm: radius }], {
+      startBranch: -1,
+      endBranch: 1,
+      tangentModes: [],
+      tangentBranches: [],
+      wrapDirections: [-1],
+      arcSegments: 24,
+    });
+    expect(path[0]).toEqual(start);
+    expect(path[path.length - 1]).toEqual(end);
+    expect(path.length).toBe(27);
+    const entry = path[1];
+    const exit = path[path.length - 2];
+    const entryRadial = { x: entry.x - center.x, z: entry.z - center.z };
+    const entryLine = { x: entry.x - start.x, z: entry.z - start.z };
+    const exitRadial = { x: exit.x - center.x, z: exit.z - center.z };
+    const exitLine = { x: end.x - exit.x, z: end.z - exit.z };
+    expect(Math.hypot(entryRadial.x, entryRadial.z)).toBeCloseTo(radius, 8);
+    expect(Math.hypot(exitRadial.x, exitRadial.z)).toBeCloseTo(radius, 8);
+    expect(entryRadial.x * entryLine.x + entryRadial.z * entryLine.z).toBeCloseTo(0, 7);
+    expect(exitRadial.x * exitLine.x + exitRadial.z * exitLine.z).toBeCloseTo(0, 7);
+    expect(path.some(point => point.z > radius * 0.9)).toBe(true);
+  });
+
+  it("solves external and internal common tangents with perpendicular rope contact", () => {
+    const first = { center: { x: 0, y: 0, z: 0 }, radiusMm: 10 };
+    const second = { center: { x: 100, y: 0, z: 0 }, radiusMm: 20 };
+    for (const mode of ["external", "internal"] as const) {
+      const tangent = solvePulleyCommonTangent(first, second, mode, 1);
+      const direction = tangent.tangentDirection;
+      const firstRadial = { x: tangent.firstPoint.x - first.center.x, z: tangent.firstPoint.z - first.center.z };
+      const secondRadial = { x: tangent.secondPoint.x - second.center.x, z: tangent.secondPoint.z - second.center.z };
+      expect(firstRadial.x * direction.x + firstRadial.z * direction.z).toBeCloseTo(0, 7);
+      expect(secondRadial.x * direction.x + secondRadial.z * direction.z).toBeCloseTo(0, 7);
+    }
+  });
+
+  it("rejects an internal tangent when the pulley pitch circles overlap", () => {
+    expect(() => solvePulleyCommonTangent(
+      { center: { x: 0, y: 0, z: 0 }, radiusMm: 60 },
+      { center: { x: 100, y: 0, z: 0 }, radiusMm: 50 },
+      "internal",
+      1,
+    )).toThrow(/too close/);
+  });
+});
 
 describe("Central elevator and escalator mechanism kinematics", () => {
   it("couples car, counterweight and traction sheave for 1:1 reeving", () => {
