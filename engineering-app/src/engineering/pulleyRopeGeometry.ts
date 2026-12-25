@@ -49,7 +49,10 @@ export function solvePulleyCommonTangent(
   const perpendicular = { x: -axis.z, z: axis.x };
   let normal: { x: number; z: number };
   if (mode === "external") {
-    normal = { x: perpendicular.x * branch, z: perpendicular.z * branch };
+    const ratio = (first.radiusMm - second.radiusMm) / distance;
+    if (Math.abs(ratio) >= 1) throw new Error("Pulley centers are too close for an external common tangent.");
+    const side = Math.sqrt(1 - ratio * ratio) * branch;
+    normal = { x: axis.x * ratio + perpendicular.x * side, z: axis.z * ratio + perpendicular.z * side };
   } else {
     const ratio = (first.radiusMm + second.radiusMm) / distance;
     if (ratio >= 1) throw new Error("Pulley centers are too close for an internal common tangent.");
