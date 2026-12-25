@@ -226,7 +226,11 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
   const tractionMachineWidth = positiveDimension(input.tractionMachineWidthMm, 600);
   const tractionMachineDepth = positiveDimension(input.tractionMachineDepthMm, 700);
   const tractionMachineHeight = positiveDimension(input.tractionMachineHeightMm, 500);
-  const tractionSheaveFaceWidth = positiveDimension(input.tractionSheaveFaceWidthMm, Math.max(40, positiveDimension(input.tractionSheaveDiameterMm, 400) * 0.12));
+  const provisionalRopeCount = Number.isInteger(input.tractionRopeCount) && (input.tractionRopeCount ?? 0) > 0 ? input.tractionRopeCount as number : 0;
+  const provisionalRopeDiameter = positiveDimension(input.tractionRopeDiameterMm, 0);
+  const provisionalRopeSpacing = Number.isFinite(input.tractionRopeSpacingMm) && (input.tractionRopeSpacingMm ?? 0) > 0 ? input.tractionRopeSpacingMm as number : Math.max(provisionalRopeDiameter * 2, 24);
+  const provisionalRequiredFaceWidth = provisionalRopeDiameter > 0 ? provisionalRopeDiameter + Math.max(0, provisionalRopeCount - 1) * (provisionalRopeCount > 1 ? provisionalRopeSpacing : 0) : 0;
+  const tractionSheaveFaceWidth = positiveDimension(input.tractionSheaveFaceWidthMm, Math.max(40, positiveDimension(input.tractionSheaveDiameterMm, 400) * 0.12, provisionalRequiredFaceWidth));
   const ropeSheaveRadius = positiveDimension(input.tractionSheaveDiameterMm, 400) / 2;
   const defaultCounterweightCenterX = shaftW - counterweightWidth - 40 + counterweightWidth / 2;
   const counterweightCenterX = input.tractionSuspensionRatio === 2
