@@ -137,7 +137,8 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     const centerDistance = (2400 - polygonalArcLength) / 2;
     const generatedDefinition: EscalatorTrackDefinition = {
       ...escalator,
-      closedPath: undefined,
+      closedPath: [],
+      generateFromSprocketCenters: true,
       driveSprocketCenter: { x: 0, y: 0, z: 0 },
       idlerSprocketCenter: { x: centerDistance, y: 0, z: 0 },
     };
