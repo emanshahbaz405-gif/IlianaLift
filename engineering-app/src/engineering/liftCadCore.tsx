@@ -136,6 +136,8 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
       else if(layout.fitsSheaveFace===false)issues.push({severity:"error",partId:"traction-rope-layout",message:"عرض موردنیاز آرایش طناب‌ها از عرض مؤثر فلکه بیشتر است."});
     }
     if(model.parameters.tractionSheaveGrooveCount!==undefined&&model.parameters.tractionSheaveGrooveCount!==ropesForLayout.length)issues.push({severity:"error",partId:"traction-rope-layout",message:"تعداد شیارهای فلکه با تعداد طناب‌های تعریف‌شده یکسان نیست."});
+    if(model.parameters.tractionSuspensionRatio===2&&model.parameters.tractionRopeAnchorClearanceMm===undefined)issues.push({severity:"warning",partId:"traction-rope-layout",message:"فاصله طناب از بدنه کابین و وزنه تعادل در آرایش ۲:۱ هنوز از ورودی مستند نشده است."});
+    if(model.parameters.tractionRopeAnchorClearanceMm!==undefined&&(!Number.isFinite(model.parameters.tractionRopeAnchorClearanceMm)||model.parameters.tractionRopeAnchorClearanceMm<0))issues.push({severity:"error",partId:"traction-rope-layout",message:"فاصله طناب از بدنه متحرک باید عددی و نامنفی باشد."});
     const anchorParts=model.parts.filter(part=>part.kind==="rope-anchor");
     const dimensionsConfigured=[model.parameters.tractionRopeAnchorWidthMm,model.parameters.tractionRopeAnchorDepthMm,model.parameters.tractionRopeAnchorHeightMm].every(value=>value!==undefined&&Number.isFinite(value)&&value>0);
     if(!dimensionsConfigured)issues.push({severity:"warning",partId:"traction-rope-anchors",message:"نقاط اتصال طناب ثبت شده‌اند، اما به‌دلیل نبود سه بُعد مهار، پاکت هندسی سخت‌افزار ساخته نشده است."});
