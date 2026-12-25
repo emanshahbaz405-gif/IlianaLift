@@ -160,6 +160,7 @@ export type EngineeringDerivedModel = {
     maximumStepMm: number;
     issues: Array<CadAssemblyIssue & { firstCarZMm: number; occurrences: number }>;
     minimumClearances: CadClearanceMeasurement[];
+    travelCoverage: { requestedMinCarZMm: number; requestedMaxCarZMm: number; sampledMinCarZMm: number | null; sampledMaxCarZMm: number | null; maximumObservedStepMm: number | null; endpointsCovered: boolean };
     note: string;
   };
 };
@@ -824,15 +825,42 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
               firstCarZMm: definition.carTravelMinZMm, occurrences: 0,
             });
           }
+          const sampledCarZ = samples.map(pose => pose.carZMm);
+          const sampledMinCarZMm = sampledCarZ.length ? Math.min(...sampledCarZ) : null;
+          const sampledMaxCarZMm = sampledCarZ.length ? Math.max(...sampledCarZ) : null;
+          const maximumObservedStepMm = sampledCarZ.length > 1
+            ? Math.max(...sampledCarZ.slice(1).map((value, index) => Math.abs(value - sampledCarZ[index])))
+            : null;
+          const endpointsCovered = sampledCarZ.length >= 2 &&
+            Math.abs((sampledMinCarZMm as number) - definition.carTravelMinZMm) <= 1e-6 &&
+            Math.abs((sampledMaxCarZMm as number) - definition.carTravelMaxZMm) <= 1e-6 &&
+            maximumObservedStepMm !== null && maximumObservedStepMm <= maximumStepMm + 1e-6;
+          if (samples.length > 0 && !endpointsCovered) grouped.set("full-travel-endpoint-coverage", {
+            severity: "error", partId: "car-main", category: "part-interference",
+            message: "پویش حرکت، دو انتهای کورس درخواستی یا حد گام نمونه‌برداری را پوشش نداده است؛ نتیجهٔ فاصله‌های حدی قابل اتکا نیست.",
+            firstCarZMm: sampledMinCarZMm ?? definition.carTravelMinZMm, occurrences: 1,
+          });
           for (const pose of samples) {
             // Rebuild every rope tangent, moving-pulley wrap and termination at
             // this pose; never translate a stale rope polyline from another pose.
             const poseModel = buildLiftCadModel(parameters, project.revision, pose);
             const poseClearances = auditLiftClearances(poseModel).measurements;
             for (const measurement of poseClearances) {
-              if (measurement.clearanceMm === null) continue;
               const existing = clearanceMinimums.get(measurement.id);
-              if (!existing || measurement.clearanceMm < (existing.clearanceMm ?? Number.POSITIVE_INFINITY)) clearanceMinimums.set(measurement.id, measurement);
+              if (measurement.clearanceMm === null) {
+                if (!existing) clearanceMinimums.set(measurement.id, measurement);
+                continue;
+              }
+              if (!existing || existing.clearanceMm === null || measurement.clearanceMm < existing.clearanceMm) clearanceMinimums.set(measurement.id, measurement);
+              if (measurement.id.includes("terminal-approach") && measurement.status === "interference") {
+                const key = "terminal-approach:" + measurement.id;
+                if (!grouped.has(key)) grouped.set(key, {
+                  severity: "error", partId: measurement.partId, category: "part-interference",
+                  message: measurement.note + " فاصله توقف عادی تا تماس بافر صفر یا منفی است.",
+                  firstCarZMm: pose.carZMm, occurrences: 1,
+                });
+                else grouped.get(key)!.occurrences += 1;
+              }
             }
             for (const issue of validateCadAssembly(poseModel)) {
               const key = [issue.severity, issue.category ?? "", issue.partId, issue.otherPartId ?? "", issue.message].join("|");
@@ -855,11 +883,12 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
           return {
             status: hasErrors ? "blocked" as const : hasWarnings ? "review" as const : "clear" as const,
             sampleCount: samples.length, maximumStepMm, issues, minimumClearances: [...clearanceMinimums.values()],
+            travelCoverage: { requestedMinCarZMm: definition.carTravelMinZMm, requestedMaxCarZMm: definition.carTravelMaxZMm, sampledMinCarZMm, sampledMaxCarZMm, maximumObservedStepMm, endpointsCovered },
             note: sweepFailure ? "حدود سخت وزنه تعادل اجازهٔ پیمایش کامل کورس کابین را نمی‌دهند؛ تا اصلاح حدود یا هندسه، نتیجه مسدود است." : "پویش کل کورس با بازسازی هندسه در گام‌های حداکثر ۵۰ میلی‌متر انجام شده است؛ این کنترل جاروب نمونه‌برداری‌شده است، نه اثبات پیوستهٔ ریاضی یا تأیید ایمنی سازنده.",
           };
         })()
       : {
-          status: "not-configured" as const, sampleCount: 0, maximumStepMm: 50, issues: [], minimumClearances: [],
+          status: "not-configured" as const, sampleCount: 0, maximumStepMm: 50, issues: [], minimumClearances: [], travelCoverage: { requestedMinCarZMm: 0, requestedMaxCarZMm: 0, sampledMinCarZMm: null, sampledMaxCarZMm: null, maximumObservedStepMm: null, endpointsCovered: false },
           note: "تعریف مکانیزم کششی معتبر برای پویش تمام کورس ثبت نشده است؛ نتیجهٔ حرکت قابل تأیید نیست.",
         };
     const minX = parts.reduce((value, part) => Math.min(value, part.x), 0), minY = parts.reduce((value, part) => Math.min(value, part.y), 0), minZ = parts.reduce((value, part) => Math.min(value, part.z), 0);
