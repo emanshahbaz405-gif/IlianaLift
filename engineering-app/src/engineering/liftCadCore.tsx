@@ -137,6 +137,8 @@ export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearan
   const car=find("car"),counterweight=find("counterweight"),leftRail=model.parts.find(part=>part.id==="rail-left"),rightRail=model.parts.find(part=>part.id==="rail-right");
   const bufferCar=model.parts.find(part=>part.id==="buffer-car");
   const machine=find("traction-machine"),room=find("machine-room"),shaft=find("shaft"),powerUnit=find("hydraulic-power-unit");
+  const maintenanceWork=model.parts.find(part=>part.id==="machine-maintenance-work-envelope");
+  const extractionPath=model.parts.find(part=>part.id==="machine-extraction-path");
   const measurements:CadClearanceMeasurement[]=[
     clearanceMeasurement("car-left-rail",car,leftRail,"فاصله پاکت کابین تا ریل چپ؛ حداقل مجاز باید از نقشه ریل/کفشک و استاندارد پروژه وارد شود."),
     clearanceMeasurement("car-right-rail",car,rightRail,"فاصله پاکت کابین تا ریل راست؛ حداقل مجاز باید از نقشه ریل/کفشک و استاندارد پروژه وارد شود."),
@@ -149,6 +151,29 @@ export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearan
     clearanceMeasurement("machine-left-rail",machine,leftRail,"فاصله ماشین تا ریل چپ."),
     clearanceMeasurement("machine-right-rail",machine,rightRail,"فاصله ماشین تا ریل راست."),
   ];
+  const bufferDatumMeasurement=(id:string,part:CadPart|undefined,stopZ:number|undefined,contactZ:number|undefined,note:string):CadClearanceMeasurement=>{
+    if(!part||stopZ===undefined||contactZ===undefined||!Number.isFinite(stopZ)||!Number.isFinite(contactZ))return {id,partId:part?.id??id,clearanceMm:null,status:"input-required",note};
+    const approach=stopZ-contactZ;
+    return {id,partId:part.id,clearanceMm:approach,status:approach>EPSILON?"measured-unverified":"interference",note};
+  };
+  if(model.parameters.drive==="traction"){
+    measurements.push(
+      bufferDatumMeasurement("car-buffer-terminal-approach",bufferCar,model.parameters.carLowestStopZMm,model.parameters.carBufferContactZMm,"فاصله عمودی بین پایین‌ترین توقف عادی کابین و نقطه تماس اولیه بافر؛ دیتاشیت کورس، ظرفیت انرژی و نصب هنوز باید تأیید شوند."),
+      bufferDatumMeasurement("counterweight-buffer-terminal-approach",model.parts.find(part=>part.id==="buffer-counterweight"),model.parameters.counterweightLowestStopZMm,model.parameters.counterweightBufferContactZMm,"فاصله عمودی بین پایین‌ترین توقف وزنه و نقطه تماس اولیه بافر وزنه؛ مقدار باید از نقشه جانمایی و دیتاشیت بافر بیاید."),
+    );
+  }
+  const accessRequiredWidth=Math.max(model.parameters.machineServiceRouteWidthMm??0,model.parameters.machineExtractionPathWidthMm??0);
+  if(model.parameters.drive==="traction"){
+    const accessConfigured=Boolean(model.parameters.machineServiceAccessSide&&
+      (model.parameters.machineServiceClearanceMm??0)>0&&(model.parameters.machineServiceRouteWidthMm??0)>0&&
+      (model.parameters.machineAccessDoorWidthMm??0)>0&&(model.parameters.machineExtractionPathWidthMm??0)>0&&
+      (model.parameters.machineExtractionPathHeightMm??0)>0&&maintenanceWork&&extractionPath);
+    measurements.push(
+      {id:"machine-service-work-envelope",partId:maintenanceWork?.id??"machine-maintenance-work-envelope",clearanceMm:accessConfigured?model.parameters.machineServiceClearanceMm??null:null,status:accessConfigured?"measured-unverified":"input-required",note:"عمق پاکت کار تعمیراتی از ورودی پروژه ساخته شده است؛ معیار استانداردی و تجهیزات واقعی کار هنوز تأیید نشده‌اند."},
+      {id:"machine-extraction-route-width",partId:extractionPath?.id??"machine-extraction-path",clearanceMm:accessConfigured?Math.min(model.parameters.machineServiceRouteWidthMm??0,model.parameters.machineExtractionPathWidthMm??0):null,status:accessConfigured?"measured-unverified":"input-required",note:"عرض مسیر افقی دسترسی/خروج ماشین؛ عرض در، گردش مسیر و تجهیزات حمل باید با نقشه معماری تطبیق داده شوند."},
+      {id:"machine-access-door-width",partId:extractionPath?.id??"machine-extraction-path",clearanceMm:accessConfigured?(model.parameters.machineAccessDoorWidthMm??0)-accessRequiredWidth:null,status:accessConfigured&&((model.parameters.machineAccessDoorWidthMm??0)>=accessRequiredWidth)?"measured-unverified":accessConfigured?"interference":"input-required",note:"اختلاف عرض آزاد در با بزرگ‌ترین عرض مسیر دسترسی و خروج؛ جهت بازشو و ارتفاع آزاد در هنوز جداگانه بررسی شوند."},
+    );
+  }
   if(machine&&room){
     const edgeGaps=[machine.x-room.x,room.x+room.width-(machine.x+machine.width),machine.y-room.y,room.y+room.depth-(machine.y+machine.depth)];
     measurements.push({id:"mr-machine-room-edge-clearance",partId:machine.id,otherPartId:room.id,clearanceMm:Math.min(...edgeGaps),status:edgeGaps.some(gap=>gap<0)?"interference":"measured-unverified",note:"کمترین فاصله ماشین تا چهار مرز موتورخانه؛ فضای دسترسی اپراتور، در، نردبان/پله و مسیر بیرون‌آوری ماشین هنوز مدل نشده است."});
@@ -179,15 +204,22 @@ export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearan
   let status:LiftMaintenanceAccessAudit["status"]="review-required";
   if(model.parameters.drive==="traction"){
     const arrangement=model.parameters.machineRoomArrangement??"mrl";
-    if(arrangement==="mr"){
-      if(!room||!machine){findings.push("پاکت موتورخانه یا ماشین برای ممیزی دسترسی موجود نیست.");status="blocked";}
-      else findings.push("ابعاد آزاد اطراف ماشین اندازه‌گیری شده، اما درِ دسترسی، مسیر ورود/خروج، فضای کار تعمیرکار و مسیر تعویض ماشین مدل نشده‌اند.");
-    } else {
-      if(!machine){findings.push("پاکت ماشین MRL تعریف نشده است.");status="blocked";}
-      else findings.push("فاصله ماشین MRL تا کابین، وزنه و ریل‌ها اندازه‌گیری شده؛ فضای کار ایمن، دسترسی به ترمز/انکودر و مسیر بیرون‌آوری ماشین هنوز هندسی‌سازی نشده است.");
+    if(!room&&arrangement==="mr"||!machine){findings.push("پاکت موتورخانه یا ماشین برای ممیزی دسترسی موجود نیست.");status="blocked";}
+    if(!maintenanceWork||!extractionPath){
+      findings.push("پاکت کار تعمیراتی و مسیر افقی دسترسی/بیرون‌آوری ماشین تعریف نشده‌اند؛ سمت دسترسی، عمق کار، عرض مسیر، عرض در و پاکت خروج باید وارد شوند.");
+      status="blocked";
+    }else{
+      const machineCrossSection= model.parameters.machineServiceAccessSide?.startsWith("x") ? machine.depth : machine.width;
+      if(accessRequiredWidth<(machineCrossSection-EPSILON)){findings.push("عرض پاکت خروج از عرض مقطع ماشین کمتر است؛ بیرون‌آوری بدون چرخش/بازکردن قطعات قابل اثبات نیست.");status="blocked";}
+      if((model.parameters.machineAccessDoorWidthMm??0)<accessRequiredWidth){findings.push("عرض آزاد در دسترسی از عرض مسیر سرویس/خروج کمتر است.");status="blocked";}
+      if((model.parameters.machineExtractionPathHeightMm??0)<machine.height){findings.push("ارتفاع پاکت مسیر خروج از ارتفاع ماشین کمتر است.");status="blocked";}
+      const obstacles=model.parts.filter(part=>![machine.id,maintenanceWork.id,extractionPath.id,"shaft-main","machine-room-main"].includes(part.id)&&
+        (boxOverlap3d(maintenanceWork,part)||boxOverlap3d(extractionPath,part)));
+      if(obstacles.length){findings.push("مسیر یا فضای کار تعمیراتی با قطعات زیر تداخل دارد: "+obstacles.map(part=>part.id).join("، "));status="blocked";}
+      findings.push("پاکت افقی کار و خروج ساخته و از نظر برخورد حجمی بررسی شد؛ دسترسی عمودی، نردبان/پله، سکوی کار، نقاط مهار فرد، درِ واقعی، گردش بار و تجهیزات بالابری هنوز باید با نقشه مصوب بررسی شوند.");
     }
-    findings.push("هیچ حداقل فاصله تعمیراتی از سوی سازنده/استاندارد پروژه به‌عنوان معیار پذیرش وارد نشده است؛ فاصله مثبت به‌تنهایی تأیید دسترسی نیست.");
-    return {measurements,maintenance:{arrangement,status,measurements,findings,note:"ممیزی MR/MRL در این نسخه اندازه‌گیری هندسی پاکت‌هاست؛ پذیرش دسترسی تعمیراتی تا دریافت نقشه جانمایی، مسیر دسترسی و حداقل فواصل مستند، باز می‌ماند."}};
+    findings.push("حداقل فضای کار و مسیر خروج هنوز تأیید استانداردی/سازنده ندارد؛ ابعاد ورودی صرفاً مبنای ممیزی هندسی هستند.");
+    return {measurements,maintenance:{arrangement,status,measurements,findings,note:"پاکت‌های افقی کار و بیرون‌آوری MR/MRL در مدل ساخته می‌شوند؛ پذیرش نهایی تا تطبیق با نقشه معماری، الزامات دسترسی و مدارک سازنده باز می‌ماند."}};
   }
   const configuredCount=model.parameters.hydraulicCylinderCount??0;
   if(configuredCount<=0||cylinders.length!==configuredCount){status="blocked";findings.push("تعداد جک‌های هندسی با تعداد تعریف‌شده یکسان نیست یا تعداد جک انتخاب نشده است.");}
@@ -198,6 +230,14 @@ export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearan
   if(placement==="twin-side"&&(configuredCount!==2||!(model.parameters.hydraulicCylinderSpacingMm&&model.parameters.hydraulicCylinderSpacingMm>0)||!(model.parameters.hydraulicCylinderPairAxis==="x"||model.parameters.hydraulicCylinderPairAxis==="y"))){status="blocked";findings.push("آرایش دوطرفه به دقیقاً دو جک، فاصله مرکز تا مرکز و محور جفت X یا Y نیاز دارد.");}
   if(configuredCount>0&&placement!=="center"&&(model.parameters.hydraulicCylinderXmm===undefined||model.parameters.hydraulicCylinderYmm===undefined)){status="blocked";findings.push("مختصات مرکز آرایش جانبی/دوطرفه وارد نشده است.");}
   if(model.parameters.hydraulicCylinderStrokeMm===undefined&&model.hydraulicJackGeometry?.strokeMm===undefined){status="blocked";findings.push("کورس مستند جک وارد نشده است؛ پاکت حرکت کامل جک قابل تأیید نیست.");}
+  const footplates=model.parts.filter(part=>part.kind==="hydraulic-footplate");
+  const supports=model.parts.filter(part=>part.id.startsWith("hydraulic-support-"));
+  if(footplates.length!==configuredCount){status="blocked";findings.push("برای هر جک باید صفحه زیرجک دارای نقشه و الگوی سوراخ مهار متناظر وجود داشته باشد.");}
+  if(supports.length!==configuredCount){status="blocked";findings.push("پاکت تکیه‌گاه سازه‌ای مستقل برای هر صفحه زیرجک تعریف نشده است.");}
+  const anchorInputs=[model.parameters.hydraulicJackMountingDrawingRef,model.parameters.hydraulicJackStructuralApprovalRef,model.parameters.hydraulicAnchorBoltGrade].every(value=>typeof value==="string"&&value.trim().length>0)&&
+    [model.parameters.hydraulicAnchorBoltDiameterMm,model.parameters.hydraulicAnchorEmbedmentMm,model.parameters.hydraulicJackSupportWidthMm,model.parameters.hydraulicJackSupportDepthMm,model.parameters.hydraulicJackSupportThicknessMm].every(value=>value!==undefined&&Number.isFinite(value)&&value>0);
+  if(!anchorInputs){status="blocked";findings.push("مدارک نصب و مهار جک کامل نیست: نقشه نصب، مرجع طراحی سازه، کلاس انکر، قطر و عمق کاشت، و ابعاد تکیه‌گاه باید ثبت شوند.");}
+  else findings.push("اطلاعات نصب/مهار و ابعاد تکیه‌گاه وارد شده‌اند؛ ظرفیت بتن، کشش/برش انکر، خمش صفحه، بارهای نامتقارن و تأیید مهندس سازه همچنان نیازمند محاسبه و بازبینی مستقل‌اند.");
   if(placement==="side"||placement==="twin-side"){
     findings.push("آرایش جانبی جک باید با نقشه سازه، نقاط مهار، مسیر لوله و پاکت کابین/ریل تطبیق داده شود.");
   }
