@@ -3,7 +3,7 @@ import { buildDefaultSpecs, type ElevatorCategory, type Specs } from "./elevator
 import { legacySpecsToLiftParameters, liftParametersToLegacySpecs } from "./legacyLiftDesignerAdapter";
 import { solveCadConstraints, type CadConstraint } from "./parametricCad";
 import { isPersonRatedLiftSystem, liftDesignEngine } from "./liftDesignEngine";
-import { buildLiftCadModel, type LiftCadModel, type CadPart } from "./liftCadCore";
+import { buildLiftCadModel, validateCadAssembly, type LiftCadModel, type CadPart, type CadAssemblyIssue } from "./liftCadCore";
 import type { EscalatorInput, EscalatorReport } from "./escalatorDesignEngine";
 import { calculateEscalator, renderEscalatorSvg } from "./escalatorDesignEngine";
 import type { CadAssembly, CadSketch } from "./cadAdvanced";
@@ -14,7 +14,7 @@ import { evaluateEngineeringParameters, type EngineeringExpressionIssue, type En
 import type { ManufacturerEvidence } from "./manufacturerEvidence";
 import { reconcilePersistentTopologyNames, type TopologyIdentity, type TopologyEvolutionRecord } from "./persistentTopology";
 import { evaluateToleranceStack, type EngineeringToleranceStack } from "./toleranceStack";
-import { solveElevatorTractionPose, solveEscalatorChainPose, type ElevatorTractionDefinition, type ElevatorTractionPose, type EscalatorTrackDefinition, type EscalatorChainPose } from "./mechanismKinematics";
+import { solveElevatorTractionPose, solveEscalatorChainPose, sampleElevatorTractionSweep, type ElevatorTractionDefinition, type ElevatorTractionPose, type EscalatorTrackDefinition, type EscalatorChainPose } from "./mechanismKinematics";
 
 export type EngineeringEquipmentType = "elevator" | "escalator";
 export type EngineeringParameters = LiftDesignInput | EscalatorInput;
@@ -150,6 +150,13 @@ export type EngineeringDerivedModel = {
   drawings: { plan: string; elevation: string; isometric: string };
   elevatorCadModel?: LiftCadModel;
   mechanismPose?: ElevatorTractionPose | EscalatorChainPose;
+  mechanismMotionValidation?: {
+    status: "not-configured" | "clear" | "review" | "blocked";
+    sampleCount: number;
+    maximumStepMm: number;
+    issues: Array<CadAssemblyIssue & { firstCarZMm: number; occurrences: number }>;
+    note: string;
+  };
 };
 
 export const DEFAULT_ELEVATOR_PARAMETERS: LiftDesignInput = {
@@ -794,6 +801,44 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
     // buildLiftCadModel has already solved the current anchor, tangent contacts,
     // pulley wraps and rope legs at this pose; never translate stale samples.
     const mechanismPaths = baseCadModel.paths;
+    const mechanismMotionValidation = project.mechanismDefinition?.kind === "elevator-traction"
+      ? (() => {
+          const maximumStepMm = 50;
+          const definition = project.mechanismDefinition as ElevatorTractionDefinition;
+          const samples = sampleElevatorTractionSweep(definition, maximumStepMm, 1000);
+          const grouped = new Map<string, CadAssemblyIssue & { firstCarZMm: number; occurrences: number }>();
+          for (const pose of samples) {
+            // Rebuild every rope tangent, moving-pulley wrap and termination at
+            // this pose; never translate a stale rope polyline from another pose.
+            const poseModel = buildLiftCadModel(parameters, project.revision, pose);
+            for (const issue of validateCadAssembly(poseModel)) {
+              const key = [issue.severity, issue.category ?? "", issue.partId, issue.otherPartId ?? "", issue.message].join("|");
+              const existing = grouped.get(key);
+              if (existing) existing.occurrences += 1;
+              else grouped.set(key, { ...issue, firstCarZMm: pose.carZMm, occurrences: 1 });
+            }
+          }
+          if (parameters.tractionSuspensionRatio !== undefined &&
+              parameters.tractionSuspensionRatio !== (definition.reeving === "1:1" ? 1 : 2)) {
+            grouped.set("mechanism-reeving-mismatch", {
+              severity: "error", partId: "traction-rope-layout", category: "rope-interference",
+              message: "نسبت تعلیق مدل مرکزی با نسبت تعلیق هندسهٔ CAD یکسان نیست.",
+              firstCarZMm: samples[0]?.carZMm ?? 0, occurrences: samples.length,
+            });
+          }
+          const issues = [...grouped.values()];
+          const hasErrors = issues.some(issue => issue.severity === "error");
+          const hasWarnings = issues.some(issue => issue.severity === "warning");
+          return {
+            status: hasErrors ? "blocked" as const : hasWarnings ? "review" as const : "clear" as const,
+            sampleCount: samples.length, maximumStepMm, issues,
+            note: "پویش کل کورس با بازسازی هندسه در گام‌های حداکثر ۵۰ میلی‌متر انجام شده است؛ این کنترل جاروب نمونه‌برداری‌شده است، نه اثبات پیوستهٔ ریاضی یا تأیید ایمنی سازنده.",
+          };
+        })()
+      : {
+          status: "not-configured" as const, sampleCount: 0, maximumStepMm: 50, issues: [],
+          note: "تعریف مکانیزم کششی معتبر برای پویش تمام کورس ثبت نشده است؛ نتیجهٔ حرکت قابل تأیید نیست.",
+        };
     const minX = parts.reduce((value, part) => Math.min(value, part.x), 0), minY = parts.reduce((value, part) => Math.min(value, part.y), 0), minZ = parts.reduce((value, part) => Math.min(value, part.z), 0);
     const maxX = parts.reduce((value, part) => Math.max(value, part.x + part.width), baseCadModel.bounds.width), maxY = parts.reduce((value, part) => Math.max(value, part.y + part.depth), baseCadModel.bounds.depth), maxZ = parts.reduce((value, part) => Math.max(value, part.z + part.height), baseCadModel.bounds.height);
     const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[], paths: mechanismPaths, bounds: { width: maxX - minX, depth: maxY - minY, height: maxZ - minZ } };
@@ -808,6 +853,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
       },
       elevatorCadModel,
       mechanismPose,
+      mechanismMotionValidation,
     };
   }
   const parameters = resolveProjectParameterValues(project) as EscalatorInput;
