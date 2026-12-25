@@ -4,10 +4,10 @@ import { buildHydronicMini80x5Geometry, validateHydraulicPipeRoute, type Hydraul
 import { buildPulleyRopePath } from "./pulleyRopeGeometry";
 import type { ElevatorTractionPose } from "./mechanismKinematics";
 
-export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweight" | "buffer" | "machine-room" | "traction-machine" | "traction-sheave" | "hydraulic-cylinder" | "hydraulic-footplate" | "hydraulic-power-unit";
-export type CadPart = { id: string; kind: CadPartKind; name: string; x: number; y: number; z: number; width: number; depth: number; height: number; material: string; editable: boolean };
-export type CadPath = { id: string; kind: "traction-rope"; ropeIndex: number; diameterMm: number; points: Array<{ x: number; y: number; z: number }>; material: "rope-specification-unverified" };
-export type LiftCadModel = { schemaVersion: 1; units: "mm"; revision: number; parameters: LiftDesignInput; parts: CadPart[]; paths?: CadPath[]; hydraulicJackGeometry?: HydraulicJackGeometry | null; hydraulicPipeRoutes?: HydraulicPipeRoute[]; hydraulicPortReferences?: HydraulicPortReference[]; bounds: { width: number; depth: number; height: number } };
+export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweight" | "buffer" | "machine-room" | "traction-machine" | "traction-sheave" | "rope-anchor" | "hydraulic-cylinder" | "hydraulic-footplate" | "hydraulic-power-unit";
+export type CadPart = { id: string; kind: CadPartKind; name: string; x: number; y: number; z: number; width: number; depth: number; height: number; material: string; editable: boolean; anchorRole?: "car-moving" | "counterweight-moving" | "fixed-overhead"; attachmentPartId?: string };
+export type CadPath = { id: string; kind: "traction-rope"; ropeIndex: number; diameterMm: number; points: Array<{ x: number; y: number; z: number }>; material: "rope-specification-unverified"; centerOffsetMm?: number; startAnchorId?: string; endAnchorId?: string; startAnchorRole?: "car-moving" | "fixed-overhead"; endAnchorRole?: "counterweight-moving" | "fixed-overhead"; movingPulleyPartIds?: string[] };
+export type LiftCadModel = { schemaVersion: 1; units: "mm"; revision: number; parameters: LiftDesignInput; parts: CadPart[]; paths?: CadPath[]; ropeLayout?: { centerSpacingMm: number; minimumSurfaceGapMm: number; requiredFaceWidthMm: number; availableFaceWidthMm?: number; fitsSheaveFace?: boolean; spacingSource: "configured" | "provisional-diameter-derived" }; hydraulicJackGeometry?: HydraulicJackGeometry | null; hydraulicPipeRoutes?: HydraulicPipeRoute[]; hydraulicPortReferences?: HydraulicPortReference[]; bounds: { width: number; depth: number; height: number } };
 export type CadAssemblyIssue = { severity: "error" | "warning"; partId: string; otherPartId?: string; category?: "part-interference" | "rope-interference" | "rope-crossing" | "hydraulic-pipe-interference"; message: string };
 
 type Vec3 = { x:number; y:number; z:number };
@@ -36,7 +36,7 @@ function segmentDistanceSquared(p1:Vec3,q1:Vec3,p2:Vec3,q2:Vec3):number {
 }
 function intentionalPartContact(a:CadPart,b:CadPart):boolean {
   const kinds=[a.kind,b.kind];
-  return (kinds.includes("car")&&kinds.includes("door"))||(kinds.includes("traction-machine")&&kinds.includes("traction-sheave"))||(kinds.includes("counterweight")&&kinds.includes("traction-sheave"))||(kinds.includes("hydraulic-cylinder")&&kinds.includes("hydraulic-footplate"));
+  return (kinds.includes("car")&&kinds.includes("door"))||(kinds.includes("traction-machine")&&kinds.includes("traction-sheave"))||(kinds.includes("counterweight")&&kinds.includes("traction-sheave"))||(kinds.includes("hydraulic-cylinder")&&kinds.includes("hydraulic-footplate"))||(kinds.includes("rope-anchor")&&(kinds.includes("car")||kinds.includes("counterweight")));
 }
 
 export const LIFT_PART_LIBRARY: ReadonlyArray<{ kind: CadPartKind; nameFa: string; nameEn: string; material: string; descriptionFa: string; descriptionEn: string }> = [
