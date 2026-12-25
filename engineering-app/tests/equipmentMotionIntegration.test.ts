@@ -29,7 +29,7 @@ const sliderJoint = (id: string, parent: EngineeringPart, child: EngineeringPart
 
 describe("Generated elevator and escalator motion reference integrations", () => {
   it("rebuilds the traction rope path and validates the full elevator travel sweep from the central project model", () => {
-    const initial = createEngineeringProject("elevator", "Full travel rope sweep");
+    const initial = createEngineeringProject("elevator", "Full travel rope sweep", {\n      ...createEngineeringProject("elevator").parameters as import("../src/engineering/liftDesignEngine").LiftDesignInput,\n      tractionRopeCount: 4, tractionRopeDiameterMm: 10, tractionSuspensionRatio: 1,\n      tractionSheaveDiameterMm: 400, tractionSheaveGrooveCount: 4,\n    });
     const definition = {
       kind: "elevator-traction" as const,
       reeving: "1:1" as const,
