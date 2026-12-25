@@ -8,6 +8,13 @@ export type LiftDesignInput = {
   machineRoomWidthMm?: number;
   machineRoomDepthMm?: number;
   machineRoomHeightMm?: number;
+  /** User-entered, source-backed maintenance access geometry; no regulatory default is assumed. */
+  machineServiceAccessSide?: "x-min" | "x-max" | "y-min" | "y-max";
+  machineServiceClearanceMm?: number;
+  machineServiceRouteWidthMm?: number;
+  machineAccessDoorWidthMm?: number;
+  machineExtractionPathWidthMm?: number;
+  machineExtractionPathHeightMm?: number;
   tractionMachineWidthMm?: number;
   tractionMachineDepthMm?: number;
   tractionMachineHeightMm?: number;
@@ -52,6 +59,15 @@ export type LiftDesignInput = {
   hydraulicCylinderPlacement?: "center" | "side" | "twin-side";
   /** Axis along which a verified two-jack twin-side pair is separated. */
   hydraulicCylinderPairAxis?: "x" | "y";
+  /** Manufacturer/structural evidence and anchor data; omitted values remain unapproved. */
+  hydraulicJackMountingDrawingRef?: string;
+  hydraulicJackStructuralApprovalRef?: string;
+  hydraulicAnchorBoltDiameterMm?: number;
+  hydraulicAnchorEmbedmentMm?: number;
+  hydraulicAnchorBoltGrade?: string;
+  hydraulicJackSupportWidthMm?: number;
+  hydraulicJackSupportDepthMm?: number;
+  hydraulicJackSupportThicknessMm?: number;
   hydraulicCylinderXmm?: number;
   hydraulicCylinderYmm?: number;
   hydraulicCylinderSpacingMm?: number;
@@ -88,6 +104,18 @@ export type LiftDesignInput = {
   bufferWidthMm?: number;
   bufferDepthMm?: number;
   bufferHeightMm?: number;
+  /** Terminal-stop and buffer-contact datums; must come from the approved lift layout. */
+  carLowestStopZMm?: number;
+  counterweightLowestStopZMm?: number;
+  carBufferContactZMm?: number;
+  counterweightBufferContactZMm?: number;
+  bufferCompressionStrokeMm?: number;
+  bufferRatedSpeedMs?: number;
+  bufferEnergyCapacityKJ?: number;
+  carBufferXmm?: number;
+  carBufferYmm?: number;
+  counterweightBufferXmm?: number;
+  counterweightBufferYmm?: number;
   shaftWidthMm: number;
   shaftDepthMm: number;
   doorWidthMm: number;
