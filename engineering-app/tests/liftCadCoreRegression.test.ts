@@ -46,6 +46,14 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(audit.maintenance.note).toMatch(/مسیر دسترسی/);
   });
 
+  it("reports MRL machine clearance to the shaft boundary without treating it as service-access approval", () => {
+    const model = buildLiftCadModel({ ...input, machineRoomArrangement: "mrl" });
+    const audit = auditLiftClearances(model);
+    expect(audit.measurements.some(item => item.id === "mrl-machine-shaft-edge-clearance" && item.clearanceMm !== null)).toBe(true);
+    expect(audit.maintenance.arrangement).toBe("mrl");
+    expect(audit.maintenance.status).toBe("review-required");
+  });
+
   it("blocks an incomplete hydraulic jack layout and keeps service access unapproved", () => {
     const model = buildLiftCadModel({ ...input, drive: "hydraulic", hydraulicCylinderCount: 2, hydraulicJackType: "direct-acting", hydraulicCylinderBoreMm: 80, hydraulicCylinderStrokeMm: 9000, hydraulicCylinderPlacement: "twin-side" });
     const audit = auditLiftClearances(model);
