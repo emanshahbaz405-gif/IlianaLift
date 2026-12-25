@@ -207,6 +207,14 @@ export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearan
     measurements.push({id:`hydraulic-support-${footplate.id}`,partId:support?.id??footplate.id,otherPartId:footplate.id,clearanceMm:margin,status:margin===null?"input-required":margin>=0?"measured-unverified":"interference",note:"پوشش سطحی تکیه‌گاه زیر صفحه جک؛ ظرفیت بتن، فشار تماسی و انتقال بار باید با محاسبه سازه‌ای تأیید شوند."});
   }
   const holeDiameters=model.hydraulicJackGeometry?.features.filter(feature=>feature.kind==="mounting-hole").map(feature=>feature.dimensions.diameterMm??0)??[];
+  if(model.parameters.drive==="hydraulic"){
+    const marginMeasurement=(id:string,demand:number|undefined,capacity:number|undefined,note:string):CadClearanceMeasurement=>({id,partId:"hydraulic-structural-design",clearanceMm:demand!==undefined&&capacity!==undefined?capacity-demand:null,status:demand===undefined||capacity===undefined?"input-required":capacity-demand>EPSILON?"measured-unverified":"interference",note});
+    measurements.push(
+      marginMeasurement("hydraulic-anchor-tension-capacity-margin",model.parameters.hydraulicAnchorTensionDemandKN,model.parameters.hydraulicAnchorTensionCapacityKN,"حاشیه ظرفیت کششی هر انکر؛ تقاضا و ظرفیت باید از محاسبات معتبر سازه‌ای وارد شوند."),
+      marginMeasurement("hydraulic-anchor-shear-capacity-margin",model.parameters.hydraulicAnchorShearDemandKN,model.parameters.hydraulicAnchorShearCapacityKN,"حاشیه ظرفیت برشی هر انکر؛ اثر گروهی و اندرکنش کشش/برش در این مقایسه ساده محاسبه نمی‌شود."),
+      marginMeasurement("hydraulic-support-bearing-capacity-margin",model.parameters.hydraulicSupportBearingDemandMPa,model.parameters.hydraulicSupportBearingCapacityMPa,"حاشیه فشار تماسی تکیه‌گاه؛ ظرفیت بتن/صفحه باید از محاسبات سازه‌ای وارد شود."),
+    );
+  }
   if(model.parameters.drive==="hydraulic")measurements.push({
     id:"hydraulic-anchor-hole-fit",partId:"hydraulic-footplate-main",
     clearanceMm:holeDiameters.length&&model.parameters.hydraulicAnchorBoltDiameterMm!==undefined?Math.min(...holeDiameters)-model.parameters.hydraulicAnchorBoltDiameterMm:null,
@@ -300,10 +308,24 @@ export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearan
   const supports=model.parts.filter(part=>part.id.startsWith("hydraulic-support-"));
   if(footplates.length!==configuredCount){status="blocked";findings.push("برای هر جک باید صفحه زیرجک دارای نقشه و الگوی سوراخ مهار متناظر وجود داشته باشد.");}
   if(supports.length!==configuredCount){status="blocked";findings.push("پاکت تکیه‌گاه سازه‌ای مستقل برای هر صفحه زیرجک تعریف نشده است.");}
-  const anchorInputs=[model.parameters.hydraulicJackMountingDrawingRef,model.parameters.hydraulicJackStructuralApprovalRef,model.parameters.hydraulicAnchorBoltGrade].every(value=>typeof value==="string"&&value.trim().length>0)&&
-    [model.parameters.hydraulicAnchorBoltDiameterMm,model.parameters.hydraulicAnchorEmbedmentMm,model.parameters.hydraulicJackSupportWidthMm,model.parameters.hydraulicJackSupportDepthMm,model.parameters.hydraulicJackSupportThicknessMm].every(value=>value!==undefined&&Number.isFinite(value)&&value>0);
-  if(!anchorInputs){status="blocked";findings.push("مدارک نصب و مهار جک کامل نیست: نقشه نصب، مرجع طراحی سازه، کلاس انکر، قطر و عمق کاشت، و ابعاد تکیه‌گاه باید ثبت شوند.");}
-  else findings.push("اطلاعات نصب/مهار و ابعاد تکیه‌گاه وارد شده‌اند؛ ظرفیت بتن، کشش/برش انکر، خمش صفحه، بارهای نامتقارن و تأیید مهندس سازه همچنان نیازمند محاسبه و بازبینی مستقل‌اند.");
+  const designLoadsConfigured = (configuredCount===1 && (model.parameters.hydraulicJack1DesignLoadKN??0)>0) || (configuredCount===2 && (model.parameters.hydraulicJack1DesignLoadKN??0)>0 && (model.parameters.hydraulicJack2DesignLoadKN??0)>0);
+  if(!designLoadsConfigured){status="blocked";findings.push("بار واکنش طراحی هر جک باید جداگانه از محاسبات سازه وارد شود؛ برای دو جک، بار جک اول و دوم جدا ثبت شوند.");}
+  const anchorInputs=[model.parameters.hydraulicJackMountingDrawingRef,model.parameters.hydraulicJackStructuralApprovalRef,model.parameters.hydraulicStructuralCalculationRef,model.parameters.hydraulicReinforcementDrawingRef,model.parameters.hydraulicAnchorBoltGrade].every(value=>typeof value==="string"&&value.trim().length>0)&&
+    [model.parameters.hydraulicConcreteStrengthMPa,model.parameters.hydraulicAnchorBoltDiameterMm,model.parameters.hydraulicAnchorEmbedmentMm,model.parameters.hydraulicAnchorEdgeDistanceMm,model.parameters.hydraulicAnchorSpacingMm,model.parameters.hydraulicAnchorTensionDemandKN,model.parameters.hydraulicAnchorShearDemandKN,model.parameters.hydraulicAnchorTensionCapacityKN,model.parameters.hydraulicAnchorShearCapacityKN,model.parameters.hydraulicSupportBearingDemandMPa,model.parameters.hydraulicSupportBearingCapacityMPa,model.parameters.hydraulicJackSupportWidthMm,model.parameters.hydraulicJackSupportDepthMm,model.parameters.hydraulicJackSupportThicknessMm].every(value=>value!==undefined&&Number.isFinite(value)&&value>0);
+  if(!anchorInputs){status="blocked";findings.push("ممیزی سازه‌ای ناقص است: مقاومت بتن، مرجع آرماتور، فاصله لبه و محور انکر، تقاضا/ظرفیت کششی و برشی، فشار تماسی و مراجع محاسبات باید ثبت شوند.");}
+  else {
+    findings.push("ورودی‌های سازه‌ای و مراجع محاسبات ثبت شده‌اند؛ این سامانه فقط تقاضا و ظرفیت اعلام‌شده را مقایسه می‌کند و جایگزین طراحی/امضای مهندس سازه نیست.");
+    if((model.parameters.hydraulicAnchorTensionCapacityKN as number)<(model.parameters.hydraulicAnchorTensionDemandKN as number)){status="blocked";findings.push("ظرفیت کششی انکر از تقاضای کششی واردشده کمتر است.");}
+    if((model.parameters.hydraulicAnchorShearCapacityKN as number)<(model.parameters.hydraulicAnchorShearDemandKN as number)){status="blocked";findings.push("ظرفیت برشی انکر از تقاضای برشی واردشده کمتر است.");}
+    if((model.parameters.hydraulicSupportBearingCapacityMPa as number)<(model.parameters.hydraulicSupportBearingDemandMPa as number)){status="blocked";findings.push("ظرفیت فشار تماسی تکیه‌گاه از فشار طراحی واردشده کمتر است.");}
+  }
+  if(placement==="twin-side"&&cylinders.length===2){
+    const centers=cylinders.map(part=>({x:part.x+part.width/2,y:part.y+part.depth/2}));
+    const dx=Math.abs(centers[0].x-centers[1].x),dy=Math.abs(centers[0].y-centers[1].y),spacing=model.parameters.hydraulicCylinderSpacingMm??0;
+    const pairValid=model.parameters.hydraulicCylinderPairAxis==="x" ? Math.abs(dx-spacing)<=1e-4&&dy<=1e-4 : Math.abs(dy-spacing)<=1e-4&&dx<=1e-4;
+    if(!pairValid){status="blocked";findings.push("فاصله واقعی مراکز جک‌ها با فاصله ورودی و محور جفت X/Y تطبیق ندارد.");}
+    if(footplates.length!==2||supports.length!==2||footplates.some(plate=>!supports.some(support=>support.attachmentPartId===plate.id))){status="blocked";findings.push("هر دو جک باید صفحه و تکیه‌گاه مستقل و متصل به همان جک داشته باشند.");}
+  }
   if(placement==="side"||placement==="twin-side"){
     findings.push("آرایش جانبی جک باید با نقشه سازه، نقاط مهار، مسیر لوله و پاکت کابین/ریل تطبیق داده شود.");
   }
