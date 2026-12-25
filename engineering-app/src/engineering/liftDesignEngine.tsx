@@ -95,6 +95,19 @@ export type LiftDesignInput = {
   /** Manufacturer/structural evidence and anchor data; omitted values remain unapproved. */
   hydraulicJackMountingDrawingRef?: string;
   hydraulicJackStructuralApprovalRef?: string;
+  hydraulicStructuralCalculationRef?: string;
+  hydraulicReinforcementDrawingRef?: string;
+  hydraulicJack1DesignLoadKN?: number;
+  hydraulicJack2DesignLoadKN?: number;
+  hydraulicConcreteStrengthMPa?: number;
+  hydraulicAnchorEdgeDistanceMm?: number;
+  hydraulicAnchorSpacingMm?: number;
+  hydraulicAnchorTensionDemandKN?: number;
+  hydraulicAnchorShearDemandKN?: number;
+  hydraulicAnchorTensionCapacityKN?: number;
+  hydraulicAnchorShearCapacityKN?: number;
+  hydraulicSupportBearingDemandMPa?: number;
+  hydraulicSupportBearingCapacityMPa?: number;
   hydraulicAnchorBoltDiameterMm?: number;
   hydraulicAnchorEmbedmentMm?: number;
   hydraulicAnchorBoltGrade?: string;
