@@ -1123,3 +1123,35 @@ test("escalator guide rails rebuild as two continuous closed OCCT T-section swee
   expect(result.previewSegmentCount).toBe(0);
   expect(result.featureGraphStaleSketchCount).toBe(0);
 });
+
+
+test("OCCT sweep-solid produces a closed positive-volume solid along an open path", async ({ page }) => {
+  await page.goto("/");
+  const result = await page.evaluate(() => new Promise(resolve => {
+    const worker = new Worker("/workers/occt-cad-worker.js", { type: "module" });
+    const timer = setTimeout(() => { worker.terminate(); resolve({ type: "timeout" }); }, 90_000);
+    worker.onmessage = event => { clearTimeout(timer); worker.terminate(); resolve(event.data); };
+    worker.onerror = event => { clearTimeout(timer); worker.terminate(); resolve({ type: "worker-error", message: event.message }); };
+    worker.postMessage({
+      type: "sweep-solid",
+      profilePlane: "YZ",
+      profileOffsetMm: 0,
+      profile: {
+        id: "test-t-section",
+        kind: "polyline",
+        closed: true,
+        points: [
+          { x: -20, y: -30 }, { x: 20, y: -30 },
+          { x: 20, y: -22 }, { x: 6, y: -22 },
+          { x: 6, y: 0 }, { x: -6, y: 0 },
+          { x: -6, y: -22 }, { x: -20, y: -22 }
+        ]
+      },
+      path: [{ x: 0, y: 0, z: -15 }, { x: 100, y: 0, z: -15 }]
+    });
+  }));
+  expect(result.type).toBe("occt-sweep-result");
+  expect(result.valid).toBe(true);
+  expect(Number(result.volumeMm3)).toBeGreaterThan(0);
+  expect(result.topology?.solid).toBe(1);
+});
