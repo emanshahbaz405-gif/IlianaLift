@@ -266,7 +266,9 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
       }
       for(let index=0;index<count;index++){
         const offset=(index-(count-1)/2)*ropeSpan;
-        const carXLine=carCenterX+offset, cwXLine=cwCenterX+offset, ropeY=carCenterY+offset;
+        // Rope grooves are distributed across the sheave face (Y); their
+        // pulley centers stay on the common X-Z center plane.
+        const carXLine=carCenterX, cwXLine=cwCenterX, ropeY=carCenterY+offset;
         let points:Array<{x:number;y:number;z:number}>;
         if(ratio===1){
           points=buildPulleyRopePath(
