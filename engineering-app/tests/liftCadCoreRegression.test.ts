@@ -80,7 +80,22 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     const audit = auditLiftClearances(model);
     expect(audit.measurements.find(item => item.id === "car-buffer-terminal-approach")?.clearanceMm).toBe(400);
     expect(audit.measurements.find(item => item.id === "counterweight-buffer-terminal-approach")?.clearanceMm).toBe(400);
-    expect(audit.maintenance.findings.some(item => item.includes("ظرفیت جذب انرژی"))).toBe(false);
+    expect(audit.maintenance.findings.some(item => item.includes("داده انتهای کورس/بافر ناقص است"))).toBe(false);
+  });
+
+  it("allows only documented buffer compression within the configured stroke", () => {
+    const valid = buildLiftCadModel({
+      ...input, carLowestStopZMm: 500, counterweightLowestStopZMm: 500,
+      carBufferContactZMm: 100, counterweightBufferContactZMm: 100,
+      bufferCompressionStrokeMm: 100, bufferRatedSpeedMs: 1.5, bufferEnergyCapacityKJ: 10,
+    }, 1, { carZMm: 50, counterweightZMm: 500 });
+    expect(validateCadAssembly(valid).some(issue => issue.partId === "buffer-car" && issue.severity === "error")).toBe(false);
+    const overCompressed = buildLiftCadModel({
+      ...input, carLowestStopZMm: 500, counterweightLowestStopZMm: 500,
+      carBufferContactZMm: 100, counterweightBufferContactZMm: 100,
+      bufferCompressionStrokeMm: 100, bufferRatedSpeedMs: 1.5, bufferEnergyCapacityKJ: 10,
+    }, 1, { carZMm: -50, counterweightZMm: 500 });
+    expect(validateCadAssembly(overCompressed).some(issue => issue.partId === "buffer-car" && issue.severity === "error")).toBe(true);
   });
 
   it("builds MR maintenance work and extraction envelopes and keeps external access review open", () => {
