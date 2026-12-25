@@ -1138,10 +1138,10 @@ export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoin
   const driver = joints.find(joint => joint.id === driverJointId);
   if (!driver) throw new Error("اتصال محرک برای شبیه‌سازی پیدا نشد.");
   if (!["revolute", "slider", "screw"].includes(driver.kind)) throw new Error("برای محرک حرکت فقط اتصال لولایی، کشویی یا پیچی پشتیبانی می‌شود.");
-  const jointIssues = validateCadJoints(parts, joints);
-  if (jointIssues.length) throw new Error("حرکت به دلیل وجود اتصال نامعتبر متوقف شد: " + jointIssues.map(issue => issue.message).join(" "));
   if (!Number.isFinite(fromValue) || !Number.isFinite(toValue)) throw new Error("محدوده حرکت معتبر نیست.");
   if (!Number.isFinite(frameCount)) throw new Error("تعداد فریم معتبر نیست.");
+  const jointIssues = validateCadJoints(parts, joints);
+  if (jointIssues.length) throw new Error("حرکت به دلیل وجود اتصال نامعتبر متوقف شد: " + jointIssues.map(issue => issue.message).join(" "));
   const count = Math.max(2, Math.min(180, Math.floor(frameCount)));
   const frames: CadMotionFrame[] = [];
   let seed = parts.map(part => ({ ...part }));
