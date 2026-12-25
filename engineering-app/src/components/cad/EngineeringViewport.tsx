@@ -25,6 +25,8 @@ const colors: Record<string, string> = {
   counterweight: "#8d9ba8", buffer: "#c47d56", truss: "#54738b", steps: "#d5b66d",
   handrail: "#e8d39b", landing: "#6e8799", drive: "#b78f3a", tension: "#8798a5", skirt: "#9baebc",
   "maintenance-access": "#2d9c8b", "machine-extraction-path": "#a78bfa",
+  "machine-access-door": "#c084fc", "machine-vertical-access": "#34a399",
+  "machine-maintenance-platform": "#64748b", "machine-vertical-extraction-path": "#8b5cf6", "machine-hoist": "#d97706",
   "hydraulic-support": "#7f8c9a", "hydraulic-footplate": "#d2a65a",
   "hydraulic-cylinder": "#6b9db7", "hydraulic-power-unit": "#b18b5b",
 };
