@@ -7,6 +7,7 @@ import {
 } from "../src/engineering/mechanismKinematics";
 
 const elevator = (reeving: "1:1" | "2:1"): ElevatorTractionDefinition => ({
+  kind: "elevator-traction",
   reeving,
   sheavePitchRadiusMm: 250,
   ropeCount: 4,
@@ -27,6 +28,7 @@ const elevator = (reeving: "1:1" | "2:1"): ElevatorTractionDefinition => ({
 });
 
 const escalator: EscalatorTrackDefinition = {
+  kind: "escalator-chain",
   closedPath: [
     { x: 0, y: 0, z: 0 }, { x: 400, y: 0, z: 0 },
     { x: 400, y: 0, z: 200 }, { x: 0, y: 0, z: 200 },
