@@ -478,3 +478,35 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
     rollerEnvelopeCenters, rollerDiameterMm: definition.rollerDiameterMm, rollerWidthMm: definition.rollerWidthMm, sprocketTrackGeometry,
   };
 }
+
+
+/**
+ * Builds a bounded full-travel sweep. Geometry consumers must rebuild the
+ * rope path at every returned pose; translating a previously sampled rope
+ * polyline does not preserve moving-pulley tangent contacts.
+ */
+export function sampleElevatorTractionSweep(
+  definition: ElevatorTractionDefinition,
+  maximumCarTravelStepMm = 50,
+  maximumSamples = 1000,
+): ElevatorTractionPose[] {
+  validateElevatorTractionDefinition(definition);
+  if (!Number.isFinite(maximumCarTravelStepMm) || maximumCarTravelStepMm <= 0) {
+    throw new Error("Maximum elevator travel sample step must be finite and positive.");
+  }
+  if (!Number.isInteger(maximumSamples) || maximumSamples < 2) {
+    throw new Error("Elevator travel sweep requires at least two permitted samples.");
+  }
+  const span = definition.carTravelMaxZMm - definition.carTravelMinZMm;
+  const intervals = Math.max(1, Math.ceil(span / maximumCarTravelStepMm));
+  const sampleCount = intervals + 1;
+  if (sampleCount > maximumSamples) {
+    throw new Error("Elevator travel sweep exceeds the configured sample budget; increase the step or sample budget explicitly.");
+  }
+  const reevingFactor = definition.reeving === "1:1" ? 1 : 2;
+  return Array.from({ length: sampleCount }, (_, index) => {
+    const carZMm = definition.carTravelMinZMm + span * index / intervals;
+    const sheaveAngleRad = -(carZMm - definition.initialCarZMm) * reevingFactor / definition.sheavePitchRadiusMm;
+    return solveElevatorTractionPose(definition, sheaveAngleRad);
+  });
+}
