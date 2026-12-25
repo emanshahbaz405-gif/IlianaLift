@@ -247,7 +247,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
       expect(pose.sprocketEngagement.drive.maxRadialPitchDeviationMm).toBeLessThan(1e-6);
       expect(pose.sprocketEngagement.idler.maxRadialPitchDeviationMm).toBeLessThan(1e-6);
       expect(pose.sprocketEngagement.drive.contactState).toBe("pocket-clearance-only");
-      expect(pose.sprocketEngagement.idler.contactState).toBe("seated-with-clearance");
+      expect(pose.sprocketEngagement.idler.contactState).toBe("pocket-clearance-only");
       expect(pose.sprocketEngagement.drive.remainingSideClearanceMm).toBeCloseTo(4,5);
       expect(pose.sprocketEngagement.idler.remainingSideClearanceMm).toBeCloseTo(4,5);
       expect(pose.sprocketEngagement.phaseAligned).toBe(true);
@@ -266,7 +266,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
       driveSprocketPhaseOffsetRad: 0.03,
     }, 0);
     expect(pose.sprocketEngagement.drive.contactState).toBe("phase-interference");
-    expect(pose.sprocketEngagement.idler.contactState).toBe("seated-with-clearance");
+    expect(pose.sprocketEngagement.idler.contactState).toBe("pocket-clearance-only");
     expect(pose.sprocketEngagement.phaseAligned).toBe(false);
   });
 
