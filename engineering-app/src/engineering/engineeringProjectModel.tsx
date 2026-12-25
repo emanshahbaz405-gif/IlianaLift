@@ -640,9 +640,10 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
         id:`step-chain-roller-${index+1}`,kind:"step-roller",name:`Step-chain cylindrical roller ${index+1} · parametric profile`,
         x:center.x-rollerDiameter/2,y:center.y-rollerWidth/2,z:center.z-rollerDiameter/2,
         width:rollerDiameter,depth:rollerWidth,height:rollerDiameter,
-        rotationX:Math.PI/2,
         cadGeometry:{
-          kind:"revolve",plane:"XY",segments:48,
+          // XZ plane rotates the lathe axis into the lateral (model Y) direction
+          // before local dimensions are scaled, preserving the true roller width.
+          kind:"revolve",plane:"XZ",segments:48,
           profile:[
             {x:0,y:-rollerWidth/2},{x:rollerDiameter/2,y:-rollerWidth/2},
             {x:rollerDiameter/2,y:rollerWidth/2},{x:0,y:rollerWidth/2},{x:0,y:-rollerWidth/2},
