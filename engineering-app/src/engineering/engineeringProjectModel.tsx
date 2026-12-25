@@ -414,13 +414,135 @@ export function updateEngineeringJoints(project: EngineeringProjectModel, joints
   return { ...project, joints, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
+function synchronizeEscalatorGuideRailSweepFeatures(
+  project: EngineeringProjectModel,
+  definition: EscalatorTrackDefinition,
+): EngineeringProjectModel {
+  const profile = definition.guideRailProfileMm;
+  const rollerDiameter = definition.rollerDiameterMm;
+  const clearance = definition.rollerRailClearanceMm;
+  if (!definition.generateFromSprocketCenters || !profile || rollerDiameter === undefined || clearance === undefined) return project;
+  const pose = solveEscalatorChainPose(definition, 0);
+  const track = pose.sprocketTrackGeometry;
+  if (!track) return project;
+  const sides = ["left", "right"] as const;
+  const generatedSketchIds = sides.flatMap(side => [
+    "escalator-guide-rail-profile-" + side,
+    "escalator-guide-rail-path-" + side,
+  ]);
+  const generatedFeatureIds = sides.map(side => "escalator-guide-rail-sweep-" + side);
+  const generatedSketches: CadSketch[] = [];
+  const generatedFeatures: EngineeringFeatureRecord[] = [];
+  const now = new Date().toISOString();
+  for (const side of sides) {
+    const path = track.guideRailCenterlines[side];
+    if (path.length < 4 || Math.hypot(path[0].x - path[path.length - 1].x, path[0].y - path[path.length - 1].y, path[0].z - path[path.length - 1].z) > 1e-6) {
+      throw new Error("The " + side + " guide-rail sweep path must be a closed, explicitly repeated polyline.");
+    }
+    const profileSketchId = "escalator-guide-rail-profile-" + side;
+    const profileEntityId = "escalator-guide-rail-profile-contour-" + side;
+    const pathSketchId = "escalator-guide-rail-path-" + side;
+    const pathEntityId = "escalator-guide-rail-centerline-" + side;
+    const runningSurfaceZ = path[0].z - rollerDiameter / 2 - clearance;
+    const bottomZ = runningSurfaceZ - profile.webHeightMm;
+    const centerY = path[0].y;
+    const profilePoints = [
+      { x: centerY - profile.baseWidthMm / 2, y: bottomZ },
+      { x: centerY + profile.baseWidthMm / 2, y: bottomZ },
+      { x: centerY + profile.baseWidthMm / 2, y: bottomZ + profile.baseThicknessMm },
+      { x: centerY + profile.webWidthMm / 2, y: bottomZ + profile.baseThicknessMm },
+      { x: centerY + profile.webWidthMm / 2, y: runningSurfaceZ },
+      { x: centerY - profile.webWidthMm / 2, y: runningSurfaceZ },
+      { x: centerY - profile.webWidthMm / 2, y: bottomZ + profile.baseThicknessMm },
+      { x: centerY - profile.baseWidthMm / 2, y: bottomZ + profile.baseThicknessMm },
+    ];
+    generatedSketches.push(
+      {
+        id: profileSketchId,
+        name: "Continuous " + side + " guide rail · T-section profile",
+        plane: "YZ",
+        offsetMm: path[0].x,
+        entities: [{ id: profileEntityId, kind: "polyline", points: profilePoints, closed: true }],
+        constraints: [],
+      },
+      {
+        id: pathSketchId,
+        name: "Continuous " + side + " guide rail · closed sweep path",
+        plane: "XZ",
+        offsetMm: centerY,
+        // The coincident first/last point closes the spine while keeping the
+        // sketch entity open for the existing Sweep feature executor contract.
+        entities: [{ id: pathEntityId, kind: "polyline", points: path.map(point => ({ x: point.x, y: point.z })), closed: false }],
+        constraints: [],
+      },
+    );
+    const xs = path.map(point => point.x), zs = path.map(point => point.z);
+    const outputId = "step-guide-rail-" + side + "-continuous";
+    const snapshot: EngineeringPart = {
+      id: outputId,
+      kind: "track-rail",
+      name: "Continuous " + side + " guide rail · OCCT swept T-section",
+      x: Math.min(...xs) - profile.webHeightMm,
+      y: centerY - profile.baseWidthMm / 2,
+      z: Math.min(...zs) - profile.webHeightMm,
+      width: Math.max(...xs) - Math.min(...xs) + 2 * profile.webHeightMm,
+      depth: profile.baseWidthMm,
+      height: Math.max(...zs) - Math.min(...zs) + 2 * profile.webHeightMm,
+      material: "parametric T-section; manufacturer-specific rail profile not yet sourced",
+      editable: false,
+      assemblyPath: ["escalator", "step-chain", "guide-rails", side],
+    };
+    const prior = (project.featureHistory || []).find(feature => feature.id === "escalator-guide-rail-sweep-" + side);
+    generatedFeatures.push({
+      id: "escalator-guide-rail-sweep-" + side,
+      operation: "sweep-solid",
+      label: "Continuous " + side + " guide rail · closed OCCT sweep",
+      outputPartId: outputId,
+      inputPartIds: [],
+      sourceSketchIds: [profileSketchId, pathSketchId],
+      sourceSketchRevisions: {
+        [profileSketchId]: Math.max(1, Number(project.sketches?.find(sketch => sketch.id === profileSketchId)?.revision) || 1),
+        [pathSketchId]: Math.max(1, Number(project.sketches?.find(sketch => sketch.id === pathSketchId)?.revision) || 1),
+      },
+      parameters: {
+        recordVersion: 1,
+        workerType: "sweep-solid",
+        sourceSketchId: profileSketchId,
+        operationParameters: { profileEntityId, pathSketchId, pathEntityId },
+        partSnapshot: snapshot,
+      },
+      createdAt: prior?.createdAt || now,
+      status: "active",
+    });
+  }
+  const retainedSketches = (project.sketches || []).filter(sketch => !generatedSketchIds.includes(sketch.id));
+  const withSketches = updateEngineeringSketches(project, [...retainedSketches, ...generatedSketches]);
+  const featuresWithCurrentRevisions = generatedFeatures.map(feature => ({
+    ...feature,
+    sourceSketchRevisions: Object.fromEntries((feature.sourceSketchIds || []).map(id => [
+      id,
+      Math.max(1, Number(withSketches.sketches?.find(sketch => sketch.id === id)?.revision) || 1),
+    ])),
+  }));
+  return {
+    ...withSketches,
+    featureHistory: [
+      ...(withSketches.featureHistory || []).filter(feature => !generatedFeatureIds.includes(feature.id)),
+      ...featuresWithCurrentRevisions,
+    ],
+  };
+}
+
 export function updateEngineeringMechanism(project: EngineeringProjectModel, definition: ElevatorTractionDefinition | EscalatorTrackDefinition, driverValue: number): EngineeringProjectModel {
   if (project.equipmentType === "elevator" && definition.kind !== "elevator-traction") throw new Error("Elevator projects require an elevator traction mechanism definition.");
   if (project.equipmentType === "escalator" && definition.kind !== "escalator-chain") throw new Error("Escalator projects require an escalator chain mechanism definition.");
   if (!Number.isFinite(driverValue)) throw new Error("Mechanism driver value must be finite.");
   if (definition.kind === "elevator-traction") solveElevatorTractionPose(definition, driverValue);
   else solveEscalatorChainPose(definition, driverValue);
-  return { ...project, mechanismDefinition: JSON.parse(JSON.stringify(definition)), mechanismDriverValue: driverValue, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  const synchronized = definition.kind === "escalator-chain"
+    ? synchronizeEscalatorGuideRailSweepFeatures(project, definition)
+    : project;
+  return { ...synchronized, mechanismDefinition: JSON.parse(JSON.stringify(definition)), mechanismDriverValue: driverValue, revision: synchronized.revision + 1, updatedAt: new Date().toISOString() };
 }
 
 export function updateEngineeringMotionSettings(project: EngineeringProjectModel, settings: CadMotionDriverSettings): EngineeringProjectModel {
@@ -600,7 +722,10 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
   const railRollerDiameter = project.mechanismDefinition?.kind === "escalator-chain" ? project.mechanismDefinition.rollerDiameterMm : undefined;
   const railRollerRadius = railRollerDiameter === undefined ? undefined : railRollerDiameter / 2;
   const railRollerClearance = project.mechanismDefinition?.kind === "escalator-chain" ? project.mechanismDefinition.rollerRailClearanceMm : undefined;
-  const generatedTrackParts: EngineeringPart[] = trackGeometry ? (["left","right"] as const).flatMap(side => {
+  const continuousRailSweepsCurrent = (["left","right"] as const).every(side =>
+    project.additionalParts.some(part => part.id === "step-guide-rail-" + side + "-continuous" && part.geometryStatus === "current" && Boolean(part.occtMesh?.brep))
+  );
+  const generatedTrackParts: EngineeringPart[] = trackGeometry && !continuousRailSweepsCurrent ? (["left","right"] as const).flatMap(side => {
     const centerline=trackGeometry.guideRailCenterlines[side];
     if(!railProfile || railRollerRadius === undefined || railRollerClearance === undefined){
       const envelope=boundsOf(centerline);
