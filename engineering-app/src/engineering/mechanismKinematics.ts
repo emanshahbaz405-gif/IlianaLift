@@ -158,14 +158,6 @@ export type EscalatorChainPose = {
 const distance3 = (a: Vector3Mm, b: Vector3Mm): number => Math.hypot(b.x-a.x, b.y-a.y, b.z-a.z);
 const lerp3 = (a: Vector3Mm, b: Vector3Mm, t: number): Vector3Mm => ({ x: a.x+(b.x-a.x)*t, y: a.y+(b.y-a.y)*t, z: a.z+(b.z-a.z)*t });
 
-function sampleClosedPolyline(path: Vector3Mm[], distanceMm: number, cumulative: number[], total: number): Vector3Mm {
-  const wrapped = ((distanceMm % total) + total) % total;
-  let segment = cumulative.findIndex((end, index) => index > 0 && wrapped <= end);
-  if (segment < 1) segment = cumulative.length - 1;
-  const startDistance = cumulative[segment - 1];
-  const segmentLength = cumulative[segment] - startDistance;
-  return lerp3(path[segment - 1], path[segment], segmentLength > 0 ? (wrapped - startDistance) / segmentLength : 0);
-}
 
 function sampleChainPitchPath(
   path: Vector3Mm[],
