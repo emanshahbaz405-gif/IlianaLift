@@ -50,6 +50,7 @@ const escalator: EscalatorTrackDefinition = {
   rollerAxleOffsetMm: 200,
   rollerDiameterMm: 50,
   rollerWidthMm: 20,
+  rollerRailClearanceMm: 0,
   guideRailProfileMm: {baseWidthMm:40,baseThicknessMm:8,webWidthMm:12,webHeightMm:30},
 };
 
@@ -328,6 +329,12 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(railSegment?.cadGeometry?.kind).toBe("extrude");
     expect(railSegment?.cadGeometry?.plane).toBe("YZ");
     expect(railSegment?.cadGeometry?.profile).toHaveLength(8);
+    expect(railSegment?.rotationY).toBeCloseTo(0,8);
+    expect(railSegment?.rotationZ).toBeUndefined();
+    expect(railSegment?.cadGeometry?.profile?.[0]).toEqual({x:0,y:-6});
+    expect(railSegment?.cadGeometry?.profile?.[1]).toEqual({x:0,y:6});
+    expect(railSegment?.z).toBeCloseTo(-40,8);
+    expect(derived.mechanismPose && "rollerRailContact" in derived.mechanismPose ? derived.mechanismPose.rollerRailContact : undefined).toEqual({status:"nominal-contact",nominalGapMm:0});
     expect(derived.parts.filter(part=>part.kind==="step-roller")).toHaveLength(96);
     const roller=derived.parts.find(part=>part.kind==="step-roller");
     expect(roller?.cadGeometry?.kind).toBe("revolve");
