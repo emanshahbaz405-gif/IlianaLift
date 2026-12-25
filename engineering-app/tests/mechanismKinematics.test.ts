@@ -230,6 +230,13 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     }
   });
 
+  it("rejects negative roller-to-rail clearance as geometric interference", () => {
+    expect(() => solveEscalatorChainPose({
+      ...escalator,
+      rollerRailClearanceMm: -0.5,
+    }, 0)).toThrow(/finite and non-negative/);
+  });
+
   it("requires a real roller diameter and positive pocket clearance before claiming engagement clearance", () => {
     expect(() => solveEscalatorChainPose({
       ...escalator,
@@ -333,7 +340,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(railSegment?.rotationZ).toBeUndefined();
     expect(railSegment?.cadGeometry?.profile?.[0]).toEqual({x:0,y:-6});
     expect(railSegment?.cadGeometry?.profile?.[1]).toEqual({x:0,y:6});
-    expect(railSegment?.z).toBeCloseTo(-40,8);
+    expect(railSegment?.z).toBeCloseTo(100/(2*Math.sin(Math.PI/12))-25,8);
     expect(derived.mechanismPose && "rollerRailContact" in derived.mechanismPose ? derived.mechanismPose.rollerRailContact : undefined).toEqual({status:"nominal-contact",nominalGapMm:0});
     expect(derived.parts.filter(part=>part.kind==="step-roller")).toHaveLength(96);
     const roller=derived.parts.find(part=>part.kind==="step-roller");
