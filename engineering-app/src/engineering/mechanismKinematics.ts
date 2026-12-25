@@ -106,6 +106,8 @@ export type EscalatorTrackDefinition = {
   initialChainPhaseMm?: number;
   /** Measured opening width of a sprocket tooth pocket; omit until sourced from a drawing. */
   sprocketToothPocketWidthMm?: number;
+  /** Signed design gap between the roller tread and rail running surface; 0 means nominal contact. */
+  rollerRailClearanceMm?: number;
 };
 
 export type EscalatorSprocketTrackGeometry = {
@@ -140,6 +142,7 @@ export type EscalatorChainPose = {
   idlerSprocketRotationRad: number;
   driveSprocketToothPositions: Vector3Mm[];
   idlerSprocketToothPositions: Vector3Mm[];
+  rollerRailContact: { status: "not-configured" | "nominal-contact" | "clearance"; nominalGapMm?: number };
   sprocketEngagement: {
     drive: { engagedRollerCount: number; maxAngularPhaseErrorRad: number; maxRadialPitchDeviationMm: number };
     idler: { engagedRollerCount: number; maxAngularPhaseErrorRad: number; maxRadialPitchDeviationMm: number };
@@ -247,6 +250,8 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
   finitePositive(definition.rollerAxleOffsetMm, "Step roller axle offset");
   if (definition.rollerDiameterMm !== undefined) finitePositive(definition.rollerDiameterMm, "Step roller diameter");
   if (definition.rollerWidthMm !== undefined) finitePositive(definition.rollerWidthMm, "Step roller width");
+  if (definition.rollerRailClearanceMm !== undefined && (!Number.isFinite(definition.rollerRailClearanceMm) || definition.rollerRailClearanceMm < 0)) throw new Error("Roller-to-rail clearance must be finite and non-negative.");
+  if (definition.rollerRailClearanceMm !== undefined && definition.rollerDiameterMm === undefined) throw new Error("A roller diameter is required to validate roller-to-rail clearance.");
   if (definition.sprocketToothPocketWidthMm !== undefined) finitePositive(definition.sprocketToothPocketWidthMm, "Sprocket tooth pocket width");
   if (definition.sprocketToothPocketWidthMm !== undefined && definition.rollerDiameterMm === undefined) throw new Error("A roller diameter is required to validate sprocket tooth-pocket clearance.");
   if (definition.sprocketToothPocketWidthMm !== undefined && definition.sprocketToothPocketWidthMm <= (definition.rollerDiameterMm as number)) throw new Error("Sprocket tooth-pocket width must exceed the roller diameter.");
@@ -341,6 +346,9 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
     driveSprocketAngleRad: Math.abs(driveSprocketRotationRad),
     driveSprocketRotationRad, idlerSprocketRotationRad,
     driveSprocketToothPositions, idlerSprocketToothPositions,
+    rollerRailContact: definition.rollerRailClearanceMm === undefined
+      ? { status: "not-configured" }
+      : { status: definition.rollerRailClearanceMm <= 1e-8 ? "nominal-contact" : "clearance", nominalGapMm: definition.rollerRailClearanceMm },
     sprocketEngagement: {
       drive: driveEngagement, idler: idlerEngagement, phaseToleranceRad,
       phaseAligned: phaseToleranceRad === undefined ? undefined :
