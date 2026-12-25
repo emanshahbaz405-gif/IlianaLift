@@ -203,6 +203,7 @@ export function buildEscalatorSprocketTrackGeometry(
   // Chain rollers occupy discrete sprocket pitch points. The polygonal chain
   // path therefore uses exact pitch chords; the rail remains smoothly sampled.
   const closedPath:Vector3Mm[]=[driveUpper,idlerUpper,...idlerPitchHalf.slice(1),driveLower,...drivePitchHalf.slice(1)];
+  closedPath[closedPath.length-1]={...closedPath[0]};
   return {
     closedPath,
     driveSprocketRadiusMm: radius,
