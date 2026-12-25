@@ -13,6 +13,11 @@ export type ElevatorTractionDefinition = {
   carTravelMaxZMm: number;
   counterweightTravelMinZMm: number;
   counterweightTravelMaxZMm: number;
+  shaftPitFloorZMm: number;
+  shaftOverheadCeilingZMm: number;
+  carHeightMm: number;
+  requiredPitClearanceMm: number;
+  requiredOverheadClearanceMm: number;
 };
 
 export type ElevatorTractionPose = {
@@ -45,6 +50,14 @@ export function validateElevatorTractionDefinition(definition: ElevatorTractionD
   }
   validateTravel(definition.initialCarZMm, definition.carTravelMinZMm, definition.carTravelMaxZMm, "Car");
   validateTravel(definition.initialCounterweightZMm, definition.counterweightTravelMinZMm, definition.counterweightTravelMaxZMm, "Counterweight");
+  finitePositive(definition.carHeightMm, "Car height");
+  if (![definition.shaftPitFloorZMm, definition.shaftOverheadCeilingZMm, definition.requiredPitClearanceMm, definition.requiredOverheadClearanceMm].every(Number.isFinite) ||
+      definition.requiredPitClearanceMm < 0 || definition.requiredOverheadClearanceMm < 0 ||
+      definition.shaftOverheadCeilingZMm <= definition.shaftPitFloorZMm) throw new Error("Shaft pit and overhead envelope are invalid.");
+  if (definition.carTravelMinZMm < definition.shaftPitFloorZMm + definition.requiredPitClearanceMm - 1e-8 ||
+      definition.carTravelMaxZMm + definition.carHeightMm + definition.requiredOverheadClearanceMm > definition.shaftOverheadCeilingZMm + 1e-8) {
+    throw new Error("Car travel limits violate the shaft pit or overhead clearance envelope.");
+  }
 }
 
 export function solveElevatorTractionPose(
