@@ -539,6 +539,13 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
       expect(audit.maintenance.status).toBe("review-required");
       expect(audit.maintenance.measurements.filter(item=>item.id.startsWith("hydraulic-support-hydraulic-footplate-")).length).toBe(2);
       expect(validateCadAssembly(model).some(issue=>issue.severity==="error"&&issue.partId.startsWith("hydraulic-support"))).toBe(false);
+      const originalSupport=supports[0];
+      const shiftedSupport={...model,parts:model.parts.map(part=>part.id===originalSupport.id?{...part,x:part.x+25}:part)};
+      expect(validateCadAssembly(shiftedSupport).some(issue=>issue.partId===originalSupport.id&&issue.message.includes("تمام سطح صفحه"))).toBe(true);
+      const verticallyDetachedSupport={...model,parts:model.parts.map(part=>part.id===originalSupport.id?{...part,z:part.z-10}:part)};
+      expect(validateCadAssembly(verticallyDetachedSupport).some(issue=>issue.partId===originalSupport.id&&issue.message.includes("هم‌تراز"))).toBe(true);
+      const detachedFootplate={...model,parts:model.parts.map(part=>part.id===plates[0].id?{...part,attachmentPartId:undefined}:part)};
+      expect(validateCadAssembly(detachedFootplate).some(issue=>issue.partId===plates[0].id&&issue.message.includes("دقیقاً به یک جک"))).toBe(true);
       const inadequateAnchor = { ...model, parameters: { ...model.parameters, hydraulicAnchorShearCapacityKN: 1 } };
       expect(auditLiftClearances(inadequateAnchor).maintenance.status).toBe("blocked");
       expect(auditLiftClearances(inadequateAnchor).measurements.find(item=>item.id==="hydraulic-anchor-shear-capacity-margin")?.clearanceMm).toBeLessThan(0);
