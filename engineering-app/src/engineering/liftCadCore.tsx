@@ -263,7 +263,6 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
           {id:"traction-sheave-counterweight",kind:"traction-sheave",name:"Counterweight moving pulley envelope",x:cwCenterX-radius,y:cw.y+cw.depth/2-pulleyDepth/2,z:cwAnchorZ,width:sheaveDia,depth:pulleyDepth,height:sheaveDia,material:"moving-pulley-envelope-groove-unverified",editable:false}
         );
       }
-      const arc = (cx:number,cz:number,r:number,start:number,end:number,y:number) => Array.from({length:9},(_,i)=>{const a=start+(end-start)*i/8;return {x:cx+Math.cos(a)*r,y,z:cz+Math.sin(a)*r};});
       for(let index=0;index<count;index++){
         const offset=(index-(count-1)/2)*ropeSpan;
         const carXLine=carCenterX+offset, cwXLine=cwCenterX+offset, ropeY=carCenterY+offset;
@@ -276,8 +275,30 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
             {startBranch:-1,endBranch:1,tangentModes:[],tangentBranches:[],wrapDirections:[-1],arcSegments:24},
           );
         } else {
-          const carPulleyZ=carAnchorZ+radius, cwPulleyZ=cwAnchorZ+radius;
-          points=[{x:carXLine-radius,y:ropeY,z:input.travelMm+input.overheadMm},{x:carXLine-radius,y:ropeY,z:carPulleyZ},...arc(carXLine,carPulleyZ,radius,Math.PI,2*Math.PI,ropeY),{x:machineCenterX-radius,y:ropeY,z:driveCenterZ},...arc(machineCenterX,driveCenterZ,radius,Math.PI,0,ropeY),{x:cwXLine+radius,y:ropeY,z:cwPulleyZ},...arc(cwXLine,cwPulleyZ,radius,0,-Math.PI,ropeY),{x:cwXLine-radius,y:ropeY,z:input.travelMm+input.overheadMm}];
+          // 2:1 topology: fixed overhead dead-end -> car moving pulley ->
+          // fixed drive sheave -> counterweight moving pulley -> fixed dead-end.
+          // All three pitch circles share this rope plane; tangent branches and
+          // wrap directions are explicit rather than hand-drawn polylines.
+          const ceilingZ=input.travelMm+input.overheadMm;
+          const carPulleyCenter={x:carXLine,y:ropeY,z:carAnchorZ+radius};
+          const drivePulleyCenter={x:machineCenterX,y:ropeY,z:driveCenterZ};
+          const cwPulleyCenter={x:cwXLine,y:ropeY,z:cwAnchorZ+radius};
+          points=buildPulleyRopePath(
+            {x:carXLine-radius,y:ropeY,z:ceilingZ},
+            {x:cwXLine+radius,y:ropeY,z:ceilingZ},
+            [
+              {center:carPulleyCenter,radiusMm:radius},
+              {center:drivePulleyCenter,radiusMm:radius},
+              {center:cwPulleyCenter,radiusMm:radius},
+            ],
+            {
+              startBranch:1,endBranch:-1,
+              tangentModes:["internal","internal"],
+              tangentBranches:[-1,1],
+              wrapDirections:[-1,-1,1],
+              arcSegments:24,
+            },
+          );
         }
         paths.push({id:`traction-rope-${index+1}`,kind:"traction-rope",ropeIndex:index+1,diameterMm:dia,points,material:"rope-specification-unverified"});
       }
