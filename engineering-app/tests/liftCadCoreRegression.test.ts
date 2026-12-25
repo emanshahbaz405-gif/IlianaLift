@@ -42,8 +42,9 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(byId.get("counterweight-buffer")?.status).not.toBe("not-present");
     expect(byId.get("mr-machine-room-edge-clearance")?.clearanceMm).toBeCloseTo(550, 6);
     expect(audit.maintenance.arrangement).toBe("mr");
-    expect(audit.maintenance.status).toBe("review-required");
-    expect(audit.maintenance.note).toMatch(/مسیر دسترسی/);
+    expect(audit.maintenance.status).toBe("blocked");
+    expect(audit.maintenance.findings.some(item => item.includes("مسیر افقی"))).toBe(true);
+    expect(audit.maintenance.note).toMatch(/پاکت‌های افقی/);
   });
 
   it("reports MRL machine clearance to the shaft boundary without treating it as service-access approval", () => {
@@ -51,7 +52,8 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     const audit = auditLiftClearances(model);
     expect(audit.measurements.some(item => item.id === "mrl-machine-shaft-edge-clearance" && item.clearanceMm !== null)).toBe(true);
     expect(audit.maintenance.arrangement).toBe("mrl");
-    expect(audit.maintenance.status).toBe("review-required");
+    expect(audit.maintenance.status).toBe("blocked");
+    expect(audit.maintenance.findings.some(item => item.includes("پاکت کار تعمیراتی"))).toBe(true);
   });
 
   it("blocks an incomplete hydraulic jack layout and keeps service access unapproved", () => {
@@ -61,6 +63,62 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(audit.maintenance.status).toBe("blocked");
     expect(audit.maintenance.findings.some(item => item.includes("تعداد جک"))).toBe(true);
     expect(audit.maintenance.note).toMatch(/نقشه سازنده/);
+  });
+
+  it("places buffers at source-entered contact datums and blocks incomplete terminal-stop audits", () => {
+    const model = buildLiftCadModel({
+      ...input, carLowestStopZMm: 500, counterweightLowestStopZMm: 450,
+      carBufferContactZMm: 100, counterweightBufferContactZMm: 50,
+      bufferCompressionStrokeMm: 100, bufferRatedSpeedMs: 1.6, bufferEnergyCapacityKJ: 12,
+      carBufferXmm: 900, carBufferYmm: 700, counterweightBufferXmm: 1600, counterweightBufferYmm: 700,
+    });
+    const carBuffer = model.parts.find(part => part.id === "buffer-car")!;
+    const counterweightBuffer = model.parts.find(part => part.id === "buffer-counterweight")!;
+    expect(carBuffer.z + carBuffer.height).toBe(100);
+    expect(carBuffer.x + carBuffer.width / 2).toBe(900);
+    expect(counterweightBuffer.z + counterweightBuffer.height).toBe(50);
+    const audit = auditLiftClearances(model);
+    expect(audit.measurements.find(item => item.id === "car-buffer-terminal-approach")?.clearanceMm).toBe(400);
+    expect(audit.measurements.find(item => item.id === "counterweight-buffer-terminal-approach")?.clearanceMm).toBe(400);
+    expect(audit.maintenance.findings.some(item => item.includes("ظرفیت جذب انرژی"))).toBe(false);
+  });
+
+  it("builds MR maintenance work and extraction envelopes and keeps external access review open", () => {
+    const model = buildLiftCadModel({
+      ...input, machineRoomArrangement: "mr", machineRoomWidthMm: 2200, machineRoomDepthMm: 2300,
+      machineRoomHeightMm: 2400, tractionMachineWidthMm: 700, tractionMachineDepthMm: 800, tractionMachineHeightMm: 600,
+      machineServiceAccessSide: "x-min", machineServiceClearanceMm: 500,
+      machineServiceRouteWidthMm: 800, machineAccessDoorWidthMm: 900,
+      machineExtractionPathWidthMm: 800, machineExtractionPathHeightMm: 700,
+      carLowestStopZMm: 500, counterweightLowestStopZMm: 500,
+      carBufferContactZMm: 100, counterweightBufferContactZMm: 100,
+      bufferCompressionStrokeMm: 100, bufferRatedSpeedMs: 1.6, bufferEnergyCapacityKJ: 12,
+    });
+    expect(model.parts.find(part => part.id === "machine-maintenance-work-envelope")).toBeDefined();
+    expect(model.parts.find(part => part.id === "machine-extraction-path")).toBeDefined();
+    const audit = auditLiftClearances(model);
+    expect(audit.maintenance.status).toBe("review-required");
+    expect(audit.measurements.find(item => item.id === "machine-access-door-width")?.clearanceMm).toBe(100);
+    expect(validateCadAssembly(model).filter(issue => issue.partId === "machine-extraction-path" || issue.partId === "machine-maintenance-work-envelope")).toHaveLength(0);
+  });
+
+  it("creates one manufacturer-dimensioned footplate and support envelope per hydraulic jack", () => {
+    const model = buildLiftCadModel({
+      ...input, drive: "hydraulic", hydraulicJackType: "direct-acting",
+      hydraulicCylinderConstruction: "plunger", hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5",
+      hydraulicCylinderCount: 1, hydraulicCylinderStrokeMm: 18000, hydraulicRopingRatio: 1,
+      hydraulicCylinderPlacement: "center", hydraulicCylinderXmm: 900, hydraulicCylinderYmm: 950,
+      hydraulicJackMountingDrawingRef: "HL 10.01 Rev.08",
+      hydraulicJackStructuralApprovalRef: "STR-REV-1",
+      hydraulicAnchorBoltDiameterMm: 20, hydraulicAnchorEmbedmentMm: 200, hydraulicAnchorBoltGrade: "8.8",
+      hydraulicJackSupportWidthMm: 400, hydraulicJackSupportDepthMm: 300, hydraulicJackSupportThicknessMm: 300,
+    });
+    expect(model.parts.filter(part => part.kind === "hydraulic-footplate")).toHaveLength(1);
+    expect(model.parts.filter(part => part.kind === "hydraulic-support")).toHaveLength(1);
+    expect(model.parts.find(part => part.kind === "hydraulic-support")?.attachmentPartId).toBe("hydraulic-footplate-main");
+    const audit = auditLiftClearances(model);
+    expect(audit.maintenance.status).toBe("review-required");
+    expect(audit.maintenance.findings.some(item => item.includes("ظرفیت بتن"))).toBe(true);
   });
 
   it("builds a twin-side hydraulic pair on the explicitly selected Y axis", () => {
@@ -74,7 +132,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(jacks).toHaveLength(2);
     expect(jacks[0].x).toBe(jacks[1].x);
     expect(jacks[1].y + jacks[1].depth/2 - (jacks[0].y + jacks[0].depth/2)).toBe(700);
-    expect(auditLiftClearances(model).maintenance.status).toBe("review-required");
+    expect(auditLiftClearances(model).maintenance.status).toBe("blocked");
   });
 
   it("blocks a two-jack hydraulic layout incorrectly labelled as single-side", () => {
@@ -96,7 +154,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(model.parts.length).toBeGreaterThanOrEqual(7);
     expect(model.parts.find((part) => part.id === "car-main")?.x).toBe(350);
     expect(model.bounds.height).toBe(23600);
-    expect(LIFT_PART_LIBRARY.length).toBe(13);
+    expect(LIFT_PART_LIBRARY.length).toBe(16);
   });
 
   it("generates MR and MRL machine geometry from central parameters", () => {
