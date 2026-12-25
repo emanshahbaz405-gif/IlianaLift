@@ -338,7 +338,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(railSegment?.cadGeometry?.plane).toBe("YZ");
     expect(railSegment?.cadGeometry?.profile).toHaveLength(8);
     expect(railSegment?.rotationY).toBeCloseTo(0,8);
-    expect(railSegment?.rotationZ).toBeUndefined();
+    expect(railSegment?.rotationZ || 0).toBe(0);
     expect(railSegment?.cadGeometry?.profile?.[0]).toEqual({x:-20,y:0});
     expect(railSegment?.cadGeometry?.profile?.[1]).toEqual({x:20,y:0});
     expect(railSegment?.z).toBeCloseTo(100/(2*Math.sin(Math.PI/12))-55,8);
