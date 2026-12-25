@@ -6,7 +6,7 @@ import type { ElevatorTractionPose } from "./mechanismKinematics";
 
 export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweight" | "buffer" | "machine-room" | "traction-machine" | "traction-sheave" | "rope-anchor" | "hydraulic-cylinder" | "hydraulic-footplate" | "hydraulic-power-unit";
 export type CadPart = { id: string; kind: CadPartKind; name: string; x: number; y: number; z: number; width: number; depth: number; height: number; material: string; editable: boolean; anchorRole?: "car-moving" | "counterweight-moving" | "fixed-overhead"; attachmentPartId?: string };
-export type CadPath = { id: string; kind: "traction-rope"; ropeIndex: number; diameterMm: number; points: Array<{ x: number; y: number; z: number }>; material: "rope-specification-unverified"; centerOffsetMm?: number; startAnchorId?: string; endAnchorId?: string; startAnchorRole?: "car-moving" | "fixed-overhead"; endAnchorRole?: "counterweight-moving" | "fixed-overhead"; movingPulleyPartIds?: string[] };
+export type CadPath = { id: string; kind: "traction-rope"; ropeIndex: number; diameterMm: number; points: Array<{ x: number; y: number; z: number }>; material: "rope-specification-unverified"; centerOffsetMm?: number; startAnchorId?: string; endAnchorId?: string; startAnchorRole?: "car-moving" | "fixed-overhead"; endAnchorRole?: "counterweight-moving" | "fixed-overhead"; movingPulleyPartIds?: string[]; movingPulleyContactZones?: Array<{ bodyPartId: "car-main" | "counterweight-main"; center: Vec3; radiusMm: number; clearanceMm: number }> };
 export type LiftCadModel = { schemaVersion: 1; units: "mm"; revision: number; parameters: LiftDesignInput; parts: CadPart[]; paths?: CadPath[]; ropeLayout?: { centerSpacingMm: number; minimumSurfaceGapMm: number; requiredFaceWidthMm: number; availableFaceWidthMm?: number; fitsSheaveFace?: boolean; spacingSource: "configured" | "provisional-diameter-derived" }; hydraulicJackGeometry?: HydraulicJackGeometry | null; hydraulicPipeRoutes?: HydraulicPipeRoute[]; hydraulicPortReferences?: HydraulicPortReference[]; bounds: { width: number; depth: number; height: number } };
 export type CadAssemblyIssue = { severity: "error" | "warning"; partId: string; otherPartId?: string; category?: "part-interference" | "rope-interference" | "rope-crossing" | "hydraulic-pipe-interference"; message: string };
 
@@ -183,6 +183,13 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
       for(const part of solidParts){
         if(part.kind==="traction-sheave"||part.kind==="traction-machine")continue; // Sheave contact is intentional; the motor is only a coarse envelope containing the sheave, not a solid B-rep.
         if(part.kind==="rope-anchor"&&((part.id===rope.startAnchorId&&segment===0)||(part.id===rope.endAnchorId&&segment===rope.points.length-2)))continue; // Termination contact is intentional at the anchor end face.
+        const movingContact=rope.movingPulleyContactZones?.find(zone=>zone.bodyPartId===part.id);
+        if(movingContact){
+          const contactRadius=movingContact.radiusMm+rope.diameterMm/2+movingContact.clearanceMm+EPSILON;
+          const startNear=Math.hypot(start.x-movingContact.center.x,start.y-movingContact.center.y,start.z-movingContact.center.z)<=contactRadius;
+          const endNear=Math.hypot(end.x-movingContact.center.x,end.y-movingContact.center.y,end.z-movingContact.center.z)<=contactRadius;
+          if(startNear&&endNear)continue; // The rope wrap on a moving sheave is an intentional contact zone on its supporting body.
+        }
         const closest=segmentBoxClosest(start,end,part);
         if(closest.distanceSquared>radius*radius+EPSILON)continue;
         if((part.kind==="car"||part.kind==="counterweight")&&(closest.t<1e-4||closest.t>1-1e-4))continue; // Intended tangent/termination at envelope boundary.
@@ -339,6 +346,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
         // Groove and rope planes are separated by an explicit center-to-center spacing.
         const carXLine=carCenterX, cwXLine=cwCenterX, ropeY=carCenterY+offset;
         let points:Array<{x:number;y:number;z:number}>;
+        let movingPulleyContactZones: CadPath["movingPulleyContactZones"] = [];
         if(ratio===1){
           points=buildPulleyRopePath(
             {x:carXLine,y:ropeY,z:carAnchorZ},
@@ -355,6 +363,10 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
           const carPulleyCenter={x:carXLine,y:ropeY,z:carAnchorZ+radius+pulleyMountOffset};
           const drivePulleyCenter={x:machineCenterX,y:ropeY,z:driveCenterZ};
           const cwPulleyCenter={x:cwXLine,y:ropeY,z:cwAnchorZ+radius+pulleyMountOffset};
+          movingPulleyContactZones=[
+            {bodyPartId:"car-main",center:carPulleyCenter,radiusMm:radius,clearanceMm:movingRopeClearance},
+            {bodyPartId:"counterweight-main",center:cwPulleyCenter,radiusMm:radius,clearanceMm:movingRopeClearance},
+          ];
           points=buildPulleyRopePath(
             {x:carXLine-radius,y:ropeY,z:ceilingZ},
             {x:cwXLine+radius,y:ropeY,z:ceilingZ},
@@ -383,6 +395,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
           material:"rope-specification-unverified",centerOffsetMm:offset,startAnchorId,endAnchorId,
           startAnchorRole:startRole,endAnchorRole:endRole,
           movingPulleyPartIds:ratio===2?["traction-sheave-car","traction-sheave-counterweight"]:[],
+          movingPulleyContactZones,
         });
       }
     }
