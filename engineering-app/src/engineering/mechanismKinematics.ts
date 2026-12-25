@@ -220,7 +220,7 @@ export type EscalatorChainPose = {
   idlerSprocketToothPositions: Vector3Mm[];
   rollerRailContact: { status: "not-configured" | "nominal-contact" | "clearance"; nominalGapMm?: number };
   sprocketEngagement: {
-    drive: { engagedRollerCount: number; maxAngularPhaseErrorRad: number; maxRadialPitchDeviationMm: number; maxTangentialPhaseOffsetMm: number; remainingSideClearanceMm?: number; contactState: "unverified" | "seated-with-clearance" | "nominal-flank-contact" | "phase-interference" };
+    drive: { engagedRollerCount: number; maxAngularPhaseErrorRad: number; maxRadialPitchDeviationMm: number; maxTangentialPhaseOffsetMm: number; remainingSideClearanceMm?: number; contactState: "unverified" | "pocket-clearance-only" | "nominal-flank-contact" | "phase-interference" };
     idler: { engagedRollerCount: number; maxAngularPhaseErrorRad: number; maxRadialPitchDeviationMm: number; maxTangentialPhaseOffsetMm: number; remainingSideClearanceMm?: number; contactState: "unverified" | "seated-with-clearance" | "nominal-flank-contact" | "phase-interference" };
     phaseToleranceRad?: number;
     phaseAligned?: boolean;
@@ -446,10 +446,10 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
   const idlerEngagement = measureEngagement(definition.idlerSprocketCenter, idlerSprocketToothPositions);
   const toothPocketClearanceMm = definition.sprocketToothPocketWidthMm === undefined || definition.rollerDiameterMm === undefined ? undefined : (definition.sprocketToothPocketWidthMm - definition.rollerDiameterMm) / 2;
   const phaseToleranceRad = toothPocketClearanceMm === undefined ? undefined : Math.asin(Math.min(1, toothPocketClearanceMm / driveSprocketRadiusMm));
-  const engagementContactState = (engagement: typeof driveEngagement): "unverified" | "seated-with-clearance" | "nominal-flank-contact" | "phase-interference" => {
+  const engagementContactState = (engagement: typeof driveEngagement): "unverified" | "pocket-clearance-only" | "nominal-flank-contact" | "phase-interference" => {
     if (toothPocketClearanceMm === undefined) return "unverified";
     if (engagement.maxTangentialPhaseOffsetMm > toothPocketClearanceMm + 1e-8) return "phase-interference";
-    return toothPocketClearanceMm <= 1e-8 && engagement.maxTangentialPhaseOffsetMm <= 1e-8 ? "nominal-flank-contact" : "seated-with-clearance";
+    return "pocket-clearance-only";
   };
   const driveContactState = engagementContactState(driveEngagement);
   const idlerContactState = engagementContactState(idlerEngagement);
