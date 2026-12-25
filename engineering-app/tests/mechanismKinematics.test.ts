@@ -164,7 +164,6 @@ describe("Central elevator and escalator mechanism kinematics", () => {
 
   it("generates tangent sprocket arcs with distinct forward and return runs", () => {
     const arcSegments = 96;
-    const radius = escalator.chainPitchMm / (2 * Math.sin(Math.PI / escalator.sprocketToothCount));
     const centerDistance = (2400 - escalator.sprocketToothCount * escalator.chainPitchMm) / 2;
     const generatedDefinition: EscalatorTrackDefinition = {
       ...escalator,
@@ -271,8 +270,6 @@ describe("Central elevator and escalator mechanism kinematics", () => {
   });
 
   it("stores generated guide rails and roller envelopes in the central escalator assembly", () => {
-    const arcSegments=96;
-    const radius=escalator.chainPitchMm/(2*Math.sin(Math.PI/escalator.sprocketToothCount));
     const centerDistance=(2400-escalator.sprocketToothCount*escalator.chainPitchMm)/2;
     const generated:EscalatorTrackDefinition={
       ...escalator,closedPath:[],generateFromSprocketCenters:true,
