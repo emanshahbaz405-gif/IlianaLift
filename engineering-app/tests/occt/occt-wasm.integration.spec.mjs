@@ -1071,10 +1071,13 @@ test("escalator guide rails rebuild as two continuous closed OCCT T-section swee
   await page.goto("/");
   const result = await page.evaluate(async () => {
     const model = await import("/src/engineering/engineeringProjectModel.tsx");
+    const kinematics = await import("/src/engineering/mechanismKinematics.ts");
     const graph = await import("/src/engineering/cadFeatureGraph.ts");
     const executor = await import("/src/engineering/occtFeatureExecutor.ts");
+    // C-13T dimensions are manufacturer-sourced; center distance, tooth count,
+    // rail section and running clearance remain explicit test-fixture inputs.
     const centerDistance = 600;
-    const definition = {
+    const baseDefinition = {
       kind: "escalator-chain",
       closedPath: [],
       generateFromSprocketCenters: true,
@@ -1086,9 +1089,11 @@ test("escalator guide rails rebuild as two continuous closed OCCT T-section swee
       rollerAxleOffsetMm: 200,
       rollerDiameterMm: 50,
       rollerWidthMm: 20,
+      sprocketToothPocketWidthMm: 58,
       rollerRailClearanceMm: 0.5,
       guideRailProfileMm: { baseWidthMm: 40, baseThicknessMm: 8, webWidthMm: 12, webHeightMm: 30 },
     };
+    const definition = kinematics.applyEscalatorChainManufacturerProfile(baseDefinition, "donghua-c-13t-14-29");
     const source = model.updateEngineeringMechanism(
       model.createEngineeringProject("escalator", "OCCT continuous guide rail acceptance"),
       definition,
