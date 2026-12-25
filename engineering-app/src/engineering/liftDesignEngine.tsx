@@ -17,8 +17,16 @@ export type LiftDesignInput = {
   /** Optional central traction reeving inputs; blank values remain explicitly unselected. */
   tractionRopeCount?: number;
   tractionRopeDiameterMm?: number;
+  /** Center-to-center distance between adjacent ropes across the sheave face. */
+  tractionRopeSpacingMm?: number;
+  tractionRopeMinimumClearanceMm?: number;
   tractionSheaveDiameterMm?: number;
+  tractionSheaveFaceWidthMm?: number;
   tractionSheaveGrooveCount?: number;
+  /** Configured anchor termination envelope; omitted dimensions do not invent hardware geometry. */
+  tractionRopeAnchorWidthMm?: number;
+  tractionRopeAnchorDepthMm?: number;
+  tractionRopeAnchorHeightMm?: number;
   tractionSuspensionRatio?: 1 | 2;
   tractionMachineRatedRpm?: number;
   tractionMachineRatedPowerKw?: number;
