@@ -114,6 +114,8 @@ export type EscalatorSprocketTrackGeometry = {
   returnRunCenterline: Vector3Mm[];
   driveSprocketArc: Vector3Mm[];
   idlerSprocketArc: Vector3Mm[];
+  driveSprocketToothPitchPoints: Vector3Mm[];
+  idlerSprocketToothPitchPoints: Vector3Mm[];
   guideRailCenterlines: { left: Vector3Mm[]; right: Vector3Mm[] };
 };
 
@@ -181,6 +183,10 @@ export function buildEscalatorSprocketTrackGeometry(
     });
   const idlerArc = arc(idler, upperAngle);
   const driveArc = arc(drive, lowerAngle);
+  const toothPitchPoints = (center:Vector3Mm,phase:number):Vector3Mm[] => Array.from({length:definition.sprocketToothCount},(_,index)=>{
+    const angle=phase+index*Math.PI*2/definition.sprocketToothCount;
+    return {x:center.x+Math.cos(angle)*radius,y:center.y,z:center.z+Math.sin(angle)*radius};
+  });
   idlerArc[0] = idlerUpper;
   idlerArc[idlerArc.length - 1] = idlerLower;
   driveArc[0] = driveLower;
@@ -194,6 +200,8 @@ export function buildEscalatorSprocketTrackGeometry(
     returnRunCenterline: [idlerLower, driveLower],
     driveSprocketArc: driveArc,
     idlerSprocketArc: idlerArc,
+    driveSprocketToothPitchPoints: toothPitchPoints(drive,lowerAngle),
+    idlerSprocketToothPitchPoints: toothPitchPoints(idler,upperAngle),
     guideRailCenterlines: {
       left: closedPath.map(point => ({ ...point, y: point.y - definition.chainSpacingMm / 2 })),
       right: closedPath.map(point => ({ ...point, y: point.y + definition.chainSpacingMm / 2 })),
