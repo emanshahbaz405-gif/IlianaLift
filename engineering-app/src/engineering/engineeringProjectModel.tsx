@@ -3,7 +3,7 @@ import { buildDefaultSpecs, type ElevatorCategory, type Specs } from "./elevator
 import { legacySpecsToLiftParameters, liftParametersToLegacySpecs } from "./legacyLiftDesignerAdapter";
 import { solveCadConstraints, type CadConstraint } from "./parametricCad";
 import { isPersonRatedLiftSystem, liftDesignEngine } from "./liftDesignEngine";
-import { buildLiftCadModel, validateCadAssembly, type LiftCadModel, type CadPart, type CadAssemblyIssue } from "./liftCadCore";
+import { buildLiftCadModel, validateCadAssembly, auditLiftClearances, type LiftCadModel, type CadPart, type CadAssemblyIssue, type CadClearanceMeasurement, type LiftMaintenanceAccessAudit } from "./liftCadCore";
 import type { EscalatorInput, EscalatorReport } from "./escalatorDesignEngine";
 import { calculateEscalator, renderEscalatorSvg } from "./escalatorDesignEngine";
 import type { CadAssembly, CadSketch } from "./cadAdvanced";
@@ -150,11 +150,13 @@ export type EngineeringDerivedModel = {
   drawings: { plan: string; elevation: string; isometric: string };
   elevatorCadModel?: LiftCadModel;
   mechanismPose?: ElevatorTractionPose | EscalatorChainPose;
+  clearanceAudit?: { measurements: CadClearanceMeasurement[]; maintenance: LiftMaintenanceAccessAudit };
   mechanismMotionValidation?: {
     status: "not-configured" | "clear" | "review" | "blocked";
     sampleCount: number;
     maximumStepMm: number;
     issues: Array<CadAssemblyIssue & { firstCarZMm: number; occurrences: number }>;
+    minimumClearances: CadClearanceMeasurement[];
     note: string;
   };
 };
@@ -806,6 +808,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
           const maximumStepMm = 50;
           const definition = project.mechanismDefinition as ElevatorTractionDefinition;
           const grouped = new Map<string, CadAssemblyIssue & { firstCarZMm: number; occurrences: number }>();
+          const clearanceMinimums = new Map<string, CadClearanceMeasurement>();
           let samples: ElevatorTractionPose[] = [];
           let sweepFailure: string | undefined;
           try {
@@ -822,6 +825,12 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
             // Rebuild every rope tangent, moving-pulley wrap and termination at
             // this pose; never translate a stale rope polyline from another pose.
             const poseModel = buildLiftCadModel(parameters, project.revision, pose);
+            const poseClearances = auditLiftClearances(poseModel).measurements;
+            for (const measurement of poseClearances) {
+              if (measurement.clearanceMm === null) continue;
+              const existing = clearanceMinimums.get(measurement.id);
+              if (!existing || measurement.clearanceMm < (existing.clearanceMm ?? Number.POSITIVE_INFINITY)) clearanceMinimums.set(measurement.id, measurement);
+            }
             for (const issue of validateCadAssembly(poseModel)) {
               const key = [issue.severity, issue.category ?? "", issue.partId, issue.otherPartId ?? "", issue.message].join("|");
               const existing = grouped.get(key);
@@ -842,17 +851,18 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
           const hasWarnings = issues.some(issue => issue.severity === "warning");
           return {
             status: hasErrors ? "blocked" as const : hasWarnings ? "review" as const : "clear" as const,
-            sampleCount: samples.length, maximumStepMm, issues,
+            sampleCount: samples.length, maximumStepMm, issues, minimumClearances: [...clearanceMinimums.values()],
             note: sweepFailure ? "حدود سخت وزنه تعادل اجازهٔ پیمایش کامل کورس کابین را نمی‌دهند؛ تا اصلاح حدود یا هندسه، نتیجه مسدود است." : "پویش کل کورس با بازسازی هندسه در گام‌های حداکثر ۵۰ میلی‌متر انجام شده است؛ این کنترل جاروب نمونه‌برداری‌شده است، نه اثبات پیوستهٔ ریاضی یا تأیید ایمنی سازنده.",
           };
         })()
       : {
-          status: "not-configured" as const, sampleCount: 0, maximumStepMm: 50, issues: [],
+          status: "not-configured" as const, sampleCount: 0, maximumStepMm: 50, issues: [], minimumClearances: [],
           note: "تعریف مکانیزم کششی معتبر برای پویش تمام کورس ثبت نشده است؛ نتیجهٔ حرکت قابل تأیید نیست.",
         };
     const minX = parts.reduce((value, part) => Math.min(value, part.x), 0), minY = parts.reduce((value, part) => Math.min(value, part.y), 0), minZ = parts.reduce((value, part) => Math.min(value, part.z), 0);
     const maxX = parts.reduce((value, part) => Math.max(value, part.x + part.width), baseCadModel.bounds.width), maxY = parts.reduce((value, part) => Math.max(value, part.y + part.depth), baseCadModel.bounds.depth), maxZ = parts.reduce((value, part) => Math.max(value, part.z + part.height), baseCadModel.bounds.height);
     const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[], paths: mechanismPaths, bounds: { width: maxX - minX, depth: maxY - minY, height: maxZ - minZ } };
+    const clearanceAudit = auditLiftClearances(elevatorCadModel);
     const { renderCadPlan, renderCadElevation, renderCadIsometric } = requireLiftCadRenderers();
     return {
       project, sourceRevision: project.revision, parameterIssues: getProjectParameterIssues(project), calculation, parts,
@@ -865,6 +875,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
       elevatorCadModel,
       mechanismPose,
       mechanismMotionValidation,
+      clearanceAudit,
     };
   }
   const parameters = resolveProjectParameterValues(project) as EscalatorInput;
