@@ -20,8 +20,8 @@ const elevator = (reeving: "1:1" | "2:1"): ElevatorTractionDefinition => ({
     { x: -100, y: -200, z: 0 }, { x: 100, y: -200, z: 0 },
     { x: -100, y: 200, z: 0 }, { x: 100, y: 200, z: 0 },
   ],
-  initialCarZMm: 5000,
-  initialCounterweightZMm: 3000,
+  initialCarZMm: 8100,
+  initialCounterweightZMm: 8100,
   carTravelMinZMm: 500,
   carTravelMaxZMm: 18000,
   counterweightTravelMinZMm: 500,
@@ -54,7 +54,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(pose.ropeLinearTravelMm).toBeCloseTo(250 * Math.PI / 2, 8);
     expect(pose.carDisplacementMm).toBeCloseTo(-pose.ropeLinearTravelMm, 8);
     expect(pose.counterweightDisplacementMm).toBeCloseTo(pose.ropeLinearTravelMm, 8);
-    expect(pose.carZMm + pose.counterweightZMm).toBeCloseTo(8000, 8);
+    expect(pose.carZMm + pose.counterweightZMm).toBeCloseTo(16200, 8);
   });
 
   it("applies half car and counterweight travel for 2:1 reeving", () => {
@@ -102,6 +102,8 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     const derived = deriveEngineeringProject(updated);
     expect(derived.mechanismPose && "reeving" in derived.mechanismPose ? derived.mechanismPose.reeving : undefined).toBe("2:1");
     expect(derived.mechanismPose && "carDisplacementMm" in derived.mechanismPose ? derived.mechanismPose.carDisplacementMm : undefined).toBeCloseTo(-250 * Math.PI / 4, 8);
+    expect(derived.parts.find(part => part.id === "car-main")?.z).toBeCloseTo(8100 - 250 * Math.PI / 4, 8);
+    expect(derived.parts.find(part => part.id === "counterweight-main")?.z).toBeCloseTo(8100 + 250 * Math.PI / 4, 8);
   });
 
   it("stores and derives escalator chain pose through the central project model", () => {
