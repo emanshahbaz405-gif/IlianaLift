@@ -338,9 +338,9 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(railSegment?.cadGeometry?.profile).toHaveLength(8);
     expect(railSegment?.rotationY).toBeCloseTo(0,8);
     expect(railSegment?.rotationZ).toBeUndefined();
-    expect(railSegment?.cadGeometry?.profile?.[0]).toEqual({x:0,y:-6});
-    expect(railSegment?.cadGeometry?.profile?.[1]).toEqual({x:0,y:6});
-    expect(railSegment?.z).toBeCloseTo(100/(2*Math.sin(Math.PI/12))-25,8);
+    expect(railSegment?.cadGeometry?.profile?.[0]).toEqual({x:-20,y:0});
+    expect(railSegment?.cadGeometry?.profile?.[1]).toEqual({x:20,y:0});
+    expect(railSegment?.z).toBeCloseTo(100/(2*Math.sin(Math.PI/12))-55,8);
     expect(derived.mechanismPose && "rollerRailContact" in derived.mechanismPose ? derived.mechanismPose.rollerRailContact : undefined).toEqual({status:"nominal-contact",nominalGapMm:0});
     expect(derived.parts.filter(part=>part.kind==="step-roller")).toHaveLength(96);
     const roller=derived.parts.find(part=>part.kind==="step-roller");
