@@ -382,7 +382,32 @@ self.addEventListener("message",async({data})=>{
     shape=withHistoryFallback(()=>kernel.cutWithHistory(shape,voidSolid,faceHashes(shape),2147483647),()=>kernel.cut(shape,voidSolid),[shape,voidSolid]);
    }
   }
-  else if(data.type==="sweep-solid"){const p=data.profile;if(!p)throw Error("پروفیل Sweep انتخاب نشده.");const pw=profile(p,data.profilePlane||"XY",Number(data.profileOffsetMm||0)),path=data.path||[];if(path.length<2)throw Error("مسیر Sweep حداقل دو نقطه لازم دارد.");const es=[];for(let i=0;i<path.length-1;i++)es.push(keep(kernel.makeLineEdge(v(path[i]),v(path[i+1]))));const face=keep(kernel.makeFace(pw)),spine=keep(kernel.makeWire(es));shape=withHistoryFallback(()=>kernel.sweepWithHistory(face,spine,faceHashes(face),2147483647),()=>kernel.pipe(face,spine),[face,spine]);}
+  else if(data.type==="sweep-solid"){
+    const p=data.profile;if(!p)throw Error("پروفیل Sweep انتخاب نشده.");
+    const path=data.path||[];if(path.length<2)throw Error("مسیر Sweep حداقل دو نقطه لازم دارد.");
+    if(Array.isArray(data.sectionProfile2D)&&data.sectionProfile2D.length>=3){
+      const sectionProfile=data.sectionProfile2D,wires=[];
+      for(let i=0;i<path.length;i++){
+        const previous=path[Math.max(0,i-1)],next=path[Math.min(path.length-1,i+1)];
+        const dx=Number(next.x)-Number(previous.x),dz=Number(next.z)-Number(previous.z),length=Math.hypot(dx,dz);
+        if(length<=1e-8)throw Error("مسیر Sweep دارای مماس صفر است.");
+        const normalX=-dz/length,normalZ=dx/length;
+        const vertices=sectionProfile.map(point=>v({
+          x:Number(path[i].x)+normalX*Number(point.y),
+          y:Number(path[i].y)+Number(point.x),
+          z:Number(path[i].z)+normalZ*Number(point.y)
+        }));
+        const edges=vertices.map((vertex,index)=>keep(kernel.makeLineEdge(vertex,vertices[(index+1)%vertices.length])));
+        wires.push(keep(kernel.makeWire(edges)));
+      }
+      shape=keep(kernel.loft(wires,true,Boolean(data.ruled)));
+    }else{
+      const pw=profile(p,data.profilePlane||"XY",Number(data.profileOffsetMm||0)),es=[];
+      for(let i=0;i<path.length-1;i++)es.push(keep(kernel.makeLineEdge(v(path[i]),v(path[i+1]))));
+      const face=keep(kernel.makeFace(pw)),spine=keep(kernel.makeWire(es));
+      shape=withHistoryFallback(()=>kernel.sweepWithHistory(face,spine,faceHashes(face),2147483647),()=>kernel.pipe(face,spine),[face,spine]);
+    }
+  }
   else if(data.type==="primitive-solid"){const p=data.parameters||{};shape=data.primitive==="cylinder"?keep(kernel.translate(keep(kernel.makeCylinder(Number(p.radius),Number(p.height))),Number(p.origin?.x||0),Number(p.origin?.y||0),Number(p.origin?.z||0))):keep(kernel.makeBox(Number(p.width),Number(p.depth),Number(p.height)));}
   else if(data.type==="import-step")shape=keep(kernel.importStep(data.text));
   else if(data.type==="import-brep"||data.type==="mesh-brep")shape=keep(kernel.fromBREP(data.text||data.brep));
