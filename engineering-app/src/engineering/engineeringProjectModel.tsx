@@ -805,8 +805,19 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
       ? (() => {
           const maximumStepMm = 50;
           const definition = project.mechanismDefinition as ElevatorTractionDefinition;
-          const samples = sampleElevatorTractionSweep(definition, maximumStepMm, 1000);
           const grouped = new Map<string, CadAssemblyIssue & { firstCarZMm: number; occurrences: number }>();
+          let samples: ElevatorTractionPose[] = [];
+          let sweepFailure: string | undefined;
+          try {
+            samples = sampleElevatorTractionSweep(definition, maximumStepMm, 1000);
+          } catch (error) {
+            sweepFailure = error instanceof Error ? error.message : String(error);
+            grouped.set("full-travel-kinematic-limit", {
+              severity: "error", partId: "counterweight-main", category: "part-interference",
+              message: "کورس کامل کابین با حدود سخت حرکت وزنه تعادل سازگار نیست؛ پویش کامل اجرا نشد: " + sweepFailure,
+              firstCarZMm: definition.carTravelMinZMm, occurrences: 0,
+            });
+          }
           for (const pose of samples) {
             // Rebuild every rope tangent, moving-pulley wrap and termination at
             // this pose; never translate a stale rope polyline from another pose.
@@ -832,7 +843,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
           return {
             status: hasErrors ? "blocked" as const : hasWarnings ? "review" as const : "clear" as const,
             sampleCount: samples.length, maximumStepMm, issues,
-            note: "پویش کل کورس با بازسازی هندسه در گام‌های حداکثر ۵۰ میلی‌متر انجام شده است؛ این کنترل جاروب نمونه‌برداری‌شده است، نه اثبات پیوستهٔ ریاضی یا تأیید ایمنی سازنده.",
+            note: sweepFailure ? "حدود سخت وزنه تعادل اجازهٔ پیمایش کامل کورس کابین را نمی‌دهند؛ تا اصلاح حدود یا هندسه، نتیجه مسدود است." : "پویش کل کورس با بازسازی هندسه در گام‌های حداکثر ۵۰ میلی‌متر انجام شده است؛ این کنترل جاروب نمونه‌برداری‌شده است، نه اثبات پیوستهٔ ریاضی یا تأیید ایمنی سازنده.",
           };
         })()
       : {
