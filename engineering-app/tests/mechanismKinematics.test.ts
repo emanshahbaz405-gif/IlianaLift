@@ -5,6 +5,7 @@ import {
   type ElevatorTractionDefinition,
   type EscalatorTrackDefinition,
 } from "../src/engineering/mechanismKinematics";
+import { createEngineeringProject, deriveEngineeringProject, updateEngineeringMechanism } from "../src/engineering/engineeringProjectModel";
 
 const elevator = (reeving: "1:1" | "2:1"): ElevatorTractionDefinition => ({
   kind: "elevator-traction",
@@ -77,4 +78,20 @@ describe("Central elevator and escalator mechanism kinematics", () => {
   it("rejects an open escalator chain path", () => {
     expect(() => solveEscalatorChainPose({ ...escalator, closedPath: escalator.closedPath.slice(0, -1) }, 0)).toThrow(/explicitly closed/);
   });
+  it("stores and derives elevator mechanism pose through the central project model", () => {
+    const project = createEngineeringProject("elevator", "Central elevator mechanism");
+    const updated = updateEngineeringMechanism(project, elevator("2:1"), Math.PI / 2);
+    const derived = deriveEngineeringProject(updated);
+    expect(derived.mechanismPose?.reeving).toBe("2:1");
+    expect(derived.mechanismPose?.carDisplacementMm).toBeCloseTo(-updated.mechanismDefinition!.kind === "elevator-traction" ? -updated.mechanismDefinition.sheavePitchRadiusMm * Math.PI / 4 : 0, 8);
+  });
+
+  it("stores and derives escalator chain pose through the central project model", () => {
+    const project = createEngineeringProject("escalator", "Central escalator mechanism");
+    const updated = updateEngineeringMechanism(project, escalator, 150);
+    const derived = deriveEngineeringProject(updated);
+    expect(derived.mechanismPose?.linkCount).toBe(12);
+    expect(derived.mechanismPose?.linkPositions).toHaveLength(12);
+  });
+
 });
