@@ -551,7 +551,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
       ? solveElevatorTractionPose(project.mechanismDefinition, project.mechanismDriverValue as number)
       : undefined;
     const parts = mechanismPose ? solvedParts.map(part =>
-      part.id === "car-main" ? { ...part, z: mechanismPose.carZMm } :
+      part.id === "car-main" || part.id === "door-main" ? { ...part, z: mechanismPose.carZMm } :
       part.id === "counterweight-main" ? { ...part, z: mechanismPose.counterweightZMm } : part
     ) : solvedParts;
     const minX = parts.reduce((value, part) => Math.min(value, part.x), 0), minY = parts.reduce((value, part) => Math.min(value, part.y), 0), minZ = parts.reduce((value, part) => Math.min(value, part.z), 0);
