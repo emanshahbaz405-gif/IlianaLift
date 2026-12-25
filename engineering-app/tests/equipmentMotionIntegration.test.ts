@@ -3,6 +3,7 @@ import {
   createEngineeringProject,
   deriveEngineeringProject,
   updateEngineeringMechanism,
+  updateElevatorParametersAndLegacyDesign,
 } from "../src/engineering/engineeringProjectModel";
 import {
   simulateAssemblyMotion,
@@ -29,11 +30,11 @@ const sliderJoint = (id: string, parent: EngineeringPart, child: EngineeringPart
 
 describe("Generated elevator and escalator motion reference integrations", () => {
   it("rebuilds the traction rope path and validates the full elevator travel sweep from the central project model", () => {
-    const initial = createEngineeringProject("elevator", "Full travel rope sweep", {
-      ...createEngineeringProject("elevator").parameters as import("../src/engineering/liftDesignEngine").LiftDesignInput,
-      tractionRopeCount: 4, tractionRopeDiameterMm: 10, tractionSuspensionRatio: 1,
-      tractionSheaveDiameterMm: 400, tractionSheaveGrooveCount: 4,
-    });
+    const initial = updateElevatorParametersAndLegacyDesign(
+      createEngineeringProject("elevator", "Full travel rope sweep"),
+      { tractionRopeCount: 4, tractionRopeDiameterMm: 10, tractionSuspensionRatio: 1,
+        tractionSheaveDiameterMm: 400, tractionSheaveGrooveCount: 4 },
+    );
     const definition = {
       kind: "elevator-traction" as const,
       reeving: "1:1" as const,
