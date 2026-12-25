@@ -607,15 +607,13 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
       return [{id:`step-guide-rail-${side}`,kind:"track-rail",name:`Generated ${side} guide-rail centerline envelope · section or roller clearance not configured`,...envelope,material:"centerline-only-rail-profile-and-roller-clearance-unverified",editable:false,assemblyPath:["escalator","step-chain","guide-rails"]}];
     }
     const {baseWidthMm,baseThicknessMm,webWidthMm,webHeightMm}=railProfile;
-    // CadKernel maps YZ profile X to -Z and profile Y to +Y.
-    // The top of the web is the roller running surface; the flange is below it.
+    // In the viewport's engineering-to-scene axis mapping, YZ profile X is lateral
+    // and profile Y is vertical. The flange is below the roller running surface.
     const profile=[
-      {x:0,y:-webWidthMm/2},{x:0,y:webWidthMm/2},
-      {x:webHeightMm-baseThicknessMm,y:webWidthMm/2},
-      {x:webHeightMm-baseThicknessMm,y:baseWidthMm/2},
-      {x:webHeightMm,y:baseWidthMm/2},{x:webHeightMm,y:-baseWidthMm/2},
-      {x:webHeightMm-baseThicknessMm,y:-baseWidthMm/2},
-      {x:webHeightMm-baseThicknessMm,y:-webWidthMm/2},
+      {x:-baseWidthMm/2,y:0},{x:baseWidthMm/2,y:0},
+      {x:baseWidthMm/2,y:baseThicknessMm},{x:webWidthMm/2,y:baseThicknessMm},
+      {x:webWidthMm/2,y:webHeightMm},{x:-webWidthMm/2,y:webHeightMm},
+      {x:-webWidthMm/2,y:baseThicknessMm},{x:-baseWidthMm/2,y:baseThicknessMm},
     ];
     return centerline.slice(0,-1).flatMap((start,index)=>{
       const end=centerline[index+1],dx=end.x-start.x,dz=end.z-start.z,length=Math.hypot(dx,dz);
@@ -627,7 +625,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
         name:`Generated ${side} guide rail T-profile segment ${index+1} · roller running surface`,
         // Extrusion starts at the segment's first centerline point. The YZ profile
         // is oriented with its web top tangent to the roller's lower envelope.
-        x:start.x,y:centerY,z:runningSurfaceZ,
+        x:start.x,y:centerY,z:runningSurfaceZ-webHeightMm,
         width:length,depth:baseWidthMm,height:webHeightMm,rotationY:-Math.atan2(dz,dx),
         cadGeometry:{kind:"extrude" as const,plane:"YZ" as const,depthMm:length,profile},
         material:"parametric-T-section-swept-segment-manufacturer-profile-unverified",editable:false,
