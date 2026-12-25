@@ -49,6 +49,7 @@ const escalator: EscalatorTrackDefinition = {
   chainSpacingMm: 800,
   rollerAxleOffsetMm: 200,
   rollerDiameterMm: 50,
+  rollerWidthMm: 20,
 };
 
 describe("Pulley rope geometry", () => {
@@ -245,13 +246,19 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     const derived = deriveEngineeringProject(updated);
     const movedRope = derived.elevatorCadModel?.paths?.[0];
     expect(movedRope).toBeDefined();
-    expect(movedRope?.points[2].z).toBeCloseTo((initialRope?.points[2].z || 0) - 250 * Math.PI / 4, 8);
-    expect(derived.parts.find(part => part.id === "traction-sheave-car")?.z).toBeCloseTo(
-      (initialModel?.parts.find(part => part.id === "traction-sheave-car")?.z || 0) - 250 * Math.PI / 4, 8,
-    );
-    expect(derived.parts.find(part => part.id === "traction-sheave-counterweight")?.z).toBeCloseTo(
-      (initialModel?.parts.find(part => part.id === "traction-sheave-counterweight")?.z || 0) + 250 * Math.PI / 4, 8,
-    );
+    const carPulley=derived.parts.find(part=>part.id==="traction-sheave-car");
+    const cwPulley=derived.parts.find(part=>part.id==="traction-sheave-counterweight");
+    expect(carPulley?.z).toBeCloseTo((initialModel?.parts.find(part=>part.id==="traction-sheave-car")?.z||0)-250*Math.PI/4,8);
+    expect(cwPulley?.z).toBeCloseTo((initialModel?.parts.find(part=>part.id==="traction-sheave-counterweight")?.z||0)+250*Math.PI/4,8);
+    const radius=250;
+    const distance=(point:{x:number;y:number;z:number},center:{x:number;y:number;z:number})=>Math.hypot(point.x-center.x,point.z-center.z);
+    const carCenter={x:(carPulley?.x||0)+radius,y:0,z:(carPulley?.z||0)+radius};
+    const cwCenter={x:(cwPulley?.x||0)+radius,y:0,z:(cwPulley?.z||0)+radius};
+    expect(distance(movedRope!.points[1],carCenter)).toBeCloseTo(radius,7);
+    expect(distance(movedRope!.points[25],carCenter)).toBeCloseTo(radius,7);
+    expect(distance(movedRope!.points[51],cwCenter)).toBeCloseTo(radius,7);
+    expect(distance(movedRope!.points[75],cwCenter)).toBeCloseTo(radius,7);
+    expect(movedRope!.points[1].z).not.toBeCloseTo(initialRope!.points[1].z,5);
   });
 
   it("stores generated guide rails and roller envelopes in the central escalator assembly", () => {
@@ -269,6 +276,10 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(derived.mechanismPose && "linkCount" in derived.mechanismPose ? derived.mechanismPose.linkCount : undefined).toBe(24);
     expect(derived.parts.filter(part=>part.kind==="track-rail")).toHaveLength(2);
     expect(derived.parts.filter(part=>part.kind==="step-roller")).toHaveLength(96);
+    const roller=derived.parts.find(part=>part.kind==="step-roller");
+    expect(roller?.cadGeometry?.kind).toBe("revolve");
+    expect(roller?.rotationX).toBeCloseTo(Math.PI/2,8);
+    expect(roller?.depth).toBe(20);
     expect(derived.parts.find(part=>part.id==="step-guide-rail-left")?.assemblyPath).toEqual(["escalator","step-chain","guide-rails"]);
   });
 
