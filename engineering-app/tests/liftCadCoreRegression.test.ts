@@ -53,7 +53,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
       tractionMachineWidthMm: 700, tractionMachineDepthMm: 800, tractionMachineHeightMm: 600,
       machineServiceAccessSide: "x-min", machineServiceClearanceMm: 500, machineServiceRouteWidthMm: 800,
       machineAccessDoorWidthMm: 900, machineExtractionPathWidthMm: 800, machineExtractionPathHeightMm: 800,
-      machineAccessDoorHeightMm: 2200, machineAccessDoorThicknessMm: 50, machineAccessDoorXmm: 0, machineAccessDoorYmm: 1000, machineAccessDoorZmm: 22200, machineAccessDoorOpen: true,
+      machineAccessDoorHeightMm: 2200, machineAccessDoorThicknessMm: 50, machineAccessDoorXmm: 0, machineAccessDoorYmm: 0, machineAccessDoorZmm: 22200, machineAccessDoorOpen: true,
       machineVerticalAccessXmm: 1500, machineVerticalAccessYmm: 1000, machineVerticalAccessZmm: 22200, machineVerticalAccessWidthMm: 500, machineVerticalAccessDepthMm: 500, machineVerticalAccessHeightMm: 2400,
       machineMaintenancePlatformXmm: 1000, machineMaintenancePlatformYmm: 1000, machineMaintenancePlatformZmm: 23000, machineMaintenancePlatformWidthMm: 1000, machineMaintenancePlatformDepthMm: 1000, machineMaintenancePlatformThicknessMm: 100,
       machineVerticalExtractionXmm: 1000, machineVerticalExtractionYmm: 1000, machineVerticalExtractionZmm: 22200, machineVerticalExtractionWidthMm: 800, machineVerticalExtractionDepthMm: 800, machineVerticalExtractionHeightMm: 2400,
