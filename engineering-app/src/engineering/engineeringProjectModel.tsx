@@ -446,6 +446,26 @@ function synchronizeEscalatorGuideRailSweepFeatures(
     const runningSurfaceZ = path[0].z - rollerDiameter / 2 - clearance;
     const bottomZ = runningSurfaceZ - profile.webHeightMm;
     const centerY = path[0].y;
+    if (Math.abs(path[1].z - path[0].z) > 1e-6) {
+      throw new Error("The current YZ sweep section requires the guide-rail spine to start parallel to the X axis.");
+    }
+    const uniquePath = path.slice(0, -1);
+    const spineOffsetMm = rollerDiameter / 2 + clearance + profile.webHeightMm / 2;
+    const sweptPath = uniquePath.map((point, index) => {
+      const previous = uniquePath[(index - 1 + uniquePath.length) % uniquePath.length];
+      const next = uniquePath[(index + 1) % uniquePath.length];
+      const tangentX = next.x - previous.x, tangentZ = next.z - previous.z;
+      const tangentLength = Math.hypot(tangentX, tangentZ);
+      if (tangentLength <= 1e-8) throw new Error("The guide-rail sweep path contains a degenerate tangent.");
+      // Place the OCCT spine inside the T-section web rather than above the
+      // running face, so the section face intersects the spine at its origin.
+      return {
+        ...point,
+        x: point.x + (tangentZ / tangentLength) * spineOffsetMm,
+        z: point.z - (tangentX / tangentLength) * spineOffsetMm,
+      };
+    });
+    sweptPath.push({ ...sweptPath[0] });
     const profilePoints = [
       { x: centerY - profile.baseWidthMm / 2, y: bottomZ },
       { x: centerY + profile.baseWidthMm / 2, y: bottomZ },
@@ -472,7 +492,7 @@ function synchronizeEscalatorGuideRailSweepFeatures(
         offsetMm: centerY,
         // The coincident first/last point closes the spine while keeping the
         // sketch entity open for the existing Sweep feature executor contract.
-        entities: [{ id: pathEntityId, kind: "polyline", points: path.map(point => ({ x: point.x, y: point.z })), closed: false }],
+        entities: [{ id: pathEntityId, kind: "polyline", points: sweptPath.map(point => ({ x: point.x, y: point.z })), closed: false }],
         constraints: [],
       },
     );
