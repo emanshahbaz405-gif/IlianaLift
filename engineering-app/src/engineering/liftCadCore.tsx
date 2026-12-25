@@ -205,6 +205,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
   const carX = (shaftW - carW) / 2, carY = (shaftD - carD) / 2;
   const carZ = motionPose?.carZMm ?? input.travelMm * .45;
   const counterweightZ = motionPose?.counterweightZMm ?? input.travelMm * .45;
+  const carCenterX = carX + carW / 2, carCenterY = carY + carD / 2;
   const positiveDimension = (value: number | undefined, fallback: number) => value !== undefined && Number.isFinite(value) && value > 0 ? value : fallback;
   const carHeight = positiveDimension(input.carHeightMm, 2200);
   const railOffset = positiveDimension(input.railOffsetMm, 90);
@@ -227,7 +228,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
   const tractionMachineHeight = positiveDimension(input.tractionMachineHeightMm, 500);
   const tractionSheaveFaceWidth = positiveDimension(input.tractionSheaveFaceWidthMm, Math.max(40, positiveDimension(input.tractionSheaveDiameterMm, 400) * 0.12));
   const machineX = input.tractionMachineXmm ?? (machineRoomArrangement === "mr" ? (machineRoomWidth - tractionMachineWidth) / 2 : shaftW - tractionMachineWidth - 100);
-  const machineY = input.tractionMachineYmm ?? (machineRoomArrangement === "mr" ? (machineRoomDepth - tractionMachineDepth) / 2 : 100);
+  const machineY = input.tractionMachineYmm ?? (machineRoomArrangement === "mr" ? (machineRoomDepth - tractionMachineDepth) / 2 : carCenterY - tractionMachineDepth / 2);
   const hydraulicCylinderCatalog=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===input.hydraulicCylinderCatalogId);
   const hydraulicCylinderCatalogValue=(label:string):number|undefined=>{const value=hydraulicCylinderCatalog?.values.find(item=>item.label===label)?.value;return typeof value==="number"?value:undefined;};
   const hydraulicJackGeometry=buildHydronicMini80x5Geometry(input);
@@ -311,7 +312,6 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
       const driveCenterZ = driveSheave.z + radius;
       const carAnchorZ = carZ + carHeight;
       const cwAnchorZ = counterweightZ + counterweightHeight;
-      const carCenterX = carX + carW / 2, carCenterY = carY + carD / 2;
       const cwCenterX = cw.x + cw.width / 2;
       if(ratio===2){
         const pulleyDepth=tractionSheaveFaceWidth;
