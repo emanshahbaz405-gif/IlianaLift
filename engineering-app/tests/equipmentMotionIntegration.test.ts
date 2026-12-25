@@ -65,6 +65,12 @@ describe("Generated elevator and escalator motion reference integrations", () =>
     expect(derived.mechanismMotionValidation?.status).not.toBe("not-configured");
     expect(derived.mechanismMotionValidation?.sampleCount).toBe(341);
     expect(derived.mechanismMotionValidation?.maximumStepMm).toBe(50);
+    expect(derived.mechanismMotionValidation?.travelCoverage).toMatchObject({
+      requestedMinCarZMm: 0, requestedMaxCarZMm: 18000,
+      sampledMinCarZMm: 0, sampledMaxCarZMm: 18000, endpointsCovered: true,
+    });
+    expect(derived.mechanismMotionValidation?.travelCoverage.maximumObservedStepMm).toBeLessThanOrEqual(50);
+    expect(derived.mechanismMotionValidation?.minimumClearances.some(item => item.id === "car-buffer-terminal-approach" && item.status === "input-required")).toBe(true);
     expect(derived.mechanismMotionValidation?.note).toMatch(/نمونه‌برداری‌شده/);
     expect(derived.elevatorCadModel?.paths?.length).toBe(4);
     expect(derived.mechanismMotionValidation?.minimumClearances.some(item => item.id === "car-left-rail")).toBe(true);
