@@ -179,6 +179,9 @@ export function applyEscalatorChainManufacturerProfile(
     manufacturerProfileId: profile.id,
     chainPitchMm: profile.pitchMm,
     rollerDiameterMm: profile.rollerDiameterMm,
+    // The catalog's b1 is the width between inner plates, not roller width.
+    // Do not preserve an earlier placeholder roller width as manufacturer data.
+    rollerWidthMm: undefined,
     // A chain drawing is not a sprocket tooth drawing. Clear any prior
     // placeholder pocket width so it cannot be mistaken for sourced tooth geometry.
     sprocketToothPocketWidthMm: undefined,
