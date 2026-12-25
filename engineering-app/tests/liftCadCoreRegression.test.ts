@@ -205,6 +205,25 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(issues.some(issue=>issue.severity==="error"&&issue.message.includes("عرض موردنیاز"))).toBe(true);
   });
 
+  it("checks shaft containment in all three axes, including buffer envelopes and terminal spaces", () => {
+    const baseline = buildLiftCadModel(input);
+    const shaft = baseline.parts.find(part => part.kind === "shaft")!;
+    const bufferOutsidePit = {
+      ...baseline,
+      parts: baseline.parts.map(part => part.id === "buffer-car" ? { ...part, z: shaft.z - 50, height: 100 } : part),
+    };
+    expect(validateCadAssembly(bufferOutsidePit).some(issue => issue.category === "shaft-boundary" && issue.partId === "buffer-car" && issue.severity === "error")).toBe(true);
+
+    const carAboveOverhead = {
+      ...baseline,
+      parts: baseline.parts.map(part => part.id === "car-main" ? { ...part, z: shaft.z + shaft.height - 100, height: 200 } : part),
+    };
+    expect(validateCadAssembly(carAboveOverhead).some(issue => issue.category === "shaft-boundary" && issue.partId === "car-main")).toBe(true);
+
+    const valid = validateCadAssembly(baseline);
+    expect(valid.some(issue => issue.category === "shaft-boundary")).toBe(false);
+  });
+
   it("reports 3D solid interferences with component identities while ignoring intended machine/sheave assembly contact", () => {
     const model = buildLiftCadModel({ ...input, tractionSheaveDiameterMm: 400 });
     const withObstruction = {
