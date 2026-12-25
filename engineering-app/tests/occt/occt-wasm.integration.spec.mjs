@@ -1064,3 +1064,62 @@ test("Feature Graph replays a dependent chain through the real OCCT worker execu
   expect(result.topologyEvolutionCount).toBeGreaterThan(0);
   expect(result.topologyIdentityFaces).toBeGreaterThan(0);
 });
+
+
+test("escalator guide rails rebuild as two continuous closed OCCT T-section sweep solids", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.goto("/");
+  const result = await page.evaluate(async () => {
+    const model = await import("/src/engineering/engineeringProjectModel.tsx");
+    const graph = await import("/src/engineering/cadFeatureGraph.ts");
+    const executor = await import("/src/engineering/occtFeatureExecutor.ts");
+    const centerDistance = 600;
+    const definition = {
+      kind: "escalator-chain",
+      closedPath: [],
+      generateFromSprocketCenters: true,
+      chainPitchMm: 100,
+      sprocketToothCount: 12,
+      driveSprocketCenter: { x: 0, y: 0, z: 0 },
+      idlerSprocketCenter: { x: centerDistance, y: 0, z: 0 },
+      chainSpacingMm: 800,
+      rollerAxleOffsetMm: 200,
+      rollerDiameterMm: 50,
+      rollerWidthMm: 20,
+      rollerRailClearanceMm: 0.5,
+      guideRailProfileMm: { baseWidthMm: 40, baseThicknessMm: 8, webWidthMm: 12, webHeightMm: 30 },
+    };
+    const source = model.updateEngineeringMechanism(
+      model.createEngineeringProject("escalator", "OCCT continuous guide rail acceptance"),
+      definition,
+      0,
+    );
+    const built = await graph.recomputeEngineeringFeatureGraph(source, executor.createOcctFeatureExecutor(source));
+    if (built.rolledBack || built.failed.length || built.completed.length !== 2) {
+      throw new Error("Continuous rail BREP rebuild failed: " + JSON.stringify({ completed: built.completed, failed: built.failed, rolledBack: built.rolledBack }));
+    }
+    const committed = model.updateEngineeringFeatureOutputs(source, built.parts, built.completed);
+    const derived = model.deriveEngineeringProject(committed);
+    const rails = committed.additionalParts.filter(part => part.id === "step-guide-rail-left-continuous" || part.id === "step-guide-rail-right-continuous");
+    return {
+      completed: built.completed,
+      railCount: rails.length,
+      railStatus: rails.map(part => part.geometryStatus),
+      railVolumes: rails.map(part => part.occtMesh?.volumeMm3),
+      brepLengths: rails.map(part => part.occtMesh?.brep?.length || 0),
+      hasProvenance: rails.every(part => part.geometryProvenance?.featureId && part.geometryProvenance.committedProjectRevision === committed.revision),
+      trackRailPartCount: derived.parts.filter(part => part.kind === "track-rail").length,
+      previewSegmentCount: derived.parts.filter(part => part.id.includes("-segment-")).length,
+      featureGraphStaleSketchCount: graph.buildEngineeringFeatureGraph(committed).staleSketches.length,
+    };
+  });
+  expect(result.completed.sort()).toEqual(["escalator-guide-rail-sweep-left", "escalator-guide-rail-sweep-right"]);
+  expect(result.railCount).toBe(2);
+  expect(result.railStatus).toEqual(["current", "current"]);
+  expect(result.railVolumes.every(value => Number(value) > 0)).toBe(true);
+  expect(result.brepLengths.every(value => Number(value) > 100)).toBe(true);
+  expect(result.hasProvenance).toBe(true);
+  expect(result.trackRailPartCount).toBe(2);
+  expect(result.previewSegmentCount).toBe(0);
+  expect(result.featureGraphStaleSketchCount).toBe(0);
+});
