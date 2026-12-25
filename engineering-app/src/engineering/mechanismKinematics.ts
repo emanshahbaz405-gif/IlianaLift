@@ -194,9 +194,9 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
   finitePositive(definition.rollerAxleOffsetMm, "Step roller axle offset");
   for (const center of [definition.driveSprocketCenter, definition.idlerSprocketCenter]) if (![center.x, center.y, center.z].every(Number.isFinite)) throw new Error("Sprocket centers must have finite coordinates.");
   if (!Number.isInteger(definition.sprocketToothCount) || definition.sprocketToothCount < 6) throw new Error("Sprocket tooth count must be an integer of at least six.");
-  if (definition.closedPath.length < 4) throw new Error("A closed step-chain path requires at least three distinct points and a closing point.");
   const sprocketTrackGeometry = definition.closedPath ? undefined : buildEscalatorSprocketTrackGeometry(definition);
   const path = definition.closedPath ?? sprocketTrackGeometry!.closedPath;
+  if (path.length < 4) throw new Error("A closed step-chain path requires at least three distinct points and a closing point.");
   if (distance3(path[0], path[path.length - 1]) > 1e-6) throw new Error("Step-chain path must be explicitly closed.");
   const cumulative = [0];
   for (let index = 1; index < path.length; index++) {
