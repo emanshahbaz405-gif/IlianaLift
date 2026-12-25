@@ -63,6 +63,33 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(audit.maintenance.note).toMatch(/نقشه سازنده/);
   });
 
+  it("builds a twin-side hydraulic pair on the explicitly selected Y axis", () => {
+    const model = buildLiftCadModel({
+      ...input, drive: "hydraulic", hydraulicJackType: "direct-acting",
+      hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100, hydraulicCylinderStrokeMm: 9000,
+      hydraulicCylinderPlacement: "twin-side", hydraulicCylinderPairAxis: "y",
+      hydraulicCylinderXmm: 900, hydraulicCylinderYmm: 950, hydraulicCylinderSpacingMm: 700,
+    });
+    const jacks = model.parts.filter(part => part.kind === "hydraulic-cylinder").sort((a,b) => a.y-b.y);
+    expect(jacks).toHaveLength(2);
+    expect(jacks[0].x).toBe(jacks[1].x);
+    expect(jacks[1].y + jacks[1].depth/2 - (jacks[0].y + jacks[0].depth/2)).toBe(700);
+    expect(auditLiftClearances(model).maintenance.status).toBe("review-required");
+  });
+
+  it("blocks a two-jack hydraulic layout incorrectly labelled as single-side", () => {
+    const model = buildLiftCadModel({
+      ...input, drive: "hydraulic", hydraulicJackType: "direct-acting",
+      hydraulicCylinderCount: 2, hydraulicCylinderBoreMm: 100, hydraulicCylinderStrokeMm: 9000,
+      hydraulicCylinderPlacement: "side", hydraulicCylinderXmm: 900, hydraulicCylinderYmm: 950,
+      hydraulicCylinderSpacingMm: 700,
+    });
+    expect(model.parts.filter(part => part.kind === "hydraulic-cylinder")).toHaveLength(0);
+    const audit = auditLiftClearances(model);
+    expect(audit.maintenance.status).toBe("blocked");
+    expect(audit.maintenance.findings.some(item => item.includes("آرایش جانبی تک‌جک"))).toBe(true);
+  });
+
   it("builds one shared parametric assembly from input dimensions", () => {
     const model = buildLiftCadModel(input, 7);
     expect(model.revision).toBe(7);
