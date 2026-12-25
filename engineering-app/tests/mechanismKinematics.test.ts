@@ -165,8 +165,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
   it("generates tangent sprocket arcs with distinct forward and return runs", () => {
     const arcSegments = 96;
     const radius = escalator.chainPitchMm / (2 * Math.sin(Math.PI / escalator.sprocketToothCount));
-    const polygonalArcLength = 4 * radius * arcSegments * Math.sin(Math.PI / (2 * arcSegments));
-    const centerDistance = (2400 - polygonalArcLength) / 2;
+    const centerDistance = (2400 - escalator.sprocketToothCount * escalator.chainPitchMm) / 2;
     const generatedDefinition: EscalatorTrackDefinition = {
       ...escalator,
       closedPath: [],
@@ -186,7 +185,8 @@ describe("Central elevator and escalator mechanism kinematics", () => {
         expect(Math.hypot(a.x-b.x,a.z-b.z)).toBeCloseTo(escalator.chainPitchMm,7);
       }
     }
-    expect(geometry.guideRailCenterlines.left).toHaveLength(geometry.closedPath.length);
+    expect(geometry.guideRailCenterlines.left).toHaveLength(2*arcSegments+3);
+    expect(geometry.guideRailCenterlines.left.length).toBeGreaterThan(geometry.closedPath.length);
     expect(geometry.guideRailCenterlines.right[0].y-geometry.guideRailCenterlines.left[0].y).toBeCloseTo(800,8);
     expect(geometry.forwardRunCenterline[0].z).toBeGreaterThan(0);
     expect(geometry.returnRunCenterline[0].z).toBeLessThan(0);
@@ -273,8 +273,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
   it("stores generated guide rails and roller envelopes in the central escalator assembly", () => {
     const arcSegments=96;
     const radius=escalator.chainPitchMm/(2*Math.sin(Math.PI/escalator.sprocketToothCount));
-    const polygonalArcLength=4*radius*arcSegments*Math.sin(Math.PI/(2*arcSegments));
-    const centerDistance=(2400-polygonalArcLength)/2;
+    const centerDistance=(2400-escalator.sprocketToothCount*escalator.chainPitchMm)/2;
     const generated:EscalatorTrackDefinition={
       ...escalator,closedPath:[],generateFromSprocketCenters:true,
       driveSprocketCenter:{x:0,y:0,z:0},idlerSprocketCenter:{x:centerDistance,y:0,z:0},
