@@ -209,6 +209,19 @@ export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearan
   if(model.parameters.drive==="traction"){
     const arrangement=model.parameters.machineRoomArrangement??"mrl";
     if(!room&&arrangement==="mr"||!machine){findings.push("پاکت موتورخانه یا ماشین برای ممیزی دسترسی موجود نیست.");status="blocked";}
+    const bufferInputs=[
+      model.parameters.carLowestStopZMm,model.parameters.counterweightLowestStopZMm,
+      model.parameters.carBufferContactZMm,model.parameters.counterweightBufferContactZMm,
+      model.parameters.bufferCompressionStrokeMm,model.parameters.bufferRatedSpeedMs,model.parameters.bufferEnergyCapacityKJ,
+    ];
+    if(bufferInputs.some(value=>value===undefined||!Number.isFinite(value))){findings.push("داده انتهای کورس/بافر ناقص است: پایین‌ترین توقف کابین و وزنه، نقطه تماس هر دو بافر، کورس فشردگی، سرعت ضربه مجاز و ظرفیت انرژی باید از نقشه/دیتاشیت وارد شوند.");status="blocked";}
+    else{
+      if((model.parameters.carLowestStopZMm as number)<=(model.parameters.carBufferContactZMm as number)||(model.parameters.counterweightLowestStopZMm as number)<=(model.parameters.counterweightBufferContactZMm as number)){findings.push("نقطه تماس بافر باید پایین‌تر از پایین‌ترین توقف عادی متناظر باشد؛ در وضعیت فعلی بافر پیش از توقف عادی درگیر می‌شود یا فاصله ندارد.");status="blocked";}
+      if((model.parameters.bufferCompressionStrokeMm as number)<=0||(model.parameters.bufferCompressionStrokeMm as number)>Math.min(model.parameters.bufferHeightMm??300,model.parameters.bufferHeightMm??300)){findings.push("کورس فشردگی بافر باید مثبت و در محدوده پاکت ارتفاعی بافر باشد.");status="blocked";}
+      if((model.parameters.bufferRatedSpeedMs as number)<model.parameters.speedMs){findings.push("سرعت ضربه مجاز بافر از سرعت نامی آسانسور کمتر است.");status="blocked";}
+      if((model.parameters.bufferEnergyCapacityKJ as number)<=0){findings.push("ظرفیت جذب انرژی بافر باید مثبت و مستند باشد.");status="blocked";}
+      findings.push("نقاط تماس و فاصله تا توقف عادی اندازه‌گیری شده‌اند؛ ظرفیت جذب انرژی، مشخصه ضربه، نصب، فشردگی واقعی و انطباق استانداردی بافر هنوز باید با مدارک سازنده تأیید شوند.");
+    }
     if(!maintenanceWork||!extractionPath){
       findings.push("پاکت کار تعمیراتی و مسیر افقی دسترسی/بیرون‌آوری ماشین تعریف نشده‌اند؛ سمت دسترسی، عمق کار، عرض مسیر، عرض در و پاکت خروج باید وارد شوند.");
       status="blocked";
