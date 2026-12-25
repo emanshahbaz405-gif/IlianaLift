@@ -221,7 +221,7 @@ export type EscalatorChainPose = {
   rollerRailContact: { status: "not-configured" | "nominal-contact" | "clearance"; nominalGapMm?: number };
   sprocketEngagement: {
     drive: { engagedRollerCount: number; maxAngularPhaseErrorRad: number; maxRadialPitchDeviationMm: number; maxTangentialPhaseOffsetMm: number; remainingSideClearanceMm?: number; contactState: "unverified" | "pocket-clearance-only" | "nominal-flank-contact" | "phase-interference" };
-    idler: { engagedRollerCount: number; maxAngularPhaseErrorRad: number; maxRadialPitchDeviationMm: number; maxTangentialPhaseOffsetMm: number; remainingSideClearanceMm?: number; contactState: "unverified" | "seated-with-clearance" | "nominal-flank-contact" | "phase-interference" };
+    idler: { engagedRollerCount: number; maxAngularPhaseErrorRad: number; maxRadialPitchDeviationMm: number; maxTangentialPhaseOffsetMm: number; remainingSideClearanceMm?: number; contactState: "unverified" | "pocket-clearance-only" | "nominal-flank-contact" | "phase-interference" };
     phaseToleranceRad?: number;
     phaseAligned?: boolean;
     toothPocketClearanceMm?: number;
@@ -422,7 +422,7 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
   const driveSprocketToothPositions = rotateToothPoints(driveBaseTeeth, definition.driveSprocketCenter, driveSprocketRotationRad);
   const idlerSprocketToothPositions = rotateToothPoints(idlerBaseTeeth, definition.idlerSprocketCenter, idlerSprocketRotationRad);
   const wrappedAngle = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
-  const measureEngagement = (center: Vector3Mm, teeth: Vector3Mm[]): { engagedRollerCount: number; maxAngularPhaseErrorRad: number; maxRadialPitchDeviationMm: number; maxTangentialPhaseOffsetMm: number; remainingSideClearanceMm?: number; contactState: "unverified" | "seated-with-clearance" | "nominal-flank-contact" | "phase-interference" } => {
+  const measureEngagement = (center: Vector3Mm, teeth: Vector3Mm[]): { engagedRollerCount: number; maxAngularPhaseErrorRad: number; maxRadialPitchDeviationMm: number; maxTangentialPhaseOffsetMm: number; remainingSideClearanceMm?: number; contactState: "unverified" | "pocket-clearance-only" | "nominal-flank-contact" | "phase-interference" } => {
     const pitchRadius = driveSprocketRadiusMm;
     const angularPitch = Math.PI * 2 / definition.sprocketToothCount;
     const arcRollers = linkPositions.filter(point => {
