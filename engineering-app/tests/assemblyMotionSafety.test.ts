@@ -88,6 +88,32 @@ describe("Assembly motion failure safety", () => {
     expect(selectCadMotionFramesForExactCheck(frames, 50)).toHaveLength(20);
   });
 
+  it("reports swept interference when a valid slider assembly crosses an obstacle between solved poses", () => {
+    const ground: EngineeringPart = { ...part("ground", 0), kind: "shaft", width: 10, depth: 10, height: 10 };
+    const moving = part("moving", 0);
+    const obstacle = part("obstacle", 50);
+    const driver: CadJoint = {
+      id: "crossing-slider",
+      kind: "slider",
+      parentPartId: ground.id,
+      childPartId: moving.id,
+      offset: { x: 0, y: 0, z: 0 },
+      childOffset: { x: 0, y: 0, z: 0 },
+      axis: "x",
+      value: 0,
+    };
+
+    const frames = simulateAssemblyMotion([ground, moving, obstacle], [driver], driver.id, 0, 100, 5);
+    expect(frames.every(frame => frame.status.solved)).toBe(true);
+    expect(frames.some(frame => frame.status.collisionPairs?.some(pair =>
+      [pair.firstId, pair.secondId].sort().join("|") === "moving|obstacle",
+    ))).toBe(true);
+    expect(frames.some(frame => frame.status.sweptCollisionPairs?.some(pair =>
+      [pair.firstId, pair.secondId].sort().join("|") === "moving|obstacle",
+    ))).toBe(true);
+    expect(frames.every(frame => frame.status.sweptSamplingDiagnostics?.capped !== true)).toBe(true);
+  });
+
   it("keeps a fully converged reference motion fully applicable", () => {
     const source = [part("ground", 0), part("moving", 10)];
     const driver: CadJoint = {
