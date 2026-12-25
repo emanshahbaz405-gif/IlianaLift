@@ -506,7 +506,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     const stale = changed.additionalParts.find(part => part.id === snapshot.id);
     expect(stale?.geometryStatus).toBe("stale");
     expect(stale?.occtMesh).toBeUndefined();
-    const refreshed = changed.featureHistory?.find(item => item.id === "escalator-guide-rail-sweep-left");
+    const refreshed = changed.featureHistory?.find(item => item.id === "escalator-guide-rail-main-sweep-left");
     expect(refreshed?.sourceSketchRevisions?.["escalator-guide-rail-main-path-left"]).toBe(
       changed.sketches?.find(sketch => sketch.id === "escalator-guide-rail-main-path-left")?.revision,
     );
