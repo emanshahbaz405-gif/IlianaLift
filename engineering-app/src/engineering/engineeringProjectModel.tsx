@@ -596,9 +596,34 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
     const minZ=Math.min(...points.map(point=>point.z)),maxZ=Math.max(...points.map(point=>point.z));
     return {x:minX,y:minY,z:minZ,width:Math.max(1,maxX-minX),depth:Math.max(1,maxY-minY),height:Math.max(1,maxZ-minZ)};
   };
-  const generatedTrackParts: EngineeringPart[] = trackGeometry ? (["left","right"] as const).map(side => {
-    const envelope=boundsOf(trackGeometry.guideRailCenterlines[side]);
-    return {id:`step-guide-rail-${side}`,kind:"track-rail",name:`Generated ${side} step-chain guide rail · centerline envelope`,...envelope,material:"parametric-centerline-only-rail-profile-and-clearance-unverified",editable:false,assemblyPath:["escalator","step-chain","guide-rails"]};
+  const railProfile=project.mechanismDefinition?.kind==="escalator-chain" ? project.mechanismDefinition.guideRailProfileMm : undefined;
+  const generatedTrackParts: EngineeringPart[] = trackGeometry ? (["left","right"] as const).flatMap(side => {
+    const centerline=trackGeometry.guideRailCenterlines[side];
+    if(!railProfile){
+      const envelope=boundsOf(centerline);
+      return [{id:`step-guide-rail-${side}`,kind:"track-rail",name:`Generated ${side} guide-rail centerline envelope · section not configured`,...envelope,material:"centerline-only-rail-profile-and-clearance-unverified",editable:false,assemblyPath:["escalator","step-chain","guide-rails"]}];
+    }
+    const {baseWidthMm,baseThicknessMm,webWidthMm,webHeightMm}=railProfile;
+    const profile=[
+      {x:-baseWidthMm/2,y:0},{x:baseWidthMm/2,y:0},
+      {x:baseWidthMm/2,y:baseThicknessMm},{x:webWidthMm/2,y:baseThicknessMm},
+      {x:webWidthMm/2,y:webHeightMm},{x:-webWidthMm/2,y:webHeightMm},
+      {x:-webWidthMm/2,y:baseThicknessMm},{x:-baseWidthMm/2,y:baseThicknessMm},
+    ];
+    return centerline.slice(0,-1).flatMap((start,index)=>{
+      const end=centerline[index+1],dx=end.x-start.x,dz=end.z-start.z,length=Math.hypot(dx,dz);
+      if(length<=1e-6)return [];
+      const center={x:(start.x+end.x)/2,y:(start.y+end.y)/2,z:(start.z+end.z)/2};
+      return [{
+        id:`step-guide-rail-${side}-segment-${index+1}`,kind:"track-rail",
+        name:`Generated ${side} guide rail T-profile segment ${index+1}`,
+        x:center.x-length/2,y:center.y-baseWidthMm/2,z:center.z-webHeightMm/2,
+        width:length,depth:baseWidthMm,height:webHeightMm,rotationZ:Math.atan2(dz,dx),
+        cadGeometry:{kind:"extrude" as const,plane:"YZ" as const,depthMm:length,profile},
+        material:"parametric-T-section-swept-segment-manufacturer-profile-unverified",editable:false,
+        assemblyPath:["escalator","step-chain","guide-rails",side],
+      }];
+    });
   }) : [];
   const rollerDiameter=mechanismPose?.rollerDiameterMm;
   const rollerWidth=mechanismPose?.rollerWidthMm;
