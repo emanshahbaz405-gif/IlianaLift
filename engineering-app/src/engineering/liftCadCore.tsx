@@ -246,8 +246,8 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
     ? Math.min(defaultCounterweightCenterX, shaftW - ropeSheaveRadius - (input.tractionRopeAnchorWidthMm ?? 0) / 2 - 10)
     : defaultCounterweightCenterX;
   const reevingMachineCenterX = input.tractionSuspensionRatio === 2 ? Math.min(carX + carW + 50, shaftW - tractionMachineWidth / 2) : undefined;
-  const machineX = input.tractionMachineXmm ?? (machineRoomArrangement === "mr" ? (machineRoomWidth - tractionMachineWidth) / 2 : (reevingMachineCenterX === undefined ? shaftW - tractionMachineWidth - 100 : reevingMachineCenterX - tractionMachineWidth / 2));
-  const machineY = input.tractionMachineYmm ?? (machineRoomArrangement === "mr" ? (machineRoomDepth - tractionMachineDepth) / 2 : carCenterY - tractionMachineDepth / 2);
+  const machineX = input.tractionMachineXmm ?? (reevingMachineCenterX === undefined ? (machineRoomArrangement === "mr" ? (machineRoomWidth - tractionMachineWidth) / 2 : shaftW - tractionMachineWidth - 100) : reevingMachineCenterX - tractionMachineWidth / 2);
+  const machineY = input.tractionMachineYmm ?? carCenterY - tractionMachineDepth / 2;
   const hydraulicCylinderCatalog=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===input.hydraulicCylinderCatalogId);
   const hydraulicCylinderCatalogValue=(label:string):number|undefined=>{const value=hydraulicCylinderCatalog?.values.find(item=>item.label===label)?.value;return typeof value==="number"?value:undefined;};
   const hydraulicJackGeometry=buildHydronicMini80x5Geometry(input);
