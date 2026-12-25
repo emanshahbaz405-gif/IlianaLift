@@ -99,6 +99,8 @@ export type EscalatorTrackDefinition = {
   rollerAxleOffsetMm: number;
   /** Optional documented/configured roller outside diameter; omitted means no roller solids are fabricated. */
   rollerDiameterMm?: number;
+  /** Explicit manufacturer chain selection; it does not imply a matching sprocket tooth profile. */
+  manufacturerProfileId?: string;
   /** Axial width of each roller; required together with diameter to create a cylinder. */
   rollerWidthMm?: number;
   /** Parametric guide profile; not a manufacturer section unless supported by a source drawing. */
@@ -111,6 +113,77 @@ export type EscalatorTrackDefinition = {
   /** Signed design gap between the roller tread and rail running surface; 0 means nominal contact. */
   rollerRailClearanceMm?: number;
 };
+
+export type EscalatorChainManufacturerProfile = {
+  id: string;
+  manufacturer: string;
+  designation: string;
+  partNumber: string;
+  sourceUrl: string;
+  cadListingUrl: string;
+  sourceRevision: string | null;
+  pitchMm: number;
+  rollerDiameterMm: number;
+  innerPlateWidthMm: number;
+  pinDiameterMm: number;
+  pinLengthMaxMm: number;
+  pinOverallLengthMaxMm: number;
+  bushDiameterMm: number;
+  bushMaximumDiameterMm: number;
+  bushLengthMm: number;
+  plateHeightMm: number;
+  plateThicknessMm: number;
+  stepDistanceMm: number;
+  minimumBreakingLoadKN: number;
+  averageBreakingLoadKN: number;
+  massPerStepKg: number;
+  sprocketToothProfileStatus: "not-published-in-sourced-chain-datasheet";
+};
+
+export const ESCALATOR_CHAIN_MANUFACTURER_PROFILES: readonly EscalatorChainManufacturerProfile[] = [
+  {
+    id: "donghua-c-13t-14-29",
+    manufacturer: "Hangzhou Donghua Chain Group Co., Ltd.",
+    designation: "C-13T escalator step chain",
+    partNumber: "C-13T-14.29",
+    sourceUrl: "https://www.dhchain.us/wp-content/files_mf/reduced-escalatorstepchains.pdf",
+    cadListingUrl: "https://www.traceparts.com/en/product/hangzhou-donghua-chain-group-coltd-escalator-step-chains?CatalogPath=TRACEPARTS%3ATP01005001002002&Product=50-21092015-088647",
+    sourceRevision: null,
+    pitchMm: 68.4,
+    rollerDiameterMm: 32,
+    innerPlateWidthMm: 20.6,
+    pinDiameterMm: 14.29,
+    pinLengthMaxMm: 45,
+    pinOverallLengthMaxMm: 50.85,
+    bushDiameterMm: 23.5,
+    bushMaximumDiameterMm: 28.5,
+    bushLengthMm: 40.85,
+    plateHeightMm: 38.5,
+    plateThicknessMm: 4.8,
+    stepDistanceMm: 410.4,
+    minimumBreakingLoadKN: 127.4,
+    averageBreakingLoadKN: 140,
+    massPerStepKg: 2.3,
+    sprocketToothProfileStatus: "not-published-in-sourced-chain-datasheet",
+  },
+] as const;
+
+export function applyEscalatorChainManufacturerProfile(
+  definition: EscalatorTrackDefinition,
+  profileId: string,
+): EscalatorTrackDefinition {
+  const profile = ESCALATOR_CHAIN_MANUFACTURER_PROFILES.find(item => item.id === profileId);
+  if (!profile) throw new Error("Unknown escalator chain manufacturer profile: " + profileId);
+  return {
+    ...definition,
+    manufacturerProfileId: profile.id,
+    chainPitchMm: profile.pitchMm,
+    rollerDiameterMm: profile.rollerDiameterMm,
+    // A chain drawing is not a sprocket tooth drawing. Clear any prior
+    // placeholder pocket width so it cannot be mistaken for sourced tooth geometry.
+    sprocketToothPocketWidthMm: undefined,
+  };
+}
 
 export type EscalatorSprocketTrackGeometry = {
   closedPath: Vector3Mm[];
