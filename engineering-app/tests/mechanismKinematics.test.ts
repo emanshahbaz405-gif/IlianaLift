@@ -8,6 +8,7 @@ import {
 } from "../src/engineering/mechanismKinematics";
 import { createEngineeringProject, deriveEngineeringProject, updateEngineeringMechanism, updateElevatorParametersAndLegacyDesign } from "../src/engineering/engineeringProjectModel";
 import { buildPulleyRopePath, solvePulleyCommonTangent } from "../src/engineering/pulleyRopeGeometry";
+import { detectMeshInterferences } from "../src/engineering/cadKernel";
 
 const elevator = (reeving: "1:1" | "2:1"): ElevatorTractionDefinition => ({
   kind: "elevator-traction",
@@ -50,7 +51,7 @@ const escalator: EscalatorTrackDefinition = {
   rollerAxleOffsetMm: 200,
   rollerDiameterMm: 50,
   rollerWidthMm: 20,
-  rollerRailClearanceMm: 0,
+  rollerRailClearanceMm: 0.5,
   guideRailProfileMm: {baseWidthMm:40,baseThicknessMm:8,webWidthMm:12,webHeightMm:30},
 };
 
@@ -341,7 +342,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(railSegment?.cadGeometry?.profile?.[0]).toEqual({x:-20,y:0});
     expect(railSegment?.cadGeometry?.profile?.[1]).toEqual({x:20,y:0});
     expect(railSegment?.z).toBeCloseTo(100/(2*Math.sin(Math.PI/12))-55,8);
-    expect((railSegment?.z || 0) + (railSegment?.height || 0)).toBeCloseTo(100/(2*Math.sin(Math.PI/12))-25,8);
+    expect((railSegment?.z || 0) + (railSegment?.height || 0)).toBeCloseTo(100/(2*Math.sin(Math.PI/12))-25.5,8);
     const track = derived.mechanismPose && "sprocketTrackGeometry" in derived.mechanismPose ? derived.mechanismPose.sprocketTrackGeometry : undefined;
     const leftRail = track?.guideRailCenterlines.left || [];
     const curvedIndex = leftRail.findIndex((point,index)=>index<leftRail.length-1 && Math.abs(leftRail[index+1].z-point.z)>1e-6);
@@ -349,14 +350,20 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     const curvedStart = leftRail[curvedIndex], curvedEnd = leftRail[curvedIndex+1];
     const curvedSegment = derived.parts.find(part=>part.id==="step-guide-rail-left-segment-"+(curvedIndex+1));
     expect(curvedSegment?.rotationY).toBeCloseTo(-Math.atan2(curvedEnd.z-curvedStart.z,curvedEnd.x-curvedStart.x),8);
-    expect((curvedSegment?.z || 0) + (curvedSegment?.height || 0)).toBeCloseTo((curvedStart.z+curvedEnd.z)/2-25,8);
-    expect(derived.mechanismPose && "rollerRailContact" in derived.mechanismPose ? derived.mechanismPose.rollerRailContact : undefined).toEqual({status:"nominal-contact",nominalGapMm:0});
+    expect((curvedSegment?.z || 0) + (curvedSegment?.height || 0)).toBeCloseTo((curvedStart.z+curvedEnd.z)/2-25.5,8);
+    expect(derived.mechanismPose && "rollerRailContact" in derived.mechanismPose ? derived.mechanismPose.rollerRailContact : undefined).toEqual({status:"clearance",nominalGapMm:0.5});
     expect(derived.parts.filter(part=>part.kind==="step-roller")).toHaveLength(96);
     const roller=derived.parts.find(part=>part.kind==="step-roller");
     expect(roller?.cadGeometry?.kind).toBe("revolve");
-    expect(roller?.rotationX).toBeCloseTo(Math.PI/2,8);
+    expect(roller?.rotationX).toBeUndefined();
+    expect(roller?.cadGeometry?.plane).toBe("XZ");
     expect(roller?.depth).toBe(20);
     expect(derived.parts.find(part=>part.id==="step-guide-rail-left-segment-1")?.assemblyPath).toEqual(["escalator","step-chain","guide-rails","left"]);
+    const firstRail=derived.parts.find(part=>part.id==="step-guide-rail-left-segment-1");
+    const railCenterY=(firstRail?.y || 0)+(firstRail?.depth || 0)/2;
+    const rollerNearRail=derived.parts.filter(part=>part.kind==="step-roller" && Math.abs(part.y+part.depth/2-railCenterY)<1e-6 && part.x+part.width>=(firstRail?.x || 0) && part.x<=(firstRail?.x || 0)+(firstRail?.width || 0)).sort((a,b)=>Math.abs(a.x+a.width/2-((firstRail?.x || 0)+(firstRail?.width || 0)/2))-Math.abs(b.x+b.width/2-((firstRail?.x || 0)+(firstRail?.width || 0)/2)))[0];
+    expect(rollerNearRail).toBeDefined();
+    expect(detectMeshInterferences([firstRail!,rollerNearRail!])).toEqual([]);
   });
 
 });
