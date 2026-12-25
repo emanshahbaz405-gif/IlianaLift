@@ -183,3 +183,38 @@ The original archive has been downloaded and retained; the RAR5 container has be
 - No dimensioned C-13T sprocket drawing or C-13T sprocket CAD model was found in the manufacturer catalogue/CAD listing checked on 2026-12-25. The listed downloadable CAD relates to the chain assembly; it cannot be substituted for a sprocket tooth profile.
 - Until a manufacturer sprocket drawing is obtained, the CAD model may retain a pitch-circle/reference construction and analytical roller-phase checks, but must label the tooth contour and flank contact as unverified. No nominal flank-contact or manufacturing-ready claim is permitted.
 - China's National Standard Information Public Service Platform identifies JB/T 8545-2010 as the current recommended industry standard and records that it replaces JB/T 8545-1997: https://std.samr.gov.cn/hb/search/stdHBDetailed?id=8B1827F1A424BB19E05397BE0A0AB44A
+
+
+## Central model audit — sprocket count, geometry and contact status (2026-12-25)
+
+### What the current model actually contains
+
+Audited current `main` sources:
+
+- `engineering-app/src/engineering/engineeringProjectModel.tsx`
+- `engineering-app/src/engineering/mechanismKinematics.ts`
+- `engineering-app/tests/mechanismKinematics.test.ts`
+
+The central `EngineeringProjectModel` has an optional `mechanismDefinition`; `createEngineeringProject("escalator")` does not seed an escalator mechanism definition or a sprocket tooth count. The mechanism definition can store `sprocketToothCount`, drive/idler center coordinates, chain pitch, chain spacing, roller diameter, phase offsets and an optional pocket width, but the source code does not establish a project-specific installed value for these fields.
+
+The only literal 12-tooth / 100 mm-pitch chain definition found in the audited source is a test fixture. It is not a manufacturer dimension and must not be interpreted as the installed C-13T sprocket. The 12-tooth / 68.4 mm example in this document is a mathematical illustration only.
+
+### Live saved-project check
+
+The production `ilianalift-app` D1 database contains the engineering project tables, but the read-only query of `engineering_projects` joined to its current `engineering_project_snapshots` returned zero rows on 2026-12-25. Consequently there is no persisted production engineering-project snapshot from which to recover the actual sprocket count, center coordinates, shaft geometry or existing sprocket solid. This is a data-availability finding, not evidence that the physical escalator has no sprocket.
+
+### What the kinematic solver computes — and what it does not
+
+- `buildEscalatorSprocketTrackGeometry` computes the pitch-circle radius \(R=p/(2\sin(\pi/z))\), chain centerline arcs and discrete tooth pitch points.
+- The tooth points are pitch references. They are not tooth solids, involute/flank curves, root arcs or a manufacturer sprocket contour.
+- `solveEscalatorChainPose` checks roller-center phase and radial deviation relative to the pitch points. Without a sourced pocket width it reports `unverified`; if an arbitrary pocket width is supplied it can report only `pocket-clearance-only` or `phase-interference`.
+- Applying the Donghua C-13T chain profile sets the manufacturer-sourced pitch and roller diameter, but intentionally clears the optional roller width and tooth-pocket width. The chain catalog does not specify a matching sprocket tooth profile.
+- The audited derivation path generates chain track/guide-rail geometry, not a dimensioned C-13T sprocket B-rep. No real roller-tooth flank contact calculation is present in this path.
+
+### Engineering decision
+
+No tooth count, center distance, sprocket outside/root diameter, tooth thickness, tooth pocket width, hub/bore or flank contour can currently be promoted as the actual installed geometry. Do not select 12 teeth by inheriting the test fixture. Do not synthesize a closed profile from the contradictory \(r_e\) limits in JB/T 8545—2010.
+
+For a clearly labeled *experimental-only* study, the next input set must come from the actual machine or its drawing: tooth count for each sprocket, shaft-center coordinates or center distance, bore/shaft dimensions, axial tooth width, sprocket phase reference, and measured or manufacturer-specified roller-pocket/flank dimensions. Once those are available, calculate the C-13T roller-center path, tooth-phase error, minimum running clearance and contact/interference envelope. A positive clearance check is not proof of load-bearing flank contact; contact location and normal direction must be solved from the actual tooth surface.
+
+Until those inputs or a dimensioned manufacturer drawing are available, retain the pitch-circle reference model and keep contact state explicitly unverified. No production CAD or APK change is justified by the current evidence.
