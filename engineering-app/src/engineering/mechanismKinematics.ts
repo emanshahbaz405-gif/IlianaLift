@@ -87,8 +87,10 @@ export function solveElevatorTractionPose(
 
 export type EscalatorTrackDefinition = {
   kind: "escalator-chain";
-  /** Optional explicit closed chain centerline. When omitted, a tangent two-sprocket loop is generated from the centers and pitch data. */
-  closedPath?: Vector3Mm[];
+  /** Ordered millimetre coordinates of the closed chain centerline. */
+  closedPath: Vector3Mm[];
+  /** Generate the centerline from the drive and idler sprocket pitch circles instead of using closedPath. */
+  generateFromSprocketCenters?: boolean;
   chainPitchMm: number;
   sprocketToothCount: number;
   driveSprocketCenter: Vector3Mm;
@@ -197,8 +199,8 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
   finitePositive(definition.rollerAxleOffsetMm, "Step roller axle offset");
   for (const center of [definition.driveSprocketCenter, definition.idlerSprocketCenter]) if (![center.x, center.y, center.z].every(Number.isFinite)) throw new Error("Sprocket centers must have finite coordinates.");
   if (!Number.isInteger(definition.sprocketToothCount) || definition.sprocketToothCount < 6) throw new Error("Sprocket tooth count must be an integer of at least six.");
-  const sprocketTrackGeometry = definition.closedPath ? undefined : buildEscalatorSprocketTrackGeometry(definition);
-  const path = definition.closedPath ?? sprocketTrackGeometry!.closedPath;
+  const sprocketTrackGeometry = definition.generateFromSprocketCenters ? buildEscalatorSprocketTrackGeometry(definition) : undefined;
+  const path = sprocketTrackGeometry?.closedPath ?? definition.closedPath;
   if (path.length < 4) throw new Error("A closed step-chain path requires at least three distinct points and a closing point.");
   if (distance3(path[0], path[path.length - 1]) > 1e-6) throw new Error("Step-chain path must be explicitly closed.");
   const cumulative = [0];
