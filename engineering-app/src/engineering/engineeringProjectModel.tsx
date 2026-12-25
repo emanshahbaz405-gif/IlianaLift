@@ -546,7 +546,14 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
       ...baseCadModel.parts.map((part: CadPart) => ({ ...part, ...project.partOverrides[part.id] })),
       ...activeAdditionalParts,
     ];
-    const parts = solveAssemblyKinematics(refreshSketchDrivenParts(solveCadConstraints(unconstrainedParts, project.constraints || []), project.sketches || []), project.joints || [], anchorPartId).parts;
+    const solvedParts = solveAssemblyKinematics(refreshSketchDrivenParts(solveCadConstraints(unconstrainedParts, project.constraints || []), project.sketches || []), project.joints || [], anchorPartId).parts;
+    const mechanismPose = project.mechanismDefinition?.kind === "elevator-traction" && Number.isFinite(project.mechanismDriverValue)
+      ? solveElevatorTractionPose(project.mechanismDefinition, project.mechanismDriverValue as number)
+      : undefined;
+    const parts = mechanismPose ? solvedParts.map(part =>
+      part.id === "car-main" ? { ...part, z: mechanismPose.carZMm } :
+      part.id === "counterweight-main" ? { ...part, z: mechanismPose.counterweightZMm } : part
+    ) : solvedParts;
     const minX = parts.reduce((value, part) => Math.min(value, part.x), 0), minY = parts.reduce((value, part) => Math.min(value, part.y), 0), minZ = parts.reduce((value, part) => Math.min(value, part.z), 0);
     const maxX = parts.reduce((value, part) => Math.max(value, part.x + part.width), baseCadModel.bounds.width), maxY = parts.reduce((value, part) => Math.max(value, part.y + part.depth), baseCadModel.bounds.depth), maxZ = parts.reduce((value, part) => Math.max(value, part.z + part.height), baseCadModel.bounds.height);
     const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[], bounds: { width: maxX - minX, depth: maxY - minY, height: maxZ - minZ } };
@@ -560,7 +567,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
         isometric: renderCadIsometric({ ...elevatorCadModel, parts: elevatorCadModel.parts.filter(part => (part as EngineeringPart).geometryStatus !== "stale") }),
       },
       elevatorCadModel,
-      mechanismPose: project.mechanismDefinition?.kind === "elevator-traction" && Number.isFinite(project.mechanismDriverValue) ? solveElevatorTractionPose(project.mechanismDefinition, project.mechanismDriverValue as number) : undefined,
+      mechanismPose,
     };
   }
   const parameters = resolveProjectParameterValues(project) as EscalatorInput;
