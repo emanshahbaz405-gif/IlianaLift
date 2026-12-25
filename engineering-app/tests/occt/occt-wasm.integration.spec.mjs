@@ -1101,15 +1101,26 @@ test("escalator guide rails rebuild as two continuous closed OCCT T-section swee
     const committed = model.updateEngineeringFeatureOutputs(source, built.parts, built.completed);
     const derived = model.deriveEngineeringProject(committed);
     const rails = committed.additionalParts.filter(part => part.id === "step-guide-rail-left-continuous" || part.id === "step-guide-rail-right-continuous");
+    const verifyBrep = async (brep) => new Promise(resolve => {
+      const worker = new Worker("/workers/occt-cad-worker.js", { type: "module" });
+      const timer = setTimeout(() => { worker.terminate(); resolve({ type: "timeout" }); }, 90_000);
+      worker.onmessage = event => { clearTimeout(timer); worker.terminate(); resolve(event.data); };
+      worker.onerror = event => { clearTimeout(timer); worker.terminate(); resolve({ type: "worker-error", message: event.message }); };
+      worker.postMessage({ type: "import-brep", text: brep });
+    });
+    const verified = await Promise.all(rails.map(part => verifyBrep(part.occtMesh.brep)));
     return {
       completed: built.completed,
       railCount: rails.length,
       railStatus: rails.map(part => part.geometryStatus),
       railVolumes: rails.map(part => part.occtMesh?.volumeMm3),
       brepLengths: rails.map(part => part.occtMesh?.brep?.length || 0),
+      verifiedSolidCounts: verified.map(result => result.topology?.solid || 0),
+      verifiedVolumes: verified.map(result => result.volumeMm3),
       hasProvenance: rails.every(part => part.geometryProvenance?.featureId && part.geometryProvenance.committedProjectRevision === committed.revision),
       trackRailPartCount: derived.parts.filter(part => part.kind === "track-rail").length,
       previewSegmentCount: derived.parts.filter(part => part.id.includes("-segment-")).length,
+      internalRawRailCount: derived.parts.filter(part => part.id.endsWith("-main-raw") || part.id.endsWith("-bridge-raw")).length,
       featureGraphStaleSketchCount: graph.buildEngineeringFeatureGraph(committed).staleSketches.length,
     };
   });
@@ -1122,9 +1133,12 @@ test("escalator guide rails rebuild as two continuous closed OCCT T-section swee
   expect(result.railStatus).toEqual(["current", "current"]);
   expect(result.railVolumes.every(value => Number(value) > 0)).toBe(true);
   expect(result.brepLengths.every(value => Number(value) > 100)).toBe(true);
+  expect(result.verifiedSolidCounts).toEqual([1, 1]);
+  expect(result.verifiedVolumes.every(value => Number(value) > 0)).toBe(true);
   expect(result.hasProvenance).toBe(true);
   expect(result.trackRailPartCount).toBe(2);
   expect(result.previewSegmentCount).toBe(0);
+  expect(result.internalRawRailCount).toBe(0);
   expect(result.featureGraphStaleSketchCount).toBe(0);
 });
 
