@@ -325,9 +325,11 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
       const cwCenterX = counterweightCenterX;
       if(ratio===2){
         const pulleyDepth=tractionSheaveFaceWidth;
+        const movingRopeClearance=input.tractionRopeAnchorClearanceMm??0;
+        const pulleyMountOffset=dia/2+movingRopeClearance;
         parts.push(
-          {id:"traction-sheave-car",kind:"traction-sheave",name:"Car moving pulley envelope",x:carCenterX-radius,y:carCenterY-pulleyDepth/2,z:carAnchorZ,width:sheaveDia,depth:pulleyDepth,height:sheaveDia,material:"moving-pulley-envelope-groove-unverified",editable:false},
-          {id:"traction-sheave-counterweight",kind:"traction-sheave",name:"Counterweight moving pulley envelope",x:cwCenterX-radius,y:cw.y+cw.depth/2-pulleyDepth/2,z:cwAnchorZ,width:sheaveDia,depth:pulleyDepth,height:sheaveDia,material:"moving-pulley-envelope-groove-unverified",editable:false}
+          {id:"traction-sheave-car",kind:"traction-sheave",name:"Car moving pulley envelope",x:carCenterX-radius,y:carCenterY-pulleyDepth/2,z:carAnchorZ+pulleyMountOffset,width:sheaveDia,depth:pulleyDepth,height:sheaveDia,material:"moving-pulley-envelope-groove-unverified",editable:false},
+          {id:"traction-sheave-counterweight",kind:"traction-sheave",name:"Counterweight moving pulley envelope",x:cwCenterX-radius,y:cw.y+cw.depth/2-pulleyDepth/2,z:cwAnchorZ+pulleyMountOffset,width:sheaveDia,depth:pulleyDepth,height:sheaveDia,material:"moving-pulley-envelope-groove-unverified",editable:false}
         );
       }
       for(let index=0;index<count;index++){
@@ -346,9 +348,11 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
           // 2:1 topology: fixed overhead dead-end -> car moving pulley ->
           // fixed drive sheave -> counterweight moving pulley -> fixed dead-end.
           const ceilingZ=input.travelMm+input.overheadMm;
-          const carPulleyCenter={x:carXLine,y:ropeY,z:carAnchorZ+radius};
+          const movingRopeClearance=input.tractionRopeAnchorClearanceMm??0;
+          const pulleyMountOffset=dia/2+movingRopeClearance;
+          const carPulleyCenter={x:carXLine,y:ropeY,z:carAnchorZ+radius+pulleyMountOffset};
           const drivePulleyCenter={x:machineCenterX,y:ropeY,z:driveCenterZ};
-          const cwPulleyCenter={x:cwXLine,y:ropeY,z:cwAnchorZ+radius};
+          const cwPulleyCenter={x:cwXLine,y:ropeY,z:cwAnchorZ+radius+pulleyMountOffset};
           points=buildPulleyRopePath(
             {x:carXLine-radius,y:ropeY,z:ceilingZ},
             {x:cwXLine+radius,y:ropeY,z:ceilingZ},
