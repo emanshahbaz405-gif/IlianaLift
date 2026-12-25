@@ -38,7 +38,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(model.parts.length).toBeGreaterThanOrEqual(7);
     expect(model.parts.find((part) => part.id === "car-main")?.x).toBe(350);
     expect(model.bounds.height).toBe(23600);
-    expect(LIFT_PART_LIBRARY.length).toBe(12);
+    expect(LIFT_PART_LIBRARY.length).toBe(13);
   });
 
   it("generates MR and MRL machine geometry from central parameters", () => {
@@ -65,6 +65,80 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(renderCadIsometric(twoToOne)).toContain("polyline");
     const noManufacturerGeometry = buildLiftCadModel({ ...input, tractionSuspensionRatio: 2, tractionRopeCount: 4, tractionRopeDiameterMm: 10 });
     expect(noManufacturerGeometry.paths).toEqual([]);
+  });
+
+  it("keeps rope lanes, moving anchors and anchor envelopes aligned over the full car travel", () => {
+    const common = {
+      ...input,
+      tractionRopeCount: 4,
+      tractionRopeDiameterMm: 10,
+      tractionRopeSpacingMm: 30,
+      tractionRopeMinimumClearanceMm: 15,
+      tractionSheaveDiameterMm: 400,
+      tractionSheaveFaceWidthMm: 120,
+      tractionSheaveGrooveCount: 4,
+      tractionSuspensionRatio: 1 as const,
+      tractionRopeAnchorWidthMm: 80,
+      tractionRopeAnchorDepthMm: 20,
+      tractionRopeAnchorHeightMm: 20,
+    };
+    for (const [index, carZ] of [0, 4500, 9000, 13500, 18000].entries()) {
+      const counterweightZ = input.travelMm - carZ;
+      const model = buildLiftCadModel(common, index + 1, { carZMm: carZ, counterweightZMm: counterweightZ });
+      expect(model.parts.find(part => part.id === "car-main")?.z).toBe(carZ);
+      expect(model.parts.find(part => part.id === "counterweight-main")?.z).toBe(counterweightZ);
+      expect(model.ropeLayout).toEqual({
+        centerSpacingMm: 30,
+        minimumSurfaceGapMm: 20,
+        requiredFaceWidthMm: 100,
+        availableFaceWidthMm: 120,
+        fitsSheaveFace: true,
+        spacingSource: "configured",
+      });
+      expect(model.paths).toHaveLength(4);
+      const lanes = model.paths!.map(rope => rope.points[0].y).sort((a,b)=>a-b);
+      for (let lane = 1; lane < lanes.length; lane++) expect(lanes[lane]-lanes[lane-1]).toBeCloseTo(30,8);
+      expect(model.parts.filter(part => part.kind === "rope-anchor")).toHaveLength(8);
+      for (const rope of model.paths!) {
+        expect(rope.startAnchorId).toBeTruthy();
+        expect(rope.endAnchorId).toBeTruthy();
+        expect(rope.startAnchorRole).toBe("car-moving");
+        expect(rope.endAnchorRole).toBe("counterweight-moving");
+        const startAnchor = model.parts.find(part => part.id === rope.startAnchorId)!;
+        const endAnchor = model.parts.find(part => part.id === rope.endAnchorId)!;
+        expect(startAnchor.attachmentPartId).toBe("car-main");
+        expect(endAnchor.attachmentPartId).toBe("counterweight-main");
+        expect(startAnchor.z + startAnchor.height).toBeCloseTo(rope.points[0].z,8);
+        expect(endAnchor.z + endAnchor.height).toBeCloseTo(rope.points[rope.points.length-1].z,8);
+      }
+      const issues = validateCadAssembly(model);
+      expect(issues.some(issue => issue.severity === "error" && issue.category === "rope-crossing")).toBe(false);
+      expect(issues.some(issue => issue.severity === "error" && issue.category === "rope-interference")).toBe(false);
+    }
+  });
+
+  it("records fixed overhead dead-end anchors and moving pulley references for 2:1 reeving", () => {
+    const model = buildLiftCadModel({
+      ...input,
+      tractionRopeCount: 2,
+      tractionRopeDiameterMm: 10,
+      tractionRopeSpacingMm: 30,
+      tractionSheaveDiameterMm: 300,
+      tractionSheaveFaceWidthMm: 80,
+      tractionSheaveGrooveCount: 2,
+      tractionSuspensionRatio: 2,
+      tractionRopeAnchorWidthMm: 80,
+      tractionRopeAnchorDepthMm: 20,
+      tractionRopeAnchorHeightMm: 20,
+    }, 1, { carZMm: 5000, counterweightZMm: 11000 });
+    expect(model.paths).toHaveLength(2);
+    for (const rope of model.paths!) {
+      expect(rope.startAnchorRole).toBe("fixed-overhead");
+      expect(rope.endAnchorRole).toBe("fixed-overhead");
+      expect(rope.movingPulleyPartIds).toEqual(["traction-sheave-car", "traction-sheave-counterweight"]);
+      expect(model.parts.find(part => part.id === rope.startAnchorId)?.anchorRole).toBe("fixed-overhead");
+      expect(model.parts.find(part => part.id === rope.endAnchorId)?.anchorRole).toBe("fixed-overhead");
+    }
   });
 
   it("reports 3D solid interferences with component identities while ignoring intended machine/sheave assembly contact", () => {
