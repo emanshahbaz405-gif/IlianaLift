@@ -78,7 +78,7 @@ r_{i,\max}=0.505d_1+0.069\sqrt[3]{d_1},\quad
 
 These are limiting profiles, not a single manufacturer-specific tooth contour. A production tooth should be selected within the allowed envelope and validated against the actual roller, chain phase, clearances and contact pattern.
 
-**Equation interpretation hold:** the scanned page prints the two r_e expressions under separate minimum- and maximum-tooth-form cases. For z=12 and d1=32 mm, the expressions evaluate to 53.76 mm and 82.94 mm respectively, so their printed subscripts appear counterintuitive if treated as direct scalar bounds. Related roller-chain references reproduce the same pair with the max/min assignment reversed. Preserve both equations as separate profile-case equations; do not normalize them into a single lower/upper numeric interval or implement a production contour until the figure and intended arc definitions are verified against an authoritative drawing.
+**Equation interpretation hold (verified against page image, not OCR alone):** the printed page 8 image clearly shows the two r_e expressions under separate minimum- and maximum-tooth-form headings. For z=12 and d1=32 mm, they evaluate to 53.76 mm and 82.94 mm respectively, so the labels are mathematically inconsistent if interpreted as direct scalar lower/upper bounds. This is present in the source page image and is not merely an OCR transcription error. Related roller-chain references reproduce the same pair with the max/min assignment reversed. Preserve both equations as separate profile-case equations; do not normalize them into one interval or implement a production contour until the standard publisher/manufacturer clarifies the intended arc definitions in writing or supplies a dimensioned sprocket drawing.
 
 ### Sprocket width and quality notes
 
@@ -110,10 +110,12 @@ These are limiting profiles, not a single manufacturer-specific tooth contour. A
 
 ## Status
 
-The original archive has been downloaded and retained; the RAR5 container has been safely extracted. The embedded PDF is scanned, so the document API's text extractor returned zero text chunks. This engineering note is a manual extraction of the key chain and sprocket data above; full OCR of all Chinese prose and tables remains a separate ingestion improvement.
+The original archive has been downloaded and retained; the RAR5 container has been safely extracted. The shared Document API has been deployed with the empty-index recovery fix. D1 verification for Telegram message 36 confirms 14 OCR pages and 15 searchable text chunks under document ID d9cb8a1d-111c-4986-9278-622d83be5241. A spot-check shows the OCR method ran on all pages, but table-heavy pages 5 and 8 have weak character recognition; do not use OCR text alone as the authority for numeric dimensions. Critical values above were checked against the source page images and manufacturer catalogue references. OCR quality improvement remains open.
 
 ## External source cross-checks
 
 - Donghua's official escalator-step-chain drawing and catalogue list C-13T dimensions and the 127.4 kN minimum / 140 kN average tensile strengths: https://www.dhchain.us/wp-content/files_mf/reduced-escalatorstepchains.pdf
-- TraceParts lists the manufacturer CAD item C-13T-14.29 and the same chain data: https://www.traceparts.com/en/product/hangzhou-donghua-chain-group-coltd-escalator-step-chains?CatalogPath=TRACEPARTS%3ATP01005001002002&Product=50-21092015-088647
+- TraceParts lists the manufacturer CAD item C-13T-14.29 and the same chain data. This is a chain CAD item, not a sprocket CAD drawing: https://www.traceparts.com/en/product/hangzhou-donghua-chain-group-coltd-escalator-step-chains?CatalogPath=TRACEPARTS%3ATP01005001002002&Product=50-21092015-088647
+- No dimensioned C-13T sprocket drawing or C-13T sprocket CAD model was found in the manufacturer catalogue/CAD listing checked on 2026-12-25. The listed downloadable CAD relates to the chain assembly; it cannot be substituted for a sprocket tooth profile.
+- Until a manufacturer sprocket drawing is obtained, the CAD model may retain a pitch-circle/reference construction and analytical roller-phase checks, but must label the tooth contour and flank contact as unverified. No nominal flank-contact or manufacturing-ready claim is permitted.
 - China's National Standard Information Public Service Platform identifies JB/T 8545-2010 as the current recommended industry standard and records that it replaces JB/T 8545-1997: https://std.samr.gov.cn/hb/search/stdHBDetailed?id=8B1827F1A424BB19E05397BE0A0AB44A
