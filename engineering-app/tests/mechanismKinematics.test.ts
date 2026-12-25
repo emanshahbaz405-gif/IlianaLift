@@ -106,6 +106,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(derived.mechanismPose && "reeving" in derived.mechanismPose ? derived.mechanismPose.reeving : undefined).toBe("2:1");
     expect(derived.mechanismPose && "carDisplacementMm" in derived.mechanismPose ? derived.mechanismPose.carDisplacementMm : undefined).toBeCloseTo(-250 * Math.PI / 4, 8);
     expect(derived.parts.find(part => part.id === "car-main")?.z).toBeCloseTo(8100 - 250 * Math.PI / 4, 8);
+    expect(derived.parts.find(part => part.id === "door-main")?.z).toBeCloseTo(8100 - 250 * Math.PI / 4, 8);
     expect(derived.parts.find(part => part.id === "counterweight-main")?.z).toBeCloseTo(8100 + 250 * Math.PI / 4, 8);
   });
 
