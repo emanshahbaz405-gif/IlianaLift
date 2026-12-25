@@ -153,8 +153,13 @@ export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearan
     const edgeGaps=[powerUnit.x-shaft.x,shaft.x+shaft.width-(powerUnit.x+powerUnit.width),powerUnit.y-shaft.y,shaft.y+shaft.depth-(powerUnit.y+powerUnit.depth)];
     measurements.push({id:"hydraulic-power-unit-shaft-edge",partId:powerUnit.id,otherPartId:shaft.id,clearanceMm:Math.min(...edgeGaps),status:edgeGaps.some(gap=>gap<0)?"interference":"measured-unverified",note:"فاصله پاوریونیت تا مرزهای پلان چاه؛ محل اتاق/فضای ماشین‌آلات و مسیر سرویس باید از نقشه معماری تأیید شود."});
   }
+  if(machine&&shaft&&(model.parameters.machineRoomArrangement??"mrl")==="mrl"){
+    const edgeGaps=[machine.x-shaft.x,shaft.x+shaft.width-(machine.x+machine.width),machine.y-shaft.y,shaft.y+shaft.depth-(machine.y+machine.depth)];
+    measurements.push({id:"mrl-machine-shaft-edge-clearance",partId:machine.id,otherPartId:shaft.id,clearanceMm:Math.min(...edgeGaps),status:edgeGaps.some(gap=>gap<0)?"interference":"measured-unverified",note:"کمترین فاصله ماشین MRL تا چهار مرز پلان چاه؛ دسترسی تعمیرکار و مسیر بیرون‌آوری مستقل از این فاصله است."});
+  }
   const cylinders=model.parts.filter(part=>part.kind==="hydraulic-cylinder");
   cylinders.forEach((cylinder,index)=>{
+    if(shaft){const edgeGaps=[cylinder.x-shaft.x,shaft.x+shaft.width-(cylinder.x+cylinder.width),cylinder.y-shaft.y,shaft.y+shaft.depth-(cylinder.y+cylinder.depth)];measurements.push({id:"hydraulic-jack-"+(index+1)+"-shaft-edge",partId:cylinder.id,otherPartId:shaft.id,clearanceMm:Math.min(...edgeGaps),status:edgeGaps.some(gap=>gap<0)?"interference":"measured-unverified",note:"کمترین فاصله پاکت جک تا مرزهای پلان چاه؛ فضای مهار و اتصالات در این اندازه‌گیری منظور نشده است."});}
     measurements.push(
       clearanceMeasurement("hydraulic-jack-"+(index+1)+"-car",cylinder,find("car"),"فاصله پاکت جک تا کابین؛ پاکت اتصالات، مهارها و خمش لوله هنوز جداگانه مدل نشده است."),
       clearanceMeasurement("hydraulic-jack-"+(index+1)+"-left-rail",cylinder,leftRail,"فاصله پاکت جک تا ریل چپ."),
