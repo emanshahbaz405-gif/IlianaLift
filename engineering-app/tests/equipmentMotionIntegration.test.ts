@@ -2,6 +2,7 @@
 import {
   createEngineeringProject,
   deriveEngineeringProject,
+  updateEngineeringMechanism,
 } from "../src/engineering/engineeringProjectModel";
 import {
   simulateAssemblyMotion,
@@ -27,6 +28,42 @@ const sliderJoint = (id: string, parent: EngineeringPart, child: EngineeringPart
 });
 
 describe("Generated elevator and escalator motion reference integrations", () => {
+  it("rebuilds the traction rope path and validates the full elevator travel sweep from the central project model", () => {
+    const initial = createEngineeringProject("elevator", "Full travel rope sweep");
+    const definition = {
+      kind: "elevator-traction" as const,
+      reeving: "1:1" as const,
+      sheavePitchRadiusMm: 200,
+      ropeCount: 4,
+      carSuspensionPoints: [
+        { x: 250, y: 250, z: 0 }, { x: 750, y: 250, z: 0 },
+        { x: 250, y: 750, z: 0 }, { x: 750, y: 750, z: 0 },
+      ],
+      counterweightSuspensionPoints: [
+        { x: 1500, y: 250, z: 0 }, { x: 1600, y: 250, z: 0 },
+        { x: 1500, y: 750, z: 0 }, { x: 1600, y: 750, z: 0 },
+      ],
+      initialCarZMm: 9000,
+      initialCounterweightZMm: 9000,
+      carTravelMinZMm: 500,
+      carTravelMaxZMm: 17500,
+      counterweightTravelMinZMm: 500,
+      counterweightTravelMaxZMm: 17500,
+      shaftPitFloorZMm: -1400,
+      shaftOverheadCeilingZMm: 22200,
+      carHeightMm: 2200,
+      requiredPitClearanceMm: 500,
+      requiredOverheadClearanceMm: 1800,
+    };
+    const project = updateEngineeringMechanism(initial, definition, 0);
+    const derived = deriveEngineeringProject(project);
+    expect(derived.mechanismMotionValidation?.status).not.toBe("not-configured");
+    expect(derived.mechanismMotionValidation?.sampleCount).toBe(341);
+    expect(derived.mechanismMotionValidation?.maximumStepMm).toBe(50);
+    expect(derived.mechanismMotionValidation?.note).toMatch(/نمونه‌برداری‌شده/);
+    expect(derived.elevatorCadModel?.paths?.length).toBe(4);
+  });
+
   it("drives the generated elevator car and counterweight along their guide axes", () => {
     const model = deriveEngineeringProject(createEngineeringProject("elevator", "Elevator motion integration"));
     const shaft = getPart(model.parts, "shaft-main");
