@@ -73,6 +73,19 @@ describe("assembly project lifecycle and persistence", () => {
     expect(validateCadJoints(parts, restored.joints || [])).toHaveLength(0);
   });
 
+  it("rejects a physical part assigned directly to multiple assemblies", () => {
+    const parts: EngineeringPart[] = [
+      { id: "car", kind: "car", name: "Car", x: 0, y: 0, z: 0, width: 1000, depth: 1200, height: 2100, material: "steel", editable: true },
+    ];
+    const issues = validateCadAssemblies(parts, [
+      { id: "root-a", name: "Assembly A", partIds: ["car"] },
+      { id: "root-b", name: "Assembly B", partIds: ["car"] },
+    ]);
+    expect(issues.filter(issue => issue.code === "multiple-membership")).toHaveLength(1);
+    expect(issues[0].assemblyId).toBe("root-b");
+    expect(issues[0].message).toContain("root-a");
+  });
+
   it("rejects invalid motion and tolerance values instead of persisting unsafe settings", () => {
     const project = createEngineeringProject("elevator");
     expect(() => updateEngineeringMotionSettings(project, { driverJointId: "j1", from: 0, to: 90, frameCount: 1, mode: "spatial" })).toThrow();
