@@ -317,15 +317,15 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
   const idlerSprocketRadiusMm = driveSprocketRadiusMm;
   const phase = definition.initialChainPhaseMm || 0;
   const linkPositions = Array.from({ length: linkCount }, (_, index) =>
-    sampleClosedPolyline(path, phase + chainTravelMm + index * definition.chainPitchMm, cumulative, pathLengthMm));
+    sampleChainPitchPath(path, phase + chainTravelMm + index * definition.chainPitchMm, cumulative, pathLengthMm, sprocketTrackGeometry?.pitchArcSegments));
   const offsetY = (point: Vector3Mm, offset: number): Vector3Mm => ({ ...point, y: point.y + offset });
   const leftChainLinkPositions = linkPositions.map(point => offsetY(point, -definition.chainSpacingMm / 2));
   const rightChainLinkPositions = linkPositions.map(point => offsetY(point, definition.chainSpacingMm / 2));
   const stepRollerPairs = linkPositions.map((_, index) => {
     const centerDistance = phase + chainTravelMm + index * definition.chainPitchMm;
     return {
-      leading: sampleClosedPolyline(path, centerDistance + definition.rollerAxleOffsetMm / 2, cumulative, pathLengthMm),
-      trailing: sampleClosedPolyline(path, centerDistance - definition.rollerAxleOffsetMm / 2, cumulative, pathLengthMm),
+      leading: sampleChainPitchPath(path, centerDistance + definition.rollerAxleOffsetMm / 2, cumulative, pathLengthMm, sprocketTrackGeometry?.pitchArcSegments),
+      trailing: sampleChainPitchPath(path, centerDistance - definition.rollerAxleOffsetMm / 2, cumulative, pathLengthMm, sprocketTrackGeometry?.pitchArcSegments),
     };
   });
   const rollerEnvelopeCenters = definition.rollerDiameterMm === undefined || definition.rollerWidthMm === undefined ? undefined : stepRollerPairs.flatMap(pair =>
@@ -334,8 +334,11 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
       { ...point, y: point.y + definition.chainSpacingMm / 2 },
     ]),
   );
-  const driveSprocketRotationRad = -chainTravelMm / driveSprocketRadiusMm;
-  const idlerSprocketRotationRad = -chainTravelMm / idlerSprocketRadiusMm;
+  if (!Number.isFinite(phase) || !Number.isFinite(definition.driveSprocketPhaseOffsetRad ?? 0) || !Number.isFinite(definition.idlerSprocketPhaseOffsetRad ?? 0)) throw new Error("Chain and sprocket phase offsets must be finite.");
+  const toothPitchAngle = Math.PI * 2 / definition.sprocketToothCount;
+  const phaseTravelInPitches = (phase + chainTravelMm) / definition.chainPitchMm;
+  const driveSprocketRotationRad = -phaseTravelInPitches * toothPitchAngle + (definition.driveSprocketPhaseOffsetRad ?? 0);
+  const idlerSprocketRotationRad = -phaseTravelInPitches * toothPitchAngle + (definition.idlerSprocketPhaseOffsetRad ?? 0);
   const rotateToothPoints = (points: Vector3Mm[], center: Vector3Mm, angle: number): Vector3Mm[] =>
     points.map(point => {
       const x = point.x - center.x, z = point.z - center.z;
@@ -371,12 +374,24 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
       maxAngularPhaseErrorRad = Math.max(maxAngularPhaseErrorRad, nearestError);
       maxRadialPitchDeviationMm = Math.max(maxRadialPitchDeviationMm, Math.abs(pitchRadius - Math.hypot(roller.x - center.x, roller.z - center.z)));
     }
-    return { engagedRollerCount: arcRollers.length, maxAngularPhaseErrorRad, maxRadialPitchDeviationMm };
+    const maxTangentialPhaseOffsetMm = pitchRadius * Math.sin(maxAngularPhaseErrorRad);
+    return { engagedRollerCount: arcRollers.length, maxAngularPhaseErrorRad, maxRadialPitchDeviationMm, maxTangentialPhaseOffsetMm };
   };
   const driveEngagement = measureEngagement(definition.driveSprocketCenter, driveSprocketToothPositions);
   const idlerEngagement = measureEngagement(definition.idlerSprocketCenter, idlerSprocketToothPositions);
-  const toothPocketClearanceMm = definition.sprocketToothPocketWidthMm === undefined ? undefined : (definition.sprocketToothPocketWidthMm - (definition.rollerDiameterMm as number)) / 2;
+  const toothPocketClearanceMm = definition.sprocketToothPocketWidthMm === undefined || definition.rollerDiameterMm === undefined ? undefined : (definition.sprocketToothPocketWidthMm - definition.rollerDiameterMm) / 2;
   const phaseToleranceRad = toothPocketClearanceMm === undefined ? undefined : Math.asin(Math.min(1, toothPocketClearanceMm / driveSprocketRadiusMm));
+  const engagementContactState = (engagement: typeof driveEngagement): "unverified" | "seated-with-clearance" | "nominal-flank-contact" | "phase-interference" => {
+    if (toothPocketClearanceMm === undefined) return "unverified";
+    if (engagement.maxTangentialPhaseOffsetMm > toothPocketClearanceMm + 1e-8) return "phase-interference";
+    return toothPocketClearanceMm <= 1e-8 && engagement.maxTangentialPhaseOffsetMm <= 1e-8 ? "nominal-flank-contact" : "seated-with-clearance";
+  };
+  const driveContactState = engagementContactState(driveEngagement);
+  const idlerContactState = engagementContactState(idlerEngagement);
+  driveEngagement.remainingSideClearanceMm = toothPocketClearanceMm === undefined ? undefined : toothPocketClearanceMm - driveEngagement.maxTangentialPhaseOffsetMm;
+  driveEngagement.contactState = driveContactState;
+  idlerEngagement.remainingSideClearanceMm = toothPocketClearanceMm === undefined ? undefined : toothPocketClearanceMm - idlerEngagement.maxTangentialPhaseOffsetMm;
+  idlerEngagement.contactState = idlerContactState;
   return {
     pathLengthMm, linkCount, chainTravelMm, driveSprocketRadiusMm, idlerSprocketRadiusMm,
     driveSprocketAngleRad: Math.abs(driveSprocketRotationRad),
