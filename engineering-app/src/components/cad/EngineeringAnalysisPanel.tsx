@@ -17,6 +17,8 @@ const elevatorMotionFields:Field[]=[["accelerationMs2","شتاب","m/s²",.1],["
 const elevatorTrafficFields:Field[]=[["populationServed","جمعیت تحت پوشش","نفر",10],["peakDemandPercent","تقاضای اوج پنج‌دقیقه‌ای","نسبت",.01],["carLoadFactor","ضریب بارگیری کابین","نسبت",.05],["doorCycleSeconds","زمان چرخه درب","s",.5],["passengerTransferSeconds","زمان جابه‌جایی هر مسافر","s",.1],["floorStopTimeSeconds","زمان توقف هر طبقه","s",.5],["numberOfLifts","تعداد آسانسورهای گروه","عدد",1]];
 const tractionModelFields:Field[]=[
  ["model.tractionRopeCount","تعداد طناب مرکزی","عدد",1],["model.tractionRopeDiameterMm","قطر طناب مرکزی","mm",.1],
+ ["model.tractionRopeSpacingMm","فاصله مرکز تا مرکز طناب‌ها","mm",.1],["model.tractionRopeMinimumClearanceMm","حداقل فاصله سطحی طناب‌ها","mm",.1],["model.tractionRopeAnchorClearanceMm","فاصله طناب از بدنه متحرک","mm",.1],
+ ["model.tractionSheaveFaceWidthMm","عرض مؤثر سطح فلکه","mm",1],["model.tractionRopeAnchorWidthMm","عرض پاکت مهار طناب","mm",1],["model.tractionRopeAnchorDepthMm","عمق پاکت مهار طناب","mm",1],["model.tractionRopeAnchorHeightMm","ارتفاع پاکت مهار طناب","mm",1],
  ["model.tractionRopeLinearMassKgPerM","جرم واحد طول طناب","kg/m",.01],["model.tractionRopeMinimumBreakingLoadKN","حداقل نیروی گسیختگی طناب","kN",.1],
  ["model.tractionSheaveDiameterMm","قطر فلکه کشش","mm",1],["model.tractionSheaveGrooveCount","تعداد شیار فلکه","عدد",1],
  ["model.tractionSuspensionRatio","نسبت تعلیق","—",1],["model.tractionGrooveFrictionCoefficient","ضریب اصطکاک شیار","—",.01],
