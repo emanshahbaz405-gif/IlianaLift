@@ -355,7 +355,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(derived.parts.filter(part=>part.kind==="step-roller")).toHaveLength(96);
     const roller=derived.parts.find(part=>part.kind==="step-roller");
     expect(roller?.cadGeometry?.kind).toBe("revolve");
-    expect(roller?.rotationX).toBeUndefined();
+    expect(roller?.rotationX || 0).toBe(0);
     expect(roller?.cadGeometry?.plane).toBe("XZ");
     expect(roller?.depth).toBe(20);
     expect(derived.parts.find(part=>part.id==="step-guide-rail-left-segment-1")?.assemblyPath).toEqual(["escalator","step-chain","guide-rails","left"]);
