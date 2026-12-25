@@ -378,8 +378,8 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
             {
               startBranch:1,endBranch:-1,
               tangentModes:["internal","internal"],
-              tangentBranches:[1,1],
-              wrapDirections:[-1,1,-1],
+              tangentBranches:[-1,1],
+              wrapDirections:[-1,-1,-1],
               arcSegments:24,
             },
           );
