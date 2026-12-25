@@ -99,6 +99,8 @@ export type EscalatorTrackDefinition = {
   rollerAxleOffsetMm: number;
   /** Optional documented/configured roller outside diameter; omitted means no roller solids are fabricated. */
   rollerDiameterMm?: number;
+  /** Axial width of each roller; required together with diameter to create a cylinder. */
+  rollerWidthMm?: number;
   initialChainPhaseMm?: number;
 };
 
@@ -126,6 +128,7 @@ export type EscalatorChainPose = {
   stepRollerPairs: Array<{ leading: Vector3Mm; trailing: Vector3Mm }>;
   rollerEnvelopeCenters?: Vector3Mm[];
   rollerDiameterMm?: number;
+  rollerWidthMm?: number;
   sprocketTrackGeometry?: EscalatorSprocketTrackGeometry;
 };
 
@@ -208,6 +211,7 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
   finitePositive(definition.chainSpacingMm, "Twin-chain spacing");
   finitePositive(definition.rollerAxleOffsetMm, "Step roller axle offset");
   if (definition.rollerDiameterMm !== undefined) finitePositive(definition.rollerDiameterMm, "Step roller diameter");
+  if (definition.rollerWidthMm !== undefined) finitePositive(definition.rollerWidthMm, "Step roller width");
   for (const center of [definition.driveSprocketCenter, definition.idlerSprocketCenter]) if (![center.x, center.y, center.z].every(Number.isFinite)) throw new Error("Sprocket centers must have finite coordinates.");
   if (!Number.isInteger(definition.sprocketToothCount) || definition.sprocketToothCount < 6) throw new Error("Sprocket tooth count must be an integer of at least six.");
   const sprocketTrackGeometry = definition.generateFromSprocketCenters ? buildEscalatorSprocketTrackGeometry(definition) : undefined;
@@ -240,7 +244,7 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
       trailing: sampleClosedPolyline(path, centerDistance - definition.rollerAxleOffsetMm / 2, cumulative, pathLengthMm),
     };
   });
-  const rollerEnvelopeCenters = definition.rollerDiameterMm === undefined ? undefined : stepRollerPairs.flatMap(pair =>
+  const rollerEnvelopeCenters = definition.rollerDiameterMm === undefined || definition.rollerWidthMm === undefined ? undefined : stepRollerPairs.flatMap(pair =>
     [pair.leading, pair.trailing].flatMap(point => [
       { ...point, y: point.y - definition.chainSpacingMm / 2 },
       { ...point, y: point.y + definition.chainSpacingMm / 2 },
@@ -250,6 +254,6 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
     pathLengthMm, linkCount, chainTravelMm, driveSprocketRadiusMm, idlerSprocketRadiusMm,
     driveSprocketAngleRad: chainTravelMm / driveSprocketRadiusMm,
     linkPositions, leftChainLinkPositions, rightChainLinkPositions, stepRollerPairs,
-    rollerEnvelopeCenters, rollerDiameterMm: definition.rollerDiameterMm, sprocketTrackGeometry,
+    rollerEnvelopeCenters, rollerDiameterMm: definition.rollerDiameterMm, rollerWidthMm: definition.rollerWidthMm, sprocketTrackGeometry,
   };
 }
