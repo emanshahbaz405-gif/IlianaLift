@@ -54,6 +54,9 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(pose.ropeLinearTravelMm).toBeCloseTo(250 * Math.PI / 2, 8);
     expect(pose.carDisplacementMm).toBeCloseTo(-pose.ropeLinearTravelMm, 8);
     expect(pose.counterweightDisplacementMm).toBeCloseTo(pose.ropeLinearTravelMm, 8);
+    expect(pose.ropeCount).toBe(4);
+    expect(pose.carSuspensionPoints[0].z).toBeCloseTo(-pose.ropeLinearTravelMm, 8);
+    expect(pose.counterweightSuspensionPoints[0].z).toBeCloseTo(pose.ropeLinearTravelMm, 8);
     expect(pose.carZMm + pose.counterweightZMm).toBeCloseTo(16200, 8);
   });
 
