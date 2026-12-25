@@ -26,6 +26,11 @@ const elevator = (reeving: "1:1" | "2:1"): ElevatorTractionDefinition => ({
   carTravelMaxZMm: 18000,
   counterweightTravelMinZMm: 500,
   counterweightTravelMaxZMm: 18000,
+  shaftPitFloorZMm: 0,
+  shaftOverheadCeilingZMm: 22000,
+  carHeightMm: 2200,
+  requiredPitClearanceMm: 500,
+  requiredOverheadClearanceMm: 1800,
 });
 
 const escalator: EscalatorTrackDefinition = {
@@ -58,6 +63,11 @@ describe("Central elevator and escalator mechanism kinematics", () => {
 
   it("rejects a sheave command that would cross the car hard travel stop", () => {
     expect(() => solveElevatorTractionPose(elevator("1:1"), Math.PI * 40)).toThrow(/hard travel limits/);
+  });
+
+  it("rejects car travel limits that violate pit or overhead clearance", () => {
+    const invalid = { ...elevator("1:1"), carTravelMaxZMm: 18100 };
+    expect(() => solveElevatorTractionPose(invalid, 0)).toThrow(/pit or overhead clearance envelope/);
   });
 
   it("closes the escalator step chain and distributes links at chain pitch", () => {
