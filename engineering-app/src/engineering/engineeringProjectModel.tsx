@@ -601,8 +601,33 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
     { id: "handrail-left", kind: "handrail", name: "Left handrail envelope", x: 0, y: -90, z: 900, width: report.horizontalProjectionMm, depth: 90, height: parameters.riseMm, material: "manufacturer-defined", editable: false },
     { id: "handrail-right", kind: "handrail", name: "Right handrail envelope", x: 0, y: width, z: 900, width: report.horizontalProjectionMm, depth: 90, height: parameters.riseMm, material: "manufacturer-defined", editable: false },
   ];
+  const mechanismPose = project.mechanismDefinition?.kind === "escalator-chain" && Number.isFinite(project.mechanismDriverValue)
+    ? solveEscalatorChainPose(project.mechanismDefinition, project.mechanismDriverValue as number) : undefined;
+  const trackGeometry = mechanismPose?.sprocketTrackGeometry;
+  const boundsOf = (points: Array<{x:number;y:number;z:number}>) => {
+    const minX=Math.min(...points.map(point=>point.x)),maxX=Math.max(...points.map(point=>point.x));
+    const minY=Math.min(...points.map(point=>point.y)),maxY=Math.max(...points.map(point=>point.y));
+    const minZ=Math.min(...points.map(point=>point.z)),maxZ=Math.max(...points.map(point=>point.z));
+    return {x:minX,y:minY,z:minZ,width:Math.max(1,maxX-minX),depth:Math.max(1,maxY-minY),height:Math.max(1,maxZ-minZ)};
+  };
+  const generatedTrackParts: EngineeringPart[] = trackGeometry ? (["left","right"] as const).map(side => {
+    const envelope=boundsOf(trackGeometry.guideRailCenterlines[side]);
+    return {id:`step-guide-rail-${side}`,kind:"track-rail",name:`Generated ${side} step-chain guide rail · centerline envelope`,...envelope,material:"parametric-centerline-only-rail-profile-and-clearance-unverified",editable:false,assemblyPath:["escalator","step-chain","guide-rails"]};
+  }) : [];
+  const rollerDiameter=mechanismPose?.rollerDiameterMm;
+  const generatedRollerParts: EngineeringPart[] = rollerDiameter && mechanismPose?.rollerEnvelopeCenters
+    ? mechanismPose.rollerEnvelopeCenters.map((center,index) => ({
+        id:`step-chain-roller-${index+1}`,kind:"step-roller",name:`Step-chain roller envelope ${index+1}`,
+        x:center.x-rollerDiameter/2,y:center.y-rollerDiameter/2,z:center.z-rollerDiameter/2,
+        width:rollerDiameter,depth:rollerDiameter,height:rollerDiameter,
+        material:"configured-diameter-envelope-bearing-and-tread-profile-unverified",editable:false,
+        assemblyPath:["escalator","step-chain","rollers"],
+      }))
+    : [];
   const unconstrainedParts: EngineeringPart[] = [
     ...baseParts.map(part => ({ ...part, ...project.partOverrides[part.id] })),
+    ...generatedTrackParts,
+    ...generatedRollerParts,
     ...activeAdditionalParts,
   ];
   const parts = solveAssemblyKinematics(refreshSketchDrivenParts(solveCadConstraints(unconstrainedParts, project.constraints || []), project.sketches || []), project.joints || [], anchorPartId).parts;
@@ -616,7 +641,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
       elevation: renderEscalatorSvg(parameters, "elevation"),
       isometric: renderEscalatorSvg(parameters, "iso"),
     },
-    mechanismPose: project.mechanismDefinition?.kind === "escalator-chain" && Number.isFinite(project.mechanismDriverValue) ? solveEscalatorChainPose(project.mechanismDefinition, project.mechanismDriverValue as number) : undefined,
+    mechanismPose,
   };
 }
 
