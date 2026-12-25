@@ -8,7 +8,7 @@ export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweig
 export type CadPart = { id: string; kind: CadPartKind; name: string; x: number; y: number; z: number; width: number; depth: number; height: number; material: string; editable: boolean; anchorRole?: "car-moving" | "counterweight-moving" | "fixed-overhead"; attachmentPartId?: string };
 export type CadPath = { id: string; kind: "traction-rope"; ropeIndex: number; diameterMm: number; points: Array<{ x: number; y: number; z: number }>; material: "rope-specification-unverified"; centerOffsetMm?: number; startAnchorId?: string; endAnchorId?: string; startAnchorRole?: "car-moving" | "fixed-overhead"; endAnchorRole?: "counterweight-moving" | "fixed-overhead"; movingPulleyPartIds?: string[]; movingPulleyContactZones?: Array<{ bodyPartId: "car-main" | "counterweight-main"; center: Vec3; radiusMm: number; clearanceMm: number }> };
 export type LiftCadModel = { schemaVersion: 1; units: "mm"; revision: number; parameters: LiftDesignInput; parts: CadPart[]; paths?: CadPath[]; ropeLayout?: { centerSpacingMm: number; minimumSurfaceGapMm: number; requiredFaceWidthMm: number; availableFaceWidthMm?: number; fitsSheaveFace?: boolean; spacingSource: "configured" | "provisional-diameter-derived" }; hydraulicJackGeometry?: HydraulicJackGeometry | null; hydraulicPipeRoutes?: HydraulicPipeRoute[]; hydraulicPortReferences?: HydraulicPortReference[]; bounds: { width: number; depth: number; height: number } };
-export type CadAssemblyIssue = { severity: "error" | "warning"; partId: string; otherPartId?: string; category?: "part-interference" | "rope-interference" | "rope-crossing" | "hydraulic-pipe-interference"; message: string };
+export type CadAssemblyIssue = { severity: "error" | "warning"; partId: string; otherPartId?: string; category?: "shaft-boundary" | "part-interference" | "rope-interference" | "rope-crossing" | "hydraulic-pipe-interference"; message: string };
 
 type Vec3 = { x:number; y:number; z:number };
 const EPSILON = 1e-7;
@@ -106,7 +106,13 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
   for (const part of model.parts) {
     if ([part.x, part.y, part.z, part.width, part.depth, part.height].some(v => !Number.isFinite(v))) issues.push({ severity: "error", partId: part.id, message: "مختصات یا اندازه غیرعددی است." });
     if (part.width <= 0 || part.depth <= 0 || part.height <= 0) issues.push({ severity: "error", partId: part.id, message: "ابعاد قطعه باید مثبت باشند." });
-    if (part.kind !== "shaft" && part.kind !== "buffer" && part.kind !== "machine-room" && part.kind !== "hydraulic-power-unit" && (part.x < 0 || part.y < 0 || part.x + part.width > (part.kind === "traction-machine" && model.parameters.machineRoomArrangement === "mr" ? (model.parameters.machineRoomWidthMm || shaft.width) : shaft.width) || part.y + part.depth > (part.kind === "traction-machine" && model.parameters.machineRoomArrangement === "mr" ? (model.parameters.machineRoomDepthMm || shaft.depth) : shaft.depth))) issues.push({ severity: "warning", partId: part.id, message: "پاکت قطعه از محدوده چاه خارج شده است." });
+    const outsideMachineRoom = part.kind === "traction-machine" && model.parameters.drive === "traction" && model.parameters.machineRoomArrangement === "mr";
+    const outsideShaft = part.kind === "machine-room" || part.kind === "hydraulic-power-unit" || outsideMachineRoom;
+    if (part.kind !== "shaft" && !outsideShaft) {
+      const outsideXY = part.x < 0 || part.y < 0 || part.x + part.width > shaft.width || part.y + part.depth > shaft.depth;
+      const outsideZ = part.z < shaft.z - EPSILON || part.z + part.height > shaft.z + shaft.height + EPSILON;
+      if (outsideXY || outsideZ) issues.push({ severity: "error", partId: part.id, category: "shaft-boundary", message: "پاکت قطعه از مرز سه‌بعدی چاه (X/Y/Z، شامل چاهک و بالاسری) خارج شده است؛ جانمایی و ابعاد باید اصلاح شوند." });
+    }
   }
   const cars = model.parts.filter(p => p.kind === "car");
   const rails = model.parts.filter(p => p.kind === "guide-rail");
