@@ -625,7 +625,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
         name:`Generated ${side} guide rail T-profile segment ${index+1} · roller running surface`,
         // Extrusion starts at the segment's first centerline point. The YZ profile
         // is oriented with its web top tangent to the roller's lower envelope.
-        x:start.x,y:centerY,z:runningSurfaceZ-webHeightMm,
+        x:start.x,y:centerY-baseWidthMm/2,z:runningSurfaceZ-webHeightMm,
         width:length,depth:baseWidthMm,height:webHeightMm,rotationY:-Math.atan2(dz,dx),
         cadGeometry:{kind:"extrude" as const,plane:"YZ" as const,depthMm:length,profile},
         material:"parametric-T-section-swept-segment-manufacturer-profile-unverified",editable:false,
