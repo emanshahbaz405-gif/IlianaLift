@@ -508,7 +508,7 @@ function synchronizeEscalatorGuideRailSweepFeatures(
         recordVersion: 1,
         workerType: "sweep-solid",
         sourceSketchId: profileSketchId,
-        operationParameters: { profileEntityId, pathSketchId, pathEntityId },
+        operationParameters: { profile: { id: profileEntityId }, profileEntityId, pathSketchId, pathEntityId },
         partSnapshot: snapshot,
       },
       createdAt: prior?.createdAt || now,
