@@ -187,10 +187,14 @@ export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearan
   }
   const configuredCount=model.parameters.hydraulicCylinderCount??0;
   if(configuredCount<=0||cylinders.length!==configuredCount){status="blocked";findings.push("تعداد جک‌های هندسی با تعداد تعریف‌شده یکسان نیست یا تعداد جک انتخاب نشده است.");}
-  if(configuredCount>1&&(!(model.parameters.hydraulicCylinderSpacingMm&&model.parameters.hydraulicCylinderSpacingMm>0)||cylinders.length!==configuredCount)){status="blocked";findings.push("فاصله‌گذاری یا جانمایی مستقل جک‌های چندگانه کامل نیست.");}
+  const placement=model.parameters.hydraulicCylinderPlacement;
+  if(!placement){status="blocked";findings.push("نوع آرایش جک انتخاب نشده است؛ جانمایی مرکزی، جانبی یا دوطرفه باید صریح باشد.");}
+  if(placement==="center"&&configuredCount!==1){status="blocked";findings.push("آرایش مرکزی در این مدل فقط برای یک جک تعریف شده است؛ تعداد جک با آرایش انتخابی سازگار نیست.");}
+  if(placement==="side"&&configuredCount!==1){status="blocked";findings.push("آرایش جانبی تک‌جک است؛ برای دو جک باید آرایش دوطرفه و محور جفت مشخص شود.");}
+  if(placement==="twin-side"&&(configuredCount!==2||!(model.parameters.hydraulicCylinderSpacingMm&&model.parameters.hydraulicCylinderSpacingMm>0)||!(model.parameters.hydraulicCylinderPairAxis==="x"||model.parameters.hydraulicCylinderPairAxis==="y"))){status="blocked";findings.push("آرایش دوطرفه به دقیقاً دو جک، فاصله مرکز تا مرکز و محور جفت X یا Y نیاز دارد.");}
+  if(configuredCount>0&&placement!=="center"&&(model.parameters.hydraulicCylinderXmm===undefined||model.parameters.hydraulicCylinderYmm===undefined)){status="blocked";findings.push("مختصات مرکز آرایش جانبی/دوطرفه وارد نشده است.");}
   if(model.parameters.hydraulicCylinderStrokeMm===undefined&&model.hydraulicJackGeometry?.strokeMm===undefined){status="blocked";findings.push("کورس مستند جک وارد نشده است؛ پاکت حرکت کامل جک قابل تأیید نیست.");}
-  if(model.parameters.hydraulicCylinderPlacement==="side"||model.parameters.hydraulicCylinderPlacement==="twin-side"){
-    if(model.parameters.hydraulicCylinderXmm===undefined||model.parameters.hydraulicCylinderYmm===undefined)status="blocked";
+  if(placement==="side"||placement==="twin-side"){
     findings.push("آرایش جانبی جک باید با نقشه سازه، نقاط مهار، مسیر لوله و پاکت کابین/ریل تطبیق داده شود.");
   }
   if(!powerUnit)findings.push("پاور یونیت در CAD جانمایی نشده؛ ابعاد و مختصات مستند سازنده لازم است.");
@@ -372,8 +376,18 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
   const hydraulicBaseX=input.hydraulicCylinderXmm??(input.hydraulicCylinderPlacement==="center"?shaftW/2:undefined);
   const hydraulicBaseY=input.hydraulicCylinderYmm??(input.hydraulicCylinderPlacement==="center"?shaftD/2:undefined);
   const hydraulicCylinderSpacing=input.hydraulicCylinderSpacingMm;
-  const hydraulicCylinderParts:CadPart[]=input.drive==="hydraulic"&&input.hydraulicJackType!==undefined&&hydraulicCylinderCount>0&&hydraulicBore>0&&hydraulicStroke!==undefined&&hydraulicStroke>0&&hydraulicBaseX!==undefined&&hydraulicBaseY!==undefined&&(hydraulicCylinderCount===1||(hydraulicCylinderSpacing!==undefined&&Number.isFinite(hydraulicCylinderSpacing)&&hydraulicCylinderSpacing>0))
-    ?Array.from({length:hydraulicCylinderCount},(_,index)=>({id:`hydraulic-cylinder-${index+1}`,kind:"hydraulic-cylinder" as const,name:`Hydraulic jack ${index+1} · ${hydraulicJackGeometry?"manufacturer-dimensioned partial envelope":"preliminary stroke envelope"}`,x:(hydraulicCylinderCount===1&&hydraulicGeometryCylinder?hydraulicGeometryCylinder.origin.x:hydraulicBaseX+(index-(hydraulicCylinderCount-1)/2)*(hydraulicCylinderSpacing??0))-hydraulicBore/2,y:(hydraulicCylinderCount===1&&hydraulicGeometryCylinder?hydraulicGeometryCylinder.origin.y:hydraulicBaseY)-hydraulicBore/2,z:-input.pitMm,width:hydraulicBore,depth:hydraulicBore,height:hydraulicJackGeometry?.overallLengthMm??hydraulicStroke,material:hydraulicJackGeometry?"manufacturer-dimensioned-partial-not-native-brep":"preliminary-stroke-envelope-not-manufacturer-geometry",editable:false}))
+  const hydraulicPairAxis=input.hydraulicCylinderPairAxis;
+  const hydraulicPairSpacingValid=hydraulicCylinderSpacing!==undefined&&Number.isFinite(hydraulicCylinderSpacing)&&hydraulicCylinderSpacing>0;
+  const hydraulicArrangementValid=(input.hydraulicCylinderPlacement==="center"&&hydraulicCylinderCount===1)
+    ||(input.hydraulicCylinderPlacement==="side"&&hydraulicCylinderCount===1)
+    ||(input.hydraulicCylinderPlacement==="twin-side"&&hydraulicCylinderCount===2&&hydraulicPairSpacingValid&&(hydraulicPairAxis==="x"||hydraulicPairAxis==="y"));
+  const hydraulicCylinderParts:CadPart[]=input.drive==="hydraulic"&&input.hydraulicJackType!==undefined&&hydraulicArrangementValid&&hydraulicBore>0&&hydraulicStroke!==undefined&&hydraulicStroke>0&&hydraulicBaseX!==undefined&&hydraulicBaseY!==undefined
+    ?Array.from({length:hydraulicCylinderCount},(_,index)=>{
+      const pairOffset=(index-(hydraulicCylinderCount-1)/2)*(hydraulicCylinderSpacing??0);
+      const centerX=hydraulicCylinderCount===1&&hydraulicGeometryCylinder?hydraulicGeometryCylinder.origin.x:hydraulicBaseX+(hydraulicPairAxis==="x"?pairOffset:0);
+      const centerY=hydraulicCylinderCount===1&&hydraulicGeometryCylinder?hydraulicGeometryCylinder.origin.y:hydraulicBaseY+(hydraulicPairAxis==="y"?pairOffset:0);
+      return {id:`hydraulic-cylinder-${index+1}`,kind:"hydraulic-cylinder" as const,name:`Hydraulic jack ${index+1} · ${hydraulicJackGeometry?"manufacturer-dimensioned partial envelope":"preliminary stroke envelope"}`,x:centerX-hydraulicBore/2,y:centerY-hydraulicBore/2,z:-input.pitMm,width:hydraulicBore,depth:hydraulicBore,height:hydraulicJackGeometry?.overallLengthMm??hydraulicStroke,material:hydraulicJackGeometry?"manufacturer-dimensioned-partial-not-native-brep":"preliminary-stroke-envelope-not-manufacturer-geometry",editable:false};
+    })
     :[];
   const hydraulicFootplateParts:CadPart[]=input.drive==="hydraulic"&&hydraulicCylinderCount===1&&hydraulicJackGeometry&&hydraulicGeometryFootplate
     ?[{id:"hydraulic-footplate-main",kind:"hydraulic-footplate",name:"Hydronic MINI 80x5 · dimensioned foot plate with four mounting holes",x:hydraulicGeometryFootplate.origin.x-hydraulicGeometryFootplate.dimensions.lengthMm/2,y:hydraulicGeometryFootplate.origin.y-hydraulicGeometryFootplate.dimensions.widthMm/2,z:hydraulicGeometryFootplate.origin.z,width:hydraulicGeometryFootplate.dimensions.lengthMm,depth:hydraulicGeometryFootplate.dimensions.widthMm,height:hydraulicGeometryFootplate.dimensions.thicknessMm,material:"manufacturer-dimensioned-footplate-hole-pattern-retained-in-reference-geometry",editable:false}]
