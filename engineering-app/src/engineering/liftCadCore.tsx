@@ -432,8 +432,16 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
     if(boxOverlap3d(a,b))issues.push({severity:"error",partId:a.id,otherPartId:b.id,category:"part-interference",message:`برخورد حجمی سه‌بعدی بین «${a.name}» و «${b.name}» تشخیص داده شد؛ فاصله‌گذاری و جانمایی باید بازبینی شود.`});
   }
   for(const footplate of footplates){
-    const support=supports.find(part=>part.attachmentPartId===footplate.id);
-    if(support&&(support.width<footplate.width||support.depth<footplate.depth))issues.push({severity:"error",partId:support.id,message:"تکیه‌گاه باید حداقل سطح اتکای صفحه زیرجک را پوشش دهد."});
+    const attachedSupports=supports.filter(part=>part.attachmentPartId===footplate.id);
+    const attachedCylinders=model.parts.filter(part=>part.kind==="hydraulic-cylinder"&&part.id===footplate.attachmentPartId);
+    if(attachedCylinders.length!==1)issues.push({severity:"error",partId:footplate.id,message:"صفحه زیرجک باید دقیقاً به یک جک متناظر متصل باشد."});
+    if(attachedSupports.length!==1)issues.push({severity:"error",partId:footplate.id,message:"برای هر صفحه زیرجک باید دقیقاً یک تکیه‌گاه مستقل متصل تعریف شود."});
+    const support=attachedSupports[0];
+    if(support){
+      const coversPlate=support.x<=footplate.x+EPSILON&&support.y<=footplate.y+EPSILON&&support.x+support.width>=footplate.x+footplate.width-EPSILON&&support.y+support.depth>=footplate.y+footplate.depth-EPSILON;
+      if(!coversPlate)issues.push({severity:"error",partId:support.id,otherPartId:footplate.id,message:"تکیه‌گاه از نظر موقعیت واقعی، تمام سطح صفحه زیرجک را پوشش نمی‌دهد؛ صرف بزرگ‌تر بودن عرض و عمق کافی نیست."});
+      if(Math.abs(support.z+support.height-footplate.z)>1)issues.push({severity:"error",partId:support.id,otherPartId:footplate.id,message:"سطح بالایی تکیه‌گاه با زیر صفحه جک هم‌تراز نیست؛ فاصله یا نفوذ عمودی در اتصال وجود دارد."});
+    }
   }
   const hydraulicPorts = new Map<string, HydraulicPortReference>();
   for (const port of [...(model.hydraulicJackGeometry?.ports ?? []), ...(model.hydraulicPortReferences ?? [])]) hydraulicPorts.set(port.id, port);
