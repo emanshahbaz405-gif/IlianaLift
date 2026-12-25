@@ -101,6 +101,8 @@ export type EscalatorTrackDefinition = {
   rollerDiameterMm?: number;
   /** Axial width of each roller; required together with diameter to create a cylinder. */
   rollerWidthMm?: number;
+  /** Parametric guide profile; not a manufacturer section unless supported by a source drawing. */
+  guideRailProfileMm?: { baseWidthMm: number; baseThicknessMm: number; webWidthMm: number; webHeightMm: number };
   initialChainPhaseMm?: number;
 };
 
@@ -212,6 +214,11 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
   finitePositive(definition.rollerAxleOffsetMm, "Step roller axle offset");
   if (definition.rollerDiameterMm !== undefined) finitePositive(definition.rollerDiameterMm, "Step roller diameter");
   if (definition.rollerWidthMm !== undefined) finitePositive(definition.rollerWidthMm, "Step roller width");
+  if (definition.guideRailProfileMm) {
+    const profile=definition.guideRailProfileMm;
+    for (const [label,value] of Object.entries(profile)) finitePositive(value, `Guide rail ${label}`);
+    if (profile.webWidthMm >= profile.baseWidthMm || profile.baseThicknessMm >= profile.webHeightMm) throw new Error("Guide rail T-profile dimensions are inconsistent.");
+  }
   for (const center of [definition.driveSprocketCenter, definition.idlerSprocketCenter]) if (![center.x, center.y, center.z].every(Number.isFinite)) throw new Error("Sprocket centers must have finite coordinates.");
   if (!Number.isInteger(definition.sprocketToothCount) || definition.sprocketToothCount < 6) throw new Error("Sprocket tooth count must be an integer of at least six.");
   const sprocketTrackGeometry = definition.generateFromSprocketCenters ? buildEscalatorSprocketTrackGeometry(definition) : undefined;
