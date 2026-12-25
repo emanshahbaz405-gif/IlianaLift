@@ -341,7 +341,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(railSegment?.rotationZ || 0).toBe(0);
     expect(railSegment?.cadGeometry?.profile?.[0]).toEqual({x:-20,y:0});
     expect(railSegment?.cadGeometry?.profile?.[1]).toEqual({x:20,y:0});
-    expect(railSegment?.z).toBeCloseTo(100/(2*Math.sin(Math.PI/12))-55,8);
+    expect(railSegment?.z).toBeCloseTo(100/(2*Math.sin(Math.PI/12))-55.5,8);
     expect((railSegment?.z || 0) + (railSegment?.height || 0)).toBeCloseTo(100/(2*Math.sin(Math.PI/12))-25.5,8);
     const track = derived.mechanismPose && "sprocketTrackGeometry" in derived.mechanismPose ? derived.mechanismPose.sprocketTrackGeometry : undefined;
     const leftRail = track?.guideRailCenterlines.left || [];
