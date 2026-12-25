@@ -155,6 +155,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
       tractionRopeDiameterMm: 10,
       tractionRopeSpacingMm: 30,
       tractionRopeMinimumClearanceMm: 15,
+      tractionRopeAnchorClearanceMm: 5,
       tractionSheaveDiameterMm: 300,
       tractionSheaveFaceWidthMm: 80,
       tractionSheaveGrooveCount: 2,
@@ -169,8 +170,8 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
       const model = buildLiftCadModel(common, index + 1, { carZMm: carZ, counterweightZMm: counterweightZ });
       const carPulley = model.parts.find(part=>part.id==="traction-sheave-car")!;
       const counterweightPulley = model.parts.find(part=>part.id==="traction-sheave-counterweight")!;
-      expect(carPulley.z).toBeCloseTo(carZ+2200,8);
-      expect(counterweightPulley.z).toBeCloseTo(counterweightZ+1900,8);
+      expect(carPulley.z).toBeCloseTo(carZ+2200+10,8);
+      expect(counterweightPulley.z).toBeCloseTo(counterweightZ+1900+10,8);
       for (const rope of model.paths!) {
         expect(rope.startAnchorRole).toBe("fixed-overhead");
         expect(rope.endAnchorRole).toBe("fixed-overhead");
