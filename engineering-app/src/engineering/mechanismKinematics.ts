@@ -167,6 +167,33 @@ function sampleClosedPolyline(path: Vector3Mm[], distanceMm: number, cumulative:
   return lerp3(path[segment - 1], path[segment], segmentLength > 0 ? (wrapped - startDistance) / segmentLength : 0);
 }
 
+function sampleChainPitchPath(
+  path: Vector3Mm[],
+  distanceMm: number,
+  cumulative: number[],
+  total: number,
+  pitchArcSegments: EscalatorSprocketTrackGeometry["pitchArcSegments"] = [],
+): Vector3Mm {
+  const wrapped = ((distanceMm % total) + total) % total;
+  let segment = cumulative.findIndex((end, index) => index > 0 && wrapped <= end);
+  if (segment < 1) segment = cumulative.length - 1;
+  const startDistance = cumulative[segment - 1];
+  const segmentLength = cumulative[segment] - startDistance;
+  const t = segmentLength > 0 ? (wrapped - startDistance) / segmentLength : 0;
+  const arc = pitchArcSegments.find(item => segment >= item.startSegmentIndex && segment < item.startSegmentIndex + item.segmentCount);
+  if (arc) {
+    const toothAngle = Math.PI * 2 / arc.toothCount;
+    const localPitchIndex = segment - arc.startSegmentIndex + t;
+    const angle = arc.startAngleRad + arc.direction * localPitchIndex * toothAngle;
+    return {
+      x: arc.center.x + Math.cos(angle) * arc.radiusMm,
+      y: arc.center.y,
+      z: arc.center.z + Math.sin(angle) * arc.radiusMm,
+    };
+  }
+  return lerp3(path[segment - 1], path[segment], t);
+}
+
 export function buildEscalatorSprocketTrackGeometry(
   definition: Pick<EscalatorTrackDefinition, "chainPitchMm" | "sprocketToothCount" | "driveSprocketCenter" | "idlerSprocketCenter" | "chainSpacingMm">,
   arcSegments = 96,
@@ -237,6 +264,12 @@ export function buildEscalatorSprocketTrackGeometry(
       left: smoothRailPath.map(point => ({ ...point, y: point.y - definition.chainSpacingMm / 2 })),
       right: smoothRailPath.map(point => ({ ...point, y: point.y + definition.chainSpacingMm / 2 })),
     },
+    // Segment indexes use the same 1-based endpoint convention as cumulative
+    // polyline sampling: idler wrap follows the upper run; drive wrap follows the lower run.
+    pitchArcSegments: [
+      { sprocket: "idler", startSegmentIndex: 2, segmentCount: definition.sprocketToothCount / 2, center: idler, radiusMm: radius, startAngleRad: upperAngle, direction: -1, toothCount: definition.sprocketToothCount },
+      { sprocket: "drive", startSegmentIndex: 3 + definition.sprocketToothCount / 2, segmentCount: definition.sprocketToothCount / 2, center: drive, radiusMm: radius, startAngleRad: lowerAngle, direction: -1, toothCount: definition.sprocketToothCount },
+    ],
   };
 }
 
