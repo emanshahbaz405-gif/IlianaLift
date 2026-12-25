@@ -536,6 +536,9 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
       expect(audit.maintenance.status).toBe("review-required");
       expect(audit.maintenance.measurements.filter(item=>item.id.startsWith("hydraulic-support-"))).toHaveLength(2);
       expect(validateCadAssembly(model).some(issue=>issue.severity==="error"&&issue.partId.startsWith("hydraulic-support"))).toBe(false);
+      const inadequateAnchor = { ...model, parameters: { ...model.parameters, hydraulicAnchorShearCapacityKN: 1 } };
+      expect(auditLiftClearances(inadequateAnchor).maintenance.status).toBe("blocked");
+      expect(auditLiftClearances(inadequateAnchor).measurements.find(item=>item.id==="hydraulic-anchor-shear-capacity-margin")?.clearanceMm).toBeLessThan(0);
     }
   });
 
