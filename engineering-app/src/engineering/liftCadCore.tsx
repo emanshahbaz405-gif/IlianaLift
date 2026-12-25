@@ -320,7 +320,7 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
   for (const part of model.parts) {
     if ([part.x, part.y, part.z, part.width, part.depth, part.height].some(v => !Number.isFinite(v))) issues.push({ severity: "error", partId: part.id, message: "مختصات یا اندازه غیرعددی است." });
     if (part.width <= 0 || part.depth <= 0 || part.height <= 0) issues.push({ severity: "error", partId: part.id, message: "ابعاد قطعه باید مثبت باشند." });
-    const outsideMachineRoom = (part.kind === "traction-machine" || part.kind === "maintenance-access" || part.kind === "machine-extraction-path") && model.parameters.drive === "traction" && model.parameters.machineRoomArrangement === "mr";
+    const outsideMachineRoom = (part.kind === "traction-machine" || part.kind === "maintenance-access" || part.kind === "machine-extraction-path" || part.kind === "machine-access-door" || part.kind === "machine-vertical-access" || part.kind === "machine-maintenance-platform" || part.kind === "machine-vertical-extraction-path" || part.kind === "machine-hoist") && model.parameters.drive === "traction" && model.parameters.machineRoomArrangement === "mr";
     const outsideShaft = part.kind === "machine-room" || part.kind === "hydraulic-power-unit" || part.kind === "hydraulic-footplate" || part.kind === "hydraulic-support" || outsideMachineRoom;
     if (part.kind !== "shaft" && !outsideShaft) {
       const outsideXY = part.x < 0 || part.y < 0 || part.x + part.width > shaft.width || part.y + part.depth > shaft.depth;
