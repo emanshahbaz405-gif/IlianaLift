@@ -124,6 +124,28 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
     if(footplate)for(const hole of holes){const radius=(hole.dimensions.diameterMm??0)/2;if(hole.origin.x-radius<footplate.x||hole.origin.x+radius>footplate.x+footplate.width||hole.origin.y-radius<footplate.y||hole.origin.y+radius>footplate.y+footplate.depth)issues.push({severity:"error",partId:footplate.id,message:"یکی از سوراخ‌های مهار خارج از محدوده صفحه زیر جک قرار گرفته است."});}
     if(footplate)issues.push({severity:"warning",partId:footplate.id,message:"ابعاد صفحه و چهار سوراخ مهار از نقشه بازسازی شده‌اند؛ کلاس پیچ/انکر، عمق کاشت، مقاومت بتن و محاسبه بار مهار هنوز تأیید نشده‌اند."});
   }
+  const ropesForLayout=model.paths??[];
+  if(ropesForLayout.length>0){
+    const layout=model.ropeLayout;
+    if(!layout)issues.push({severity:"warning",partId:"traction-rope-layout",message:"فاصله‌گذاری طناب‌ها و عرض موردنیاز فلکه هنوز محاسبه نشده است."});
+    else{
+      if(layout.spacingSource==="provisional-diameter-derived")issues.push({severity:"warning",partId:"traction-rope-layout",message:"فاصله مرکز تا مرکز طناب‌ها از حداقل هندسی مشتق شده و تا ورود فاصله مستند سازنده، فاصله شیارهای واقعی محسوب نمی‌شود."});
+      if(layout.minimumSurfaceGapMm<0)issues.push({severity:"error",partId:"traction-rope-layout",category:"rope-crossing",message:"قطر طناب‌ها از فاصله مرکز تا مرکز بیشتر است؛ طناب‌ها در مقطع عرضی با هم تداخل دارند."});
+      if(model.parameters.tractionRopeMinimumClearanceMm!==undefined&&layout.minimumSurfaceGapMm<model.parameters.tractionRopeMinimumClearanceMm-EPSILON)issues.push({severity:"error",partId:"traction-rope-layout",category:"rope-crossing",message:"فاصله سطحی طناب‌ها از حداقل لقی تعیین‌شده کمتر است."});
+      if(layout.availableFaceWidthMm===undefined)issues.push({severity:"warning",partId:"traction-rope-layout",message:"عرض مؤثر سطح فلکه از نقشه سازنده وارد نشده؛ جاگیری نهایی شیارها روی فلکه تأیید نشده است."});
+      else if(layout.fitsSheaveFace===false)issues.push({severity:"error",partId:"traction-rope-layout",message:"عرض موردنیاز آرایش طناب‌ها از عرض مؤثر فلکه بیشتر است."});
+    }
+    if(model.parameters.tractionSheaveGrooveCount!==undefined&&model.parameters.tractionSheaveGrooveCount!==ropesForLayout.length)issues.push({severity:"error",partId:"traction-rope-layout",message:"تعداد شیارهای فلکه با تعداد طناب‌های تعریف‌شده یکسان نیست."});
+    const anchorParts=model.parts.filter(part=>part.kind==="rope-anchor");
+    const dimensionsConfigured=[model.parameters.tractionRopeAnchorWidthMm,model.parameters.tractionRopeAnchorDepthMm,model.parameters.tractionRopeAnchorHeightMm].every(value=>value!==undefined&&Number.isFinite(value)&&value>0);
+    if(!dimensionsConfigured)issues.push({severity:"warning",partId:"traction-rope-anchors",message:"نقاط اتصال طناب ثبت شده‌اند، اما به‌دلیل نبود سه بُعد مهار، پاکت هندسی سخت‌افزار ساخته نشده است."});
+    else if(anchorParts.length!==ropesForLayout.length*2)issues.push({severity:"error",partId:"traction-rope-anchors",message:"برای هر طناب باید دو پاکت مهار ابتدا و انتها ساخته شود."});
+    if(anchorParts.length>0)issues.push({severity:"warning",partId:"traction-rope-anchors",message:"مهارها فقط پاکت ابعادی قابل‌تنظیم هستند؛ نوع سوکت/گوه، پیچ، ظرفیت کششی، عمق کاشت و جزئیات اتصال هنوز از نقشه سازنده تأیید نشده‌اند."});
+    for(const rope of ropesForLayout){
+      if(!rope.startAnchorId||!rope.endAnchorId)issues.push({severity:"error",partId:rope.id,message:"شناسه مهار ابتدا یا انتهای مسیر طناب تعریف نشده است."});
+      if(dimensionsConfigured&&(!anchorParts.some(part=>part.id===rope.startAnchorId)||!anchorParts.some(part=>part.id===rope.endAnchorId)))issues.push({severity:"error",partId:rope.id,message:"پاکت مهار متناظر با یکی از دو انتهای طناب در اسمبلی وجود ندارد."});
+    }
+  }
   const solidParts=model.parts.filter(part=>part.kind!=="shaft"&&part.kind!=="machine-room");
   for(let i=0;i<solidParts.length;i++)for(let j=i+1;j<solidParts.length;j++){
     const a=solidParts[i],b=solidParts[j];if(intentionalPartContact(a,b))continue;
@@ -158,6 +180,7 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
       const start=rope.points[segment],end=rope.points[segment+1];
       for(const part of solidParts){
         if(part.kind==="traction-sheave"||part.kind==="traction-machine")continue; // Sheave contact is intentional; the motor is only a coarse envelope containing the sheave, not a solid B-rep.
+        if(part.kind==="rope-anchor"&&((part.id===rope.startAnchorId&&segment===0)||(part.id===rope.endAnchorId&&segment===rope.points.length-2)))continue; // Termination contact is intentional at the anchor end face.
         const closest=segmentBoxClosest(start,end,part);
         if(closest.distanceSquared>radius*radius+EPSILON)continue;
         if((part.kind==="car"||part.kind==="counterweight")&&(closest.t<1e-4||closest.t>1-1e-4))continue; // Intended tangent/termination at envelope boundary.
