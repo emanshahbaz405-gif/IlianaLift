@@ -1074,15 +1074,19 @@ test("escalator guide rails rebuild as two continuous closed OCCT T-section swee
     const kinematics = await import("/src/engineering/mechanismKinematics.ts");
     const graph = await import("/src/engineering/cadFeatureGraph.ts");
     const executor = await import("/src/engineering/occtFeatureExecutor.ts");
-    // C-13T dimensions are manufacturer-sourced; center distance, tooth count,
-    // rail section and running clearance remain explicit test-fixture inputs.
-    const centerDistance = 600;
+    // C-13T pitch is manufacturer-sourced. This test fixture uses a 12-tooth
+    // sprocket pair and a 24-pitch loop; center distance is solved for closure,
+    // not claimed as a Donghua machine-layout dimension.
+    const chainPitchMm = 68.4;
+    const toothCount = 12;
+    const chainLinkCount = 24;
+    const centerDistance = (chainLinkCount - toothCount) * chainPitchMm / 2;
     const baseDefinition = {
       kind: "escalator-chain",
       closedPath: [],
       generateFromSprocketCenters: true,
       chainPitchMm: 100,
-      sprocketToothCount: 12,
+      sprocketToothCount: toothCount,
       driveSprocketCenter: { x: 0, y: 0, z: 0 },
       idlerSprocketCenter: { x: centerDistance, y: 0, z: 0 },
       chainSpacingMm: 800,
