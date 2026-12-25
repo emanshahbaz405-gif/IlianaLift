@@ -341,6 +341,15 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(railSegment?.cadGeometry?.profile?.[0]).toEqual({x:-20,y:0});
     expect(railSegment?.cadGeometry?.profile?.[1]).toEqual({x:20,y:0});
     expect(railSegment?.z).toBeCloseTo(100/(2*Math.sin(Math.PI/12))-55,8);
+    expect((railSegment?.z || 0) + (railSegment?.height || 0)).toBeCloseTo(100/(2*Math.sin(Math.PI/12))-25,8);
+    const track = derived.mechanismPose && "sprocketTrackGeometry" in derived.mechanismPose ? derived.mechanismPose.sprocketTrackGeometry : undefined;
+    const leftRail = track?.guideRailCenterlines.left || [];
+    const curvedIndex = leftRail.findIndex((point,index)=>index<leftRail.length-1 && Math.abs(leftRail[index+1].z-point.z)>1e-6);
+    expect(curvedIndex).toBeGreaterThanOrEqual(0);
+    const curvedStart = leftRail[curvedIndex], curvedEnd = leftRail[curvedIndex+1];
+    const curvedSegment = derived.parts.find(part=>part.id==="step-guide-rail-left-segment-"+(curvedIndex+1));
+    expect(curvedSegment?.rotationY).toBeCloseTo(-Math.atan2(curvedEnd.z-curvedStart.z,curvedEnd.x-curvedStart.x),8);
+    expect((curvedSegment?.z || 0) + (curvedSegment?.height || 0)).toBeCloseTo((curvedStart.z+curvedEnd.z)/2-25,8);
     expect(derived.mechanismPose && "rollerRailContact" in derived.mechanismPose ? derived.mechanismPose.rollerRailContact : undefined).toEqual({status:"nominal-contact",nominalGapMm:0});
     expect(derived.parts.filter(part=>part.kind==="step-roller")).toHaveLength(96);
     const roller=derived.parts.find(part=>part.kind==="step-roller");
