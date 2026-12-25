@@ -78,6 +78,8 @@ r_{i,\max}=0.505d_1+0.069\sqrt[3]{d_1},\quad
 
 These are limiting profiles, not a single manufacturer-specific tooth contour. A production tooth should be selected within the allowed envelope and validated against the actual roller, chain phase, clearances and contact pattern.
 
+**Equation validation hold:** the scanned page appears to print both equations as transcribed above, but for ordinary tooth counts (for example z=12 and d1=32 mm) the stated r_e,min evaluates to 82.94 mm while r_e,max evaluates to 53.76 mm. The resulting lower limit exceeds the upper limit. Do not implement these two r_e equations as a numeric acceptance envelope until the source equation is checked against a clearer official copy or the issuing body/manufacturer. The other independently readable values and the pitch-circle equation remain useful reference data.
+
 ### Sprocket width and quality notes
 
 - Nominal tooth width: \(b_f=0.95b_1\); the standard notes that \(0.93b_1\) may be agreed with the manufacturer.
