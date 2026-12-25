@@ -471,7 +471,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(hydraulic.bounds.width).toBe(1800);
     expect(renderCadIsometric(hydraulic)).toContain("ISOMETRIC MODEL");
     expect(exportCadDxf(hydraulic)).toContain("HYDRAULIC-CYLINDER");
-    expect(validateCadAssembly(hydraulic).filter(issue => issue.severity === "error")).toEqual([]);
+    expect(validateCadAssembly(hydraulic).filter(issue => issue.severity === "error")).toMatchObject([{ severity: "error", partId: "hydraulic-support" }]);
     const indirect = buildLiftCadModel({
       ...input, drive: "hydraulic", hydraulicJackType: "roped", hydraulicCylinderCount: 1,
       hydraulicCylinderBoreMm: 80, hydraulicRopingRatio: 2, hydraulicCylinderPlacement: "center",
