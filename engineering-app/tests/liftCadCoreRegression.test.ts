@@ -366,7 +366,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
 
     const moved = editCadPart(withPart, added.id, { x: 5000, width: 90 });
     expect(moved.parts.find((part) => part.id === added.id)?.width).toBe(90);
-    expect(validateCadAssembly(moved).some((issue) => issue.partId === added.id && issue.severity === "warning")).toBe(true);
+    expect(validateCadAssembly(moved).some((issue) => issue.partId === added.id && issue.severity === "error" && issue.category === "shaft-boundary")).toBe(true);
     expect(renderCadPlan(moved)).not.toBe(renderCadPlan(withPart));
   });
 });
