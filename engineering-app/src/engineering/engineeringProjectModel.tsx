@@ -459,9 +459,10 @@ function synchronizeEscalatorGuideRailSweepFeatures(
       { x: centerY - profile.baseWidthMm / 2, y: bottomZ + profile.baseThicknessMm },
     ];
     const spineOffsetMm = rollerDiameter / 2 + clearance + profile.webHeightMm / 2;
-    // The closed escalator path winds clockwise in the XZ plane. Reverse the
-    // profile wire orientation so the resulting OCCT solid has outward normals.
-    const orientedProfilePoints = [...profilePoints].reverse();
+    const spineCenterZ = runningSurfaceZ - profile.webHeightMm / 2;
+    const sectionProfile2D = profilePoints.map(point => ({ x: point.x - centerY, y: point.y - spineCenterZ }));
+    const bridgeSectionProfile2D = [...sectionProfile2D].reverse();
+    const bridgeProfilePoints = [...profilePoints].reverse();
     const firstDx = path[1].x - path[0].x, firstDz = path[1].z - path[0].z;
     const firstLength = Math.hypot(firstDx, firstDz);
     if (firstLength <= 1e-8 || Math.abs(firstDz / firstLength) > 1e-6) {
@@ -507,7 +508,7 @@ function synchronizeEscalatorGuideRailSweepFeatures(
         name: "Continuous " + side + " guide rail · main T-section profile",
         plane: "YZ",
         offsetMm: mainSpinePath[0].x,
-        entities: [{ id: mainProfileEntityId, kind: "polyline", points: orientedProfilePoints, closed: true }],
+        entities: [{ id: mainProfileEntityId, kind: "polyline", points: profilePoints, closed: true }],
         constraints: [],
       },
       {
@@ -523,7 +524,7 @@ function synchronizeEscalatorGuideRailSweepFeatures(
         name: "Continuous " + side + " guide rail · seam bridge T-section profile",
         plane: "YZ",
         offsetMm: bridgeEnd.x,
-        entities: [{ id: bridgeProfileEntityId, kind: "polyline", points: orientedProfilePoints, closed: true }],
+        entities: [{ id: bridgeProfileEntityId, kind: "polyline", points: bridgeProfilePoints, closed: true }],
         constraints: [],
       },
       {
@@ -576,6 +577,8 @@ function synchronizeEscalatorGuideRailSweepFeatures(
       pathSketchId: string,
       pathEntityId: string,
       partSnapshot: EngineeringPart,
+      sectionProfile: Array<{ x: number; y: number }>,
+      sectionFrameSign: 1 | -1,
     ): EngineeringFeatureRecord => ({
       id,
       operation: "sweep-solid",
@@ -588,15 +591,15 @@ function synchronizeEscalatorGuideRailSweepFeatures(
         recordVersion: 1,
         workerType: "sweep-solid",
         sourceSketchId: profileSketchId,
-        operationParameters: { profile: { id: profileEntityId }, profileEntityId, pathSketchId, pathEntityId },
+        operationParameters: { profile: { id: profileEntityId }, profileEntityId, pathSketchId, pathEntityId, sectionProfile2D: sectionProfile, sectionFrameSign, ruled: true },
         partSnapshot,
       },
       createdAt: priorFeature(id)?.createdAt || now,
       status: "active",
     });
     generatedFeatures.push(
-      sweepFeature("escalator-guide-rail-main-sweep-" + side, mainOutputId, "Main " + side + " guide rail · open OCCT sweep", mainProfileEntityId, mainProfileSketchId, mainPathSketchId, mainPathEntityId, mainSnapshot),
-      sweepFeature("escalator-guide-rail-bridge-sweep-" + side, bridgeOutputId, "Bridge " + side + " guide rail seam · overlapping OCCT sweep", bridgeProfileEntityId, bridgeProfileSketchId, bridgePathSketchId, bridgePathEntityId, bridgeSnapshot),
+      sweepFeature("escalator-guide-rail-main-sweep-" + side, mainOutputId, "Main " + side + " guide rail · open OCCT section loft", mainProfileEntityId, mainProfileSketchId, mainPathSketchId, mainPathEntityId, mainSnapshot, sectionProfile2D, 1),
+      sweepFeature("escalator-guide-rail-bridge-sweep-" + side, bridgeOutputId, "Bridge " + side + " guide rail seam · overlapping OCCT section loft", bridgeProfileEntityId, bridgeProfileSketchId, bridgePathSketchId, bridgePathEntityId, bridgeSnapshot, bridgeSectionProfile2D, -1),
       {
         id: "escalator-guide-rail-fuse-" + side,
         operation: "boolean-op",
