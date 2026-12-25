@@ -481,7 +481,7 @@ function synchronizeEscalatorGuideRailSweepFeatures(
         id: profileSketchId,
         name: "Continuous " + side + " guide rail · T-section profile",
         plane: "YZ",
-        offsetMm: path[0].x,
+        offsetMm: sweptPath[0].x,
         entities: [{ id: profileEntityId, kind: "polyline", points: profilePoints, closed: true }],
         constraints: [],
       },
