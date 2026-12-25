@@ -371,6 +371,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
   const reevingMachineCenterX = input.tractionSuspensionRatio === 2 ? Math.min(carX + carW + 50, shaftW - tractionMachineWidth / 2) : undefined;
   const machineX = input.tractionMachineXmm ?? (reevingMachineCenterX === undefined ? (machineRoomArrangement === "mr" ? (machineRoomWidth - tractionMachineWidth) / 2 : shaftW - tractionMachineWidth - 100) : reevingMachineCenterX - tractionMachineWidth / 2);
   const machineY = input.tractionMachineYmm ?? carCenterY - tractionMachineDepth / 2;
+  const machineZ = machineRoomArrangement === "mr" ? input.travelMm + input.overheadMm + (machineRoomHeight - tractionMachineHeight) / 2 : input.travelMm + input.overheadMm - tractionMachineHeight;
   const hydraulicCylinderCatalog=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===input.hydraulicCylinderCatalogId);
   const hydraulicCylinderCatalogValue=(label:string):number|undefined=>{const value=hydraulicCylinderCatalog?.values.find(item=>item.label===label)?.value;return typeof value==="number"?value:undefined;};
   const hydraulicJackGeometry=buildHydronicMini80x5Geometry(input);
@@ -404,6 +405,35 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
   const hydraulicPowerUnitPart:CadPart[] = input.drive==="hydraulic"&&hydraulicCatalog&&hydraulicPowerUnitLength&&hydraulicPowerUnitWidth&&hydraulicPowerUnitHeight&&input.hydraulicPowerUnitXmm!==undefined&&input.hydraulicPowerUnitYmm!==undefined
     ?[{id:"hydraulic-power-unit-main",kind:"hydraulic-power-unit",name:`${hydraulicCatalog.manufacturer} ${hydraulicCatalog.designation} · published envelope`,x:input.hydraulicPowerUnitXmm,y:input.hydraulicPowerUnitYmm,z:0,width:hydraulicPowerUnitLength,depth:hydraulicPowerUnitWidth,height:hydraulicPowerUnitHeight,material:"manufacturer-published-envelope-internal-geometry-unverified",editable:false}]
     :[];
+  const accessSide=input.machineServiceAccessSide;
+  const serviceClearance=input.machineServiceClearanceMm;
+  const routeWidth=input.machineServiceRouteWidthMm;
+  const extractionWidth=input.machineExtractionPathWidthMm;
+  const extractionHeight=input.machineExtractionPathHeightMm;
+  const accessContainer={x:0,y:0,width:machineRoomArrangement==="mr"?machineRoomWidth:shaftW,depth:machineRoomArrangement==="mr"?machineRoomDepth:shaftD,z:machineRoomArrangement==="mr"?input.travelMm+input.overheadMm:-input.pitMm,height:machineRoomArrangement==="mr"?machineRoomHeight:input.travelMm+input.pitMm+input.overheadMm};
+  const maintenanceAccessParts:CadPart[]=[];
+  if(input.drive==="traction"&&accessSide&&serviceClearance!==undefined&&serviceClearance>0&&routeWidth!==undefined&&routeWidth>0&&extractionWidth!==undefined&&extractionWidth>0&&extractionHeight!==undefined&&extractionHeight>0&&input.machineAccessDoorWidthMm!==undefined){
+    const corridorWidth=Math.max(routeWidth,extractionWidth);
+    let work:{x:number;y:number;z:number;width:number;depth:number;height:number};
+    let route:{x:number;y:number;z:number;width:number;depth:number;height:number};
+    if(accessSide==="x-min"){
+      work={x:machineX-serviceClearance,y:machineY,z:machineZ,width:serviceClearance,depth:tractionMachineDepth,height:tractionMachineHeight};
+      route={x:accessContainer.x,y:machineY+tractionMachineDepth/2-corridorWidth/2,z:machineZ,width:work.x-accessContainer.x,depth:corridorWidth,height:extractionHeight};
+    }else if(accessSide==="x-max"){
+      work={x:machineX+tractionMachineWidth,y:machineY,z:machineZ,width:serviceClearance,depth:tractionMachineDepth,height:tractionMachineHeight};
+      route={x:work.x+work.width,y:machineY+tractionMachineDepth/2-corridorWidth/2,z:machineZ,width:accessContainer.x+accessContainer.width-(work.x+work.width),depth:corridorWidth,height:extractionHeight};
+    }else if(accessSide==="y-min"){
+      work={x:machineX,y:machineY-serviceClearance,z:machineZ,width:tractionMachineWidth,depth:serviceClearance,height:tractionMachineHeight};
+      route={x:machineX+tractionMachineWidth/2-corridorWidth/2,y:accessContainer.y,z:machineZ,width:corridorWidth,depth:work.y-accessContainer.y,height:extractionHeight};
+    }else{
+      work={x:machineX,y:machineY+tractionMachineDepth,z:machineZ,width:tractionMachineWidth,depth:serviceClearance,height:tractionMachineHeight};
+      route={x:machineX+tractionMachineWidth/2-corridorWidth/2,y:work.y+work.depth,z:machineZ,width:corridorWidth,depth:accessContainer.y+accessContainer.depth-(work.y+work.depth),height:extractionHeight};
+    }
+    maintenanceAccessParts.push(
+      {id:"machine-maintenance-work-envelope",kind:"maintenance-access",name:"Machine maintenance work envelope · user specified",...work,material:"user-specified-maintenance-envelope-unverified",editable:false},
+      {id:"machine-extraction-path",kind:"machine-extraction-path",name:"Machine access and extraction path · user specified",...route,material:"user-specified-extraction-path-unverified",editable:false},
+    );
+  }
   const parts: CadPart[] = [
     { id: "shaft-main", kind: "shaft", name: "Shaft envelope", x: 0, y: 0, z: -input.pitMm, width: shaftW, depth: shaftD, height: input.travelMm + input.pitMm + input.overheadMm, material: "boundary", editable: false },
     { id: "car-main", kind: "car", name: "Elevator car", x: carX, y: carY, z: carZ, width: carW, depth: carD, height: carHeight, material: "assembly", editable: true },
@@ -414,11 +444,12 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
     { id: "buffer-car", kind: "buffer", name: "Car buffer set · contact datum " + (carBufferTopZ === undefined ? "unconfigured" : carBufferTopZ + " mm"), x: carBufferX - bufferWidth / 2, y: carBufferY - bufferDepth / 2, z: (carBufferTopZ ?? (-input.pitMm + bufferHeight)) - bufferHeight, width: bufferWidth, depth: bufferDepth, height: bufferHeight, material: carBufferTopZ === undefined ? "provisional-pit-floor-buffer-envelope" : "user-entered-buffer-contact-datum-unverified", editable: true },
     ...(input.drive === "traction" ? [{ id: "buffer-counterweight", kind: "buffer" as const, name: "Counterweight buffer set · contact datum " + (counterweightBufferTopZ === undefined ? "unconfigured" : counterweightBufferTopZ + " mm"), x: (input.counterweightBufferXmm ?? counterweightCenterX) - bufferWidth / 2, y: (input.counterweightBufferYmm ?? carY + (carD - bufferDepth) / 2 + bufferDepth / 2) - bufferDepth / 2, z: (counterweightBufferTopZ ?? (-input.pitMm + bufferHeight)) - bufferHeight, width: bufferWidth, depth: bufferDepth, height: bufferHeight, material: counterweightBufferTopZ === undefined ? "provisional-pit-floor-buffer-envelope" : "user-entered-buffer-contact-datum-unverified", editable: true }] : []),
     ...(input.drive === "traction" && machineRoomArrangement === "mr" ? [{ id: "machine-room-main", kind: "machine-room" as const, name: "Machine room envelope", x: 0, y: 0, z: input.travelMm + input.overheadMm, width: machineRoomWidth, depth: machineRoomDepth, height: machineRoomHeight, material: "architectural-envelope", editable: true }] : []),
-    ...(input.drive === "traction" ? [{ id: "traction-machine-main", kind: "traction-machine" as const, name: "Traction machine envelope", x: machineX, y: machineY, z: machineRoomArrangement === "mr" ? input.travelMm + input.overheadMm + (machineRoomHeight - tractionMachineHeight) / 2 : input.travelMm + input.overheadMm - tractionMachineHeight, width: tractionMachineWidth, depth: tractionMachineDepth, height: tractionMachineHeight, material: "manufacturer-not-selected", editable: true }] : []),
+    ...(input.drive === "traction" ? [{ id: "traction-machine-main", kind: "traction-machine" as const, name: "Traction machine envelope", x: machineX, y: machineY, z: machineZ, width: tractionMachineWidth, depth: tractionMachineDepth, height: tractionMachineHeight, material: "manufacturer-not-selected", editable: true }] : []),
     ...(input.drive === "traction" && input.tractionSheaveDiameterMm && input.tractionSheaveDiameterMm > 0 ? [{ id: "traction-sheave-drive", kind: "traction-sheave" as const, name: "Drive sheave envelope", x: machineX + tractionMachineWidth / 2 - input.tractionSheaveDiameterMm / 2, y: machineY + tractionMachineDepth / 2 - tractionSheaveFaceWidth / 2, z: (machineRoomArrangement === "mr" ? input.travelMm + input.overheadMm + (machineRoomHeight - tractionMachineHeight) / 2 : input.travelMm + input.overheadMm - tractionMachineHeight) + tractionMachineHeight / 2 - input.tractionSheaveDiameterMm / 2, width: input.tractionSheaveDiameterMm, depth: tractionSheaveFaceWidth, height: input.tractionSheaveDiameterMm, material: "sheave-envelope-groove-unverified", editable: false }] : []),
     ...hydraulicCylinderParts,
     ...hydraulicFootplateParts,
     ...hydraulicPowerUnitPart,
+    ...maintenanceAccessParts,
   ];
   const overallWidth = Math.max(shaftW, ...(machineRoomArrangement === "mr" && input.drive === "traction" ? [machineRoomWidth] : []), ...hydraulicPowerUnitPart.map(part=>part.x+part.width));
   const overallDepth = Math.max(shaftD, ...(machineRoomArrangement === "mr" && input.drive === "traction" ? [machineRoomDepth] : []), ...hydraulicPowerUnitPart.map(part=>part.y+part.depth));
