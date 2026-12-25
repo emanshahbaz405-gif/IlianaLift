@@ -211,8 +211,8 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     };
     for (const travel of [0, 25, 50, 75, 100, 175, 300, 575, 1200, 2399]) {
       const pose = solveEscalatorChainPose(definition, travel);
-      expect(pose.driveSprocketRotationRad).toBeCloseTo(-travel / pose.driveSprocketRadiusMm, 10);
-      expect(pose.idlerSprocketRotationRad).toBeCloseTo(-travel / pose.idlerSprocketRadiusMm, 10);
+      expect(pose.driveSprocketRotationRad).toBeCloseTo(-(travel / definition.chainPitchMm) * Math.PI * 2 / definition.sprocketToothCount, 10);
+      expect(pose.idlerSprocketRotationRad).toBeCloseTo(-(travel / definition.chainPitchMm) * Math.PI * 2 / definition.sprocketToothCount, 10);
       expect(pose.driveSprocketToothPositions).toHaveLength(definition.sprocketToothCount);
       expect(pose.idlerSprocketToothPositions).toHaveLength(definition.sprocketToothCount);
       expect(pose.sprocketEngagement.drive.engagedRollerCount).toBeGreaterThan(0);
@@ -229,6 +229,55 @@ describe("Central elevator and escalator mechanism kinematics", () => {
         pose.sprocketEngagement.idler.maxAngularPhaseErrorRad <= (pose.sprocketEngagement.phaseToleranceRad as number) + 1e-8,
       );
     }
+  });
+
+  it("keeps roller centers on sprocket pitch arcs and preserves tooth phase at fractional chain travel", () => {
+    const definition: EscalatorTrackDefinition = {
+      ...escalator,
+      generateFromSprocketCenters: true,
+      driveSprocketCenter: { x: 0, y: 0, z: 0 },
+      idlerSprocketCenter: { x: 600, y: 0, z: 0 },
+      sprocketToothPocketWidthMm: 58,
+    };
+    for (const travel of [0, 25, 50, 75, 100, 175, 300, 575, 1200, 2399]) {
+      const pose = solveEscalatorChainPose(definition, travel);
+      expect(pose.sprocketEngagement.drive.maxRadialPitchDeviationMm).toBeLessThan(1e-6);
+      expect(pose.sprocketEngagement.idler.maxRadialPitchDeviationMm).toBeLessThan(1e-6);
+      expect(pose.sprocketEngagement.drive.contactState).toBe("seated-with-clearance");
+      expect(pose.sprocketEngagement.idler.contactState).toBe("seated-with-clearance");
+      expect(pose.sprocketEngagement.drive.remainingSideClearanceMm).toBeCloseTo(4,5);
+      expect(pose.sprocketEngagement.idler.remainingSideClearanceMm).toBeCloseTo(4,5);
+      expect(pose.sprocketEngagement.phaseAligned).toBe(true);
+    }
+    const onePitch = solveEscalatorChainPose(definition, definition.chainPitchMm);
+    expect(onePitch.driveSprocketRotationRad).toBeCloseTo(-Math.PI*2/definition.sprocketToothCount,10);
+  });
+
+  it("reports sprocket phase-offset interference when roller displacement exceeds pocket side clearance", () => {
+    const pose = solveEscalatorChainPose({
+      ...escalator,
+      generateFromSprocketCenters: true,
+      driveSprocketCenter: { x: 0, y: 0, z: 0 },
+      idlerSprocketCenter: { x: 600, y: 0, z: 0 },
+      sprocketToothPocketWidthMm: 58,
+      driveSprocketPhaseOffsetRad: 0.03,
+    }, 0);
+    expect(pose.sprocketEngagement.drive.contactState).toBe("phase-interference");
+    expect(pose.sprocketEngagement.idler.contactState).toBe("seated-with-clearance");
+    expect(pose.sprocketEngagement.phaseAligned).toBe(false);
+  });
+
+  it("applies initial chain phase to both sprockets without losing roller-pocket alignment", () => {
+    const pose = solveEscalatorChainPose({
+      ...escalator,
+      generateFromSprocketCenters: true,
+      driveSprocketCenter: { x: 0, y: 0, z: 0 },
+      idlerSprocketCenter: { x: 600, y: 0, z: 0 },
+      initialChainPhaseMm: 50,
+      sprocketToothPocketWidthMm: 58,
+    }, 0);
+    expect(pose.driveSprocketRotationRad).toBeCloseTo(-Math.PI/12, 8);
+    expect(pose.sprocketEngagement.phaseAligned).toBe(true);
   });
 
   it("rejects negative roller-to-rail clearance as geometric interference", () => {
@@ -270,7 +319,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(pose.stepRollerPairs).toHaveLength(12);
     expect(pose.rightChainLinkPositions[0].y - pose.leftChainLinkPositions[0].y).toBeCloseTo(800, 8);
     expect(pose.driveSprocketRadiusMm).toBeCloseTo(100 / (2 * Math.sin(Math.PI / 12)), 8);
-    expect(pose.driveSprocketAngleRad).toBeCloseTo(150 / pose.driveSprocketRadiusMm, 8);
+    expect(pose.driveSprocketAngleRad).toBeCloseTo((150 / escalator.chainPitchMm) * Math.PI * 2 / escalator.sprocketToothCount, 8);
   });
 
   it("wraps every chain link around the closed path after one complete loop", () => {
