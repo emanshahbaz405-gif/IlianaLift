@@ -2,6 +2,7 @@
 import { buildHydronicMini80x5Geometry, validateHydraulicPipeRoute, type HydraulicPortReference } from "../src/engineering/hydraulicJackGeometry";
 import {
   buildLiftCadModel,
+  auditLiftClearances,
   createLibraryPart,
   editCadPart,
   exportCadDxf,
@@ -31,6 +32,28 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     balanceFactor: 0.45,
     efficiency: 0.8,
   };
+
+
+  it("measures car, counterweight, rail, buffer and machine clearances without inventing acceptance limits", () => {
+    const model = buildLiftCadModel({ ...input, machineRoomArrangement: "mr", machineRoomWidthMm: 2200, machineRoomDepthMm: 2300, machineRoomHeightMm: 2400, tractionMachineWidthMm: 700, tractionMachineDepthMm: 800, tractionMachineHeightMm: 600 });
+    const audit = auditLiftClearances(model);
+    const byId = new Map(audit.measurements.map(item => [item.id, item]));
+    expect(byId.get("car-left-rail")?.clearanceMm).toBeCloseTo(20, 6);
+    expect(byId.get("counterweight-buffer")?.status).not.toBe("not-present");
+    expect(byId.get("mr-machine-room-edge-clearance")?.clearanceMm).toBeCloseTo(550, 6);
+    expect(audit.maintenance.arrangement).toBe("mr");
+    expect(audit.maintenance.status).toBe("review-required");
+    expect(audit.maintenance.note).toMatch(/مسیر دسترسی/);
+  });
+
+  it("blocks an incomplete hydraulic jack layout and keeps service access unapproved", () => {
+    const model = buildLiftCadModel({ ...input, drive: "hydraulic", hydraulicCylinderCount: 2, hydraulicJackType: "direct-acting", hydraulicCylinderBoreMm: 80, hydraulicCylinderStrokeMm: 9000, hydraulicCylinderPlacement: "twin-side" });
+    const audit = auditLiftClearances(model);
+    expect(audit.maintenance.arrangement).toBe("hydraulic");
+    expect(audit.maintenance.status).toBe("blocked");
+    expect(audit.maintenance.findings.some(item => item.includes("تعداد جک"))).toBe(true);
+    expect(audit.maintenance.note).toMatch(/نقشه سازنده/);
+  });
 
   it("builds one shared parametric assembly from input dimensions", () => {
     const model = buildLiftCadModel(input, 7);
