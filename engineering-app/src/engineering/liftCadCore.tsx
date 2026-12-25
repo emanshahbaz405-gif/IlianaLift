@@ -2,6 +2,7 @@ import type { LiftDesignInput } from "./liftDesignEngine";
 import { MANUFACTURER_REFERENCE_CATALOG } from "./manufacturerReferenceCatalog";
 import { buildHydronicMini80x5Geometry, validateHydraulicPipeRoute, type HydraulicJackGeometry, type HydraulicPipeRoute, type HydraulicPortReference } from "./hydraulicJackGeometry";
 import { buildPulleyRopePath } from "./pulleyRopeGeometry";
+import type { ElevatorTractionPose } from "./mechanismKinematics";
 
 export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweight" | "buffer" | "machine-room" | "traction-machine" | "traction-sheave" | "hydraulic-cylinder" | "hydraulic-footplate" | "hydraulic-power-unit";
 export type CadPart = { id: string; kind: CadPartKind; name: string; x: number; y: number; z: number; width: number; depth: number; height: number; material: string; editable: boolean };
@@ -172,7 +173,7 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
   return issues;
 }
 
-export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCadModel {
+export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPose?: Pick<ElevatorTractionPose, "carDisplacementMm" | "counterweightDisplacementMm">): LiftCadModel {
   const shaftW = Math.max(1, input.shaftWidthMm), shaftD = Math.max(1, input.shaftDepthMm);
   const carW = Math.max(1, input.carWidthMm), carD = Math.max(1, input.carDepthMm);
   const carX = (shaftW - carW) / 2, carY = (shaftD - carD) / 2;
@@ -252,8 +253,8 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
       const ropeSpan = Math.min(120, Math.max(dia * 2, 24));
       const machineCenterX = driveSheave.x + radius;
       const driveCenterZ = driveSheave.z + radius;
-      const carAnchorZ = input.travelMm * .45 + carHeight;
-      const cwAnchorZ = input.travelMm * .45 + counterweightHeight;
+      const carAnchorZ = input.travelMm * .45 + carHeight + (motionPose?.carDisplacementMm || 0);
+      const cwAnchorZ = input.travelMm * .45 + counterweightHeight + (motionPose?.counterweightDisplacementMm || 0);
       const carCenterX = carX + carW / 2, carCenterY = carY + carD / 2;
       const cwCenterX = cw.x + cw.width / 2;
       if(ratio===2){
