@@ -541,38 +541,24 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
   if (project.equipmentType === "elevator") {
     const parameters = resolveProjectParameterValues(project) as LiftDesignInput;
     const calculation = liftDesignEngine(parameters);
-    const baseCadModel = buildLiftCadModel(parameters, project.revision);
+    const mechanismPose = project.mechanismDefinition?.kind === "elevator-traction" && Number.isFinite(project.mechanismDriverValue)
+      ? solveElevatorTractionPose(project.mechanismDefinition, project.mechanismDriverValue as number)
+      : undefined;
+    // Rebuild every rope tangent/contact from the actual current moving-pulley
+    // centers. Translating an old sampled arc would leave its tangent legs stale.
+    const baseCadModel = buildLiftCadModel(parameters, project.revision, mechanismPose);
     const unconstrainedParts: EngineeringPart[] = [
       ...baseCadModel.parts.map((part: CadPart) => ({ ...part, ...project.partOverrides[part.id] })),
       ...activeAdditionalParts,
     ];
     const solvedParts = solveAssemblyKinematics(refreshSketchDrivenParts(solveCadConstraints(unconstrainedParts, project.constraints || []), project.sketches || []), project.joints || [], anchorPartId).parts;
-    const mechanismPose = project.mechanismDefinition?.kind === "elevator-traction" && Number.isFinite(project.mechanismDriverValue)
-      ? solveElevatorTractionPose(project.mechanismDefinition, project.mechanismDriverValue as number)
-      : undefined;
     const parts = mechanismPose ? solvedParts.map(part =>
       part.id === "car-main" || part.id === "door-main" ? { ...part, z: mechanismPose.carZMm } :
-      part.id === "counterweight-main" ? { ...part, z: mechanismPose.counterweightZMm } :
-      part.id === "traction-sheave-car" && "carDisplacementMm" in mechanismPose ? { ...part, z: part.z + mechanismPose.carDisplacementMm } :
-      part.id === "traction-sheave-counterweight" && "counterweightDisplacementMm" in mechanismPose ? { ...part, z: part.z + mechanismPose.counterweightDisplacementMm } : part
+      part.id === "counterweight-main" ? { ...part, z: mechanismPose.counterweightZMm } : part
     ) : solvedParts;
-    const mechanismPaths = mechanismPose && "carDisplacementMm" in mechanismPose
-      ? (baseCadModel.paths || []).map(path => ({
-          ...path,
-          points: path.points.map((point, index, points) => {
-            if (mechanismPose.reeving === "1:1") {
-              if (index === 0) return { ...point, z: point.z + mechanismPose.carDisplacementMm };
-              if (index === points.length - 1) return { ...point, z: point.z + mechanismPose.counterweightDisplacementMm };
-              return point;
-            }
-            // The 2:1 path has 24-segment sampled arcs. Move each moving-pulley
-            // contact and arc as one group; fixed drive-sheave contacts remain fixed.
-            if (index >= 1 && index <= 25) return { ...point, z: point.z + mechanismPose.carDisplacementMm };
-            if (index >= points.length - 26 && index <= points.length - 2) return { ...point, z: point.z + mechanismPose.counterweightDisplacementMm };
-            return point;
-          }),
-        }))
-      : baseCadModel.paths;
+    // buildLiftCadModel has already solved the current anchor, tangent contacts,
+    // pulley wraps and rope legs at this pose; never translate stale samples.
+    const mechanismPaths = baseCadModel.paths;
     const minX = parts.reduce((value, part) => Math.min(value, part.x), 0), minY = parts.reduce((value, part) => Math.min(value, part.y), 0), minZ = parts.reduce((value, part) => Math.min(value, part.z), 0);
     const maxX = parts.reduce((value, part) => Math.max(value, part.x + part.width), baseCadModel.bounds.width), maxY = parts.reduce((value, part) => Math.max(value, part.y + part.depth), baseCadModel.bounds.depth), maxZ = parts.reduce((value, part) => Math.max(value, part.z + part.height), baseCadModel.bounds.height);
     const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[], paths: mechanismPaths, bounds: { width: maxX - minX, depth: maxY - minY, height: maxZ - minZ } };
