@@ -66,8 +66,8 @@ describe("Generated elevator and escalator motion reference integrations", () =>
     expect(derived.mechanismMotionValidation?.sampleCount).toBe(341);
     expect(derived.mechanismMotionValidation?.maximumStepMm).toBe(50);
     expect(derived.mechanismMotionValidation?.travelCoverage).toMatchObject({
-      requestedMinCarZMm: 0, requestedMaxCarZMm: 18000,
-      sampledMinCarZMm: 0, sampledMaxCarZMm: 18000, endpointsCovered: true,
+      requestedMinCarZMm: 500, requestedMaxCarZMm: 17500,
+      sampledMinCarZMm: 500, sampledMaxCarZMm: 17500, endpointsCovered: true,
     });
     expect(derived.mechanismMotionValidation?.travelCoverage.maximumObservedStepMm).toBeLessThanOrEqual(50);
     expect(derived.mechanismMotionValidation?.minimumClearances.some(item => item.id === "car-buffer-terminal-approach" && item.status === "input-required")).toBe(true);
