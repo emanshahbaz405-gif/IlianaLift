@@ -14,6 +14,7 @@ import { evaluateEngineeringParameters, type EngineeringExpressionIssue, type En
 import type { ManufacturerEvidence } from "./manufacturerEvidence";
 import { reconcilePersistentTopologyNames, type TopologyIdentity, type TopologyEvolutionRecord } from "./persistentTopology";
 import { evaluateToleranceStack, type EngineeringToleranceStack } from "./toleranceStack";
+import { solveElevatorTractionPose, solveEscalatorChainPose, type ElevatorTractionDefinition, type ElevatorTractionPose, type EscalatorTrackDefinition, type EscalatorChainPose } from "./mechanismKinematics";
 
 export type EngineeringEquipmentType = "elevator" | "escalator";
 export type EngineeringParameters = LiftDesignInput | EscalatorInput;
@@ -128,6 +129,8 @@ export type EngineeringProjectModel = {
   joints?: CadJoint[];
   assemblyMotionSettings?: CadMotionDriverSettings;
   assemblyToleranceSettings?: CadAssemblyToleranceSettings;
+  mechanismDefinition?: ElevatorTractionDefinition | EscalatorTrackDefinition;
+  mechanismDriverValue?: number;
   toleranceStacks?: EngineeringToleranceStack[];
   featureHistory?: EngineeringFeatureRecord[];
   analysisInputs?: Record<string, number>;
@@ -146,6 +149,7 @@ export type EngineeringDerivedModel = {
   bounds: { width: number; depth: number; height: number };
   drawings: { plan: string; elevation: string; isometric: string };
   elevatorCadModel?: LiftCadModel;
+  mechanismPose?: ElevatorTractionPose | EscalatorChainPose;
 };
 
 export const DEFAULT_ELEVATOR_PARAMETERS: LiftDesignInput = {
@@ -410,6 +414,15 @@ export function updateEngineeringJoints(project: EngineeringProjectModel, joints
   return { ...project, joints, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
+export function updateEngineeringMechanism(project: EngineeringProjectModel, definition: ElevatorTractionDefinition | EscalatorTrackDefinition, driverValue: number): EngineeringProjectModel {
+  if (project.equipmentType === "elevator" && definition.kind !== "elevator-traction") throw new Error("Elevator projects require an elevator traction mechanism definition.");
+  if (project.equipmentType === "escalator" && definition.kind !== "escalator-chain") throw new Error("Escalator projects require an escalator chain mechanism definition.");
+  if (!Number.isFinite(driverValue)) throw new Error("Mechanism driver value must be finite.");
+  if (definition.kind === "elevator-traction") solveElevatorTractionPose(definition, driverValue);
+  else solveEscalatorChainPose(definition, driverValue);
+  return { ...project, mechanismDefinition: JSON.parse(JSON.stringify(definition)), mechanismDriverValue: driverValue, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+}
+
 export function updateEngineeringMotionSettings(project: EngineeringProjectModel, settings: CadMotionDriverSettings): EngineeringProjectModel {
   if (typeof settings.driverJointId !== "string" || !Number.isFinite(settings.from) || !Number.isFinite(settings.to) || !Number.isInteger(settings.frameCount) || settings.frameCount < 2 || settings.frameCount > 180 || !["spatial","planar"].includes(settings.mode)) throw new Error("تنظیمات محرک حرکت یا تعداد فریم معتبر نیست.");
   return { ...project, assemblyMotionSettings: { ...settings }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
@@ -547,6 +560,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
         isometric: renderCadIsometric({ ...elevatorCadModel, parts: elevatorCadModel.parts.filter(part => (part as EngineeringPart).geometryStatus !== "stale") }),
       },
       elevatorCadModel,
+      mechanismPose: project.mechanismDefinition?.kind === "elevator-traction" && Number.isFinite(project.mechanismDriverValue) ? solveElevatorTractionPose(project.mechanismDefinition, project.mechanismDriverValue as number) : undefined,
     };
   }
   const parameters = resolveProjectParameterValues(project) as EscalatorInput;
@@ -576,6 +590,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
       elevation: renderEscalatorSvg(parameters, "elevation"),
       isometric: renderEscalatorSvg(parameters, "iso"),
     },
+    mechanismPose: project.mechanismDefinition?.kind === "escalator-chain" && Number.isFinite(project.mechanismDriverValue) ? solveEscalatorChainPose(project.mechanismDefinition, project.mechanismDriverValue as number) : undefined,
   };
 }
 
