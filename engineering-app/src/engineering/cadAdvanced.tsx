@@ -23,7 +23,7 @@ export function buildCadAssemblyTreeRows(assemblies: CadAssembly[]): CadAssembly
 
 export type CadAssemblyGraphIssue = {
   assemblyId: string;
-  code: "invalid-id" | "duplicate-id" | "missing-parent" | "self-parent" | "cycle" | "missing-part" | "duplicate-part" | "multiple-membership";
+  code: "invalid-id" | "duplicate-id" | "missing-parent" | "self-parent" | "cycle" | "missing-part" | "duplicate-part";
   message: string;
 };
 
@@ -32,7 +32,6 @@ export function validateCadAssemblies(parts: EngineeringPart[], assemblies: CadA
   const partIds = new Set(parts.map(part => part.id));
   const assemblyIds = new Set<string>();
   const byId = new Map<string, CadAssembly>();
-  const directMembership = new Map<string, string>();
   const add = (assembly: CadAssembly, code: CadAssemblyGraphIssue["code"], message: string) =>
     issues.push({ assemblyId: typeof assembly.id === "string" ? assembly.id : "", code, message });
 
@@ -50,14 +49,6 @@ export function validateCadAssemblies(parts: EngineeringPart[], assemblies: CadA
       if (!partIds.has(partId)) add(assembly, "missing-part", "یکی از قطعات ارجاع‌شده در این مونتاژ وجود ندارد: " + partId);
       if (seenParts.has(partId)) add(assembly, "duplicate-part", "یک قطعه بیش از یک بار در همین مونتاژ ثبت شده است: " + partId);
       seenParts.add(partId);
-      if (partIds.has(partId)) {
-        const previousAssemblyId = directMembership.get(partId);
-        if (previousAssemblyId && previousAssemblyId !== assembly.id) {
-          add(assembly, "multiple-membership", "قطعه " + partId + " هم‌زمان عضو مستقیم مونتاژهای " + previousAssemblyId + " و " + assembly.id + " است؛ هر قطعه باید فقط یک محل عضویت مستقیم داشته باشد.");
-        } else if (!previousAssemblyId) {
-          directMembership.set(partId, assembly.id);
-        }
-      }
     }
   }
 
