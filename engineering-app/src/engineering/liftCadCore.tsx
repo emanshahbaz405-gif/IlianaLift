@@ -183,14 +183,14 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
       for(const part of solidParts){
         if(part.kind==="traction-sheave"||part.kind==="traction-machine")continue; // Sheave contact is intentional; the motor is only a coarse envelope containing the sheave, not a solid B-rep.
         if(part.kind==="rope-anchor"&&((part.id===rope.startAnchorId&&segment===0)||(part.id===rope.endAnchorId&&segment===rope.points.length-2)))continue; // Termination contact is intentional at the anchor end face.
+        const closest=segmentBoxClosest(start,end,part);
         const movingContact=rope.movingPulleyContactZones?.find(zone=>zone.bodyPartId===part.id);
         if(movingContact){
           const contactRadius=movingContact.radiusMm+rope.diameterMm/2+movingContact.clearanceMm+EPSILON;
-          const startNear=Math.hypot(start.x-movingContact.center.x,start.y-movingContact.center.y,start.z-movingContact.center.z)<=contactRadius;
-          const endNear=Math.hypot(end.x-movingContact.center.x,end.y-movingContact.center.y,end.z-movingContact.center.z)<=contactRadius;
-          if(startNear&&endNear)continue; // The rope wrap on a moving sheave is an intentional contact zone on its supporting body.
+          const closestPoint={x:start.x+(end.x-start.x)*closest.t,y:start.y+(end.y-start.y)*closest.t,z:start.z+(end.z-start.z)*closest.t};
+          const closestPointToPulley=Math.hypot(closestPoint.x-movingContact.center.x,closestPoint.y-movingContact.center.y,closestPoint.z-movingContact.center.z);
+          if(closestPointToPulley<=contactRadius)continue; // The nearest body contact is confined to the moving-sheave wrap zone.
         }
-        const closest=segmentBoxClosest(start,end,part);
         if(closest.distanceSquared>radius*radius+EPSILON)continue;
         if((part.kind==="car"||part.kind==="counterweight")&&(closest.t<1e-4||closest.t>1-1e-4))continue; // Intended tangent/termination at envelope boundary.
         issues.push({severity:"error",partId:rope.id,otherPartId:part.id,category:"rope-interference",message:`مسیر طناب ${rope.ropeIndex} با پاکت «${part.name}» تداخل دارد؛ تماس مجاز با فلکه‌ها و مهارهای انتهایی از این گزارش حذف شده است.`});break;
