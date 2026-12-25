@@ -1,6 +1,7 @@
 /* global describe, expect, it */
 import {
   solveElevatorTractionPose,
+  sampleElevatorTractionSweep,
   solveEscalatorChainPose,
   buildEscalatorSprocketTrackGeometry,
   applyEscalatorChainManufacturerProfile,
@@ -156,6 +157,22 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     const pose = solveElevatorTractionPose(elevator("2:1"), Math.PI / 2);
     expect(pose.carDisplacementMm).toBeCloseTo(-pose.ropeLinearTravelMm / 2, 8);
     expect(pose.counterweightDisplacementMm).toBeCloseTo(pose.ropeLinearTravelMm / 2, 8);
+  });
+
+  it("samples both hard travel endpoints and preserves reeving coupling over the complete car stroke", () => {
+    const definition = {
+      ...elevator("1:1"),
+      counterweightTravelMinZMm: -2000,
+      counterweightTravelMaxZMm: 20000,
+    };
+    const poses = sampleElevatorTractionSweep(definition, 50, 500);
+    expect(poses[0].carZMm).toBeCloseTo(definition.carTravelMinZMm, 8);
+    expect(poses[poses.length - 1].carZMm).toBeCloseTo(definition.carTravelMaxZMm, 8);
+    expect(poses).toHaveLength(Math.ceil((definition.carTravelMaxZMm - definition.carTravelMinZMm) / 50) + 1);
+    for (const pose of poses) {
+      expect(pose.carDisplacementMm + pose.counterweightDisplacementMm).toBeCloseTo(0, 7);
+    }
+    expect(() => sampleElevatorTractionSweep(definition, 1, 10)).toThrow(/sample budget/);
   });
 
   it("rejects a sheave command that would cross the car hard travel stop", () => {
