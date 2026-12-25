@@ -1,0 +1,78 @@
+/* global describe, expect, it */
+import {
+  solveElevatorTractionPose,
+  solveEscalatorChainPose,
+  type ElevatorTractionDefinition,
+  type EscalatorTrackDefinition,
+} from "../src/engineering/mechanismKinematics";
+
+const elevator = (reeving: "1:1" | "2:1"): ElevatorTractionDefinition => ({
+  reeving,
+  sheavePitchRadiusMm: 250,
+  ropeCount: 4,
+  carSuspensionPoints: [
+    { x: -300, y: -250, z: 0 }, { x: 300, y: -250, z: 0 },
+    { x: -300, y: 250, z: 0 }, { x: 300, y: 250, z: 0 },
+  ],
+  counterweightSuspensionPoints: [
+    { x: -100, y: -200, z: 0 }, { x: 100, y: -200, z: 0 },
+    { x: -100, y: 200, z: 0 }, { x: 100, y: 200, z: 0 },
+  ],
+  initialCarZMm: 5000,
+  initialCounterweightZMm: 3000,
+  carTravelMinZMm: 500,
+  carTravelMaxZMm: 18000,
+  counterweightTravelMinZMm: 500,
+  counterweightTravelMaxZMm: 18000,
+});
+
+const escalator: EscalatorTrackDefinition = {
+  closedPath: [
+    { x: 0, y: 0, z: 0 }, { x: 400, y: 0, z: 0 },
+    { x: 400, y: 0, z: 200 }, { x: 0, y: 0, z: 200 },
+    { x: 0, y: 0, z: 0 },
+  ],
+  chainPitchMm: 100,
+  sprocketToothCount: 12,
+  driveSprocketCenter: { x: 200, y: 0, z: 0 },
+  idlerSprocketCenter: { x: 200, y: 0, z: 200 },
+};
+
+describe("Central elevator and escalator mechanism kinematics", () => {
+  it("couples car, counterweight and traction sheave for 1:1 reeving", () => {
+    const pose = solveElevatorTractionPose(elevator("1:1"), Math.PI / 2);
+    expect(pose.ropeLinearTravelMm).toBeCloseTo(250 * Math.PI / 2, 8);
+    expect(pose.carDisplacementMm).toBeCloseTo(-pose.ropeLinearTravelMm, 8);
+    expect(pose.counterweightDisplacementMm).toBeCloseTo(pose.ropeLinearTravelMm, 8);
+    expect(pose.carZMm + pose.counterweightZMm).toBeCloseTo(8000, 8);
+  });
+
+  it("applies half car and counterweight travel for 2:1 reeving", () => {
+    const pose = solveElevatorTractionPose(elevator("2:1"), Math.PI / 2);
+    expect(pose.carDisplacementMm).toBeCloseTo(-pose.ropeLinearTravelMm / 2, 8);
+    expect(pose.counterweightDisplacementMm).toBeCloseTo(pose.ropeLinearTravelMm / 2, 8);
+  });
+
+  it("rejects a sheave command that would cross the car hard travel stop", () => {
+    expect(() => solveElevatorTractionPose(elevator("1:1"), Math.PI * 40)).toThrow(/hard travel limits/);
+  });
+
+  it("closes the escalator step chain and distributes links at chain pitch", () => {
+    const pose = solveEscalatorChainPose(escalator, 150);
+    expect(pose.pathLengthMm).toBe(1200);
+    expect(pose.linkCount).toBe(12);
+    expect(pose.linkPositions).toHaveLength(12);
+    expect(pose.driveSprocketRadiusMm).toBeCloseTo(100 / (2 * Math.sin(Math.PI / 12)), 8);
+    expect(pose.driveSprocketAngleRad).toBeCloseTo(150 / pose.driveSprocketRadiusMm, 8);
+  });
+
+  it("wraps every chain link around the closed path after one complete loop", () => {
+    const initial = solveEscalatorChainPose(escalator, 0);
+    const looped = solveEscalatorChainPose(escalator, initial.pathLengthMm);
+    expect(looped.linkPositions).toEqual(initial.linkPositions);
+  });
+
+  it("rejects an open escalator chain path", () => {
+    expect(() => solveEscalatorChainPose({ ...escalator, closedPath: escalator.closedPath.slice(0, -1) }, 0)).toThrow(/explicitly closed/);
+  });
+});
