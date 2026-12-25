@@ -177,7 +177,6 @@ export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearan
     findings.push("هیچ حداقل فاصله تعمیراتی از سوی سازنده/استاندارد پروژه به‌عنوان معیار پذیرش وارد نشده است؛ فاصله مثبت به‌تنهایی تأیید دسترسی نیست.");
     return {arrangement,status,measurements,findings,note:"ممیزی MR/MRL در این نسخه اندازه‌گیری هندسی پاکت‌هاست؛ پذیرش دسترسی تعمیراتی تا دریافت نقشه جانمایی، مسیر دسترسی و حداقل فواصل مستند، باز می‌ماند."};
   }
-  const cylinders=model.parts.filter(part=>part.kind==="hydraulic-cylinder");
   const configuredCount=model.parameters.hydraulicCylinderCount??0;
   if(configuredCount<=0||cylinders.length!==configuredCount){status="blocked";findings.push("تعداد جک‌های هندسی با تعداد تعریف‌شده یکسان نیست یا تعداد جک انتخاب نشده است.");}
   if(configuredCount>1&&(!(model.parameters.hydraulicCylinderSpacingMm&&model.parameters.hydraulicCylinderSpacingMm>0)||cylinders.length!==configuredCount)){status="blocked";findings.push("فاصله‌گذاری یا جانمایی مستقل جک‌های چندگانه کامل نیست.");}
