@@ -265,7 +265,7 @@ export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearan
         findings.push("پاکت کار یا مسیر خروج از محدوده سه‌بعدی موتورخانه/چاه خارج شده یا ابعاد مؤثر آن صفر/منفی است.");
         status="blocked";
       }
-      const obstacles=model.parts.filter(part=>![machine.id,maintenanceWork.id,extractionPath.id,"shaft-main","machine-room-main"].includes(part.id)&&
+      const obstacles=model.parts.filter(part=>![machine.id,maintenanceWork.id,extractionPath.id,"machine-access-door-leaf","machine-vertical-access-envelope","machine-maintenance-platform","machine-vertical-extraction-path","machine-hoist-envelope","shaft-main","machine-room-main"].includes(part.id)&&
         (boxOverlap3d(maintenanceWork,part)||boxOverlap3d(extractionPath,part)));
       if(obstacles.length){findings.push("مسیر یا فضای کار تعمیراتی با قطعات زیر تداخل دارد: "+obstacles.map(part=>part.id).join("، "));status="blocked";}
       const verticalRequiredParts = ["machine-access-door-leaf","machine-vertical-access-envelope","machine-maintenance-platform","machine-vertical-extraction-path","machine-hoist-envelope"];
