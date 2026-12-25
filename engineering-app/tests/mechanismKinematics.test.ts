@@ -192,6 +192,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(() => buildEscalatorSprocketTrackGeometry({
       chainPitchMm: 100,
       sprocketToothCount: 12,
+      chainSpacingMm: 800,
       driveSprocketCenter: { x: 0, y: 0, z: 0 },
       idlerSprocketCenter: { x: 100, y: 0, z: 0 },
     })).toThrow(/must not overlap/);
