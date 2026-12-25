@@ -433,7 +433,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(configured.chainPitchMm).toBe(68.4);
     expect(configured.rollerDiameterMm).toBe(32);
     expect(configured.sprocketToothPocketWidthMm).toBeUndefined();
-    expect(configured.rollerWidthMm).toBe(escalator.rollerWidthMm);
+    expect(configured.rollerWidthMm).toBeUndefined();
   });
 
   it("creates revision-tracked open sweeps and a fused seam bridge for both continuous T-section guide rails", () => {
