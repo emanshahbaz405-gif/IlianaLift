@@ -1,6 +1,7 @@
 import type { LiftDesignInput } from "./liftDesignEngine";
 import { MANUFACTURER_REFERENCE_CATALOG } from "./manufacturerReferenceCatalog";
 import { buildHydronicMini80x5Geometry, validateHydraulicPipeRoute, type HydraulicJackGeometry, type HydraulicPipeRoute, type HydraulicPortReference } from "./hydraulicJackGeometry";
+import { buildPulleyRopePath } from "./pulleyRopeGeometry";
 
 export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweight" | "buffer" | "machine-room" | "traction-machine" | "traction-sheave" | "hydraulic-cylinder" | "hydraulic-footplate" | "hydraulic-power-unit";
 export type CadPart = { id: string; kind: CadPartKind; name: string; x: number; y: number; z: number; width: number; depth: number; height: number; material: string; editable: boolean };
@@ -268,7 +269,12 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1): LiftCad
         const carXLine=carCenterX+offset, cwXLine=cwCenterX+offset, ropeY=carCenterY+offset;
         let points:Array<{x:number;y:number;z:number}>;
         if(ratio===1){
-          points=[{x:carXLine,y:ropeY,z:carAnchorZ},{x:carXLine,y:ropeY,z:driveCenterZ},...arc(machineCenterX,driveCenterZ,radius,Math.PI,0,ropeY),{x:cwXLine,y:ropeY,z:driveCenterZ},{x:cwXLine,y:ropeY,z:cwAnchorZ}];
+          points=buildPulleyRopePath(
+            {x:carXLine,y:ropeY,z:carAnchorZ},
+            {x:cwXLine,y:ropeY,z:cwAnchorZ},
+            [{center:{x:machineCenterX,y:ropeY,z:driveCenterZ},radiusMm:radius}],
+            {startBranch:-1,endBranch:1,tangentModes:[],tangentBranches:[],wrapDirections:[-1],arcSegments:24},
+          );
         } else {
           const carPulleyZ=carAnchorZ+radius, cwPulleyZ=cwAnchorZ+radius;
           points=[{x:carXLine-radius,y:ropeY,z:input.travelMm+input.overheadMm},{x:carXLine-radius,y:ropeY,z:carPulleyZ},...arc(carXLine,carPulleyZ,radius,Math.PI,2*Math.PI,ropeY),{x:machineCenterX-radius,y:ropeY,z:driveCenterZ},...arc(machineCenterX,driveCenterZ,radius,Math.PI,0,ropeY),{x:cwXLine+radius,y:ropeY,z:cwPulleyZ},...arc(cwXLine,cwPulleyZ,radius,0,-Math.PI,ropeY),{x:cwXLine-radius,y:ropeY,z:input.travelMm+input.overheadMm}];
