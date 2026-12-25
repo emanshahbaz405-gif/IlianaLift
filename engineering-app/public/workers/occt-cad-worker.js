@@ -391,7 +391,8 @@ self.addEventListener("message",async({data})=>{
         const previous=path[Math.max(0,i-1)],next=path[Math.min(path.length-1,i+1)];
         const dx=Number(next.x)-Number(previous.x),dz=Number(next.z)-Number(previous.z),length=Math.hypot(dx,dz);
         if(length<=1e-8)throw Error("مسیر Sweep دارای مماس صفر است.");
-        const normalX=-dz/length,normalZ=dx/length;
+        const frameSign=Number(data.sectionFrameSign||1);
+        const normalX=(-dz/length)*frameSign,normalZ=(dx/length)*frameSign;
         const vertices=sectionProfile.map(point=>v({
           x:Number(path[i].x)+normalX*Number(point.y),
           y:Number(path[i].y)+Number(point.x),
