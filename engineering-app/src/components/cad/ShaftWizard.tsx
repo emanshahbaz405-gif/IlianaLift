@@ -26,9 +26,11 @@ export default function ShaftWizard({ value, onApply }: Props) {
   };
   fields[2].push(
     {key:"carLowestStopZMm",title:"تراز پایین‌ترین توقف عادی کابین",unit:"mm"},
-    {key:"counterweightLowestStopZMm",title:"تراز پایین‌ترین توقف عادی وزنه",unit:"mm"},
     {key:"carBufferContactZMm",title:"تراز تماس اولیه بافر کابین",unit:"mm"},
-    {key:"counterweightBufferContactZMm",title:"تراز تماس اولیه بافر وزنه",unit:"mm"},
+    ...(draft.drive==="traction"?[
+      {key:"counterweightLowestStopZMm" as const,title:"تراز پایین‌ترین توقف عادی وزنه",unit:"mm"},
+      {key:"counterweightBufferContactZMm" as const,title:"تراز تماس اولیه بافر وزنه",unit:"mm"},
+    ]:[]),
     {key:"bufferCompressionStrokeMm",title:"کورس فشردگی مجاز بافر",unit:"mm"},
     {key:"bufferRatedSpeedMs",title:"سرعت ضربه مجاز بافر",unit:"m/s",step:.01},
     {key:"bufferEnergyCapacityKJ",title:"ظرفیت جذب انرژی بافر",unit:"kJ",step:.01},
