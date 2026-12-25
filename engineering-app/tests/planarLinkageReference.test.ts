@@ -1,5 +1,5 @@
 /* global describe, expect, it */
-import { simulateAssemblyMotion, solveAssemblyKinematics, type CadJoint } from "../src/engineering/cadKernel";
+import { simulateAssemblyMotion, solveAssemblyKinematics, validateCadJoints, type CadJoint } from "../src/engineering/cadKernel";
 import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
 
 type Point = { x: number; y: number };
@@ -124,6 +124,28 @@ describe("Planar linkage reference mechanisms", () => {
     expect(frames[0].driverValue).toBeCloseTo(0.8);
     expect(frames[4].driverValue).toBeCloseTo(1.0);
     expect(frames[4].status.degreesOfFreedom).toBe(0);
+  });
+
+  it("preserves the last valid pose after a valid four-bar reaches an impossible driver range", () => {
+    const source = fourBar(0.8, true);
+    expect(validateCadJoints(source.parts, source.joints)).toEqual([]);
+
+    const frames = simulateAssemblyMotion(source.parts, source.joints, "fb-A", 0.8, 3.5, 24, { mode: "planar" });
+    const failedIndex = frames.findIndex(frame => frame.status.motionFrameState === "failed");
+
+    expect(failedIndex).toBeGreaterThan(0);
+    expect(frames.slice(0, failedIndex).every(frame => frame.status.solved && frame.status.motionFrameState === "solved")).toBe(true);
+    expect(frames[failedIndex].status.motionPosePreserved).toBe(true);
+
+    const lastValidPose = frames[failedIndex - 1].parts;
+    expect(frames[failedIndex].parts).toEqual(lastValidPose);
+    expect(frames.slice(failedIndex + 1).length).toBeGreaterThan(0);
+    for (const blocked of frames.slice(failedIndex + 1)) {
+      expect(blocked.status.motionFrameState).toBe("blocked");
+      expect(blocked.status.motionFailureIndex).toBe(failedIndex);
+      expect(blocked.status.motionPosePreserved).toBe(true);
+      expect(blocked.parts).toEqual(lastValidPose);
+    }
   });
 
   it("solves a regular four-bar reference with one mobility degree of freedom", () => {
