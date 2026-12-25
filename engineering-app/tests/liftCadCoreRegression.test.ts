@@ -50,6 +50,8 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
   it("models MR vertical access, an open access door, maintenance platform and rated hoist envelopes", () => {
     const model = buildLiftCadModel({
       ...input, machineRoomArrangement: "mr", machineRoomWidthMm: 2200, machineRoomDepthMm: 2300, machineRoomHeightMm: 2400,
+      carLowestStopZMm: 500, counterweightLowestStopZMm: 500, carBufferContactZMm: 100, counterweightBufferContactZMm: 100,
+      bufferCompressionStrokeMm: 100, bufferRatedSpeedMs: 1.6, bufferEnergyCapacityKJ: 12,
       tractionMachineWidthMm: 700, tractionMachineDepthMm: 800, tractionMachineHeightMm: 600,
       machineServiceAccessSide: "x-min", machineServiceClearanceMm: 500, machineServiceRouteWidthMm: 800,
       machineAccessDoorWidthMm: 900, machineExtractionPathWidthMm: 800, machineExtractionPathHeightMm: 800,
@@ -131,7 +133,8 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(model.parts.find(part => part.id === "machine-maintenance-work-envelope")).toBeDefined();
     expect(model.parts.find(part => part.id === "machine-extraction-path")).toBeDefined();
     const audit = auditLiftClearances(model);
-    expect(audit.maintenance.status).toBe("review-required");
+    expect(audit.maintenance.status).toBe("blocked");
+    expect(audit.maintenance.findings.some(item => item.includes("دسترسی عمودی MR/MRL ناقص است"))).toBe(true);
     expect(audit.measurements.find(item => item.id === "machine-access-door-width")?.clearanceMm).toBe(100);
     expect(validateCadAssembly(model).filter(issue => issue.partId === "machine-extraction-path" || issue.partId === "machine-maintenance-work-envelope")).toHaveLength(0);
   });
@@ -151,8 +154,8 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(model.parts.filter(part => part.kind === "hydraulic-support")).toHaveLength(1);
     expect(model.parts.find(part => part.kind === "hydraulic-support")?.attachmentPartId).toBe("hydraulic-footplate-main");
     const audit = auditLiftClearances(model);
-    expect(audit.maintenance.status).toBe("review-required");
-    expect(audit.maintenance.findings.some(item => item.includes("ظرفیت بتن"))).toBe(true);
+    expect(audit.maintenance.status).toBe("blocked");
+    expect(audit.maintenance.findings.some(item => item.includes("ممیزی سازه‌ای ناقص است"))).toBe(true);
   });
 
   it("builds a twin-side hydraulic pair on the explicitly selected Y axis", () => {
@@ -534,7 +537,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
       expect(axis==="x" ? Math.abs(centers[0].y-centers[1].y) : Math.abs(centers[0].x-centers[1].x)).toBeCloseTo(0,5);
       const audit = auditLiftClearances(model);
       expect(audit.maintenance.status).toBe("review-required");
-      expect(audit.maintenance.measurements.filter(item=>item.id.startsWith("hydraulic-support-"))).toHaveLength(2);
+      expect(audit.maintenance.measurements.filter(item=>item.id.startsWith("hydraulic-support-hydraulic-footplate-")).length).toBe(2);
       expect(validateCadAssembly(model).some(issue=>issue.severity==="error"&&issue.partId.startsWith("hydraulic-support"))).toBe(false);
       const inadequateAnchor = { ...model, parameters: { ...model.parameters, hydraulicAnchorShearCapacityKN: 1 } };
       expect(auditLiftClearances(inadequateAnchor).maintenance.status).toBe("blocked");
