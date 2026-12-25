@@ -47,6 +47,25 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(audit.maintenance.note).toMatch(/پاکت‌های افقی/);
   });
 
+  it("models MR vertical access, an open access door, maintenance platform and rated hoist envelopes", () => {
+    const model = buildLiftCadModel({
+      ...input, machineRoomArrangement: "mr", machineRoomWidthMm: 2200, machineRoomDepthMm: 2300, machineRoomHeightMm: 2400,
+      tractionMachineWidthMm: 700, tractionMachineDepthMm: 800, tractionMachineHeightMm: 600,
+      machineServiceAccessSide: "x-min", machineServiceClearanceMm: 500, machineServiceRouteWidthMm: 800,
+      machineAccessDoorWidthMm: 900, machineExtractionPathWidthMm: 800, machineExtractionPathHeightMm: 800,
+      machineAccessDoorHeightMm: 2200, machineAccessDoorThicknessMm: 50, machineAccessDoorXmm: 0, machineAccessDoorYmm: 1000, machineAccessDoorZmm: 22200, machineAccessDoorOpen: true,
+      machineVerticalAccessXmm: 1500, machineVerticalAccessYmm: 1000, machineVerticalAccessZmm: 22200, machineVerticalAccessWidthMm: 500, machineVerticalAccessDepthMm: 500, machineVerticalAccessHeightMm: 2400,
+      machineMaintenancePlatformXmm: 1000, machineMaintenancePlatformYmm: 1000, machineMaintenancePlatformZmm: 23000, machineMaintenancePlatformWidthMm: 1000, machineMaintenancePlatformDepthMm: 1000, machineMaintenancePlatformThicknessMm: 100,
+      machineVerticalExtractionXmm: 1000, machineVerticalExtractionYmm: 1000, machineVerticalExtractionZmm: 22200, machineVerticalExtractionWidthMm: 800, machineVerticalExtractionDepthMm: 800, machineVerticalExtractionHeightMm: 2400,
+      machineHoistXmm: 1000, machineHoistYmm: 1000, machineHoistZmm: 24400, machineHoistWidthMm: 300, machineHoistDepthMm: 300, machineHoistHeightMm: 200, machineHoistCapacityKg: 1200, tractionMachineMassKg: 800,
+    });
+    expect(model.parts.map(part => part.kind)).toEqual(expect.arrayContaining(["machine-access-door","machine-vertical-access","machine-maintenance-platform","machine-vertical-extraction-path","machine-hoist"]));
+    expect(auditLiftClearances(model).maintenance.findings.some(item => item.includes("ظرفیت سازه‌ای سکو"))).toBe(true);
+    expect(auditLiftClearances(model).maintenance.status).toBe("review-required");
+    const closedDoor = buildLiftCadModel({ ...model.parameters, machineAccessDoorOpen: false });
+    expect(auditLiftClearances(closedDoor).maintenance.status).toBe("blocked");
+  });
+
   it("reports MRL machine clearance to the shaft boundary without treating it as service-access approval", () => {
     const model = buildLiftCadModel({ ...input, machineRoomArrangement: "mrl" });
     const audit = auditLiftClearances(model);
