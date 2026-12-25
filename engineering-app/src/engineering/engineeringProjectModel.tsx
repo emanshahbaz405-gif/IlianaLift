@@ -552,11 +552,30 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
       : undefined;
     const parts = mechanismPose ? solvedParts.map(part =>
       part.id === "car-main" || part.id === "door-main" ? { ...part, z: mechanismPose.carZMm } :
-      part.id === "counterweight-main" ? { ...part, z: mechanismPose.counterweightZMm } : part
+      part.id === "counterweight-main" ? { ...part, z: mechanismPose.counterweightZMm } :
+      part.id === "traction-sheave-car" && "carDisplacementMm" in mechanismPose ? { ...part, z: part.z + mechanismPose.carDisplacementMm } :
+      part.id === "traction-sheave-counterweight" && "counterweightDisplacementMm" in mechanismPose ? { ...part, z: part.z + mechanismPose.counterweightDisplacementMm } : part
     ) : solvedParts;
+    const mechanismPaths = mechanismPose && "carDisplacementMm" in mechanismPose
+      ? (baseCadModel.paths || []).map(path => ({
+          ...path,
+          points: path.points.map((point, index, points) => {
+            if (mechanismPose.reeving === "1:1") {
+              if (index === 0) return { ...point, z: point.z + mechanismPose.carDisplacementMm };
+              if (index === points.length - 1) return { ...point, z: point.z + mechanismPose.counterweightDisplacementMm };
+              return point;
+            }
+            // In the 2:1 reeving polyline, the car and counterweight moving-pulley
+            // wraps are the first and last nine-point arcs plus their tangent points.
+            if (index >= 1 && index <= 10) return { ...point, z: point.z + mechanismPose.carDisplacementMm };
+            if (index >= points.length - 11 && index <= points.length - 2) return { ...point, z: point.z + mechanismPose.counterweightDisplacementMm };
+            return point;
+          }),
+        }))
+      : baseCadModel.paths;
     const minX = parts.reduce((value, part) => Math.min(value, part.x), 0), minY = parts.reduce((value, part) => Math.min(value, part.y), 0), minZ = parts.reduce((value, part) => Math.min(value, part.z), 0);
     const maxX = parts.reduce((value, part) => Math.max(value, part.x + part.width), baseCadModel.bounds.width), maxY = parts.reduce((value, part) => Math.max(value, part.y + part.depth), baseCadModel.bounds.depth), maxZ = parts.reduce((value, part) => Math.max(value, part.z + part.height), baseCadModel.bounds.height);
-    const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[], bounds: { width: maxX - minX, depth: maxY - minY, height: maxZ - minZ } };
+    const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[], paths: mechanismPaths, bounds: { width: maxX - minX, depth: maxY - minY, height: maxZ - minZ } };
     const { renderCadPlan, renderCadElevation, renderCadIsometric } = requireLiftCadRenderers();
     return {
       project, sourceRevision: project.revision, parameterIssues: getProjectParameterIssues(project), calculation, parts,
