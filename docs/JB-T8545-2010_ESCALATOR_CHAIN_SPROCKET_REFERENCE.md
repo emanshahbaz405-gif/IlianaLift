@@ -90,6 +90,68 @@ These are limiting profiles, not a single manufacturer-specific tooth contour. A
 - Sprocket pitch accuracy is important; the standard directs the user to consult the manufacturer for the detailed value.
 - Teeth produced in the same specification and production batch are required to be consistent.
 
+## New cross-check: two Donghua catalogs vs. JB/T 8545—2010
+
+The two catalog PDFs have now been checked at their escalator-chain sections, using the table headings and adjacent dimension drawings rather than treating the D1 OCR text as authoritative:
+
+- Donghua reduced escalator-chain catalog, printed page 5: C-13T table.
+- Donghua transport-chain catalog, printed page 5: the same C-13T table and values. Its printed page 4 lists other step-chain families (ST131/JJT131/ST133 etc.); those rows are not C-13T and must not be mixed into this comparison.
+- D1 extraction for Telegram message 37 contained only page headings for the transport catalog and did not preserve the table cells. The source PDF table was therefore used for the dimensional transcription.
+- Telegram message 38 is the JB/T standard PDF extracted from the archive, not a second Donghua catalog.
+
+### Donghua C-13T catalog values
+
+| Parameter | C-13T | Unit |
+|---|---:|---|
+| Pitch P | 68.40 | mm |
+| Roller diameter d1 max | 32.0 | mm |
+| Width between inner plates b1 | 20.6 | mm |
+| Pin diameter d2 | 14.29 | mm |
+| Pin length L | 45.0 | mm |
+| Pin length Lc max | 50.85 | mm |
+| Bush diameter d3 | 23.5 | mm |
+| Bush diameter d4 | 28.5 | mm |
+| Bush length L1 max | 40.85 | mm |
+| Plate height h2 max | 38.5 | mm |
+| Plate thickness t/T | 4.8 | mm |
+| Distance between steps Le | 410.4 | mm |
+| Minimum tensile strength Qmin | 127.4 | kN |
+| Average tensile strength Q0 | 140.0 | kN |
+| Weight per step q | 2.30 | kg |
+
+The catalog row is internally consistent on step pitch: \(6\times68.40=410.40\,\mathrm{mm}\).
+
+### Comparison against the standard's ST68A row
+
+| Parameter | Donghua C-13T | JB/T ST68A | Difference / interpretation |
+|---|---:|---:|---|
+| Pitch | 68.40 mm | 68.40 mm | Match |
+| Roller diameter | 32.0 mm | 32.0 mm | Match |
+| Inner plate width | 20.6 mm | 20.7 mm | 0.1 mm difference |
+| Pin diameter | 14.29 mm | 14.29 mm | Match |
+| Pin length | L=45.0 mm; Lc max=50.85 mm | b4=46.0 mm | Similar, but drawing datums and symbol definitions must be checked |
+| Inner plate height | 38.5 mm | 38.5 mm | Match |
+| Step pitch | 410.4 mm | 410.4 mm | Match |
+| Minimum tensile strength | 127.4 kN | 130.0 kN | C-13T is 2.6 kN (2.0%) lower |
+| Average tensile strength | 140.0 kN | Not used here for equivalence | Do not infer standard equivalence from average value |
+| Bush diameters | 23.5 / 28.5 mm (catalog d3/d4) | Standard d3 is a different feature (bush bore) | Symbol names are not interchangeable |
+
+**Conclusion:** the C-13T is geometrically close to the standard's ST68A family and shares its pitch, roller diameter, pin diameter, plate height and step pitch. It is not identical on every recorded dimension, and its published minimum tensile strength is lower than the ST68A value. Do not relabel the C-13T as ST68A, do not overwrite its manufacturer data with standard values, and do not infer working load from either minimum breaking-strength figure. For engineering calculations use the exact C-13T manufacturer record where the installed chain is confirmed to be C-13T; retain the ST68A values only as a separate standard reference.
+
+## Preliminary pitch-circle calculation (not a tooth-profile release)
+
+For the confirmed C-13T pitch \(p=68.40\,\mathrm{mm}\), the pitch diameter remains a function of the selected sprocket tooth count:
+
+\[
+d(z)=\frac{68.40}{\sin(180^\circ/z)}\;\mathrm{mm}
+\]
+
+Illustrative only, for \(z=12\):
+- Pitch diameter: approximately 264.28 mm.
+- Pitch radius: approximately 132.14 mm.
+- With \(d_1=32\,\mathrm{mm}\), the printed tooth-form expressions evaluate to \(r_{e,\max}=53.76\,\mathrm{mm}\) and \(r_{e,\min}=82.944\,\mathrm{mm}\), while \(r_{i,\min}=16.16\,\mathrm{mm}\), \(r_{i,\max}\approx16.38\,\mathrm{mm}\), \(\alpha_{\max}=132.5^\circ\), and \(\alpha_{\min}=112.5^\circ\).
+- The contradictory r_e bounds prevent treating this as a valid closed tooth-form envelope. The z=12 result is not a selected or approved tooth count.
+
 ## Implications for IlianaLift's escalator mechanism
 
 1. Preserve the existing chain-pitch kinematics and pitch-circle calculation; the standard confirms the mathematical form.
@@ -98,6 +160,7 @@ These are limiting profiles, not a single manufacturer-specific tooth contour. A
 4. Couple tooth count, pitch, roller diameter, chain phase and both sprocket phase offsets from the same central chain definition.
 5. Calculate paired-chain synchronization and pre-tension checks from the selected chain specification.
 6. Do not promote the ST68A row to a manufacturer CAD part or merge its strength value into the C-13T record without a matching primary manufacturer drawing.
+7. Do not claim real roller/flank contact or manufacturing-ready geometry until the actual C-13T sprocket drawing or written tooth-profile clarification is obtained.
 
 ## Page map
 
@@ -110,11 +173,12 @@ These are limiting profiles, not a single manufacturer-specific tooth contour. A
 
 ## Status
 
-The original archive has been downloaded and retained; the RAR5 container has been safely extracted. The shared Document API has been deployed with the empty-index recovery fix. D1 verification for Telegram message 36 confirms 14 OCR pages and 15 searchable text chunks under document ID d9cb8a1d-111c-4986-9278-622d83be5241. A spot-check shows the OCR method ran on all pages, but table-heavy pages 5 and 8 have weak character recognition; do not use OCR text alone as the authority for numeric dimensions. Critical values above were checked against the source page images and manufacturer catalogue references. OCR quality improvement remains open.
+The original archive has been downloaded and retained; the RAR5 container has been safely extracted. The shared Document API has been deployed with the empty-index recovery fix. D1 verification for Telegram message 36 confirms 14 OCR pages and 15 searchable text chunks under document ID d9cb8a1d-111c-4986-9278-622d83be5241. Message 38 was separately processed and indexed as the same standard PDF under document ID d3810b14-f902-4879-bb7a-172902fe1689, with 14 pages and 15 chunks. The transport catalog in message 37 was indexed as 6 pages and 6 chunks, but its scanned table cells were not preserved by OCR; the source PDF table was used for the transcription above. Critical catalog values were cross-checked against the rendered PDF table and the standard values retained from the original scanned page review. No production tooth contour has been released.
 
 ## External source cross-checks
 
-- Donghua's official escalator-step-chain drawing and catalogue list C-13T dimensions and the 127.4 kN minimum / 140 kN average tensile strengths: https://www.dhchain.us/wp-content/files_mf/reduced-escalatorstepchains.pdf
+- Donghua reduced escalator-step-chain catalog, C-13T table: https://www.dhchain.us/wp-content/files_mf/reduced-escalatorstepchains.pdf
+- Donghua transport-chain catalog, C-13T table: https://www.leco.ro/cs-content/cs-docs/cataloage/4.DONGHUA/Catalog%20LANTURI%20TRANSPORTOARE.pdf
 - TraceParts lists the manufacturer CAD item C-13T-14.29 and the same chain data. This is a chain CAD item, not a sprocket CAD drawing: https://www.traceparts.com/en/product/hangzhou-donghua-chain-group-coltd-escalator-step-chains?CatalogPath=TRACEPARTS%3ATP01005001002002&Product=50-21092015-088647
 - No dimensioned C-13T sprocket drawing or C-13T sprocket CAD model was found in the manufacturer catalogue/CAD listing checked on 2026-12-25. The listed downloadable CAD relates to the chain assembly; it cannot be substituted for a sprocket tooth profile.
 - Until a manufacturer sprocket drawing is obtained, the CAD model may retain a pitch-circle/reference construction and analytical roller-phase checks, but must label the tooth contour and flank contact as unverified. No nominal flank-contact or manufacturing-ready claim is permitted.
