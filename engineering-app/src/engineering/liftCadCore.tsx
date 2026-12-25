@@ -150,6 +150,19 @@ export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearan
     const edgeGaps=[powerUnit.x-shaft.x,shaft.x+shaft.width-(powerUnit.x+powerUnit.width),powerUnit.y-shaft.y,shaft.y+shaft.depth-(powerUnit.y+powerUnit.depth)];
     measurements.push({id:"hydraulic-power-unit-shaft-edge",partId:powerUnit.id,otherPartId:shaft.id,clearanceMm:Math.min(...edgeGaps),status:edgeGaps.some(gap=>gap<0)?"interference":"measured-unverified",note:"فاصله پاوریونیت تا مرزهای پلان چاه؛ محل اتاق/فضای ماشین‌آلات و مسیر سرویس باید از نقشه معماری تأیید شود."});
   }
+  const cylinders=model.parts.filter(part=>part.kind==="hydraulic-cylinder");
+  cylinders.forEach((cylinder,index)=>{
+    measurements.push(
+      clearanceMeasurement("hydraulic-jack-"+(index+1)+"-car",cylinder,find("car"),"فاصله پاکت جک تا کابین؛ پاکت اتصالات، مهارها و خمش لوله هنوز جداگانه مدل نشده است."),
+      clearanceMeasurement("hydraulic-jack-"+(index+1)+"-left-rail",cylinder,leftRail,"فاصله پاکت جک تا ریل چپ."),
+      clearanceMeasurement("hydraulic-jack-"+(index+1)+"-right-rail",cylinder,rightRail,"فاصله پاکت جک تا ریل راست."),
+      clearanceMeasurement("hydraulic-jack-"+(index+1)+"-power-unit",cylinder,powerUnit,"فاصله جک تا پاوریونیت؛ مسیر لوله و دسترسی سرویس مستقل بررسی شود."),
+    );
+    for(const rail of [leftRail,rightRail])if(rail)measurements.push(clearanceMeasurement("hydraulic-jack-"+(index+1)+"-shaft-"+rail.id,cylinder,rail,"فاصله جک تا ریل؛ معیار مجاز باید از نقشه جانمایی تأییدشده وارد شود."));
+  });
+  for(let index=0;index<cylinders.length;index++)for(let other=index+1;other<cylinders.length;other++)measurements.push(
+    clearanceMeasurement("hydraulic-jacks-"+(index+1)+"-"+(other+1),cylinders[index],cylinders[other],"فاصله بین پاکت جک‌ها؛ با فاصله محورهای سازنده و فضای اتصالات تطبیق داده شود.")
+  );
   const findings:string[]=[];
   let status:LiftMaintenanceAccessAudit["status"]="review-required";
   if(model.parameters.drive==="traction"){
