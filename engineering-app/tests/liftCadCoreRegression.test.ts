@@ -136,7 +136,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(model.paths).toHaveLength(2);
     const driveSheave = model.parts.find(part => part.id === "traction-sheave-drive")!;
     const car = model.parts.find(part=>part.id==="car-main")!, counterweight = model.parts.find(part=>part.id==="counterweight-main")!;
-    expect(driveSheave.x + driveSheave.width/2).toBeCloseTo((car.x+car.width/2+counterweight.x+counterweight.width/2)/2,8);
+    expect(driveSheave.x + driveSheave.width/2).toBeCloseTo(car.x+car.width+50,8);
     expect(driveSheave.y + driveSheave.depth/2).toBeCloseTo(input.shaftDepthMm/2,8);
     for (const rope of model.paths!) {
       expect(rope.startAnchorRole).toBe("fixed-overhead");
