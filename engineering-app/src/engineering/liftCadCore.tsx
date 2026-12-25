@@ -191,6 +191,18 @@ export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearan
     measurements.push({id:"mrl-machine-shaft-edge-clearance",partId:machine.id,otherPartId:shaft.id,clearanceMm:Math.min(...edgeGaps),status:edgeGaps.some(gap=>gap<0)?"interference":"measured-unverified",note:"کمترین فاصله ماشین MRL تا چهار مرز پلان چاه؛ دسترسی تعمیرکار و مسیر بیرون‌آوری مستقل از این فاصله است."});
   }
   const cylinders=model.parts.filter(part=>part.kind==="hydraulic-cylinder");
+  for(const footplate of model.parts.filter(part=>part.kind==="hydraulic-footplate")){
+    const support=model.parts.find(part=>part.kind==="hydraulic-support"&&part.attachmentPartId===footplate.id);
+    const margin=support?Math.min((support.width-footplate.width)/2,(support.depth-footplate.depth)/2):null;
+    measurements.push({id:`hydraulic-support-${footplate.id}`,partId:support?.id??footplate.id,otherPartId:footplate.id,clearanceMm:margin,status:margin===null?"input-required":margin>=0?"measured-unverified":"interference",note:"پوشش سطحی تکیه‌گاه زیر صفحه جک؛ ظرفیت بتن، فشار تماسی و انتقال بار باید با محاسبه سازه‌ای تأیید شوند."});
+  }
+  const holeDiameters=model.hydraulicJackGeometry?.features.filter(feature=>feature.kind==="mounting-hole").map(feature=>feature.dimensions.diameterMm??0)??[];
+  if(model.parameters.drive==="hydraulic")measurements.push({
+    id:"hydraulic-anchor-hole-fit",partId:"hydraulic-footplate-main",
+    clearanceMm:holeDiameters.length&&model.parameters.hydraulicAnchorBoltDiameterMm!==undefined?Math.min(...holeDiameters)-model.parameters.hydraulicAnchorBoltDiameterMm:null,
+    status:holeDiameters.length&&model.parameters.hydraulicAnchorBoltDiameterMm!==undefined?(Math.min(...holeDiameters)-model.parameters.hydraulicAnchorBoltDiameterMm)>0?"measured-unverified":"interference":"input-required",
+    note:"اختلاف قطر سوراخ نقشه صفحه با قطر انکر واردشده؛ تلرانس نصب، واشر، لبه‌گیری و ظرفیت اتصال در این مقدار لحاظ نشده‌اند."
+  });
   cylinders.forEach((cylinder,index)=>{
     if(shaft){const edgeGaps=[cylinder.x-shaft.x,shaft.x+shaft.width-(cylinder.x+cylinder.width),cylinder.y-shaft.y,shaft.y+shaft.depth-(cylinder.y+cylinder.depth)];measurements.push({id:"hydraulic-jack-"+(index+1)+"-shaft-edge",partId:cylinder.id,otherPartId:shaft.id,clearanceMm:Math.min(...edgeGaps),status:edgeGaps.some(gap=>gap<0)?"interference":"measured-unverified",note:"کمترین فاصله پاکت جک تا مرزهای پلان چاه؛ فضای مهار و اتصالات در این اندازه‌گیری منظور نشده است."});}
     measurements.push(
@@ -341,6 +353,18 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
       if(!rope.startAnchorId||!rope.endAnchorId)issues.push({severity:"error",partId:rope.id,message:"شناسه مهار ابتدا یا انتهای مسیر طناب تعریف نشده است."});
       if(dimensionsConfigured&&(!anchorParts.some(part=>part.id===rope.startAnchorId)||!anchorParts.some(part=>part.id===rope.endAnchorId)))issues.push({severity:"error",partId:rope.id,message:"پاکت مهار متناظر با یکی از دو انتهای طناب در اسمبلی وجود ندارد."});
     }
+  }
+  const bufferPairs=[
+    {buffer:model.parts.find(part=>part.id==="buffer-car"),moving:model.parts.find(part=>part.id==="car"),contactZ:model.parameters.carBufferContactZMm,stopZ:model.parameters.carLowestStopZMm,label:"کابین"},
+    {buffer:model.parts.find(part=>part.id==="buffer-counterweight"),moving:model.parts.find(part=>part.id==="counterweight"),contactZ:model.parameters.counterweightBufferContactZMm,stopZ:model.parameters.counterweightLowestStopZMm,label:"وزنه"},
+  ];
+  for(const pair of bufferPairs)if(pair.buffer&&pair.moving&&boxOverlap3d(pair.buffer,pair.moving)){
+    const penetration=pair.buffer.z+pair.buffer.height-pair.moving.z;
+    const stroke=model.parameters.bufferCompressionStrokeMm;
+    const validContact=pair.contactZ!==undefined&&pair.stopZ!==undefined&&stroke!==undefined&&
+      pair.moving.z<=pair.stopZ+EPSILON&&pair.moving.z<=pair.contactZ+EPSILON&&
+      pair.moving.z>=pair.contactZ-stroke-EPSILON&&penetration<=stroke+EPSILON;
+    if(!validContact)issues.push({severity:"error",partId:pair.buffer.id,otherPartId:pair.moving.id,category:"part-interference",message:`درگیری بافر ${pair.label} خارج از محدوده تماس/فشردگی مستند است؛ تراز تماس، پایین‌ترین توقف و کورس مجاز بافر باید اصلاح شوند.`});
   }
   const solidParts=model.parts.filter(part=>part.kind!=="shaft"&&part.kind!=="machine-room");
   for(let i=0;i<solidParts.length;i++)for(let j=i+1;j<solidParts.length;j++){
