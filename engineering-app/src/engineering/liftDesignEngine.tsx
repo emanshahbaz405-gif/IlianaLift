@@ -50,6 +50,8 @@ export type LiftDesignInput = {
   hydraulicCylinderStrokeMm?: number;
   hydraulicRopingRatio?: 1 | 2;
   hydraulicCylinderPlacement?: "center" | "side" | "twin-side";
+  /** Axis along which a verified two-jack twin-side pair is separated. */
+  hydraulicCylinderPairAxis?: "x" | "y";
   hydraulicCylinderXmm?: number;
   hydraulicCylinderYmm?: number;
   hydraulicCylinderSpacingMm?: number;
