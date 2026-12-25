@@ -597,28 +597,38 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
     return {x:minX,y:minY,z:minZ,width:Math.max(1,maxX-minX),depth:Math.max(1,maxY-minY),height:Math.max(1,maxZ-minZ)};
   };
   const railProfile=project.mechanismDefinition?.kind==="escalator-chain" ? project.mechanismDefinition.guideRailProfileMm : undefined;
+  const railRollerDiameter = project.mechanismDefinition?.kind === "escalator-chain" ? project.mechanismDefinition.rollerDiameterMm : undefined;
+  const railRollerRadius = railRollerDiameter === undefined ? undefined : railRollerDiameter / 2;
+  const railRollerClearance = project.mechanismDefinition?.kind === "escalator-chain" ? project.mechanismDefinition.rollerRailClearanceMm : undefined;
   const generatedTrackParts: EngineeringPart[] = trackGeometry ? (["left","right"] as const).flatMap(side => {
     const centerline=trackGeometry.guideRailCenterlines[side];
-    if(!railProfile){
+    if(!railProfile || railRollerRadius === undefined || railRollerClearance === undefined){
       const envelope=boundsOf(centerline);
-      return [{id:`step-guide-rail-${side}`,kind:"track-rail",name:`Generated ${side} guide-rail centerline envelope · section not configured`,...envelope,material:"centerline-only-rail-profile-and-clearance-unverified",editable:false,assemblyPath:["escalator","step-chain","guide-rails"]}];
+      return [{id:`step-guide-rail-${side}`,kind:"track-rail",name:`Generated ${side} guide-rail centerline envelope · section or roller clearance not configured`,...envelope,material:"centerline-only-rail-profile-and-roller-clearance-unverified",editable:false,assemblyPath:["escalator","step-chain","guide-rails"]}];
     }
     const {baseWidthMm,baseThicknessMm,webWidthMm,webHeightMm}=railProfile;
+    // CadKernel maps YZ profile X to -Z and profile Y to +Y.
+    // The top of the web is the roller running surface; the flange is below it.
     const profile=[
-      {x:-baseWidthMm/2,y:0},{x:baseWidthMm/2,y:0},
-      {x:baseWidthMm/2,y:baseThicknessMm},{x:webWidthMm/2,y:baseThicknessMm},
-      {x:webWidthMm/2,y:webHeightMm},{x:-webWidthMm/2,y:webHeightMm},
-      {x:-webWidthMm/2,y:baseThicknessMm},{x:-baseWidthMm/2,y:baseThicknessMm},
+      {x:0,y:-webWidthMm/2},{x:0,y:webWidthMm/2},
+      {x:webHeightMm-baseThicknessMm,y:webWidthMm/2},
+      {x:webHeightMm-baseThicknessMm,y:baseWidthMm/2},
+      {x:webHeightMm,y:baseWidthMm/2},{x:webHeightMm,y:-baseWidthMm/2},
+      {x:webHeightMm-baseThicknessMm,y:-baseWidthMm/2},
+      {x:webHeightMm-baseThicknessMm,y:-webWidthMm/2},
     ];
     return centerline.slice(0,-1).flatMap((start,index)=>{
       const end=centerline[index+1],dx=end.x-start.x,dz=end.z-start.z,length=Math.hypot(dx,dz);
       if(length<=1e-6)return [];
-      const center={x:(start.x+end.x)/2,y:(start.y+end.y)/2,z:(start.z+end.z)/2};
+      const centerY=(start.y+end.y)/2;
+      const runningSurfaceZ=(start.z+end.z)/2-railRollerRadius-railRollerClearance;
       return [{
         id:`step-guide-rail-${side}-segment-${index+1}`,kind:"track-rail",
-        name:`Generated ${side} guide rail T-profile segment ${index+1}`,
-        x:center.x-length/2,y:center.y-baseWidthMm/2,z:center.z-webHeightMm/2,
-        width:length,depth:baseWidthMm,height:webHeightMm,rotationZ:Math.atan2(dz,dx),
+        name:`Generated ${side} guide rail T-profile segment ${index+1} · roller running surface`,
+        // Extrusion starts at the segment's first centerline point. The YZ profile
+        // is oriented with its web top tangent to the roller's lower envelope.
+        x:start.x,y:centerY,z:runningSurfaceZ,
+        width:length,depth:baseWidthMm,height:webHeightMm,rotationY:-Math.atan2(dz,dx),
         cadGeometry:{kind:"extrude" as const,plane:"YZ" as const,depthMm:length,profile},
         material:"parametric-T-section-swept-segment-manufacturer-profile-unverified",editable:false,
         assemblyPath:["escalator","step-chain","guide-rails",side],
