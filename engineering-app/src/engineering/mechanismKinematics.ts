@@ -28,6 +28,9 @@ export type ElevatorTractionPose = {
   counterweightDisplacementMm: number;
   ropeLinearTravelMm: number;
   reeving: "1:1" | "2:1";
+  ropeCount: number;
+  carSuspensionPoints: Vector3Mm[];
+  counterweightSuspensionPoints: Vector3Mm[];
 };
 
 const finitePositive = (value: number, label: string): void => {
@@ -74,7 +77,12 @@ export function solveElevatorTractionPose(
   const counterweightZMm = definition.initialCounterweightZMm + counterweightDisplacementMm;
   validateTravel(carZMm, definition.carTravelMinZMm, definition.carTravelMaxZMm, "Car");
   validateTravel(counterweightZMm, definition.counterweightTravelMinZMm, definition.counterweightTravelMaxZMm, "Counterweight");
-  return { sheaveAngleRad, carZMm, counterweightZMm, carDisplacementMm, counterweightDisplacementMm, ropeLinearTravelMm, reeving: definition.reeving };
+  return {
+    sheaveAngleRad, carZMm, counterweightZMm, carDisplacementMm, counterweightDisplacementMm,
+    ropeLinearTravelMm, reeving: definition.reeving, ropeCount: definition.ropeCount,
+    carSuspensionPoints: definition.carSuspensionPoints.map(point => ({ ...point, z: point.z + carDisplacementMm })),
+    counterweightSuspensionPoints: definition.counterweightSuspensionPoints.map(point => ({ ...point, z: point.z + counterweightDisplacementMm })),
+  };
 }
 
 export type EscalatorTrackDefinition = {
