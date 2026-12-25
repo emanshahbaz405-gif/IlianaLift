@@ -93,6 +93,91 @@ export function editCadPart(model: LiftCadModel, partId: string, patch: Partial<
   return { ...model, parts: model.parts.map(part => part.id === partId && part.editable ? { ...part, ...patch } : part), revision: model.revision + 1 };
 }
 
+
+export type CadClearanceMeasurement = {
+  id: string;
+  partId: string;
+  otherPartId?: string;
+  clearanceMm: number | null;
+  status: "measured-unverified" | "interference" | "not-present";
+  note: string;
+};
+export type LiftMaintenanceAccessAudit = {
+  arrangement: "mr" | "mrl" | "hydraulic";
+  status: "review-required" | "blocked" | "not-applicable";
+  measurements: CadClearanceMeasurement[];
+  findings: string[];
+  note: string;
+};
+function boxClearanceMm(a: CadPart, b: CadPart): number {
+  const dx=Math.max(0,a.x-(b.x+b.width),b.x-(a.x+a.width));
+  const dy=Math.max(0,a.y-(b.y+b.depth),b.y-(a.y+a.depth));
+  const dz=Math.max(0,a.z-(b.z+b.height),b.z-(a.z+a.height));
+  return Math.hypot(dx,dy,dz);
+}
+function clearanceMeasurement(id:string,a:CadPart|undefined,b:CadPart|undefined,note:string):CadClearanceMeasurement {
+  if(!a||!b)return {id,partId:a?.id??b?.id??id,otherPartId:a&&b?b.id:undefined,clearanceMm:null,status:"not-present",note};
+  const clearance=boxClearanceMm(a,b);
+  return {id,partId:a.id,otherPartId:b.id,clearanceMm:clearance,status:clearance<=EPSILON?"interference":"measured-unverified",note};
+}
+/**
+ * Reports actual AABB gaps from the generated CAD envelopes. No normative
+ * minimum is invented: without a selected manufacturer's drawing or an
+ * explicitly supplied standard clearance, a positive gap remains unverified.
+ */
+export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearanceMeasurement[];maintenance:LiftMaintenanceAccessAudit} {
+  const find=(kind:CadPartKind)=>model.parts.find(part=>part.kind===kind);
+  const car=find("car"),counterweight=find("counterweight"),leftRail=model.parts.find(part=>part.id==="rail-left"),rightRail=model.parts.find(part=>part.id==="rail-right");
+  const bufferCar=model.parts.find(part=>part.id==="buffer-car");
+  const machine=find("traction-machine"),room=find("machine-room"),shaft=find("shaft"),powerUnit=find("hydraulic-power-unit");
+  const measurements:CadClearanceMeasurement[]=[
+    clearanceMeasurement("car-left-rail",car,leftRail,"فاصله پاکت کابین تا ریل چپ؛ حداقل مجاز باید از نقشه ریل/کفشک و استاندارد پروژه وارد شود."),
+    clearanceMeasurement("car-right-rail",car,rightRail,"فاصله پاکت کابین تا ریل راست؛ حداقل مجاز باید از نقشه ریل/کفشک و استاندارد پروژه وارد شود."),
+    clearanceMeasurement("counterweight-left-rail",counterweight,leftRail,"فاصله پاکت وزنه تا ریل چپ؛ تکیه‌گاه و کفشک وزنه در این پاکت ساده‌سازی شده‌اند."),
+    clearanceMeasurement("counterweight-right-rail",counterweight,rightRail,"فاصله پاکت وزنه تا ریل راست؛ تکیه‌گاه و کفشک وزنه در این پاکت ساده‌سازی شده‌اند."),
+    clearanceMeasurement("car-buffer",car,bufferCar,"فاصله فعلی کابین تا بافر؛ برای کنترل انتهای کورس باید با موقعیت پایین‌ترین توقف و کورس/فشردگی مجاز بافر تطبیق داده شود."),
+    clearanceMeasurement("counterweight-buffer",counterweight,model.parts.find(part=>part.id==="buffer-counterweight"),"فاصله وزنه تا بافر وزنه؛ در صورت نبود بافر مستقل، جانمایی آن تأیید نشده است."),
+    clearanceMeasurement("machine-car",machine,car,"فاصله ماشین تا پاکت کابین در وضعیت فعلی؛ مسیر نصب و تعمیر نیز باید جداگانه بررسی شود."),
+    clearanceMeasurement("machine-counterweight",machine,counterweight,"فاصله ماشین تا پاکت وزنه در وضعیت فعلی."),
+    clearanceMeasurement("machine-left-rail",machine,leftRail,"فاصله ماشین تا ریل چپ."),
+    clearanceMeasurement("machine-right-rail",machine,rightRail,"فاصله ماشین تا ریل راست."),
+  ];
+  if(machine&&room){
+    const edgeGaps=[machine.x-room.x,room.x+room.width-(machine.x+machine.width),machine.y-room.y,room.y+room.depth-(machine.y+machine.depth)];
+    measurements.push({id:"mr-machine-room-edge-clearance",partId:machine.id,otherPartId:room.id,clearanceMm:Math.min(...edgeGaps),status:edgeGaps.some(gap=>gap<0)?"interference":"measured-unverified",note:"کمترین فاصله ماشین تا چهار مرز موتورخانه؛ فضای دسترسی اپراتور، در، نردبان/پله و مسیر بیرون‌آوری ماشین هنوز مدل نشده است."});
+  }
+  if(powerUnit&&shaft){
+    const edgeGaps=[powerUnit.x-shaft.x,shaft.x+shaft.width-(powerUnit.x+powerUnit.width),powerUnit.y-shaft.y,shaft.y+shaft.depth-(powerUnit.y+powerUnit.depth)];
+    measurements.push({id:"hydraulic-power-unit-shaft-edge",partId:powerUnit.id,otherPartId:shaft.id,clearanceMm:Math.min(...edgeGaps),status:edgeGaps.some(gap=>gap<0)?"interference":"measured-unverified",note:"فاصله پاوریونیت تا مرزهای پلان چاه؛ محل اتاق/فضای ماشین‌آلات و مسیر سرویس باید از نقشه معماری تأیید شود."});
+  }
+  const findings:string[]=[];
+  let status:LiftMaintenanceAccessAudit["status"]="review-required";
+  if(model.parameters.drive==="traction"){
+    const arrangement=model.parameters.machineRoomArrangement??"mrl";
+    if(arrangement==="mr"){
+      if(!room||!machine){findings.push("پاکت موتورخانه یا ماشین برای ممیزی دسترسی موجود نیست.");status="blocked";}
+      else findings.push("ابعاد آزاد اطراف ماشین اندازه‌گیری شده، اما درِ دسترسی، مسیر ورود/خروج، فضای کار تعمیرکار و مسیر تعویض ماشین مدل نشده‌اند.");
+    } else {
+      if(!machine){findings.push("پاکت ماشین MRL تعریف نشده است.");status="blocked";}
+      else findings.push("فاصله ماشین MRL تا کابین، وزنه و ریل‌ها اندازه‌گیری شده؛ فضای کار ایمن، دسترسی به ترمز/انکودر و مسیر بیرون‌آوری ماشین هنوز هندسی‌سازی نشده است.");
+    }
+    findings.push("هیچ حداقل فاصله تعمیراتی از سوی سازنده/استاندارد پروژه به‌عنوان معیار پذیرش وارد نشده است؛ فاصله مثبت به‌تنهایی تأیید دسترسی نیست.");
+    return {arrangement,status,measurements,findings,note:"ممیزی MR/MRL در این نسخه اندازه‌گیری هندسی پاکت‌هاست؛ پذیرش دسترسی تعمیراتی تا دریافت نقشه جانمایی، مسیر دسترسی و حداقل فواصل مستند، باز می‌ماند."};
+  }
+  const cylinders=model.parts.filter(part=>part.kind==="hydraulic-cylinder");
+  const configuredCount=model.parameters.hydraulicCylinderCount??0;
+  if(configuredCount<=0||cylinders.length!==configuredCount){status="blocked";findings.push("تعداد جک‌های هندسی با تعداد تعریف‌شده یکسان نیست یا تعداد جک انتخاب نشده است.");}
+  if(configuredCount>1&&(!(model.parameters.hydraulicCylinderSpacingMm&&model.parameters.hydraulicCylinderSpacingMm>0)||cylinders.length!==configuredCount)){status="blocked";findings.push("فاصله‌گذاری یا جانمایی مستقل جک‌های چندگانه کامل نیست.");}
+  if(model.parameters.hydraulicCylinderStrokeMm===undefined&&model.hydraulicJackGeometry?.strokeMm===undefined){status="blocked";findings.push("کورس مستند جک وارد نشده است؛ پاکت حرکت کامل جک قابل تأیید نیست.");}
+  if(model.parameters.hydraulicCylinderPlacement==="side"||model.parameters.hydraulicCylinderPlacement==="twin-side"){
+    if(model.parameters.hydraulicCylinderXmm===undefined||model.parameters.hydraulicCylinderYmm===undefined)status="blocked";
+    findings.push("آرایش جانبی جک باید با نقشه سازه، نقاط مهار، مسیر لوله و پاکت کابین/ریل تطبیق داده شود.");
+  }
+  if(!powerUnit)findings.push("پاور یونیت در CAD جانمایی نشده؛ ابعاد و مختصات مستند سازنده لازم است.");
+  findings.push("فضای سرویس شیرها، اتصالات، تعویض سیلندر و مسیر دسترسی تعمیرکار مدل نشده است؛ فاصله‌های اندازه‌گیری‌شده معیار پذیرش نیستند.");
+  return {arrangement:"hydraulic",status,measurements,findings,note:"ممیزی هیدرولیک تعداد، فاصله، کورس و پاکت‌های موجود را بررسی می‌کند؛ تأیید نهایی به نقشه سازنده جک/پاوریونیت و مسیر سرویس نیاز دارد."};
+}
+
 export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
   const issues: CadAssemblyIssue[] = [];
   const shaft = model.parts.find(p => p.kind === "shaft");
