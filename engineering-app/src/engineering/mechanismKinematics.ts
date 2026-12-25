@@ -154,7 +154,7 @@ export function buildEscalatorSprocketTrackGeometry(
 ): EscalatorSprocketTrackGeometry {
   finitePositive(definition.chainPitchMm, "Step-chain pitch");
   finitePositive(definition.chainSpacingMm, "Twin-chain spacing");
-  if (!Number.isInteger(definition.sprocketToothCount) || definition.sprocketToothCount < 6) throw new Error("Sprocket tooth count must be an integer of at least six.");
+  if (!Number.isInteger(definition.sprocketToothCount) || definition.sprocketToothCount < 6 || definition.sprocketToothCount % 2 !== 0) throw new Error("Generated twin-run sprockets require an even tooth count of at least six.");
   if (!Number.isInteger(arcSegments) || arcSegments < 12 || arcSegments > 512) throw new Error("Sprocket arc segments must be between 12 and 512.");
   const drive = definition.driveSprocketCenter;
   const idler = definition.idlerSprocketCenter;
@@ -184,14 +184,25 @@ export function buildEscalatorSprocketTrackGeometry(
   const idlerArc = arc(idler, upperAngle);
   const driveArc = arc(drive, lowerAngle);
   const toothPitchPoints = (center:Vector3Mm,phase:number):Vector3Mm[] => Array.from({length:definition.sprocketToothCount},(_,index)=>{
-    const angle=phase+index*Math.PI*2/definition.sprocketToothCount;
+    const angle=phase-index*Math.PI*2/definition.sprocketToothCount;
     return {x:center.x+Math.cos(angle)*radius,y:center.y,z:center.z+Math.sin(angle)*radius};
   });
   idlerArc[0] = idlerUpper;
   idlerArc[idlerArc.length - 1] = idlerLower;
   driveArc[0] = driveLower;
   driveArc[driveArc.length - 1] = driveUpper;
-  const closedPath: Vector3Mm[] = [driveUpper, idlerUpper, ...idlerArc.slice(1), driveLower, ...driveArc.slice(1)];
+  const smoothRailPath:Vector3Mm[]=[driveUpper,idlerUpper,...idlerArc.slice(1),driveLower,...driveArc.slice(1)];
+  const idlerPitchHalf=Array.from({length:definition.sprocketToothCount/2+1},(_,index)=>{
+    const angle=upperAngle-index*Math.PI*2/definition.sprocketToothCount;
+    return {x:idler.x+Math.cos(angle)*radius,y:idler.y,z:idler.z+Math.sin(angle)*radius};
+  });
+  const drivePitchHalf=Array.from({length:definition.sprocketToothCount/2+1},(_,index)=>{
+    const angle=lowerAngle-index*Math.PI*2/definition.sprocketToothCount;
+    return {x:drive.x+Math.cos(angle)*radius,y:drive.y,z:drive.z+Math.sin(angle)*radius};
+  });
+  // Chain rollers occupy discrete sprocket pitch points. The polygonal chain
+  // path therefore uses exact pitch chords; the rail remains smoothly sampled.
+  const closedPath:Vector3Mm[]=[driveUpper,idlerUpper,...idlerPitchHalf.slice(1),driveLower,...drivePitchHalf.slice(1)];
   return {
     closedPath,
     driveSprocketRadiusMm: radius,
@@ -203,8 +214,8 @@ export function buildEscalatorSprocketTrackGeometry(
     driveSprocketToothPitchPoints: toothPitchPoints(drive,lowerAngle),
     idlerSprocketToothPitchPoints: toothPitchPoints(idler,upperAngle),
     guideRailCenterlines: {
-      left: closedPath.map(point => ({ ...point, y: point.y - definition.chainSpacingMm / 2 })),
-      right: closedPath.map(point => ({ ...point, y: point.y + definition.chainSpacingMm / 2 })),
+      left: smoothRailPath.map(point => ({ ...point, y: point.y - definition.chainSpacingMm / 2 })),
+      right: smoothRailPath.map(point => ({ ...point, y: point.y + definition.chainSpacingMm / 2 })),
     },
   };
 }
