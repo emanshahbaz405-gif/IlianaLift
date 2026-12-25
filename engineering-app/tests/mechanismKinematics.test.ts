@@ -107,19 +107,18 @@ describe("Pulley rope geometry", () => {
     );
     expect(path).toHaveLength(77);
     const dot=(a:{x:number;z:number},b:{x:number;z:number})=>a.x*b.x+a.z*b.z;
-    const checks=[
-      [path[0],path[1],pulleys[0].center],
-      [path[25],path[26],pulleys[0].center],
-      [path[25],path[26],pulleys[1].center],
-      [path[50],path[51],pulleys[1].center],
-      [path[50],path[51],pulleys[2].center],
-      [path[75],path[76],pulleys[2].center],
-    ];
-    for(const [a,b,center] of checks){
-      const radial={x:a.x-center.x,z:a.z-center.z};
-      const line={x:b.x-a.x,z:b.z-a.z};
+    const assertTangent=(contact:{x:number;z:number},other:{x:number;z:number},center:{x:number;y:number;z:number})=>{
+      const radial={x:contact.x-center.x,z:contact.z-center.z};
+      const line={x:other.x-contact.x,z:other.z-contact.z};
       expect(Math.abs(dot(radial,line))).toBeLessThan(1e-5);
-    }
+      expect(Math.hypot(radial.x,radial.z)).toBeCloseTo(radius,7);
+    };
+    assertTangent(path[1],path[0],pulleys[0].center);
+    assertTangent(path[25],path[26],pulleys[0].center);
+    assertTangent(path[26],path[25],pulleys[1].center);
+    assertTangent(path[50],path[51],pulleys[1].center);
+    assertTangent(path[51],path[50],pulleys[2].center);
+    assertTangent(path[75],path[76],pulleys[2].center);
     expect(path[0]).toEqual({x:-50,y,z:500});
     expect(path[path.length-1]).toEqual({x:650,y,z:500});
   });
