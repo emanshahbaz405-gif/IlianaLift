@@ -1,0 +1,88 @@
+/* global describe, expect, it */
+import {
+  createEngineeringProject,
+  deriveEngineeringProject,
+} from "../src/engineering/engineeringProjectModel";
+import {
+  simulateAssemblyMotion,
+  type CadJoint,
+} from "../src/engineering/cadKernel";
+import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
+
+const getPart = (parts: EngineeringPart[], id: string): EngineeringPart => {
+  const found = parts.find(part => part.id === id);
+  if (!found) throw new Error(`Generated reference part not found: ${id}`);
+  return found;
+};
+
+const sliderJoint = (id: string, parent: EngineeringPart, child: EngineeringPart, axis: "x" | "y" | "z"): CadJoint => ({
+  id,
+  kind: "slider",
+  parentPartId: parent.id,
+  childPartId: child.id,
+  offset: { x: child.x - parent.x, y: child.y - parent.y, z: child.z - parent.z },
+  childOffset: { x: 0, y: 0, z: 0 },
+  axis,
+  value: 0,
+});
+
+describe("Generated elevator and escalator motion reference integrations", () => {
+  it("drives the generated elevator car and counterweight along their guide axes", () => {
+    const model = deriveEngineeringProject(createEngineeringProject("elevator", "Elevator motion integration"));
+    const shaft = getPart(model.parts, "shaft-main");
+    const car = getPart(model.parts, "car-main");
+    const counterweight = getPart(model.parts, "counterweight-main");
+
+    const carFrames = simulateAssemblyMotion(
+      [shaft, car],
+      [sliderJoint("elevator-car-guide", shaft, car, "z")],
+      "elevator-car-guide",
+      0,
+      1000,
+      6,
+    );
+    expect(carFrames.every(frame => frame.status.solved && frame.status.motionFrameState === "solved")).toBe(true);
+    expect(carFrames[5].parts.find(part => part.id === car.id)!.z - car.z).toBeCloseTo(1000, 1);
+
+    const counterweightFrames = simulateAssemblyMotion(
+      [shaft, counterweight],
+      [sliderJoint("elevator-counterweight-guide", shaft, counterweight, "z")],
+      "elevator-counterweight-guide",
+      0,
+      -1000,
+      6,
+    );
+    expect(counterweightFrames.every(frame => frame.status.solved && frame.status.motionFrameState === "solved")).toBe(true);
+    expect(counterweightFrames[5].parts.find(part => part.id === counterweight.id)!.z - counterweight.z).toBeCloseTo(-1000, 1);
+  });
+
+  it("drives the generated escalator step-run envelope along the reference travel axis", () => {
+    const model = deriveEngineeringProject(createEngineeringProject("escalator", "Escalator motion integration"));
+    const stepRun = getPart(model.parts, "step-run");
+    const referenceFrame: EngineeringPart = {
+      id: "escalator-motion-reference-frame",
+      kind: "shaft",
+      name: "Fixed escalator motion reference",
+      x: -100000,
+      y: stepRun.y,
+      z: stepRun.z,
+      width: 10,
+      depth: 10,
+      height: 10,
+      material: "test-reference-only",
+      editable: false,
+    };
+
+    const frames = simulateAssemblyMotion(
+      [referenceFrame, stepRun],
+      [sliderJoint("escalator-step-run-driver", referenceFrame, stepRun, "x")],
+      "escalator-step-run-driver",
+      0,
+      800,
+      6,
+    );
+
+    expect(frames.every(frame => frame.status.solved && frame.status.motionFrameState === "solved")).toBe(true);
+    expect(frames[5].parts.find(part => part.id === stepRun.id)!.x - stepRun.x).toBeCloseTo(800, 1);
+  });
+});
