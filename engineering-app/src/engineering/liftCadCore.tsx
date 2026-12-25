@@ -193,7 +193,7 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
         }
         if(closest.distanceSquared>radius*radius+EPSILON)continue;
         if((part.kind==="car"||part.kind==="counterweight")&&(closest.t<1e-4||closest.t>1-1e-4))continue; // Intended tangent/termination at envelope boundary.
-        issues.push({severity:"error",partId:rope.id,otherPartId:part.id,category:"rope-interference",message:`مسیر طناب ${rope.ropeIndex} با پاکت «${part.name}» تداخل دارد؛ تماس مجاز با فلکه‌ها و مهارهای انتهایی از این گزارش حذف شده است.`});break;
+        issues.push({severity:"error",partId:rope.id,otherPartId:part.id,category:"rope-interference",message:`مسیر طناب ${rope.ropeIndex} با پاکت «${part.name}» تداخل دارد (segment ${segment}, t=${closest.t.toFixed(3)}, فاصله=${Math.sqrt(closest.distanceSquared).toFixed(2)} mm).`});break;
       }
     }
   }
