@@ -220,7 +220,12 @@ export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearan
   let status:LiftMaintenanceAccessAudit["status"]="review-required";
   if(model.parameters.drive==="traction"){
     const arrangement=model.parameters.machineRoomArrangement??"mrl";
-    if(!room&&arrangement==="mr"||!machine){findings.push("پاکت موتورخانه یا ماشین برای ممیزی دسترسی موجود نیست.");status="blocked";}
+    if(!machine){
+      findings.push("پاکت ماشین برای ممیزی دسترسی موجود نیست؛ ابتدا ماشین و ابعاد آن را در مدل تعریف کنید.");
+      status="blocked";
+      return {measurements,maintenance:{arrangement,status,measurements,findings,note:"تا زمان تعریف پاکت ماشین، ممیزی دسترسی و بیرون‌آوری قابل اجرا نیست."}};
+    }
+    if(arrangement==="mr"&&!room){findings.push("پاکت موتورخانه MR برای ممیزی دسترسی موجود نیست.");status="blocked";}
     const bufferInputs=[
       model.parameters.carLowestStopZMm,model.parameters.counterweightLowestStopZMm,
       model.parameters.carBufferContactZMm,model.parameters.counterweightBufferContactZMm,
