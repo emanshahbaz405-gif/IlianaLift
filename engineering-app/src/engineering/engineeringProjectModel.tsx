@@ -459,6 +459,9 @@ function synchronizeEscalatorGuideRailSweepFeatures(
       { x: centerY - profile.baseWidthMm / 2, y: bottomZ + profile.baseThicknessMm },
     ];
     const spineOffsetMm = rollerDiameter / 2 + clearance + profile.webHeightMm / 2;
+    // The closed escalator path winds clockwise in the XZ plane. Reverse the
+    // profile wire orientation so the resulting OCCT solid has outward normals.
+    const orientedProfilePoints = [...profilePoints].reverse();
     const firstDx = path[1].x - path[0].x, firstDz = path[1].z - path[0].z;
     const firstLength = Math.hypot(firstDx, firstDz);
     if (firstLength <= 1e-8 || Math.abs(firstDz / firstLength) > 1e-6) {
@@ -504,7 +507,7 @@ function synchronizeEscalatorGuideRailSweepFeatures(
         name: "Continuous " + side + " guide rail · main T-section profile",
         plane: "YZ",
         offsetMm: mainSpinePath[0].x,
-        entities: [{ id: mainProfileEntityId, kind: "polyline", points: profilePoints, closed: true }],
+        entities: [{ id: mainProfileEntityId, kind: "polyline", points: orientedProfilePoints, closed: true }],
         constraints: [],
       },
       {
@@ -519,8 +522,8 @@ function synchronizeEscalatorGuideRailSweepFeatures(
         id: bridgeProfileSketchId,
         name: "Continuous " + side + " guide rail · seam bridge T-section profile",
         plane: "YZ",
-        offsetMm: bridgeStart.x,
-        entities: [{ id: bridgeProfileEntityId, kind: "polyline", points: profilePoints, closed: true }],
+        offsetMm: bridgeEnd.x,
+        entities: [{ id: bridgeProfileEntityId, kind: "polyline", points: orientedProfilePoints, closed: true }],
         constraints: [],
       },
       {
@@ -528,7 +531,7 @@ function synchronizeEscalatorGuideRailSweepFeatures(
         name: "Continuous " + side + " guide rail · overlapping seam bridge path",
         plane: "XZ",
         offsetMm: centerY,
-        entities: [{ id: bridgePathEntityId, kind: "polyline", points: [{ x: bridgeStart.x, y: bridgeStart.z }, { x: bridgeEnd.x, y: bridgeEnd.z }], closed: false }],
+        entities: [{ id: bridgePathEntityId, kind: "polyline", points: [{ x: bridgeEnd.x, y: bridgeEnd.z }, { x: bridgeStart.x, y: bridgeStart.z }], closed: false }],
         constraints: [],
       },
     );
