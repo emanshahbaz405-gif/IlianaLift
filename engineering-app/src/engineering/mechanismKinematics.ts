@@ -104,6 +104,8 @@ export type EscalatorTrackDefinition = {
   /** Parametric guide profile; not a manufacturer section unless supported by a source drawing. */
   guideRailProfileMm?: { baseWidthMm: number; baseThicknessMm: number; webWidthMm: number; webHeightMm: number };
   initialChainPhaseMm?: number;
+  driveSprocketPhaseOffsetRad?: number;
+  idlerSprocketPhaseOffsetRad?: number;
   /** Measured opening width of a sprocket tooth pocket; omit until sourced from a drawing. */
   sprocketToothPocketWidthMm?: number;
   /** Signed design gap between the roller tread and rail running surface; 0 means nominal contact. */
@@ -121,6 +123,7 @@ export type EscalatorSprocketTrackGeometry = {
   driveSprocketToothPitchPoints: Vector3Mm[];
   idlerSprocketToothPitchPoints: Vector3Mm[];
   guideRailCenterlines: { left: Vector3Mm[]; right: Vector3Mm[] };
+  pitchArcSegments: Array<{ sprocket: "drive" | "idler"; startSegmentIndex: number; segmentCount: number; center: Vector3Mm; radiusMm: number; startAngleRad: number; direction: -1 | 1; toothCount: number }>;
 };
 
 export type EscalatorChainPose = {
@@ -144,8 +147,8 @@ export type EscalatorChainPose = {
   idlerSprocketToothPositions: Vector3Mm[];
   rollerRailContact: { status: "not-configured" | "nominal-contact" | "clearance"; nominalGapMm?: number };
   sprocketEngagement: {
-    drive: { engagedRollerCount: number; maxAngularPhaseErrorRad: number; maxRadialPitchDeviationMm: number };
-    idler: { engagedRollerCount: number; maxAngularPhaseErrorRad: number; maxRadialPitchDeviationMm: number };
+    drive: { engagedRollerCount: number; maxAngularPhaseErrorRad: number; maxRadialPitchDeviationMm: number; maxTangentialPhaseOffsetMm: number; remainingSideClearanceMm?: number; contactState: "unverified" | "seated-with-clearance" | "nominal-flank-contact" | "phase-interference" };
+    idler: { engagedRollerCount: number; maxAngularPhaseErrorRad: number; maxRadialPitchDeviationMm: number; maxTangentialPhaseOffsetMm: number; remainingSideClearanceMm?: number; contactState: "unverified" | "seated-with-clearance" | "nominal-flank-contact" | "phase-interference" };
     phaseToleranceRad?: number;
     phaseAligned?: boolean;
     toothPocketClearanceMm?: number;
