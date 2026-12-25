@@ -369,8 +369,8 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
     }
   }
   const bufferPairs=[
-    {buffer:model.parts.find(part=>part.id==="buffer-car"),moving:model.parts.find(part=>part.id==="car"),contactZ:model.parameters.carBufferContactZMm,stopZ:model.parameters.carLowestStopZMm,label:"کابین"},
-    {buffer:model.parts.find(part=>part.id==="buffer-counterweight"),moving:model.parts.find(part=>part.id==="counterweight"),contactZ:model.parameters.counterweightBufferContactZMm,stopZ:model.parameters.counterweightLowestStopZMm,label:"وزنه"},
+    {buffer:model.parts.find(part=>part.id==="buffer-car"),moving:model.parts.find(part=>part.kind==="car"),contactZ:model.parameters.carBufferContactZMm,stopZ:model.parameters.carLowestStopZMm,label:"کابین"},
+    {buffer:model.parts.find(part=>part.id==="buffer-counterweight"),moving:model.parts.find(part=>part.kind==="counterweight"),contactZ:model.parameters.counterweightBufferContactZMm,stopZ:model.parameters.counterweightLowestStopZMm,label:"وزنه"},
   ];
   for(const pair of bufferPairs)if(pair.buffer&&pair.moving&&boxOverlap3d(pair.buffer,pair.moving)){
     const penetration=pair.buffer.z+pair.buffer.height-pair.moving.z;
