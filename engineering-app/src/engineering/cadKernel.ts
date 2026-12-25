@@ -1288,7 +1288,13 @@ export function detectMeshInterferences(parts:EngineeringPart[],toleranceMm=0.01
     }
     const mesh=new THREE.Mesh(geometry);
     mesh.position.set(part.x+part.width/2,part.z+part.height/2,part.y+part.depth/2);
-    mesh.rotation.set(part.rotationX||0,part.rotationY||0,part.rotationZ||0);
+    // Engineering coordinates are X/Y/Z = longitudinal/lateral/vertical,
+    // while Three.js scene coordinates are X/Z/Y. Conjugate model rotations
+    // by the same axis swap used by EngineeringViewport before BVH checks.
+    const modelQuaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(part.rotationX||0,part.rotationY||0,part.rotationZ||0,"XYZ"));
+    const axisSwap = new THREE.Matrix4().set(1,0,0,0, 0,0,1,0, 0,1,0,0, 0,0,0,1);
+    const sceneMatrix = axisSwap.clone().multiply(new THREE.Matrix4().makeRotationFromQuaternion(modelQuaternion)).multiply(axisSwap);
+    mesh.quaternion.setFromRotationMatrix(sceneMatrix).normalize();
     mesh.updateMatrixWorld(true);
     const worldBounds=new THREE.Box3().setFromObject(mesh);
     return {part,mesh,bvh:new MeshBVH(geometry),worldBounds};
