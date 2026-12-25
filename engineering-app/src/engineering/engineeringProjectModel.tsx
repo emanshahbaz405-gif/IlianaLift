@@ -428,44 +428,26 @@ function synchronizeEscalatorGuideRailSweepFeatures(
   const sides = ["left", "right"] as const;
   const generatedSketchIds = sides.flatMap(side => [
     "escalator-guide-rail-profile-" + side,
-    "escalator-guide-rail-path-" + side,
+    "escalator-guide-rail-main-path-" + side,
+    "escalator-guide-rail-bridge-profile-" + side,
+    "escalator-guide-rail-bridge-path-" + side,
   ]);
-  const generatedFeatureIds = sides.map(side => "escalator-guide-rail-sweep-" + side);
+  const generatedFeatureIds = sides.flatMap(side => [
+    "escalator-guide-rail-main-sweep-" + side,
+    "escalator-guide-rail-bridge-sweep-" + side,
+    "escalator-guide-rail-fuse-" + side,
+  ]);
   const generatedSketches: CadSketch[] = [];
   const generatedFeatures: EngineeringFeatureRecord[] = [];
   const now = new Date().toISOString();
   for (const side of sides) {
     const path = track.guideRailCenterlines[side];
     if (path.length < 4 || Math.hypot(path[0].x - path[path.length - 1].x, path[0].y - path[path.length - 1].y, path[0].z - path[path.length - 1].z) > 1e-6) {
-      throw new Error("The " + side + " guide-rail sweep path must be a closed, explicitly repeated polyline.");
+      throw new Error("The " + side + " guide-rail source path must be a closed, explicitly repeated polyline.");
     }
-    const profileSketchId = "escalator-guide-rail-profile-" + side;
-    const profileEntityId = "escalator-guide-rail-profile-contour-" + side;
-    const pathSketchId = "escalator-guide-rail-path-" + side;
-    const pathEntityId = "escalator-guide-rail-centerline-" + side;
+    const centerY = path[0].y;
     const runningSurfaceZ = path[0].z - rollerDiameter / 2 - clearance;
     const bottomZ = runningSurfaceZ - profile.webHeightMm;
-    const centerY = path[0].y;
-    if (Math.abs(path[1].z - path[0].z) > 1e-6) {
-      throw new Error("The current YZ sweep section requires the guide-rail spine to start parallel to the X axis.");
-    }
-    const uniquePath = path.slice(0, -1);
-    const spineOffsetMm = rollerDiameter / 2 + clearance + profile.webHeightMm / 2;
-    const sweptPath = uniquePath.map((point, index) => {
-      const previous = uniquePath[(index - 1 + uniquePath.length) % uniquePath.length];
-      const next = uniquePath[(index + 1) % uniquePath.length];
-      const tangentX = next.x - previous.x, tangentZ = next.z - previous.z;
-      const tangentLength = Math.hypot(tangentX, tangentZ);
-      if (tangentLength <= 1e-8) throw new Error("The guide-rail sweep path contains a degenerate tangent.");
-      // Place the OCCT spine inside the T-section web rather than above the
-      // running face, so the section face intersects the spine at its origin.
-      return {
-        ...point,
-        x: point.x + (tangentZ / tangentLength) * spineOffsetMm,
-        z: point.z - (tangentX / tangentLength) * spineOffsetMm,
-      };
-    });
-    sweptPath.push({ ...sweptPath[0] });
     const profilePoints = [
       { x: centerY - profile.baseWidthMm / 2, y: bottomZ },
       { x: centerY + profile.baseWidthMm / 2, y: bottomZ },
@@ -476,64 +458,160 @@ function synchronizeEscalatorGuideRailSweepFeatures(
       { x: centerY - profile.webWidthMm / 2, y: bottomZ + profile.baseThicknessMm },
       { x: centerY - profile.baseWidthMm / 2, y: bottomZ + profile.baseThicknessMm },
     ];
+    const spineOffsetMm = rollerDiameter / 2 + clearance + profile.webHeightMm / 2;
+    const firstDx = path[1].x - path[0].x, firstDz = path[1].z - path[0].z;
+    const firstLength = Math.hypot(firstDx, firstDz);
+    if (firstLength <= 1e-8 || Math.abs(firstDz / firstLength) > 1e-6) {
+      throw new Error("The current YZ sweep section requires the guide-rail upper straight to start parallel to the X axis.");
+    }
+    const tangentX = firstDx / firstLength, tangentZ = firstDz / firstLength;
+    const gapMm = Math.min(5, Math.max(2, definition.chainPitchMm * 0.05));
+    const overlapMm = 0.25;
+    const mainPathBase = [
+      { ...path[0], x: path[0].x + tangentX * gapMm, z: path[0].z + tangentZ * gapMm },
+      ...path.slice(1),
+    ];
+    const mainSpinePath = mainPathBase.map((point, index) => {
+      const previous = index === 0 ? point : mainPathBase[index - 1];
+      const next = index === mainPathBase.length - 1 ? point : mainPathBase[index + 1];
+      const tx = index === 0 ? next.x - point.x : index === mainPathBase.length - 1 ? point.x - previous.x : next.x - previous.x;
+      const tz = index === 0 ? next.z - point.z : index === mainPathBase.length - 1 ? point.z - previous.z : next.z - previous.z;
+      const length = Math.hypot(tx, tz);
+      if (length <= 1e-8) throw new Error("The guide-rail main sweep path contains a degenerate tangent.");
+      return { ...point, x: point.x + (tz / length) * spineOffsetMm, z: point.z - (tx / length) * spineOffsetMm };
+    });
+    const mainProfileSketchId = "escalator-guide-rail-profile-" + side;
+    const mainProfileEntityId = "escalator-guide-rail-profile-contour-" + side;
+    const mainPathSketchId = "escalator-guide-rail-main-path-" + side;
+    const mainPathEntityId = "escalator-guide-rail-main-centerline-" + side;
+    const bridgeProfileSketchId = "escalator-guide-rail-bridge-profile-" + side;
+    const bridgeProfileEntityId = "escalator-guide-rail-bridge-contour-" + side;
+    const bridgePathSketchId = "escalator-guide-rail-bridge-path-" + side;
+    const bridgePathEntityId = "escalator-guide-rail-bridge-centerline-" + side;
+    const bridgeStart = {
+      x: path[0].x - tangentX * overlapMm,
+      y: centerY,
+      z: path[0].z - tangentZ * overlapMm - tangentX * spineOffsetMm,
+    };
+    const bridgeEnd = {
+      x: path[0].x + tangentX * (gapMm + overlapMm),
+      y: centerY,
+      z: path[0].z + tangentZ * (gapMm + overlapMm) - tangentX * spineOffsetMm,
+    };
     generatedSketches.push(
       {
-        id: profileSketchId,
-        name: "Continuous " + side + " guide rail · T-section profile",
+        id: mainProfileSketchId,
+        name: "Continuous " + side + " guide rail · main T-section profile",
         plane: "YZ",
-        offsetMm: sweptPath[0].x,
-        entities: [{ id: profileEntityId, kind: "polyline", points: profilePoints, closed: true }],
+        offsetMm: mainSpinePath[0].x,
+        entities: [{ id: mainProfileEntityId, kind: "polyline", points: profilePoints, closed: true }],
         constraints: [],
       },
       {
-        id: pathSketchId,
-        name: "Continuous " + side + " guide rail · closed sweep path",
+        id: mainPathSketchId,
+        name: "Continuous " + side + " guide rail · open main sweep path",
         plane: "XZ",
         offsetMm: centerY,
-        // The coincident first/last point closes the spine while keeping the
-        // sketch entity open for the existing Sweep feature executor contract.
-        entities: [{ id: pathEntityId, kind: "polyline", points: sweptPath.map(point => ({ x: point.x, y: point.z })), closed: false }],
+        entities: [{ id: mainPathEntityId, kind: "polyline", points: mainSpinePath.map(point => ({ x: point.x, y: point.z })), closed: false }],
+        constraints: [],
+      },
+      {
+        id: bridgeProfileSketchId,
+        name: "Continuous " + side + " guide rail · seam bridge T-section profile",
+        plane: "YZ",
+        offsetMm: bridgeStart.x,
+        entities: [{ id: bridgeProfileEntityId, kind: "polyline", points: profilePoints, closed: true }],
+        constraints: [],
+      },
+      {
+        id: bridgePathSketchId,
+        name: "Continuous " + side + " guide rail · overlapping seam bridge path",
+        plane: "XZ",
+        offsetMm: centerY,
+        entities: [{ id: bridgePathEntityId, kind: "polyline", points: [{ x: bridgeStart.x, y: bridgeStart.z }, { x: bridgeEnd.x, y: bridgeEnd.z }], closed: false }],
         constraints: [],
       },
     );
     const xs = path.map(point => point.x), zs = path.map(point => point.z);
-    const outputId = "step-guide-rail-" + side + "-continuous";
-    const snapshot: EngineeringPart = {
-      id: outputId,
-      kind: "track-rail",
-      name: "Continuous " + side + " guide rail · OCCT swept T-section",
+    const bounds = {
       x: Math.min(...xs) - profile.webHeightMm,
       y: centerY - profile.baseWidthMm / 2,
       z: Math.min(...zs) - profile.webHeightMm,
       width: Math.max(...xs) - Math.min(...xs) + 2 * profile.webHeightMm,
       depth: profile.baseWidthMm,
       height: Math.max(...zs) - Math.min(...zs) + 2 * profile.webHeightMm,
-      material: "parametric T-section; manufacturer-specific rail profile not yet sourced",
+    };
+    const mainOutputId = "step-guide-rail-" + side + "-main-raw";
+    const bridgeOutputId = "step-guide-rail-" + side + "-bridge-raw";
+    const finalOutputId = "step-guide-rail-" + side + "-continuous";
+    const snapshot = (id: string, name: string): EngineeringPart => ({
+      id,
+      kind: "track-rail",
+      name,
+      ...bounds,
+      material: "internal parametric T-section construction BREP; not a released manufacturer rail",
       editable: false,
       assemblyPath: ["escalator", "step-chain", "guide-rails", side],
+    });
+    const mainSnapshot = snapshot(mainOutputId, "Internal " + side + " guide rail · main open sweep");
+    const bridgeSnapshot = snapshot(bridgeOutputId, "Internal " + side + " guide rail · seam bridge sweep");
+    const finalSnapshot: EngineeringPart = {
+      ...snapshot(finalOutputId, "Continuous " + side + " guide rail · fused OCCT T-section"),
+      material: "parametric T-section; manufacturer-specific rail profile not yet sourced",
     };
-    const prior = (project.featureHistory || []).find(feature => feature.id === "escalator-guide-rail-sweep-" + side);
-    generatedFeatures.push({
-      id: "escalator-guide-rail-sweep-" + side,
+    const priorFeature = (id: string) => (project.featureHistory || []).find(feature => feature.id === id);
+    const revisions = (ids: string[]) => Object.fromEntries(ids.map(id => [
+      id,
+      Math.max(1, Number(project.sketches?.find(sketch => sketch.id === id)?.revision) || 1),
+    ]));
+    const sweepFeature = (
+      id: string,
+      outputPartId: string,
+      label: string,
+      profileEntityId: string,
+      profileSketchId: string,
+      pathSketchId: string,
+      pathEntityId: string,
+      partSnapshot: EngineeringPart,
+    ): EngineeringFeatureRecord => ({
+      id,
       operation: "sweep-solid",
-      label: "Continuous " + side + " guide rail · closed OCCT sweep",
-      outputPartId: outputId,
+      label,
+      outputPartId,
       inputPartIds: [],
       sourceSketchIds: [profileSketchId, pathSketchId],
-      sourceSketchRevisions: {
-        [profileSketchId]: Math.max(1, Number(project.sketches?.find(sketch => sketch.id === profileSketchId)?.revision) || 1),
-        [pathSketchId]: Math.max(1, Number(project.sketches?.find(sketch => sketch.id === pathSketchId)?.revision) || 1),
-      },
+      sourceSketchRevisions: revisions([profileSketchId, pathSketchId]),
       parameters: {
         recordVersion: 1,
         workerType: "sweep-solid",
         sourceSketchId: profileSketchId,
         operationParameters: { profile: { id: profileEntityId }, profileEntityId, pathSketchId, pathEntityId },
-        partSnapshot: snapshot,
+        partSnapshot,
       },
-      createdAt: prior?.createdAt || now,
+      createdAt: priorFeature(id)?.createdAt || now,
       status: "active",
     });
+    generatedFeatures.push(
+      sweepFeature("escalator-guide-rail-main-sweep-" + side, mainOutputId, "Main " + side + " guide rail · open OCCT sweep", mainProfileEntityId, mainProfileSketchId, mainPathSketchId, mainPathEntityId, mainSnapshot),
+      sweepFeature("escalator-guide-rail-bridge-sweep-" + side, bridgeOutputId, "Bridge " + side + " guide rail seam · overlapping OCCT sweep", bridgeProfileEntityId, bridgeProfileSketchId, bridgePathSketchId, bridgePathEntityId, bridgeSnapshot),
+      {
+        id: "escalator-guide-rail-fuse-" + side,
+        operation: "boolean-op",
+        label: "Fuse " + side + " guide rail main sweep and seam bridge into one solid",
+        outputPartId: finalOutputId,
+        inputPartIds: [mainOutputId, bridgeOutputId],
+        sourceSketchIds: [],
+        sourceSketchRevisions: {},
+        parameters: {
+          recordVersion: 1,
+          workerType: "boolean-op",
+          operationParameters: { operation: "fuse" },
+          partSnapshot: finalSnapshot,
+        },
+        createdAt: priorFeature("escalator-guide-rail-fuse-" + side)?.createdAt || now,
+        status: "active",
+      },
+    );
   }
   const retainedSketches = (project.sketches || []).filter(sketch => !generatedSketchIds.includes(sketch.id));
   const withSketches = updateEngineeringSketches(project, [...retainedSketches, ...generatedSketches]);
@@ -679,7 +757,16 @@ export function removeEngineeringPart(project: EngineeringProjectModel, partId: 
 
 export function deriveEngineeringProject(project: EngineeringProjectModel, anchorPartId?: string): EngineeringDerivedModel {
   const suppressedPartIds = new Set((project.featureHistory || []).filter(feature => feature.status === "suppressed" && feature.outputPartId).map(feature => feature.outputPartId as string));
-  const activeAdditionalParts = project.additionalParts.filter(part => !suppressedPartIds.has(part.id));
+  const continuousRailSweepsCurrent = (["left","right"] as const).every(side =>
+    project.additionalParts.some(part => part.id === "step-guide-rail-" + side + "-continuous" && part.geometryStatus === "current" && Boolean(part.occtMesh?.brep))
+  );
+  const internalRailSweepOutputIds = new Set((["left","right"] as const).flatMap(side => [
+    "step-guide-rail-" + side + "-main-raw",
+    "step-guide-rail-" + side + "-bridge-raw",
+  ]));
+  const activeAdditionalParts = project.additionalParts.filter(part =>
+    !suppressedPartIds.has(part.id) && !(continuousRailSweepsCurrent && internalRailSweepOutputIds.has(part.id))
+  );
   if (project.equipmentType === "elevator") {
     const parameters = resolveProjectParameterValues(project) as LiftDesignInput;
     const calculation = liftDesignEngine(parameters);
@@ -742,9 +829,6 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
   const railRollerDiameter = project.mechanismDefinition?.kind === "escalator-chain" ? project.mechanismDefinition.rollerDiameterMm : undefined;
   const railRollerRadius = railRollerDiameter === undefined ? undefined : railRollerDiameter / 2;
   const railRollerClearance = project.mechanismDefinition?.kind === "escalator-chain" ? project.mechanismDefinition.rollerRailClearanceMm : undefined;
-  const continuousRailSweepsCurrent = (["left","right"] as const).every(side =>
-    project.additionalParts.some(part => part.id === "step-guide-rail-" + side + "-continuous" && part.geometryStatus === "current" && Boolean(part.occtMesh?.brep))
-  );
   const generatedTrackParts: EngineeringPart[] = trackGeometry && !continuousRailSweepsCurrent ? (["left","right"] as const).flatMap(side => {
     const centerline=trackGeometry.guideRailCenterlines[side];
     if(!railProfile || railRollerRadius === undefined || railRollerClearance === undefined){
