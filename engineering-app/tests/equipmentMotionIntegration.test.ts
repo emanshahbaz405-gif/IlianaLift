@@ -67,6 +67,8 @@ describe("Generated elevator and escalator motion reference integrations", () =>
     expect(derived.mechanismMotionValidation?.maximumStepMm).toBe(50);
     expect(derived.mechanismMotionValidation?.note).toMatch(/نمونه‌برداری‌شده/);
     expect(derived.elevatorCadModel?.paths?.length).toBe(4);
+    expect(derived.mechanismMotionValidation?.minimumClearances.some(item => item.id === "car-left-rail")).toBe(true);
+    expect(derived.clearanceAudit?.maintenance.status).toBe("review-required");
   });
 
   it("drives the generated elevator car and counterweight along their guide axes", () => {
