@@ -254,14 +254,21 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     );
   });
 
-  it("stores and derives escalator chain pose through the central project model", () => {
-    const project = createEngineeringProject("escalator", "Central escalator mechanism");
-    const updated = updateEngineeringMechanism(project, escalator, 150);
-    const derived = deriveEngineeringProject(updated);
-    expect(derived.mechanismPose && "linkCount" in derived.mechanismPose ? derived.mechanismPose.linkCount : undefined).toBe(12);
-    expect(derived.mechanismPose && "linkPositions" in derived.mechanismPose ? derived.mechanismPose.linkPositions : []).toHaveLength(12);
+  it("stores generated guide rails and roller envelopes in the central escalator assembly", () => {
+    const arcSegments=96;
+    const radius=escalator.chainPitchMm/(2*Math.sin(Math.PI/escalator.sprocketToothCount));
+    const polygonalArcLength=4*radius*arcSegments*Math.sin(Math.PI/(2*arcSegments));
+    const centerDistance=(2400-polygonalArcLength)/2;
+    const generated:EscalatorTrackDefinition={
+      ...escalator,closedPath:[],generateFromSprocketCenters:true,
+      driveSprocketCenter:{x:0,y:0,z:0},idlerSprocketCenter:{x:centerDistance,y:0,z:0},
+    };
+    const project=createEngineeringProject("escalator","Central escalator mechanism");
+    const updated=updateEngineeringMechanism(project,generated,150);
+    const derived=deriveEngineeringProject(updated);
+    expect(derived.mechanismPose && "linkCount" in derived.mechanismPose ? derived.mechanismPose.linkCount : undefined).toBe(24);
     expect(derived.parts.filter(part=>part.kind==="track-rail")).toHaveLength(2);
-    expect(derived.parts.filter(part=>part.kind==="step-roller")).toHaveLength(48);
+    expect(derived.parts.filter(part=>part.kind==="step-roller")).toHaveLength(96);
     expect(derived.parts.find(part=>part.id==="step-guide-rail-left")?.assemblyPath).toEqual(["escalator","step-chain","guide-rails"]);
   });
 
