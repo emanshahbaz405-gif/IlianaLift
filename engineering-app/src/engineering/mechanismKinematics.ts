@@ -1,0 +1,126 @@
+export type Vector3Mm = { x: number; y: number; z: number };
+
+export type ElevatorTractionDefinition = {
+  reeving: "1:1" | "2:1";
+  sheavePitchRadiusMm: number;
+  ropeCount: number;
+  carSuspensionPoints: Vector3Mm[];
+  counterweightSuspensionPoints: Vector3Mm[];
+  initialCarZMm: number;
+  initialCounterweightZMm: number;
+  carTravelMinZMm: number;
+  carTravelMaxZMm: number;
+  counterweightTravelMinZMm: number;
+  counterweightTravelMaxZMm: number;
+};
+
+export type ElevatorTractionPose = {
+  sheaveAngleRad: number;
+  carZMm: number;
+  counterweightZMm: number;
+  carDisplacementMm: number;
+  counterweightDisplacementMm: number;
+  ropeLinearTravelMm: number;
+  reeving: "1:1" | "2:1";
+};
+
+const finitePositive = (value: number, label: string): void => {
+  if (!Number.isFinite(value) || value <= 0) throw new Error(label + " must be a finite positive value.");
+};
+const validateTravel = (value: number, min: number, max: number, label: string): void => {
+  if (![value, min, max].every(Number.isFinite) || min >= max) throw new Error(label + " travel limits are invalid.");
+  if (value < min - 1e-8 || value > max + 1e-8) throw new Error(label + " exceeds its hard travel limits.");
+};
+
+export function validateElevatorTractionDefinition(definition: ElevatorTractionDefinition): void {
+  if (definition.reeving !== "1:1" && definition.reeving !== "2:1") throw new Error("Unsupported elevator reeving ratio.");
+  finitePositive(definition.sheavePitchRadiusMm, "Traction sheave pitch radius");
+  if (!Number.isInteger(definition.ropeCount) || definition.ropeCount < 1) throw new Error("Rope count must be a positive integer.");
+  if (definition.carSuspensionPoints.length !== definition.ropeCount || definition.counterweightSuspensionPoints.length !== definition.ropeCount) {
+    throw new Error("Every suspension rope must have one car point and one counterweight point.");
+  }
+  for (const point of [...definition.carSuspensionPoints, ...definition.counterweightSuspensionPoints]) {
+    if (![point.x, point.y, point.z].every(Number.isFinite)) throw new Error("Suspension points must have finite coordinates.");
+  }
+  validateTravel(definition.initialCarZMm, definition.carTravelMinZMm, definition.carTravelMaxZMm, "Car");
+  validateTravel(definition.initialCounterweightZMm, definition.counterweightTravelMinZMm, definition.counterweightTravelMaxZMm, "Counterweight");
+}
+
+export function solveElevatorTractionPose(
+  definition: ElevatorTractionDefinition,
+  sheaveAngleRad: number,
+): ElevatorTractionPose {
+  validateElevatorTractionDefinition(definition);
+  if (!Number.isFinite(sheaveAngleRad)) throw new Error("Sheave angle must be finite.");
+  const reevingFactor = definition.reeving === "1:1" ? 1 : 2;
+  const ropeLinearTravelMm = definition.sheavePitchRadiusMm * sheaveAngleRad;
+  const carDisplacementMm = -ropeLinearTravelMm / reevingFactor;
+  const counterweightDisplacementMm = ropeLinearTravelMm / reevingFactor;
+  const carZMm = definition.initialCarZMm + carDisplacementMm;
+  const counterweightZMm = definition.initialCounterweightZMm + counterweightDisplacementMm;
+  validateTravel(carZMm, definition.carTravelMinZMm, definition.carTravelMaxZMm, "Car");
+  validateTravel(counterweightZMm, definition.counterweightTravelMinZMm, definition.counterweightTravelMaxZMm, "Counterweight");
+  return { sheaveAngleRad, carZMm, counterweightZMm, carDisplacementMm, counterweightDisplacementMm, ropeLinearTravelMm, reeving: definition.reeving };
+}
+
+export type EscalatorTrackDefinition = {
+  /** Ordered millimetre coordinates of a closed chain centreline, including both return paths. */
+  closedPath: Vector3Mm[];
+  chainPitchMm: number;
+  sprocketToothCount: number;
+  driveSprocketCenter: Vector3Mm;
+  idlerSprocketCenter: Vector3Mm;
+  initialChainPhaseMm?: number;
+};
+
+export type EscalatorChainPose = {
+  pathLengthMm: number;
+  linkCount: number;
+  chainTravelMm: number;
+  driveSprocketRadiusMm: number;
+  idlerSprocketRadiusMm: number;
+  driveSprocketAngleRad: number;
+  linkPositions: Vector3Mm[];
+};
+
+const distance3 = (a: Vector3Mm, b: Vector3Mm): number => Math.hypot(b.x-a.x, b.y-a.y, b.z-a.z);
+const lerp3 = (a: Vector3Mm, b: Vector3Mm, t: number): Vector3Mm => ({ x: a.x+(b.x-a.x)*t, y: a.y+(b.y-a.y)*t, z: a.z+(b.z-a.z)*t });
+
+function sampleClosedPolyline(path: Vector3Mm[], distanceMm: number, cumulative: number[], total: number): Vector3Mm {
+  const wrapped = ((distanceMm % total) + total) % total;
+  let segment = cumulative.findIndex((end, index) => index > 0 && wrapped <= end);
+  if (segment < 1) segment = cumulative.length - 1;
+  const startDistance = cumulative[segment - 1];
+  const segmentLength = cumulative[segment] - startDistance;
+  return lerp3(path[segment - 1], path[segment], segmentLength > 0 ? (wrapped - startDistance) / segmentLength : 0);
+}
+
+export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, chainTravelMm: number): EscalatorChainPose {
+  if (!Number.isFinite(chainTravelMm)) throw new Error("Chain travel must be finite.");
+  finitePositive(definition.chainPitchMm, "Step-chain pitch");
+  if (!Number.isInteger(definition.sprocketToothCount) || definition.sprocketToothCount < 6) throw new Error("Sprocket tooth count must be an integer of at least six.");
+  if (definition.closedPath.length < 4) throw new Error("A closed step-chain path requires at least three distinct points and a closing point.");
+  const path = definition.closedPath;
+  if (distance3(path[0], path[path.length - 1]) > 1e-6) throw new Error("Step-chain path must be explicitly closed.");
+  const cumulative = [0];
+  for (let index = 1; index < path.length; index++) {
+    const length = distance3(path[index - 1], path[index]);
+    if (length <= 1e-6) throw new Error("Step-chain path contains a zero-length segment.");
+    cumulative.push(cumulative[index - 1] + length);
+  }
+  const pathLengthMm = cumulative[cumulative.length - 1];
+  const linkCount = Math.round(pathLengthMm / definition.chainPitchMm);
+  if (linkCount < 3 || Math.abs(linkCount * definition.chainPitchMm - pathLengthMm) > Math.max(0.5, definition.chainPitchMm * 0.01)) {
+    throw new Error("Closed path length must be an integer number of chain pitches within 1% tolerance.");
+  }
+  const driveSprocketRadiusMm = definition.chainPitchMm / (2 * Math.sin(Math.PI / definition.sprocketToothCount));
+  const idlerSprocketRadiusMm = driveSprocketRadiusMm;
+  const phase = definition.initialChainPhaseMm || 0;
+  const linkPositions = Array.from({ length: linkCount }, (_, index) =>
+    sampleClosedPolyline(path, phase + chainTravelMm + index * definition.chainPitchMm, cumulative, pathLengthMm));
+  return {
+    pathLengthMm, linkCount, chainTravelMm, driveSprocketRadiusMm, idlerSprocketRadiusMm,
+    driveSprocketAngleRad: chainTravelMm / driveSprocketRadiusMm,
+    linkPositions,
+  };
+}
