@@ -85,6 +85,8 @@ export type EscalatorTrackDefinition = {
   sprocketToothCount: number;
   driveSprocketCenter: Vector3Mm;
   idlerSprocketCenter: Vector3Mm;
+  chainSpacingMm: number;
+  rollerAxleOffsetMm: number;
   initialChainPhaseMm?: number;
 };
 
@@ -96,6 +98,9 @@ export type EscalatorChainPose = {
   idlerSprocketRadiusMm: number;
   driveSprocketAngleRad: number;
   linkPositions: Vector3Mm[];
+  leftChainLinkPositions: Vector3Mm[];
+  rightChainLinkPositions: Vector3Mm[];
+  stepRollerPairs: Array<{ leading: Vector3Mm; trailing: Vector3Mm }>;
 };
 
 const distance3 = (a: Vector3Mm, b: Vector3Mm): number => Math.hypot(b.x-a.x, b.y-a.y, b.z-a.z);
@@ -113,6 +118,9 @@ function sampleClosedPolyline(path: Vector3Mm[], distanceMm: number, cumulative:
 export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, chainTravelMm: number): EscalatorChainPose {
   if (!Number.isFinite(chainTravelMm)) throw new Error("Chain travel must be finite.");
   finitePositive(definition.chainPitchMm, "Step-chain pitch");
+  finitePositive(definition.chainSpacingMm, "Twin-chain spacing");
+  finitePositive(definition.rollerAxleOffsetMm, "Step roller axle offset");
+  for (const center of [definition.driveSprocketCenter, definition.idlerSprocketCenter]) if (![center.x, center.y, center.z].every(Number.isFinite)) throw new Error("Sprocket centers must have finite coordinates.");
   if (!Number.isInteger(definition.sprocketToothCount) || definition.sprocketToothCount < 6) throw new Error("Sprocket tooth count must be an integer of at least six.");
   if (definition.closedPath.length < 4) throw new Error("A closed step-chain path requires at least three distinct points and a closing point.");
   const path = definition.closedPath;
@@ -133,9 +141,19 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
   const phase = definition.initialChainPhaseMm || 0;
   const linkPositions = Array.from({ length: linkCount }, (_, index) =>
     sampleClosedPolyline(path, phase + chainTravelMm + index * definition.chainPitchMm, cumulative, pathLengthMm));
+  const offsetY = (point: Vector3Mm, offset: number): Vector3Mm => ({ ...point, y: point.y + offset });
+  const leftChainLinkPositions = linkPositions.map(point => offsetY(point, -definition.chainSpacingMm / 2));
+  const rightChainLinkPositions = linkPositions.map(point => offsetY(point, definition.chainSpacingMm / 2));
+  const stepRollerPairs = linkPositions.map((_, index) => {
+    const centerDistance = phase + chainTravelMm + index * definition.chainPitchMm;
+    return {
+      leading: sampleClosedPolyline(path, centerDistance + definition.rollerAxleOffsetMm / 2, cumulative, pathLengthMm),
+      trailing: sampleClosedPolyline(path, centerDistance - definition.rollerAxleOffsetMm / 2, cumulative, pathLengthMm),
+    };
+  });
   return {
     pathLengthMm, linkCount, chainTravelMm, driveSprocketRadiusMm, idlerSprocketRadiusMm,
     driveSprocketAngleRad: chainTravelMm / driveSprocketRadiusMm,
-    linkPositions,
+    linkPositions, leftChainLinkPositions, rightChainLinkPositions, stepRollerPairs,
   };
 }
