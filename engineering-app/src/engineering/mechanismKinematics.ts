@@ -87,8 +87,7 @@ export function solveElevatorTractionPose(
 
 export type EscalatorTrackDefinition = {
   kind: "escalator-chain";
-  /** Ordered millimetre coordinates of a closed chain centreline, including both return paths. */
-  /** Optional explicit chain centerline. When omitted, a tangent two-sprocket loop is generated from the centers and pitch data. */
+  /** Optional explicit closed chain centerline. When omitted, a tangent two-sprocket loop is generated from the centers and pitch data. */
   closedPath?: Vector3Mm[];
   chainPitchMm: number;
   sprocketToothCount: number;
@@ -169,6 +168,10 @@ export function buildEscalatorSprocketTrackGeometry(
     });
   const idlerArc = arc(idler, upperAngle);
   const driveArc = arc(drive, lowerAngle);
+  idlerArc[0] = idlerUpper;
+  idlerArc[idlerArc.length - 1] = idlerLower;
+  driveArc[0] = driveLower;
+  driveArc[driveArc.length - 1] = driveUpper;
   const closedPath: Vector3Mm[] = [driveUpper, idlerUpper, ...idlerArc.slice(1), driveLower, ...driveArc.slice(1)];
   return {
     closedPath,
