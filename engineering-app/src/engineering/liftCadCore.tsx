@@ -263,12 +263,17 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
   for (const part of model.parts) {
     if ([part.x, part.y, part.z, part.width, part.depth, part.height].some(v => !Number.isFinite(v))) issues.push({ severity: "error", partId: part.id, message: "مختصات یا اندازه غیرعددی است." });
     if (part.width <= 0 || part.depth <= 0 || part.height <= 0) issues.push({ severity: "error", partId: part.id, message: "ابعاد قطعه باید مثبت باشند." });
-    const outsideMachineRoom = part.kind === "traction-machine" && model.parameters.drive === "traction" && model.parameters.machineRoomArrangement === "mr";
+    const outsideMachineRoom = (part.kind === "traction-machine" || part.kind === "maintenance-access" || part.kind === "machine-extraction-path") && model.parameters.drive === "traction" && model.parameters.machineRoomArrangement === "mr";
     const outsideShaft = part.kind === "machine-room" || part.kind === "hydraulic-power-unit" || part.kind === "hydraulic-support" || outsideMachineRoom;
     if (part.kind !== "shaft" && !outsideShaft) {
       const outsideXY = part.x < 0 || part.y < 0 || part.x + part.width > shaft.width || part.y + part.depth > shaft.depth;
       const outsideZ = part.z < shaft.z - EPSILON || part.z + part.height > shaft.z + shaft.height + EPSILON;
       if (outsideXY || outsideZ) issues.push({ severity: "error", partId: part.id, category: "shaft-boundary", message: "پاکت قطعه از مرز سه‌بعدی چاه (X/Y/Z، شامل چاهک و بالاسری) خارج شده است؛ جانمایی و ابعاد باید اصلاح شوند." });
+    }
+    if(outsideMachineRoom){
+      const room=model.parts.find(item=>item.kind==="machine-room");
+      if(room&&(part.x<room.x-EPSILON||part.y<room.y-EPSILON||part.x+part.width>room.x+room.width+EPSILON||part.y+part.depth>room.y+room.depth+EPSILON||part.z<room.z-EPSILON||part.z+part.height>room.z+room.height+EPSILON))
+        issues.push({severity:"error",partId:part.id,category:"shaft-boundary",message:"پاکت سرویس/ماشین از مرز سه‌بعدی موتورخانه MR خارج شده است."});
     }
   }
   const cars = model.parts.filter(p => p.kind === "car");
@@ -279,13 +284,26 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
   }
   if(model.parameters.drive==="hydraulic"&&model.parameters.hydraulicPowerUnitCatalogId&&!model.parts.some(part=>part.kind==="hydraulic-power-unit"))issues.push({severity:"warning",partId:"hydraulic-power-unit-main",message:"پاور یونیت فقط به‌صورت مرجع کاتالوگی ثبت شده است؛ ابعاد منابع یا پیکربندی سفارش هنوز تأیید نشده و تا دریافت نقشه عمومی سازنده در CAD جانمایی نمی‌شود."});
   if(model.parts.some(part=>part.kind==="hydraulic-power-unit")&&MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===model.parameters.hydraulicPowerUnitCatalogId)?.geometryStatus==="published-envelope-only")issues.push({severity:"warning",partId:"hydraulic-power-unit-main",message:"پاور یونیت فقط با پاکت بیرونی کاتالوگ مدل شده است؛ اجزای داخلی، محل دقیق پورت‌ها و نسخه جاری سفارش تأیید نشده‌اند."});
-  const footplate=model.parts.find(part=>part.kind==="hydraulic-footplate");
-  if(footplate&&(footplate.x<0||footplate.y<0||footplate.x+footplate.width>shaft.width||footplate.y+footplate.depth>shaft.depth))issues.push({severity:"error",partId:footplate.id,message:"صفحه زیر جک و الگوی سوراخ‌های مهار از محدوده چاه خارج شده‌اند؛ مختصات مرکز جک باید اصلاح شود."});
+  const footplates=model.parts.filter(part=>part.kind==="hydraulic-footplate");
+  const supports=model.parts.filter(part=>part.kind==="hydraulic-support");
+  for(const footplate of footplates)if(footplate.x<0||footplate.y<0||footplate.x+footplate.width>shaft.width||footplate.y+footplate.depth>shaft.depth)issues.push({severity:"error",partId:footplate.id,message:"صفحه زیر جک و الگوی سوراخ‌های مهار از محدوده چاه خارج شده‌اند؛ مختصات مرکز جک باید اصلاح شود."});
+  if(model.parameters.drive==="hydraulic"&&supports.length!==model.parts.filter(part=>part.kind==="hydraulic-cylinder").length)issues.push({severity:"error",partId:"hydraulic-support",message:"برای هر جک باید یک پاکت تکیه‌گاه سازه‌ای مستقل تعریف شود."});
+  for(const support of supports){
+    const footplate=footplates.find(part=>part.id===support.attachmentPartId);
+    if(!footplate)issues.push({severity:"error",partId:support.id,message:"تکیه‌گاه سازه‌ای به صفحه زیرجک متناظر متصل نشده است."});
+    else if(support.width<footplate.width||support.depth<footplate.depth)issues.push({severity:"error",partId:support.id,message:"ابعاد پلان تکیه‌گاه از صفحه زیرجک کوچک‌تر است؛ انتقال بار و لبه‌گیری باید اصلاح شود."});
+  }
   if(model.hydraulicJackGeometry){
     const holes=model.hydraulicJackGeometry.features.filter(feature=>feature.kind==="mounting-hole");
-    if(holes.length!==4)issues.push({severity:"error",partId:footplate?.id??"hydraulic-cylinder-1",message:"الگوی مهار جک Hydronic باید دقیقاً چهار سوراخ مستند داشته باشد."});
-    if(footplate)for(const hole of holes){const radius=(hole.dimensions.diameterMm??0)/2;if(hole.origin.x-radius<footplate.x||hole.origin.x+radius>footplate.x+footplate.width||hole.origin.y-radius<footplate.y||hole.origin.y+radius>footplate.y+footplate.depth)issues.push({severity:"error",partId:footplate.id,message:"یکی از سوراخ‌های مهار خارج از محدوده صفحه زیر جک قرار گرفته است."});}
-    if(footplate)issues.push({severity:"warning",partId:footplate.id,message:"ابعاد صفحه و چهار سوراخ مهار از نقشه بازسازی شده‌اند؛ کلاس پیچ/انکر، عمق کاشت، مقاومت بتن و محاسبه بار مهار هنوز تأیید نشده‌اند."});
+    if(holes.length!==4)issues.push({severity:"error",partId:footplates[0]?.id??"hydraulic-cylinder-1",message:"الگوی مهار جک Hydronic باید دقیقاً چهار سوراخ مستند داشته باشد."});
+    const base=footplates[0];
+    for(const footplate of footplates){
+      const dx=base?footplate.x-base.x:0,dy=base?footplate.y-base.y:0;
+      for(const hole of holes){const radius=(hole.dimensions.diameterMm??0)/2,hx=hole.origin.x+dx,hy=hole.origin.y+dy;if(hx-radius<footplate.x||hx+radius>footplate.x+footplate.width||hy-radius<footplate.y||hy+radius>footplate.y+footplate.depth)issues.push({severity:"error",partId:footplate.id,message:"یکی از سوراخ‌های مهار خارج از محدوده صفحه زیر جک قرار گرفته است."});}
+    }
+    if(footplates.length>0)issues.push({severity:"warning",partId:footplates[0].id,message:"ابعاد صفحه و چهار سوراخ مهار از نقشه بازسازی شده‌اند؛ کلاس پیچ/انکر، عمق کاشت، مقاومت بتن و محاسبه بار مهار هنوز تأیید نشده‌اند."});
+    const holeDiameter=Math.min(...holes.map(hole=>hole.dimensions.diameterMm??0));
+    if(model.parameters.hydraulicAnchorBoltDiameterMm!==undefined&&model.parameters.hydraulicAnchorBoltDiameterMm>holeDiameter)issues.push({severity:"error",partId:footplates[0]?.id??"hydraulic-footplate-main",message:"قطر انکر واردشده از قطر سوراخ مستند صفحه بزرگ‌تر است؛ این آرایش قابل نصب نیست."});
   }
   const ropesForLayout=model.paths??[];
   if(ropesForLayout.length>0){
