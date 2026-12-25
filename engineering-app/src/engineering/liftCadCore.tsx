@@ -36,7 +36,10 @@ function segmentDistanceSquared(p1:Vec3,q1:Vec3,p2:Vec3,q2:Vec3):number {
 }
 function intentionalPartContact(a:CadPart,b:CadPart):boolean {
   const kinds=[a.kind,b.kind];
-  return (kinds.includes("car")&&kinds.includes("door"))||(kinds.includes("buffer")&&(kinds.includes("car")||kinds.includes("counterweight")) )||(kinds.includes("traction-machine")&&kinds.includes("traction-sheave"))||(kinds.includes("car")&&kinds.includes("traction-sheave"))||(kinds.includes("counterweight")&&kinds.includes("traction-sheave"))||(kinds.includes("hydraulic-cylinder")&&kinds.includes("hydraulic-footplate"))||(kinds.includes("rope-anchor")&&(kinds.includes("car")||kinds.includes("counterweight")));
+  const intentionalBufferContact =
+    (a.id==="buffer-car"&&b.kind==="car")||(b.id==="buffer-car"&&a.kind==="car")||
+    (a.id==="buffer-counterweight"&&b.kind==="counterweight")||(b.id==="buffer-counterweight"&&a.kind==="counterweight");
+  return intentionalBufferContact||(kinds.includes("car")&&kinds.includes("door"))||(kinds.includes("traction-machine")&&kinds.includes("traction-sheave"))||(kinds.includes("car")&&kinds.includes("traction-sheave"))||(kinds.includes("counterweight")&&kinds.includes("traction-sheave"))||(kinds.includes("hydraulic-cylinder")&&kinds.includes("hydraulic-footplate"))||(kinds.includes("rope-anchor")&&(kinds.includes("car")||kinds.includes("counterweight")));
 }
 
 export const LIFT_PART_LIBRARY: ReadonlyArray<{ kind: CadPartKind; nameFa: string; nameEn: string; material: string; descriptionFa: string; descriptionEn: string }> = [
