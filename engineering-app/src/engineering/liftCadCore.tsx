@@ -245,7 +245,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
   const counterweightCenterX = input.tractionSuspensionRatio === 2
     ? Math.min(defaultCounterweightCenterX, shaftW - ropeSheaveRadius - (input.tractionRopeAnchorWidthMm ?? 0) / 2 - 10)
     : defaultCounterweightCenterX;
-  const reevingMachineCenterX = input.tractionSuspensionRatio === 2 ? (carCenterX + counterweightCenterX) / 2 : undefined;
+  const reevingMachineCenterX = input.tractionSuspensionRatio === 2 ? Math.min(carX + carW + 50, shaftW - tractionMachineWidth / 2) : undefined;
   const machineX = input.tractionMachineXmm ?? (machineRoomArrangement === "mr" ? (machineRoomWidth - tractionMachineWidth) / 2 : (reevingMachineCenterX === undefined ? shaftW - tractionMachineWidth - 100 : reevingMachineCenterX - tractionMachineWidth / 2));
   const machineY = input.tractionMachineYmm ?? (machineRoomArrangement === "mr" ? (machineRoomDepth - tractionMachineDepth) / 2 : carCenterY - tractionMachineDepth / 2);
   const hydraulicCylinderCatalog=MANUFACTURER_REFERENCE_CATALOG.find(item=>item.id===input.hydraulicCylinderCatalogId);
@@ -378,8 +378,8 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
             {
               startBranch:1,endBranch:-1,
               tangentModes:["internal","internal"],
-              tangentBranches:[-1,1],
-              wrapDirections:[-1,-1,1],
+              tangentBranches:[1,1],
+              wrapDirections:[-1,1,-1],
               arcSegments:24,
             },
           );
