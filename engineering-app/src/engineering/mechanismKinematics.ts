@@ -104,6 +104,8 @@ export type EscalatorTrackDefinition = {
   /** Parametric guide profile; not a manufacturer section unless supported by a source drawing. */
   guideRailProfileMm?: { baseWidthMm: number; baseThicknessMm: number; webWidthMm: number; webHeightMm: number };
   initialChainPhaseMm?: number;
+  /** Measured opening width of a sprocket tooth pocket; omit until sourced from a drawing. */
+  sprocketToothPocketWidthMm?: number;
 };
 
 export type EscalatorSprocketTrackGeometry = {
@@ -134,6 +136,17 @@ export type EscalatorChainPose = {
   rollerDiameterMm?: number;
   rollerWidthMm?: number;
   sprocketTrackGeometry?: EscalatorSprocketTrackGeometry;
+  driveSprocketRotationRad: number;
+  idlerSprocketRotationRad: number;
+  driveSprocketToothPositions: Vector3Mm[];
+  idlerSprocketToothPositions: Vector3Mm[];
+  sprocketEngagement: {
+    drive: { engagedRollerCount: number; maxAngularPhaseErrorRad: number; maxRadialPitchDeviationMm: number };
+    idler: { engagedRollerCount: number; maxAngularPhaseErrorRad: number; maxRadialPitchDeviationMm: number };
+    phaseToleranceRad?: number;
+    phaseAligned?: boolean;
+    toothPocketClearanceMm?: number;
+  };
 };
 
 const distance3 = (a: Vector3Mm, b: Vector3Mm): number => Math.hypot(b.x-a.x, b.y-a.y, b.z-a.z);
@@ -234,6 +247,9 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
   finitePositive(definition.rollerAxleOffsetMm, "Step roller axle offset");
   if (definition.rollerDiameterMm !== undefined) finitePositive(definition.rollerDiameterMm, "Step roller diameter");
   if (definition.rollerWidthMm !== undefined) finitePositive(definition.rollerWidthMm, "Step roller width");
+  if (definition.sprocketToothPocketWidthMm !== undefined) finitePositive(definition.sprocketToothPocketWidthMm, "Sprocket tooth pocket width");
+  if (definition.sprocketToothPocketWidthMm !== undefined && definition.rollerDiameterMm === undefined) throw new Error("A roller diameter is required to validate sprocket tooth-pocket clearance.");
+  if (definition.sprocketToothPocketWidthMm !== undefined && definition.sprocketToothPocketWidthMm <= (definition.rollerDiameterMm as number)) throw new Error("Sprocket tooth-pocket width must exceed the roller diameter.");
   if (definition.guideRailProfileMm) {
     const profile=definition.guideRailProfileMm;
     for (const [label,value] of Object.entries(profile)) finitePositive(value, `Guide rail ${label}`);
@@ -277,9 +293,60 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
       { ...point, y: point.y + definition.chainSpacingMm / 2 },
     ]),
   );
+  const driveSprocketRotationRad = -chainTravelMm / driveSprocketRadiusMm;
+  const idlerSprocketRotationRad = -chainTravelMm / idlerSprocketRadiusMm;
+  const rotateToothPoints = (points: Vector3Mm[], center: Vector3Mm, angle: number): Vector3Mm[] =>
+    points.map(point => {
+      const x = point.x - center.x, z = point.z - center.z;
+      return { x: center.x + x * Math.cos(angle) - z * Math.sin(angle), y: point.y, z: center.z + x * Math.sin(angle) + z * Math.cos(angle) };
+    });
+  const generated = sprocketTrackGeometry;
+  const axis = unit3(definition.idlerSprocketCenter.x - definition.driveSprocketCenter.x, definition.idlerSprocketCenter.z - definition.driveSprocketCenter.z);
+  const upperAngle = Math.atan2(axis.x, -axis.z);
+  const fallbackToothPoints = (center: Vector3Mm, startAngle: number): Vector3Mm[] =>
+    Array.from({ length: definition.sprocketToothCount }, (_, index) => {
+      const angle = startAngle - index * Math.PI * 2 / definition.sprocketToothCount;
+      return { x: center.x + Math.cos(angle) * driveSprocketRadiusMm, y: center.y, z: center.z + Math.sin(angle) * driveSprocketRadiusMm };
+    });
+  const driveBaseTeeth = generated?.driveSprocketToothPitchPoints ?? fallbackToothPoints(definition.driveSprocketCenter, upperAngle - Math.PI);
+  const idlerBaseTeeth = generated?.idlerSprocketToothPitchPoints ?? fallbackToothPoints(definition.idlerSprocketCenter, upperAngle);
+  const driveSprocketToothPositions = rotateToothPoints(driveBaseTeeth, definition.driveSprocketCenter, driveSprocketRotationRad);
+  const idlerSprocketToothPositions = rotateToothPoints(idlerBaseTeeth, definition.idlerSprocketCenter, idlerSprocketRotationRad);
+  const wrappedAngle = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
+  const measureEngagement = (center: Vector3Mm, teeth: Vector3Mm[]) => {
+    const pitchRadius = driveSprocketRadiusMm;
+    const angularPitch = Math.PI * 2 / definition.sprocketToothCount;
+    const arcRollers = linkPositions.filter(point => {
+      const radial = Math.hypot(point.x - center.x, point.z - center.z);
+      return radial <= pitchRadius + 1e-5 && radial >= pitchRadius * Math.cos(angularPitch / 2) - 1e-5;
+    });
+    let maxAngularPhaseErrorRad = 0, maxRadialPitchDeviationMm = 0;
+    for (const roller of arcRollers) {
+      const angle = Math.atan2(roller.z - center.z, roller.x - center.x);
+      const nearestError = teeth.reduce((best, tooth) => {
+        const toothAngle = Math.atan2(tooth.z - center.z, tooth.x - center.x);
+        return Math.min(best, Math.abs(wrappedAngle(angle - toothAngle)));
+      }, Math.PI);
+      maxAngularPhaseErrorRad = Math.max(maxAngularPhaseErrorRad, nearestError);
+      maxRadialPitchDeviationMm = Math.max(maxRadialPitchDeviationMm, Math.abs(pitchRadius - Math.hypot(roller.x - center.x, roller.z - center.z)));
+    }
+    return { engagedRollerCount: arcRollers.length, maxAngularPhaseErrorRad, maxRadialPitchDeviationMm };
+  };
+  const driveEngagement = measureEngagement(definition.driveSprocketCenter, driveSprocketToothPositions);
+  const idlerEngagement = measureEngagement(definition.idlerSprocketCenter, idlerSprocketToothPositions);
+  const toothPocketClearanceMm = definition.sprocketToothPocketWidthMm === undefined ? undefined : (definition.sprocketToothPocketWidthMm - (definition.rollerDiameterMm as number)) / 2;
+  const phaseToleranceRad = toothPocketClearanceMm === undefined ? undefined : Math.asin(Math.min(1, toothPocketClearanceMm / driveSprocketRadiusMm));
   return {
     pathLengthMm, linkCount, chainTravelMm, driveSprocketRadiusMm, idlerSprocketRadiusMm,
-    driveSprocketAngleRad: chainTravelMm / driveSprocketRadiusMm,
+    driveSprocketAngleRad: Math.abs(driveSprocketRotationRad),
+    driveSprocketRotationRad, idlerSprocketRotationRad,
+    driveSprocketToothPositions, idlerSprocketToothPositions,
+    sprocketEngagement: {
+      drive: driveEngagement, idler: idlerEngagement, phaseToleranceRad,
+      phaseAligned: phaseToleranceRad === undefined ? undefined :
+        driveEngagement.maxAngularPhaseErrorRad <= phaseToleranceRad + 1e-8 && idlerEngagement.maxAngularPhaseErrorRad <= phaseToleranceRad + 1e-8,
+      toothPocketClearanceMm,
+    },
     linkPositions, leftChainLinkPositions, rightChainLinkPositions, stepRollerPairs,
     rollerEnvelopeCenters, rollerDiameterMm: definition.rollerDiameterMm, rollerWidthMm: definition.rollerWidthMm, sprocketTrackGeometry,
   };
