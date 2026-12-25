@@ -141,7 +141,7 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
     const anchorParts=model.parts.filter(part=>part.kind==="rope-anchor");
     const dimensionsConfigured=[model.parameters.tractionRopeAnchorWidthMm,model.parameters.tractionRopeAnchorDepthMm,model.parameters.tractionRopeAnchorHeightMm].every(value=>value!==undefined&&Number.isFinite(value)&&value>0);
     if(!dimensionsConfigured)issues.push({severity:"warning",partId:"traction-rope-anchors",message:"نقاط اتصال طناب ثبت شده‌اند، اما به‌دلیل نبود سه بُعد مهار، پاکت هندسی سخت‌افزار ساخته نشده است."});
-    else if(anchorParts.length!==ropesForLayout.length*2)issues.push({severity:"error",partId:"traction-rope-anchors",message:"برای هر طناب باید دو پاکت مهار ابتدا و انتها ساخته شود."});
+    else if(anchorParts.length<ropesForLayout.length*2)issues.push({severity:"error",partId:"traction-rope-anchors",message:"برای هر طناب باید دو پاکت مهار ابتدا و انتها ساخته شود."});
     if(anchorParts.length>0)issues.push({severity:"warning",partId:"traction-rope-anchors",message:"مهارها فقط پاکت ابعادی قابل‌تنظیم هستند؛ نوع سوکت/گوه، پیچ، ظرفیت کششی، عمق کاشت و جزئیات اتصال هنوز از نقشه سازنده تأیید نشده‌اند."});
     for(const rope of ropesForLayout){
       if(!rope.startAnchorId||!rope.endAnchorId)issues.push({severity:"error",partId:rope.id,message:"شناسه مهار ابتدا یا انتهای مسیر طناب تعریف نشده است."});
