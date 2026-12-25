@@ -24,6 +24,9 @@ const colors: Record<string, string> = {
   shaft: "#91a7ba", car: "#397da8", door: "#e5bd63", "guide-rail": "#d4a84e",
   counterweight: "#8d9ba8", buffer: "#c47d56", truss: "#54738b", steps: "#d5b66d",
   handrail: "#e8d39b", landing: "#6e8799", drive: "#b78f3a", tension: "#8798a5", skirt: "#9baebc",
+  "maintenance-access": "#2d9c8b", "machine-extraction-path": "#a78bfa",
+  "hydraulic-support": "#7f8c9a", "hydraulic-footplate": "#d2a65a",
+  "hydraulic-cylinder": "#6b9db7", "hydraulic-power-unit": "#b18b5b",
 };
 
 export default function EngineeringViewport({ parts, equipmentType, bounds, selectedPartId, selectedPartIds, assemblies = [], joints = [], onSelectPart, onTransformPart, onTransformParts }: Props) {
