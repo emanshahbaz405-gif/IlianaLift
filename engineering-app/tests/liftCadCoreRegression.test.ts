@@ -148,6 +148,62 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(validateCadAssembly(model).some(issue=>issue.severity==="error"&&issue.category==="rope-crossing")).toBe(false);
   });
 
+  it("keeps 2:1 dead-end anchors fixed while moving sheaves follow the full travel course", () => {
+    const common = {
+      ...input,
+      tractionRopeCount: 2,
+      tractionRopeDiameterMm: 10,
+      tractionRopeSpacingMm: 30,
+      tractionRopeMinimumClearanceMm: 15,
+      tractionSheaveDiameterMm: 300,
+      tractionSheaveFaceWidthMm: 80,
+      tractionSheaveGrooveCount: 2,
+      tractionSuspensionRatio: 2 as const,
+      tractionRopeAnchorWidthMm: 80,
+      tractionRopeAnchorDepthMm: 20,
+      tractionRopeAnchorHeightMm: 20,
+    };
+    const ceilingZ = input.travelMm + input.overheadMm;
+    for (const [index, carZ] of [0, 4500, 9000, 13500, 18000].entries()) {
+      const counterweightZ = input.travelMm - carZ;
+      const model = buildLiftCadModel(common, index + 1, { carZMm: carZ, counterweightZMm: counterweightZ });
+      const carPulley = model.parts.find(part=>part.id==="traction-sheave-car")!;
+      const counterweightPulley = model.parts.find(part=>part.id==="traction-sheave-counterweight")!;
+      expect(carPulley.z).toBeCloseTo(carZ+2200,8);
+      expect(counterweightPulley.z).toBeCloseTo(counterweightZ+1900,8);
+      for (const rope of model.paths!) {
+        expect(rope.startAnchorRole).toBe("fixed-overhead");
+        expect(rope.endAnchorRole).toBe("fixed-overhead");
+        const startAnchor = model.parts.find(part=>part.id===rope.startAnchorId)!;
+        const endAnchor = model.parts.find(part=>part.id===rope.endAnchorId)!;
+        expect(startAnchor.z+startAnchor.height).toBeCloseTo(ceilingZ,8);
+        expect(endAnchor.z+endAnchor.height).toBeCloseTo(ceilingZ,8);
+      }
+      const issues = validateCadAssembly(model);
+      expect(issues.some(issue=>issue.severity==="error"&&issue.category==="rope-crossing")).toBe(false);
+      expect(issues.some(issue=>issue.severity==="error"&&issue.category==="rope-interference")).toBe(false);
+    }
+  });
+
+  it("rejects rope spacing and sheave face-width combinations that cannot contain the rope set", () => {
+    const model = buildLiftCadModel({
+      ...input,
+      tractionRopeCount: 4,
+      tractionRopeDiameterMm: 10,
+      tractionRopeSpacingMm: 8,
+      tractionRopeMinimumClearanceMm: 10,
+      tractionSheaveDiameterMm: 400,
+      tractionSheaveFaceWidthMm: 30,
+      tractionSheaveGrooveCount: 4,
+      tractionSuspensionRatio: 1,
+    });
+    const issues = validateCadAssembly(model);
+    expect(model.ropeLayout?.minimumSurfaceGapMm).toBe(-2);
+    expect(model.ropeLayout?.fitsSheaveFace).toBe(false);
+    expect(issues.some(issue=>issue.severity==="error"&&issue.category==="rope-crossing")).toBe(true);
+    expect(issues.some(issue=>issue.severity==="error"&&issue.message.includes("عرض موردنیاز"))).toBe(true);
+  });
+
   it("reports 3D solid interferences with component identities while ignoring intended machine/sheave assembly contact", () => {
     const model = buildLiftCadModel({ ...input, tractionSheaveDiameterMm: 400 });
     const withObstruction = {
