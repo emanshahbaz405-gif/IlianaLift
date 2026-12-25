@@ -5,7 +5,7 @@ import {
   type ElevatorTractionDefinition,
   type EscalatorTrackDefinition,
 } from "../src/engineering/mechanismKinematics";
-import { createEngineeringProject, deriveEngineeringProject, updateEngineeringMechanism } from "../src/engineering/engineeringProjectModel";
+import { createEngineeringProject, deriveEngineeringProject, updateEngineeringMechanism, updateElevatorParametersAndLegacyDesign } from "../src/engineering/engineeringProjectModel";
 
 const elevator = (reeving: "1:1" | "2:1"): ElevatorTractionDefinition => ({
   kind: "elevator-traction",
@@ -108,6 +108,27 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(derived.parts.find(part => part.id === "car-main")?.z).toBeCloseTo(8100 - 250 * Math.PI / 4, 8);
     expect(derived.parts.find(part => part.id === "door-main")?.z).toBeCloseTo(8100 - 250 * Math.PI / 4, 8);
     expect(derived.parts.find(part => part.id === "counterweight-main")?.z).toBeCloseTo(8100 + 250 * Math.PI / 4, 8);
+  });
+
+  it("moves traction rope paths and 2:1 moving pulleys with the central elevator pose", () => {
+    const base = updateElevatorParametersAndLegacyDesign(
+      createEngineeringProject("elevator", "Rope path motion"),
+      { tractionRopeCount: 4, tractionRopeDiameterMm: 10, tractionSheaveDiameterMm: 500, tractionSuspensionRatio: 2 },
+    );
+    const initialModel = deriveEngineeringProject(base).elevatorCadModel;
+    const initialRope = initialModel?.paths?.[0];
+    expect(initialRope).toBeDefined();
+    const updated = updateEngineeringMechanism(base, elevator("2:1"), Math.PI / 2);
+    const derived = deriveEngineeringProject(updated);
+    const movedRope = derived.elevatorCadModel?.paths?.[0];
+    expect(movedRope).toBeDefined();
+    expect(movedRope?.points[2].z).toBeCloseTo((initialRope?.points[2].z || 0) - 250 * Math.PI / 4, 8);
+    expect(derived.parts.find(part => part.id === "traction-sheave-car")?.z).toBeCloseTo(
+      (initialModel?.parts.find(part => part.id === "traction-sheave-car")?.z || 0) - 250 * Math.PI / 4, 8,
+    );
+    expect(derived.parts.find(part => part.id === "traction-sheave-counterweight")?.z).toBeCloseTo(
+      (initialModel?.parts.find(part => part.id === "traction-sheave-counterweight")?.z || 0) + 250 * Math.PI / 4, 8,
+    );
   });
 
   it("stores and derives escalator chain pose through the central project model", () => {
