@@ -2,6 +2,7 @@
 import {
   solveElevatorTractionPose,
   solveEscalatorChainPose,
+  buildEscalatorSprocketTrackGeometry,
   type ElevatorTractionDefinition,
   type EscalatorTrackDefinition,
 } from "../src/engineering/mechanismKinematics";
@@ -127,6 +128,38 @@ describe("Central elevator and escalator mechanism kinematics", () => {
   it("rejects car travel limits that violate pit or overhead clearance", () => {
     const invalid = { ...elevator("1:1"), carTravelMaxZMm: 18100 };
     expect(() => solveElevatorTractionPose(invalid, 0)).toThrow(/pit or overhead clearance envelope/);
+  });
+
+  it("generates tangent sprocket arcs with distinct forward and return runs", () => {
+    const arcSegments = 96;
+    const radius = escalator.chainPitchMm / (2 * Math.sin(Math.PI / escalator.sprocketToothCount));
+    const polygonalArcLength = 4 * radius * arcSegments * Math.sin(Math.PI / (2 * arcSegments));
+    const centerDistance = (2400 - polygonalArcLength) / 2;
+    const generatedDefinition: EscalatorTrackDefinition = {
+      ...escalator,
+      closedPath: undefined,
+      driveSprocketCenter: { x: 0, y: 0, z: 0 },
+      idlerSprocketCenter: { x: centerDistance, y: 0, z: 0 },
+    };
+    const geometry = buildEscalatorSprocketTrackGeometry(generatedDefinition, arcSegments);
+    expect(geometry.closedPath[0]).toEqual(geometry.closedPath[geometry.closedPath.length - 1]);
+    expect(geometry.driveSprocketArc).toHaveLength(arcSegments + 1);
+    expect(geometry.idlerSprocketArc).toHaveLength(arcSegments + 1);
+    expect(geometry.forwardRunCenterline[0].z).toBeGreaterThan(0);
+    expect(geometry.returnRunCenterline[0].z).toBeLessThan(0);
+    const pose = solveEscalatorChainPose(generatedDefinition, 0);
+    expect(pose.pathLengthMm).toBeCloseTo(2400, 3);
+    expect(pose.linkCount).toBe(24);
+    expect(pose.sprocketTrackGeometry).toBeDefined();
+  });
+
+  it("rejects overlapping sprocket pitch circles when generating the escalator return loop", () => {
+    expect(() => buildEscalatorSprocketTrackGeometry({
+      chainPitchMm: 100,
+      sprocketToothCount: 12,
+      driveSprocketCenter: { x: 0, y: 0, z: 0 },
+      idlerSprocketCenter: { x: 100, y: 0, z: 0 },
+    })).toThrow(/must not overlap/);
   });
 
   it("closes the escalator step chain and distributes links at chain pitch", () => {
