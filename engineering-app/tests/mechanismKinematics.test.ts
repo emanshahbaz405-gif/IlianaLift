@@ -48,6 +48,7 @@ const escalator: EscalatorTrackDefinition = {
   idlerSprocketCenter: { x: 200, y: 0, z: 200 },
   chainSpacingMm: 800,
   rollerAxleOffsetMm: 200,
+  rollerDiameterMm: 50,
 };
 
 describe("Pulley rope geometry", () => {
@@ -91,6 +92,36 @@ describe("Pulley rope geometry", () => {
       expect(firstRadial.x * direction.x + firstRadial.z * direction.z).toBeCloseTo(0, 7);
       expect(secondRadial.x * direction.x + secondRadial.z * direction.z).toBeCloseTo(0, 7);
     }
+  });
+
+  it("builds a tangent 2:1 reeving route through car, drive and counterweight pulleys", () => {
+    const radius=50, y=0;
+    const pulleys=[
+      {center:{x:0,y,z:50},radiusMm:radius},
+      {center:{x:300,y,z:300},radiusMm:radius},
+      {center:{x:600,y,z:50},radiusMm:radius},
+    ];
+    const path=buildPulleyRopePath(
+      {x:-50,y,z:500},{x:650,y,z:500},pulleys,
+      {startBranch:1,endBranch:-1,tangentModes:["internal","internal"],tangentBranches:[-1,1],wrapDirections:[-1,-1,1],arcSegments:24},
+    );
+    expect(path).toHaveLength(77);
+    const dot=(a:{x:number;z:number},b:{x:number;z:number})=>a.x*b.x+a.z*b.z;
+    const checks=[
+      [path[0],path[1],pulleys[0].center],
+      [path[25],path[26],pulleys[0].center],
+      [path[25],path[26],pulleys[1].center],
+      [path[50],path[51],pulleys[1].center],
+      [path[50],path[51],pulleys[2].center],
+      [path[75],path[76],pulleys[2].center],
+    ];
+    for(const [a,b,center] of checks){
+      const radial={x:a.x-center.x,z:a.z-center.z};
+      const line={x:b.x-a.x,z:b.z-a.z};
+      expect(Math.abs(dot(radial,line))).toBeLessThan(1e-5);
+    }
+    expect(path[0]).toEqual({x:-50,y,z:500});
+    expect(path[path.length-1]).toEqual({x:650,y,z:500});
   });
 
   it("rejects an internal tangent when the pulley pitch circles overlap", () => {
@@ -146,12 +177,16 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(geometry.closedPath[0]).toEqual(geometry.closedPath[geometry.closedPath.length - 1]);
     expect(geometry.driveSprocketArc).toHaveLength(arcSegments + 1);
     expect(geometry.idlerSprocketArc).toHaveLength(arcSegments + 1);
+    expect(geometry.guideRailCenterlines.left).toHaveLength(geometry.closedPath.length);
+    expect(geometry.guideRailCenterlines.right[0].y-geometry.guideRailCenterlines.left[0].y).toBeCloseTo(800,8);
     expect(geometry.forwardRunCenterline[0].z).toBeGreaterThan(0);
     expect(geometry.returnRunCenterline[0].z).toBeLessThan(0);
     const pose = solveEscalatorChainPose(generatedDefinition, 0);
     expect(pose.pathLengthMm).toBeCloseTo(2400, 3);
     expect(pose.linkCount).toBe(24);
     expect(pose.sprocketTrackGeometry).toBeDefined();
+    expect(pose.rollerEnvelopeCenters).toHaveLength(pose.linkCount*4);
+    expect(pose.rollerDiameterMm).toBe(50);
   });
 
   it("rejects overlapping sprocket pitch circles when generating the escalator return loop", () => {
@@ -225,6 +260,9 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     const derived = deriveEngineeringProject(updated);
     expect(derived.mechanismPose && "linkCount" in derived.mechanismPose ? derived.mechanismPose.linkCount : undefined).toBe(12);
     expect(derived.mechanismPose && "linkPositions" in derived.mechanismPose ? derived.mechanismPose.linkPositions : []).toHaveLength(12);
+    expect(derived.parts.filter(part=>part.kind==="track-rail")).toHaveLength(2);
+    expect(derived.parts.filter(part=>part.kind==="step-roller")).toHaveLength(48);
+    expect(derived.parts.find(part=>part.id==="step-guide-rail-left")?.assemblyPath).toEqual(["escalator","step-chain","guide-rails"]);
   });
 
 });
