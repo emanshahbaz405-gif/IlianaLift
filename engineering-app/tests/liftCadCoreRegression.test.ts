@@ -96,6 +96,8 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
         spacingSource: "configured",
       });
       expect(model.paths).toHaveLength(4);
+      const driveSheave = model.parts.find(part => part.id === "traction-sheave-drive")!;
+      expect(driveSheave.y + driveSheave.depth/2).toBeCloseTo(input.shaftDepthMm/2,8);
       const lanes = model.paths!.map(rope => rope.points[0].y).sort((a,b)=>a-b);
       for (let lane = 1; lane < lanes.length; lane++) expect(lanes[lane]-lanes[lane-1]).toBeCloseTo(30,8);
       expect(model.parts.filter(part => part.kind === "rope-anchor")).toHaveLength(8);
@@ -132,6 +134,10 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
       tractionRopeAnchorHeightMm: 20,
     }, 1, { carZMm: 5000, counterweightZMm: 11000 });
     expect(model.paths).toHaveLength(2);
+    const driveSheave = model.parts.find(part => part.id === "traction-sheave-drive")!;
+    const car = model.parts.find(part=>part.id==="car-main")!, counterweight = model.parts.find(part=>part.id==="counterweight-main")!;
+    expect(driveSheave.x + driveSheave.width/2).toBeCloseTo((car.x+car.width/2+counterweight.x+counterweight.width/2)/2,8);
+    expect(driveSheave.y + driveSheave.depth/2).toBeCloseTo(input.shaftDepthMm/2,8);
     for (const rope of model.paths!) {
       expect(rope.startAnchorRole).toBe("fixed-overhead");
       expect(rope.endAnchorRole).toBe("fixed-overhead");
@@ -139,6 +145,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
       expect(model.parts.find(part => part.id === rope.startAnchorId)?.anchorRole).toBe("fixed-overhead");
       expect(model.parts.find(part => part.id === rope.endAnchorId)?.anchorRole).toBe("fixed-overhead");
     }
+    expect(validateCadAssembly(model).some(issue=>issue.severity==="error"&&issue.category==="rope-crossing")).toBe(false);
   });
 
   it("reports 3D solid interferences with component identities while ignoring intended machine/sheave assembly contact", () => {
