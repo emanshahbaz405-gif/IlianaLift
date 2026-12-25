@@ -246,6 +246,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
   const overallDepth = Math.max(shaftD, ...(machineRoomArrangement === "mr" && input.drive === "traction" ? [machineRoomDepth] : []), ...hydraulicPowerUnitPart.map(part=>part.y+part.depth));
   const overallHeight = input.travelMm + input.pitMm + input.overheadMm + (input.drive === "traction" && machineRoomArrangement === "mr" ? machineRoomHeight : 0);
   const paths: CadPath[] = [];
+  let ropeLayout: LiftCadModel["ropeLayout"];
   if (input.drive === "traction" && (input.tractionSuspensionRatio === 1 || input.tractionSuspensionRatio === 2)) {
     const count = Number.isInteger(input.tractionRopeCount) && (input.tractionRopeCount || 0) > 0 ? input.tractionRopeCount as number : 0;
     const dia = input.tractionRopeDiameterMm && input.tractionRopeDiameterMm > 0 ? input.tractionRopeDiameterMm : 0;
@@ -255,7 +256,33 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
     const driveSheave = parts.find(part => part.kind === "traction-sheave");
     if (count > 0 && dia > 0 && sheaveDia > 0 && cw && driveSheave) {
       const radius = sheaveDia / 2;
-      const ropeSpan = Math.min(120, Math.max(dia * 2, 24));
+      const spacingConfigured = Number.isFinite(input.tractionRopeSpacingMm) && (input.tractionRopeSpacingMm ?? 0) > 0;
+      const ropeSpan = count > 1 ? (spacingConfigured ? input.tractionRopeSpacingMm as number : Math.max(dia * 2, 24)) : 0;
+      const requiredFaceWidthMm = dia + Math.max(0, count - 1) * ropeSpan;
+      ropeLayout = {
+        centerSpacingMm: ropeSpan,
+        minimumSurfaceGapMm: count > 1 ? ropeSpan - dia : 0,
+        requiredFaceWidthMm,
+        availableFaceWidthMm: input.tractionSheaveFaceWidthMm,
+        fitsSheaveFace: input.tractionSheaveFaceWidthMm === undefined ? undefined : requiredFaceWidthMm <= input.tractionSheaveFaceWidthMm + EPSILON,
+        spacingSource: spacingConfigured || count === 1 ? "configured" : "provisional-diameter-derived",
+      };
+      const anchorWidth = input.tractionRopeAnchorWidthMm;
+      const anchorDepth = input.tractionRopeAnchorDepthMm;
+      const anchorHeight = input.tractionRopeAnchorHeightMm;
+      const anchorEnvelopeConfigured = [anchorWidth, anchorDepth, anchorHeight].every(value => value !== undefined && Number.isFinite(value) && value > 0);
+      const addAnchorEnvelope = (id: string, name: string, point: Vec3, role: CadPart["anchorRole"], attachmentPartId: string) => {
+        if (!anchorEnvelopeConfigured) return;
+        parts.push({
+          id, kind: "rope-anchor", name,
+          x: point.x - (anchorWidth as number) / 2,
+          y: point.y - (anchorDepth as number) / 2,
+          z: point.z - (anchorHeight as number),
+          width: anchorWidth as number, depth: anchorDepth as number, height: anchorHeight as number,
+          material: "configurable-rope-anchor-envelope-hardware-details-unverified",
+          editable: false, anchorRole: role, attachmentPartId,
+        });
+      };
       const machineCenterX = driveSheave.x + radius;
       const driveCenterZ = driveSheave.z + radius;
       const carAnchorZ = carZ + carHeight;
@@ -271,8 +298,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
       }
       for(let index=0;index<count;index++){
         const offset=(index-(count-1)/2)*ropeSpan;
-        // Rope grooves are distributed across the sheave face (Y); their
-        // pulley centers stay on the common X-Z center plane.
+        // Groove and rope planes are separated by an explicit center-to-center spacing.
         const carXLine=carCenterX, cwXLine=cwCenterX, ropeY=carCenterY+offset;
         let points:Array<{x:number;y:number;z:number}>;
         if(ratio===1){
@@ -285,8 +311,6 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
         } else {
           // 2:1 topology: fixed overhead dead-end -> car moving pulley ->
           // fixed drive sheave -> counterweight moving pulley -> fixed dead-end.
-          // All three pitch circles share this rope plane; tangent branches and
-          // wrap directions are explicit rather than hand-drawn polylines.
           const ceilingZ=input.travelMm+input.overheadMm;
           const carPulleyCenter={x:carXLine,y:ropeY,z:carAnchorZ+radius};
           const drivePulleyCenter={x:machineCenterX,y:ropeY,z:driveCenterZ};
@@ -308,11 +332,22 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
             },
           );
         }
-        paths.push({id:`traction-rope-${index+1}`,kind:"traction-rope",ropeIndex:index+1,diameterMm:dia,points,material:"rope-specification-unverified"});
+        const startAnchorId=`traction-rope-anchor-${index+1}-start`;
+        const endAnchorId=`traction-rope-anchor-${index+1}-end`;
+        const startRole=ratio===1?"car-moving" as const:"fixed-overhead" as const;
+        const endRole=ratio===1?"counterweight-moving" as const:"fixed-overhead" as const;
+        addAnchorEnvelope(startAnchorId,`Rope ${index+1} ${startRole} termination envelope`,points[0],startRole,ratio===1?"car-main":"shaft-main");
+        addAnchorEnvelope(endAnchorId,`Rope ${index+1} ${endRole} termination envelope`,points[points.length-1],endRole,ratio===1?"counterweight-main":"shaft-main");
+        paths.push({
+          id:`traction-rope-${index+1}`,kind:"traction-rope",ropeIndex:index+1,diameterMm:dia,points,
+          material:"rope-specification-unverified",centerOffsetMm:offset,startAnchorId,endAnchorId,
+          startAnchorRole:startRole,endAnchorRole:endRole,
+          movingPulleyPartIds:ratio===2?["traction-sheave-car","traction-sheave-counterweight"]:[],
+        });
       }
     }
   }
-  return { schemaVersion: 1, units: "mm", revision, parameters: { ...input, machineRoomArrangement }, parts, paths, hydraulicJackGeometry, hydraulicPipeRoutes: [], hydraulicPortReferences: hydraulicJackGeometry?.ports ?? [], bounds: { width: overallWidth, depth: overallDepth, height: overallHeight } };
+  return { schemaVersion: 1, units: "mm", revision, parameters: { ...input, machineRoomArrangement }, parts, paths, ropeLayout, hydraulicJackGeometry, hydraulicPipeRoutes: [], hydraulicPortReferences: hydraulicJackGeometry?.ports ?? [], bounds: { width: overallWidth, depth: overallDepth, height: overallHeight } };
 }
 
 function svgFrame(content: string, title: string) {
