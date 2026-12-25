@@ -436,7 +436,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(configured.rollerWidthMm).toBe(escalator.rollerWidthMm);
   });
 
-  it("creates revision-tracked closed OCCT sweep features for both continuous T-section guide rails", () => {
+  it("creates revision-tracked open sweeps and a fused seam bridge for both continuous T-section guide rails", () => {
     const centerDistance = (2400 - escalator.sprocketToothCount * escalator.chainPitchMm) / 2;
     const generated: EscalatorTrackDefinition = {
       ...escalator,
@@ -451,16 +451,20 @@ describe("Central elevator and escalator mechanism kinematics", () => {
       0,
     );
     const graph = buildEngineeringFeatureGraph(project);
-    expect(project.sketches?.filter(sketch => sketch.id.startsWith("escalator-guide-rail-"))).toHaveLength(4);
+    expect(project.sketches?.filter(sketch => sketch.id.startsWith("escalator-guide-rail-"))).toHaveLength(8);
     expect(graph.ordered.map(feature => feature.id).sort()).toEqual([
-      "escalator-guide-rail-sweep-left",
-      "escalator-guide-rail-sweep-right",
-    ]);
+      "escalator-guide-rail-main-sweep-left",
+      "escalator-guide-rail-main-sweep-right",
+      "escalator-guide-rail-bridge-sweep-left",
+      "escalator-guide-rail-bridge-sweep-right",
+      "escalator-guide-rail-fuse-left",
+      "escalator-guide-rail-fuse-right",
+    ].sort());
     expect(graph.missingSketches).toEqual([]);
     expect(graph.staleSketches).toEqual([]);
     for (const side of ["left", "right"] as const) {
       const profileSketch = project.sketches?.find(sketch => sketch.id === "escalator-guide-rail-profile-" + side);
-      const pathSketch = project.sketches?.find(sketch => sketch.id === "escalator-guide-rail-path-" + side);
+      const pathSketch = project.sketches?.find(sketch => sketch.id === "escalator-guide-rail-main-path-" + side);
       expect(profileSketch?.plane).toBe("YZ");
       expect(profileSketch?.entities[0].closed).toBe(true);
       expect(profileSketch?.entities[0].points).toHaveLength(8);
@@ -468,11 +472,13 @@ describe("Central elevator and escalator mechanism kinematics", () => {
       expect(pathSketch?.entities[0].closed).toBe(false);
       const points = pathSketch?.entities[0].points || [];
       expect(points.length).toBeGreaterThan(20);
-      expect(points[0]).toEqual(points[points.length - 1]);
-      const feature = project.featureHistory?.find(item => item.id === "escalator-guide-rail-sweep-" + side);
+      expect(points[0]).not.toEqual(points[points.length - 1]);
+      const feature = project.featureHistory?.find(item => item.id === "escalator-guide-rail-main-sweep-" + side);
       expect(feature?.sourceSketchIds).toHaveLength(2);
       expect(feature?.parameters?.workerType).toBe("sweep-solid");
       expect((feature?.parameters?.operationParameters as Record<string, unknown>)?.pathSketchId).toBe(pathSketch?.id);
+      expect(project.featureHistory?.find(item => item.id === "escalator-guide-rail-fuse-" + side)?.inputPartIds).toHaveLength(2);
+      expect(project.sketches?.find(sketch => sketch.id === "escalator-guide-rail-bridge-path-" + side)?.entities[0].points).toHaveLength(2);
     }
   });
 
@@ -486,7 +492,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
       idlerSprocketCenter: { x: centerDistance, y: 0, z: 0 },
     };
     const project = updateEngineeringMechanism(createEngineeringProject("escalator", "Rail sweep invalidation"), generated, 0);
-    const feature = project.featureHistory?.find(item => item.id === "escalator-guide-rail-sweep-left");
+    const feature = project.featureHistory?.find(item => item.id === "escalator-guide-rail-main-sweep-left");
     const snapshot = feature?.parameters?.partSnapshot as import("../src/engineering/engineeringProjectModel").EngineeringPart;
     const committed = {
       ...project,
@@ -501,8 +507,8 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(stale?.geometryStatus).toBe("stale");
     expect(stale?.occtMesh).toBeUndefined();
     const refreshed = changed.featureHistory?.find(item => item.id === "escalator-guide-rail-sweep-left");
-    expect(refreshed?.sourceSketchRevisions?.["escalator-guide-rail-path-left"]).toBe(
-      changed.sketches?.find(sketch => sketch.id === "escalator-guide-rail-path-left")?.revision,
+    expect(refreshed?.sourceSketchRevisions?.["escalator-guide-rail-main-path-left"]).toBe(
+      changed.sketches?.find(sketch => sketch.id === "escalator-guide-rail-main-path-left")?.revision,
     );
     expect(buildEngineeringFeatureGraph(changed).staleSketches).toEqual([]);
   });
