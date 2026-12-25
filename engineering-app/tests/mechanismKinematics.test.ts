@@ -50,6 +50,7 @@ const escalator: EscalatorTrackDefinition = {
   rollerAxleOffsetMm: 200,
   rollerDiameterMm: 50,
   rollerWidthMm: 20,
+  guideRailProfileMm: {baseWidthMm:40,baseThicknessMm:8,webWidthMm:12,webHeightMm:30},
 };
 
 describe("Pulley rope geometry", () => {
@@ -177,6 +178,14 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(geometry.closedPath[0]).toEqual(geometry.closedPath[geometry.closedPath.length - 1]);
     expect(geometry.driveSprocketArc).toHaveLength(arcSegments + 1);
     expect(geometry.idlerSprocketArc).toHaveLength(arcSegments + 1);
+    expect(geometry.driveSprocketToothPitchPoints).toHaveLength(escalator.sprocketToothCount);
+    expect(geometry.idlerSprocketToothPitchPoints).toHaveLength(escalator.sprocketToothCount);
+    for(const points of [geometry.driveSprocketToothPitchPoints,geometry.idlerSprocketToothPitchPoints]){
+      for(let index=0;index<points.length;index++){
+        const a=points[index],b=points[(index+1)%points.length];
+        expect(Math.hypot(a.x-b.x,a.z-b.z)).toBeCloseTo(escalator.chainPitchMm,7);
+      }
+    }
     expect(geometry.guideRailCenterlines.left).toHaveLength(geometry.closedPath.length);
     expect(geometry.guideRailCenterlines.right[0].y-geometry.guideRailCenterlines.left[0].y).toBeCloseTo(800,8);
     expect(geometry.forwardRunCenterline[0].z).toBeGreaterThan(0);
@@ -274,7 +283,11 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     const updated=updateEngineeringMechanism(project,generated,150);
     const derived=deriveEngineeringProject(updated);
     expect(derived.mechanismPose && "linkCount" in derived.mechanismPose ? derived.mechanismPose.linkCount : undefined).toBe(24);
-    expect(derived.parts.filter(part=>part.kind==="track-rail")).toHaveLength(2);
+    expect(derived.parts.filter(part=>part.kind==="track-rail")).toHaveLength(2*(derived.mechanismPose && "sprocketTrackGeometry" in derived.mechanismPose ? derived.mechanismPose.sprocketTrackGeometry!.guideRailCenterlines.left.length-1 : 0));
+    const railSegment=derived.parts.find(part=>part.id==="step-guide-rail-left-segment-1");
+    expect(railSegment?.cadGeometry?.kind).toBe("extrude");
+    expect(railSegment?.cadGeometry?.plane).toBe("YZ");
+    expect(railSegment?.cadGeometry?.profile).toHaveLength(8);
     expect(derived.parts.filter(part=>part.kind==="step-roller")).toHaveLength(96);
     const roller=derived.parts.find(part=>part.kind==="step-roller");
     expect(roller?.cadGeometry?.kind).toBe("revolve");
