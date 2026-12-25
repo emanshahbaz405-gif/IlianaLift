@@ -12,18 +12,10 @@ const missingAnchorDriver = (): CadJoint => ({
 });
 
 describe("Assembly motion failure safety", () => {
-  it("preserves the last valid pose and blocks all frames after the first failed solve", () => {
+  it("rejects a structurally invalid driver joint before producing motion frames", () => {
     const source = [part("ground", 0), part("moving", 20)];
-    const frames = simulateAssemblyMotion(source, [missingAnchorDriver()], "broken-driver", 0, 1, 5);
-    expect(frames).toHaveLength(5);
-    expect(frames[0].status.solved).toBe(false);
-    expect(frames[0].status.motionFrameState).toBe("failed");
-    expect(frames[0].status.motionPosePreserved).toBe(true);
-    expect(frames.slice(1).every(frame => frame.status.motionFrameState === "blocked")).toBe(true);
-    for (const frame of frames) {
-      expect(frame.parts.map(item => [item.id, item.x])).toEqual([["ground", 0], ["moving", 20]]);
-      expect(frame.status.solved).toBe(false);
-    }
+    expect(() => simulateAssemblyMotion(source, [missingAnchorDriver()], "broken-driver", 0, 1, 5))
+      .toThrow("حرکت به دلیل وجود اتصال نامعتبر متوقف شد");
   });
 
   it("refuses to simulate a partially invalid assembly instead of silently dropping invalid joints", () => {
