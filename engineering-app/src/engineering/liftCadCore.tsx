@@ -287,7 +287,7 @@ export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearan
         const container=arrangement==="mr"?room:shaft;
         const contained=(part:CadPart)=>Boolean(container)&&part.x>=container!.x-EPSILON&&part.y>=container!.y-EPSILON&&part.z>=container!.z-EPSILON&&part.x+part.width<=container!.x+container!.width+EPSILON&&part.y+part.depth<=container!.y+container!.depth+EPSILON&&part.z+part.height<=container!.z+container!.height+EPSILON;
         if (![accessDoor,verticalAccess,platform,verticalExtraction,hoist].every(contained)) { findings.push("یکی از اجزای دسترسی عمودی، سکو، در یا تجهیزات بالابری خارج از محدوده سه‌بعدی موتورخانه/چاه قرار گرفته است."); status="blocked"; }
-        const accessObstacles=model.parts.filter(part=>![accessDoor.id,verticalAccess.id,platform.id,verticalExtraction.id,hoist.id,machine.id,maintenanceWork?.id,extractionPath?.id,"shaft-main","machine-room-main"].includes(part.id)&&(boxOverlap3d(verticalAccess,part)||boxOverlap3d(verticalExtraction,part)));
+        const accessObstacles=model.parts.filter(part=>![accessDoor.id,verticalAccess.id,platform.id,verticalExtraction.id,hoist.id,machine.id,"traction-sheave-drive",maintenanceWork?.id,extractionPath?.id,"shaft-main","machine-room-main"].includes(part.id)&&(boxOverlap3d(verticalAccess,part)||boxOverlap3d(verticalExtraction,part)));
         if(accessObstacles.length){findings.push("پاکت دسترسی/بیرون‌آوری عمودی با قطعات زیر تداخل دارد: "+accessObstacles.map(part=>part.id).join("، "));status="blocked";}
         findings.push("پاکت‌های در، دسترسی عمودی، سکوی تعمیراتی، مسیر عمودی خروج و بالابر در مدل ثبت شدند؛ ظرفیت سازه‌ای سکو/نقاط اتصال، بازشوی واقعی، گواهی بالابر و مسیر بار هنوز نیازمند نقشه و مدرک معتبر هستند.");
       }
