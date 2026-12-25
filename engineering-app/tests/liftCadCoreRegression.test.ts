@@ -181,7 +181,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
       }
       const issues = validateCadAssembly(model);
       expect(issues.some(issue=>issue.severity==="error"&&issue.category==="rope-crossing")).toBe(false);
-      expect(issues.some(issue=>issue.severity==="error"&&issue.category==="rope-interference")).toBe(false);
+      expect(issues.filter(issue=>issue.severity==="error"&&issue.category==="rope-interference")).toEqual([]);
     }
   });
 
