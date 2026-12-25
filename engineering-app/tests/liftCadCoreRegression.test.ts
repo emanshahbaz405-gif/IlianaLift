@@ -188,7 +188,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(model.parts.length).toBeGreaterThanOrEqual(7);
     expect(model.parts.find((part) => part.id === "car-main")?.x).toBe(350);
     expect(model.bounds.height).toBe(23600);
-    expect(LIFT_PART_LIBRARY.length).toBe(16);
+    expect(LIFT_PART_LIBRARY.length).toBe(21);
   });
 
   it("generates MR and MRL machine geometry from central parameters", () => {
