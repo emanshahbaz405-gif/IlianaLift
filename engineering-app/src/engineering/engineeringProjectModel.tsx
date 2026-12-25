@@ -601,12 +601,21 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
     return {id:`step-guide-rail-${side}`,kind:"track-rail",name:`Generated ${side} step-chain guide rail · centerline envelope`,...envelope,material:"parametric-centerline-only-rail-profile-and-clearance-unverified",editable:false,assemblyPath:["escalator","step-chain","guide-rails"]};
   }) : [];
   const rollerDiameter=mechanismPose?.rollerDiameterMm;
-  const generatedRollerParts: EngineeringPart[] = rollerDiameter && mechanismPose?.rollerEnvelopeCenters
+  const rollerWidth=mechanismPose?.rollerWidthMm;
+  const generatedRollerParts: EngineeringPart[] = rollerDiameter && rollerWidth && mechanismPose?.rollerEnvelopeCenters
     ? mechanismPose.rollerEnvelopeCenters.map((center,index) => ({
-        id:`step-chain-roller-${index+1}`,kind:"step-roller",name:`Step-chain roller envelope ${index+1}`,
-        x:center.x-rollerDiameter/2,y:center.y-rollerDiameter/2,z:center.z-rollerDiameter/2,
-        width:rollerDiameter,depth:rollerDiameter,height:rollerDiameter,
-        material:"configured-diameter-envelope-bearing-and-tread-profile-unverified",editable:false,
+        id:`step-chain-roller-${index+1}`,kind:"step-roller",name:`Step-chain cylindrical roller ${index+1} · parametric profile`,
+        x:center.x-rollerDiameter/2,y:center.y-rollerWidth/2,z:center.z-rollerDiameter/2,
+        width:rollerDiameter,depth:rollerWidth,height:rollerDiameter,
+        rotationX:Math.PI/2,
+        cadGeometry:{
+          kind:"revolve",plane:"XY",segments:48,
+          profile:[
+            {x:0,y:-rollerWidth/2},{x:rollerDiameter/2,y:-rollerWidth/2},
+            {x:rollerDiameter/2,y:rollerWidth/2},{x:0,y:rollerWidth/2},{x:0,y:-rollerWidth/2},
+          ],
+        },
+        material:"parametric-cylinder-bearing-and-tread-details-unverified",editable:false,
         assemblyPath:["escalator","step-chain","rollers"],
       }))
     : [];
