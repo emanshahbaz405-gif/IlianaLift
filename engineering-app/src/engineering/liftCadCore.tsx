@@ -175,7 +175,7 @@ export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearan
       else findings.push("فاصله ماشین MRL تا کابین، وزنه و ریل‌ها اندازه‌گیری شده؛ فضای کار ایمن، دسترسی به ترمز/انکودر و مسیر بیرون‌آوری ماشین هنوز هندسی‌سازی نشده است.");
     }
     findings.push("هیچ حداقل فاصله تعمیراتی از سوی سازنده/استاندارد پروژه به‌عنوان معیار پذیرش وارد نشده است؛ فاصله مثبت به‌تنهایی تأیید دسترسی نیست.");
-    return {arrangement,status,measurements,findings,note:"ممیزی MR/MRL در این نسخه اندازه‌گیری هندسی پاکت‌هاست؛ پذیرش دسترسی تعمیراتی تا دریافت نقشه جانمایی، مسیر دسترسی و حداقل فواصل مستند، باز می‌ماند."};
+    return {measurements,maintenance:{arrangement,status,measurements,findings,note:"ممیزی MR/MRL در این نسخه اندازه‌گیری هندسی پاکت‌هاست؛ پذیرش دسترسی تعمیراتی تا دریافت نقشه جانمایی، مسیر دسترسی و حداقل فواصل مستند، باز می‌ماند."}};
   }
   const configuredCount=model.parameters.hydraulicCylinderCount??0;
   if(configuredCount<=0||cylinders.length!==configuredCount){status="blocked";findings.push("تعداد جک‌های هندسی با تعداد تعریف‌شده یکسان نیست یا تعداد جک انتخاب نشده است.");}
@@ -187,7 +187,7 @@ export function auditLiftClearances(model:LiftCadModel):{measurements:CadClearan
   }
   if(!powerUnit)findings.push("پاور یونیت در CAD جانمایی نشده؛ ابعاد و مختصات مستند سازنده لازم است.");
   findings.push("فضای سرویس شیرها، اتصالات، تعویض سیلندر و مسیر دسترسی تعمیرکار مدل نشده است؛ فاصله‌های اندازه‌گیری‌شده معیار پذیرش نیستند.");
-  return {arrangement:"hydraulic",status,measurements,findings,note:"ممیزی هیدرولیک تعداد، فاصله، کورس و پاکت‌های موجود را بررسی می‌کند؛ تأیید نهایی به نقشه سازنده جک/پاوریونیت و مسیر سرویس نیاز دارد."};
+  return {measurements,maintenance:{arrangement:"hydraulic",status,measurements,findings,note:"ممیزی هیدرولیک تعداد، فاصله، کورس و پاکت‌های موجود را بررسی می‌کند؛ تأیید نهایی به نقشه سازنده جک/پاوریونیت و مسیر سرویس نیاز دارد."}};
 }
 
 export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
