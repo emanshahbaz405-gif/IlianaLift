@@ -127,10 +127,11 @@ describe("Planar linkage reference mechanisms", () => {
   });
 
   it("preserves the last valid pose after a valid four-bar reaches an impossible driver range", () => {
-    const source = fourBar(0.8, true);
+    const source: { parts: EngineeringPart[]; joints: CadJoint[] } = { parts: [], joints: [] };
+    appendFourBar(source.parts, source.joints, "limited-branch-", { x: 0, y: 0 }, 100, 80, 50, 30, 0.8, true);
     expect(validateCadJoints(source.parts, source.joints)).toEqual([]);
 
-    const frames = simulateAssemblyMotion(source.parts, source.joints, "fb-A", 0.8, 3.5, 24, { mode: "planar" });
+    const frames = simulateAssemblyMotion(source.parts, source.joints, "limited-branch-A", 0.8, 1.4, 24, { mode: "planar" });
     const failedIndex = frames.findIndex(frame => frame.status.motionFrameState === "failed");
 
     expect(failedIndex).toBeGreaterThan(0);
