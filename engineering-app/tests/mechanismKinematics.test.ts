@@ -197,6 +197,50 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(pose.rollerDiameterMm).toBe(50);
   });
 
+  it("tracks tooth phase and roller-pocket clearance throughout a full chain pitch", () => {
+    const centerDistance = (2400 - escalator.sprocketToothCount * escalator.chainPitchMm) / 2;
+    const definition: EscalatorTrackDefinition = {
+      ...escalator,
+      closedPath: [],
+      generateFromSprocketCenters: true,
+      driveSprocketCenter: { x: 0, y: 0, z: 0 },
+      idlerSprocketCenter: { x: centerDistance, y: 0, z: 0 },
+      sprocketToothPocketWidthMm: 58,
+    };
+    for (const travel of [0, 25, 50, 75, 100, 175, 300, 575, 1200, 2399]) {
+      const pose = solveEscalatorChainPose(definition, travel);
+      expect(pose.driveSprocketRotationRad).toBeCloseTo(-travel / pose.driveSprocketRadiusMm, 10);
+      expect(pose.idlerSprocketRotationRad).toBeCloseTo(-travel / pose.idlerSprocketRadiusMm, 10);
+      expect(pose.driveSprocketToothPositions).toHaveLength(definition.sprocketToothCount);
+      expect(pose.idlerSprocketToothPositions).toHaveLength(definition.sprocketToothCount);
+      expect(pose.sprocketEngagement.drive.engagedRollerCount).toBeGreaterThan(0);
+      expect(pose.sprocketEngagement.idler.engagedRollerCount).toBeGreaterThan(0);
+      expect(pose.sprocketEngagement.drive.maxAngularPhaseErrorRad).toBeGreaterThanOrEqual(0);
+      expect(pose.sprocketEngagement.idler.maxAngularPhaseErrorRad).toBeGreaterThanOrEqual(0);
+      expect(pose.sprocketEngagement.drive.maxRadialPitchDeviationMm).toBeLessThanOrEqual(
+        pose.driveSprocketRadiusMm * (1 - Math.cos(Math.PI / definition.sprocketToothCount)) + 1e-5,
+      );
+      expect(pose.sprocketEngagement.toothPocketClearanceMm).toBe(4);
+      expect(pose.sprocketEngagement.phaseToleranceRad).toBeGreaterThan(0);
+      expect(pose.sprocketEngagement.phaseAligned).toBe(
+        pose.sprocketEngagement.drive.maxAngularPhaseErrorRad <= (pose.sprocketEngagement.phaseToleranceRad as number) + 1e-8 &&
+        pose.sprocketEngagement.idler.maxAngularPhaseErrorRad <= (pose.sprocketEngagement.phaseToleranceRad as number) + 1e-8,
+      );
+    }
+  });
+
+  it("requires a real roller diameter and positive pocket clearance before claiming engagement clearance", () => {
+    expect(() => solveEscalatorChainPose({
+      ...escalator,
+      sprocketToothPocketWidthMm: 45,
+    }, 0)).toThrow(/must exceed the roller diameter/);
+    expect(() => solveEscalatorChainPose({
+      ...escalator,
+      rollerDiameterMm: undefined,
+      sprocketToothPocketWidthMm: 58,
+    }, 0)).toThrow(/roller diameter is required/);
+  });
+
   it("rejects overlapping sprocket pitch circles when generating the escalator return loop", () => {
     expect(() => buildEscalatorSprocketTrackGeometry({
       chainPitchMm: 100,
