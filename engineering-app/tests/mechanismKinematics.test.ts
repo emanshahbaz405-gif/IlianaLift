@@ -7,6 +7,7 @@ import {
   type EscalatorTrackDefinition,
 } from "../src/engineering/mechanismKinematics";
 import { createEngineeringProject, deriveEngineeringProject, updateEngineeringMechanism, updateElevatorParametersAndLegacyDesign } from "../src/engineering/engineeringProjectModel";
+import { buildEngineeringFeatureGraph } from "../src/engineering/cadFeatureGraph";
 import { buildPulleyRopePath, solvePulleyCommonTangent } from "../src/engineering/pulleyRopeGeometry";
 import { detectMeshInterferences } from "../src/engineering/cadKernel";
 
@@ -414,6 +415,77 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     const rollerNearRail=derived.parts.filter(part=>part.kind==="step-roller" && Math.abs(part.y+part.depth/2-railCenterY)<1e-6 && part.x+part.width>=(firstRail?.x || 0) && part.x<=(firstRail?.x || 0)+(firstRail?.width || 0)).sort((a,b)=>Math.abs(a.x+a.width/2-((firstRail?.x || 0)+(firstRail?.width || 0)/2))-Math.abs(b.x+b.width/2-((firstRail?.x || 0)+(firstRail?.width || 0)/2)))[0];
     expect(rollerNearRail).toBeDefined();
     expect(detectMeshInterferences([firstRail!,rollerNearRail!])).toEqual([]);
+  });
+
+  it("creates revision-tracked closed OCCT sweep features for both continuous T-section guide rails", () => {
+    const centerDistance = (2400 - escalator.sprocketToothCount * escalator.chainPitchMm) / 2;
+    const generated: EscalatorTrackDefinition = {
+      ...escalator,
+      closedPath: [],
+      generateFromSprocketCenters: true,
+      driveSprocketCenter: { x: 0, y: 0, z: 0 },
+      idlerSprocketCenter: { x: centerDistance, y: 0, z: 0 },
+    };
+    const project = updateEngineeringMechanism(
+      createEngineeringProject("escalator", "Continuous guide rail BREP"),
+      generated,
+      0,
+    );
+    const graph = buildEngineeringFeatureGraph(project);
+    expect(project.sketches?.filter(sketch => sketch.id.startsWith("escalator-guide-rail-"))).toHaveLength(4);
+    expect(graph.ordered.map(feature => feature.id).sort()).toEqual([
+      "escalator-guide-rail-sweep-left",
+      "escalator-guide-rail-sweep-right",
+    ]);
+    expect(graph.missingSketches).toEqual([]);
+    expect(graph.staleSketches).toEqual([]);
+    for (const side of ["left", "right"] as const) {
+      const profileSketch = project.sketches?.find(sketch => sketch.id === "escalator-guide-rail-profile-" + side);
+      const pathSketch = project.sketches?.find(sketch => sketch.id === "escalator-guide-rail-path-" + side);
+      expect(profileSketch?.plane).toBe("YZ");
+      expect(profileSketch?.entities[0].closed).toBe(true);
+      expect(profileSketch?.entities[0].points).toHaveLength(8);
+      expect(pathSketch?.plane).toBe("XZ");
+      expect(pathSketch?.entities[0].closed).toBe(false);
+      const points = pathSketch?.entities[0].points || [];
+      expect(points.length).toBeGreaterThan(20);
+      expect(points[0]).toEqual(points[points.length - 1]);
+      const feature = project.featureHistory?.find(item => item.id === "escalator-guide-rail-sweep-" + side);
+      expect(feature?.sourceSketchIds).toHaveLength(2);
+      expect(feature?.parameters?.workerType).toBe("sweep-solid");
+      expect((feature?.parameters?.operationParameters as Record<string, unknown>)?.pathSketchId).toBe(pathSketch?.id);
+    }
+  });
+
+  it("invalidates continuous guide rail BREP outputs when a source path or section changes", () => {
+    const centerDistance = (2400 - escalator.sprocketToothCount * escalator.chainPitchMm) / 2;
+    const generated: EscalatorTrackDefinition = {
+      ...escalator,
+      closedPath: [],
+      generateFromSprocketCenters: true,
+      driveSprocketCenter: { x: 0, y: 0, z: 0 },
+      idlerSprocketCenter: { x: centerDistance, y: 0, z: 0 },
+    };
+    const project = updateEngineeringMechanism(createEngineeringProject("escalator", "Rail sweep invalidation"), generated, 0);
+    const feature = project.featureHistory?.find(item => item.id === "escalator-guide-rail-sweep-left");
+    const snapshot = feature?.parameters?.partSnapshot as import("../src/engineering/engineeringProjectModel").EngineeringPart;
+    const committed = {
+      ...project,
+      additionalParts: [{
+        ...snapshot,
+        geometryStatus: "current" as const,
+        occtMesh: { positions: [0,0,0], normals: [0,0,1], indices: [0], brep: "test-brep", volumeMm3: 1 },
+      }],
+    };
+    const changed = updateEngineeringMechanism(committed, { ...generated, chainSpacingMm: generated.chainSpacingMm + 20 }, 0);
+    const stale = changed.additionalParts.find(part => part.id === snapshot.id);
+    expect(stale?.geometryStatus).toBe("stale");
+    expect(stale?.occtMesh).toBeUndefined();
+    const refreshed = changed.featureHistory?.find(item => item.id === "escalator-guide-rail-sweep-left");
+    expect(refreshed?.sourceSketchRevisions?.["escalator-guide-rail-path-left"]).toBe(
+      changed.sketches?.find(sketch => sketch.id === "escalator-guide-rail-path-left")?.revision,
+    );
+    expect(buildEngineeringFeatureGraph(changed).staleSketches).toEqual([]);
   });
 
 });
