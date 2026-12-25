@@ -1095,7 +1095,7 @@ test("escalator guide rails rebuild as two continuous closed OCCT T-section swee
       0,
     );
     const built = await graph.recomputeEngineeringFeatureGraph(source, executor.createOcctFeatureExecutor(source));
-    if (built.rolledBack || built.failed.length || built.completed.length !== 2) {
+    if (built.rolledBack || built.failed.length || built.completed.length !== 6) {
       throw new Error("Continuous rail BREP rebuild failed: " + JSON.stringify({ completed: built.completed, failed: built.failed, rolledBack: built.rolledBack }));
     }
     const committed = model.updateEngineeringFeatureOutputs(source, built.parts, built.completed);
@@ -1113,7 +1113,11 @@ test("escalator guide rails rebuild as two continuous closed OCCT T-section swee
       featureGraphStaleSketchCount: graph.buildEngineeringFeatureGraph(committed).staleSketches.length,
     };
   });
-  expect(result.completed.sort()).toEqual(["escalator-guide-rail-sweep-left", "escalator-guide-rail-sweep-right"]);
+  expect(result.completed.sort()).toEqual([
+    "escalator-guide-rail-main-sweep-left", "escalator-guide-rail-main-sweep-right",
+    "escalator-guide-rail-bridge-sweep-left", "escalator-guide-rail-bridge-sweep-right",
+    "escalator-guide-rail-fuse-left", "escalator-guide-rail-fuse-right",
+  ].sort());
   expect(result.railCount).toBe(2);
   expect(result.railStatus).toEqual(["current", "current"]);
   expect(result.railVolumes.every(value => Number(value) > 0)).toBe(true);
