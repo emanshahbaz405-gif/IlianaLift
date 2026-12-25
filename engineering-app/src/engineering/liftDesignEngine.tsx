@@ -20,6 +20,8 @@ export type LiftDesignInput = {
   /** Center-to-center distance between adjacent ropes across the sheave face. */
   tractionRopeSpacingMm?: number;
   tractionRopeMinimumClearanceMm?: number;
+  /** Minimum clearance from the rope envelope to the moving car/counterweight body. */
+  tractionRopeAnchorClearanceMm?: number;
   tractionSheaveDiameterMm?: number;
   tractionSheaveFaceWidthMm?: number;
   tractionSheaveGrooveCount?: number;
