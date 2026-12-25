@@ -357,7 +357,7 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
   const driveSprocketToothPositions = rotateToothPoints(driveBaseTeeth, definition.driveSprocketCenter, driveSprocketRotationRad);
   const idlerSprocketToothPositions = rotateToothPoints(idlerBaseTeeth, definition.idlerSprocketCenter, idlerSprocketRotationRad);
   const wrappedAngle = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
-  const measureEngagement = (center: Vector3Mm, teeth: Vector3Mm[]) => {
+  const measureEngagement = (center: Vector3Mm, teeth: Vector3Mm[]): { engagedRollerCount: number; maxAngularPhaseErrorRad: number; maxRadialPitchDeviationMm: number; maxTangentialPhaseOffsetMm: number; remainingSideClearanceMm?: number; contactState: "unverified" | "seated-with-clearance" | "nominal-flank-contact" | "phase-interference" } => {
     const pitchRadius = driveSprocketRadiusMm;
     const angularPitch = Math.PI * 2 / definition.sprocketToothCount;
     const arcRollers = linkPositions.filter(point => {
@@ -375,7 +375,7 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
       maxRadialPitchDeviationMm = Math.max(maxRadialPitchDeviationMm, Math.abs(pitchRadius - Math.hypot(roller.x - center.x, roller.z - center.z)));
     }
     const maxTangentialPhaseOffsetMm = pitchRadius * Math.sin(maxAngularPhaseErrorRad);
-    return { engagedRollerCount: arcRollers.length, maxAngularPhaseErrorRad, maxRadialPitchDeviationMm, maxTangentialPhaseOffsetMm };
+    return { engagedRollerCount: arcRollers.length, maxAngularPhaseErrorRad, maxRadialPitchDeviationMm, maxTangentialPhaseOffsetMm, contactState: "unverified" };
   };
   const driveEngagement = measureEngagement(definition.driveSprocketCenter, driveSprocketToothPositions);
   const idlerEngagement = measureEngagement(definition.idlerSprocketCenter, idlerSprocketToothPositions);
