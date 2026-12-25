@@ -565,10 +565,10 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
               if (index === points.length - 1) return { ...point, z: point.z + mechanismPose.counterweightDisplacementMm };
               return point;
             }
-            // In the 2:1 reeving polyline, the car and counterweight moving-pulley
-            // wraps are the first and last nine-point arcs plus their tangent points.
-            if (index >= 1 && index <= 10) return { ...point, z: point.z + mechanismPose.carDisplacementMm };
-            if (index >= points.length - 11 && index <= points.length - 2) return { ...point, z: point.z + mechanismPose.counterweightDisplacementMm };
+            // The 2:1 path has 24-segment sampled arcs. Move each moving-pulley
+            // contact and arc as one group; fixed drive-sheave contacts remain fixed.
+            if (index >= 1 && index <= 25) return { ...point, z: point.z + mechanismPose.carDisplacementMm };
+            if (index >= points.length - 26 && index <= points.length - 2) return { ...point, z: point.z + mechanismPose.counterweightDisplacementMm };
             return point;
           }),
         }))
