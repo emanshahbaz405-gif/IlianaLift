@@ -26,6 +26,20 @@ describe("Assembly motion failure safety", () => {
     }
   });
 
+  it("refuses to simulate a partially invalid assembly instead of silently dropping invalid joints", () => {
+    const source = [part("ground", 0), part("moving", 20), part("idler", 40)];
+    const validDriver: CadJoint = {
+      id: "valid-driver", kind: "slider", parentPartId: "ground", childPartId: "moving",
+      offset: { x: 0, y: 0, z: 0 }, childOffset: { x: 0, y: 0, z: 0 }, axis: "z", value: 0,
+    };
+    const invalidUnrelatedJoint: CadJoint = {
+      id: "invalid-unrelated", kind: "fixed", parentPartId: "missing-part", childPartId: "idler",
+      offset: { x: 0, y: 0, z: 0 }, childOffset: { x: 0, y: 0, z: 0 }, axis: "z",
+    };
+    expect(() => simulateAssemblyMotion(source, [validDriver, invalidUnrelatedJoint], "valid-driver", 0, 100, 5))
+      .toThrow("حرکت به دلیل وجود اتصال نامعتبر متوقف شد");
+  });
+
   it("rejects a non-finite frame count instead of silently returning an empty motion", () => {
     expect(() => simulateAssemblyMotion(
       [part("ground", 0), part("moving", 20)],
