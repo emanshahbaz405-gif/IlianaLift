@@ -508,6 +508,37 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(validateCadAssembly(outOfShaftJack).some(issue => issue.severity === "error" && issue.partId === "hydraulic-footplate-main")).toBe(true);
   });
 
+  it("validates twin hydraulic jack pairs on both X and Y axes with one footplate and support per jack", () => {
+    const buildTwin = (axis: "x" | "y") => buildLiftCadModel({
+      ...input, drive: "hydraulic", hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "plunger",
+      hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5", hydraulicCylinderCount: 2, hydraulicRopingRatio: 1,
+      hydraulicCylinderPlacement: "twin-side", hydraulicCylinderPairAxis: axis, hydraulicCylinderXmm: 900, hydraulicCylinderYmm: 950, hydraulicCylinderSpacingMm: 500,
+      hydraulicCylinderStrokeMm: 18000, hydraulicJackSupportWidthMm: 500, hydraulicJackSupportDepthMm: 360, hydraulicJackSupportThicknessMm: 100,
+      hydraulicJackMountingDrawingRef: "manufacturer-mounting-drawing", hydraulicJackStructuralApprovalRef: "structural-approval-ref", hydraulicStructuralCalculationRef: "calc-report", hydraulicReinforcementDrawingRef: "rebar-drawing",
+      hydraulicJack1DesignLoadKN: 120, hydraulicJack2DesignLoadKN: 130, hydraulicConcreteStrengthMPa: 30,
+      hydraulicAnchorBoltDiameterMm: 12, hydraulicAnchorEmbedmentMm: 100, hydraulicAnchorBoltGrade: "8.8", hydraulicAnchorEdgeDistanceMm: 60, hydraulicAnchorSpacingMm: 100,
+      hydraulicAnchorTensionDemandKN: 10, hydraulicAnchorShearDemandKN: 5, hydraulicAnchorTensionCapacityKN: 20, hydraulicAnchorShearCapacityKN: 10,
+      hydraulicSupportBearingDemandMPa: 2, hydraulicSupportBearingCapacityMPa: 5,
+    });
+    for (const axis of ["x","y"] as const) {
+      const model = buildTwin(axis);
+      const jacks = model.parts.filter(part => part.kind === "hydraulic-cylinder");
+      const plates = model.parts.filter(part => part.kind === "hydraulic-footplate");
+      const supports = model.parts.filter(part => part.kind === "hydraulic-support");
+      expect(jacks).toHaveLength(2);
+      expect(plates).toHaveLength(2);
+      expect(supports).toHaveLength(2);
+      expect(supports.every(support => plates.some(plate => plate.id === support.attachmentPartId))).toBe(true);
+      const centers = jacks.map(part => ({x:part.x+part.width/2,y:part.y+part.depth/2}));
+      expect(axis==="x" ? Math.abs(centers[0].x-centers[1].x) : Math.abs(centers[0].y-centers[1].y)).toBeCloseTo(500,5);
+      expect(axis==="x" ? Math.abs(centers[0].y-centers[1].y) : Math.abs(centers[0].x-centers[1].x)).toBeCloseTo(0,5);
+      const audit = auditLiftClearances(model);
+      expect(audit.maintenance.status).toBe("review-required");
+      expect(audit.maintenance.measurements.filter(item=>item.id.startsWith("hydraulic-support-"))).toHaveLength(2);
+      expect(validateCadAssembly(model).some(issue=>issue.severity==="error"&&issue.partId.startsWith("hydraulic-support"))).toBe(false);
+    }
+  });
+
   it("supports library instances, editable dimensions and assembly-envelope warnings", () => {
     const model = buildLiftCadModel(input);
     const added = createLibraryPart("guide-rail", model, 99);
