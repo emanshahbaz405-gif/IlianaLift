@@ -12,7 +12,7 @@ export type DoorParametricBinding = {
   role: DoorFamilyPartRole;
   datumReferences: {
     width: { parameter: "doorWidthMm"; valueMm: number; evidence: "project-input" };
-    height: { parameter: "doorHeightMm"; valueMm: number; evidence: "project-input" };
+    height: { parameter: "doorHeightMm"; valueMm: number | null; evidence: "project-input" | "unresolved" };
   };
   dependencies: string[];
   familyDimensions: {
@@ -29,7 +29,7 @@ type BindingInput = {
   componentRole: string;
   attachmentPartId: string;
   doorWidthMm: number;
-  doorHeightMm: number;
+  doorHeightMm: number | null;
 };
 const unresolvedDimension = (): DoorParametricDimension => ({
   valueMm: null,
@@ -58,7 +58,7 @@ export function createDoorParametricBinding(input: BindingInput): DoorParametric
     role,
     datumReferences: {
       width: { parameter: "doorWidthMm", valueMm: input.doorWidthMm, evidence: "project-input" },
-      height: { parameter: "doorHeightMm", valueMm: input.doorHeightMm, evidence: "project-input" },
+      height: { parameter: "doorHeightMm", valueMm: input.doorHeightMm, evidence: input.doorHeightMm === null ? "unresolved" : "project-input" },
     },
     dependencies,
     familyDimensions: {
