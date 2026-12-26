@@ -1,6 +1,6 @@
 /* global describe, expect, it */
 import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
-import { buildDoorMechanismAssembly, buildHydraulicJackAssembly, buildEscalatorChainAssembly, sampleDoorMechanismSweep } from "../src/engineering/mechanismAssemblyIntegration";
+import { buildDoorMechanismAssembly, buildHydraulicJackAssembly, buildEscalatorChainAssembly, sampleDoorMechanismSweep, simulateDoorMechanismMotion } from "../src/engineering/mechanismAssemblyIntegration";
 import { simulateAssemblyMotion } from "../src/engineering/cadKernel";
 import { createEngineeringProject, updateEngineeringParameters, updateEngineeringMechanism, updateEngineeringPart, serializeEngineeringProject, parseEngineeringProjectModel, deriveEngineeringProject } from "../src/engineering/engineeringProjectModel";
 import { solveEscalatorChainPose, type EscalatorTrackDefinition } from "../src/engineering/mechanismKinematics";
@@ -36,6 +36,22 @@ describe("independent mechanism assemblies and motion evidence", () => {
     expect(result.parts.find(item => item.id === "hanger-a")?.x).toBe(-90);
     expect(result.parts.find(item => item.id === "shoe-a")?.x).toBe(-80);
     expect(result.reason).toMatch(/operator synchronization/);
+  });
+
+  it("drives configured door-leaf ratios through the shared assembly solver and enforces each leaf travel limit", () => {
+    const parts = [
+      part("ratio-track", "door-track", { doorAssemblyId: "ratio-door" }),
+      part("ratio-leaf-a", "door-leaf", { doorAssemblyId: "ratio-door", doorOpening: "center", motionAxis: "x", motionDirection: -1, motionRatio: 1, width: 400 }),
+      part("ratio-leaf-b", "door-leaf", { doorAssemblyId: "ratio-door", doorOpening: "center", motionAxis: "x", motionDirection: 1, motionRatio: 2, x: 400, width: 400 }),
+    ];
+    const motion = simulateDoorMechanismMotion(parts, 0, 100, 7);
+    expect(motion.status).toBe("review");
+    expect(motion.frames.every(frame => frame.status.solved)).toBe(true);
+    expect(motion.joints.find(joint => joint.childPartId === "ratio-leaf-b")?.ratio).toBe(-2);
+    expect(motion.frames[6].parts.find(item => item.id === "ratio-leaf-a")?.x).toBeCloseTo(-100, 2);
+    expect(motion.frames[6].parts.find(item => item.id === "ratio-leaf-b")?.x).toBeCloseTo(600, 2);
+    expect(motion.reason).toMatch(/manufacturer verification/);
+    expect(simulateDoorMechanismMotion(parts, 0, 201, 7).status).toBe("blocked");
   });
 
   it("blocks door motion when direction or telescopic operator ratio is unverified", () => {
