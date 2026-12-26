@@ -145,7 +145,10 @@ export function sampleDoorMechanismSweep(parts: EngineeringPart[], travelMm: num
     }
     frames.push({ commandMm, phase: opening ? "opening" : "closing", parts: pose.parts, collisions });
   }
-  return { frames, status: "review", reason: "Sampled door-leaf envelope sweep only; frame, cabin and operator clearances require exact geometry and sourced motion law." };
+  const hasCollision = frames.some(frame => frame.collisions.length > 0);
+  return { frames, status: hasCollision ? "blocked" : "review", reason: hasCollision
+    ? "Door leaves intersect in at least one sampled pose; the motion is blocked."
+    : "Sampled door-leaf envelope sweep only; frame, cabin and operator clearances require exact geometry and sourced motion law." };
 }
 
 /** Chain links are independent kinematic references, not fabricated solids or sprocket teeth. */

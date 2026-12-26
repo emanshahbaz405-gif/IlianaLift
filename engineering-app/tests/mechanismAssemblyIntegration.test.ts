@@ -48,12 +48,17 @@ describe("independent mechanism assemblies and motion evidence", () => {
   it("creates a bounded hydraulic ram slider without upgrading the envelope to a manufacturing solid", () => {
     const parts = [
       part("hydraulic-mini80x5-cylinder-shell", "hydraulic-cylinder", { height: 10500, geometryStatus: "layout-envelope-unverified" }),
-      part("hydraulic-mini80x5-ram", "hydraulic-ram", { z: 10500, height: 10000, geometryStatus: "layout-envelope-unverified" }),
+      part("hydraulic-mini80x5-ram", "hydraulic-ram", { z: 10500, height: 10000, geometryStatus: "layout-envelope-unverified", attachmentPartId: "hydraulic-mini80x5-cylinder-shell" }),
+      part("hydraulic-mini80x5-head", "hydraulic-head", { z: 10000, height: 100, attachmentPartId: "hydraulic-mini80x5-ram" }),
+      part("hydraulic-mini80x5-foot-plate", "hydraulic-footplate", { z: -100, height: 100, attachmentPartId: "hydraulic-mini80x5-cylinder-shell" }),
     ];
     const result = buildHydraulicJackAssembly(parts, 10000, 2500);
     expect(result.status).toBe("review");
     expect(result.joints[0]).toMatchObject({ kind: "slider", axis: "z", value: -2500, motionDriven: true });
     expect(result.parts.find(item => item.id === "hydraulic-mini80x5-ram")?.z).toBe(8000);
+    expect(result.parts.find(item => item.id === "hydraulic-mini80x5-head")?.z).toBe(7500);
+    expect(result.joints.some(joint => joint.id.endsWith("head-fixed") && joint.kind === "fixed")).toBe(true);
+    expect(result.joints.some(joint => joint.id.endsWith("footplate-fixed") && joint.kind === "fixed")).toBe(true);
     expect(result.sourceEvidenceState).toBe("drawing-reconstructed-partial");
     expect(buildHydraulicJackAssembly(parts, 10000, 11000).status).toBe("blocked");
   });
@@ -76,6 +81,7 @@ describe("independent mechanism assemblies and motion evidence", () => {
     expect(sweep.frames.every(frame => frame.collisions.length === 0)).toBe(true);
     const overlapping = parts.map(item => item.id === "leaf-b" ? { ...item, x: 250 } : item);
     const blockedSweep = sampleDoorMechanismSweep(overlapping, 100, 5);
+    expect(blockedSweep.status).toBe("blocked");
     expect(blockedSweep.frames[0].collisions).toHaveLength(1);
   });
 
@@ -118,7 +124,9 @@ describe("independent mechanism assemblies and motion evidence", () => {
     const derived = deriveEngineeringProject(project);
     expect(project.mechanismAssemblyRecords).toHaveLength(2);
     expect(project.assemblies?.filter(assembly => assembly.id.startsWith("escalator-chain-"))).toHaveLength(2);
-    expect(derived.parts.filter(item => item.kind === "chain-link-reference")).toHaveLength(derived.mechanismGeometry?.escalatorChain?.pose.linkCount! * 2);
+    const chainPose = derived.mechanismGeometry?.escalatorChain?.pose;
+    expect(chainPose).toBeDefined();
+    expect(derived.parts.filter(item => item.kind === "chain-link-reference")).toHaveLength((chainPose?.linkCount ?? 0) * 2);
     expect(project.mechanismAssemblyBlockedReasons?.some(reason => reason.includes("sprocket tooth contact"))).toBe(true);
     const restored = parseEngineeringProjectModel(JSON.parse(serializeEngineeringProject(project)));
     expect(restored.mechanismAssemblyRecords?.every(record => record.evidenceState === "centerline-only")).toBe(true);
