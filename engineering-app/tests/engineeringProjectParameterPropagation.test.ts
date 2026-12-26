@@ -111,6 +111,7 @@ describe("central engineering parameter propagation", () => {
     ]);
     const rebuilt = deriveEngineeringProject(updated);
     expect(rebuilt.sourceRevision).toBe(updated.revision);
+    expect(rebuilt.mechanismGeometry?.hydraulicJack?.strokeMm).toBe(12000);
     expect(rebuilt.parts.find(part => part.id === cylinder?.id)?.height).toBeGreaterThan(cylinder?.height ?? 0);
     expect(rebuilt.mechanismGeometry?.hydraulicJack?.ports[0].position).toBeNull();
   });
