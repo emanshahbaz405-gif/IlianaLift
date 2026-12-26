@@ -340,6 +340,10 @@ export function DesignerPage({ target, onNavigate }: DesignerPageProps) {
             </span>
           )}
 
+          <button type="button" onClick={() => onNavigate({ name: "cadWorkspace", equipmentType: "elevator", initialCategory: category === "escalator" ? "passenger" : category, initialSpecs: specs, initialProjectName: name })} className="btn-primary">
+            {lang === "fa" ? "انتقال به محیط مهندسی پیشرفته" : "Move to advanced engineering"}
+          </button>
+
           <button
             type="button"
             onClick={handleSave}
