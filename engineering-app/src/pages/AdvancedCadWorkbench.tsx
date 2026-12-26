@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useEngineeringProjectHistory } from "../engineering/engineeringHistory";
-import { createEngineeringProject, deriveEngineeringProject, addEngineeringPart, updateEngineeringParts, updateEngineeringPart, updateEngineeringAssemblies, updateEngineeringSketches, updateEngineeringJoints, updateEngineeringMotionSettings, updateEngineeringToleranceSettings, updateEngineeringToleranceStacks, updateEngineeringAnalysisEvidence, updateEngineeringConstraints, updateEngineeringFeatureOutputs, updateEngineeringReview, toggleEngineeringFeature, updateEngineeringFeatureLabel, removeEngineeringPart, updateEngineeringParameters, updateEngineeringEquipmentGroup, type EngineeringPart } from "../engineering/engineeringProjectModel";
+import { createEngineeringProject, deriveEngineeringProject, DEFAULT_ELEVATOR_PARAMETERS, DEFAULT_ESCALATOR_PARAMETERS, addEngineeringPart, updateEngineeringParts, updateEngineeringPart, updateEngineeringAssemblies, updateEngineeringSketches, updateEngineeringJoints, updateEngineeringMotionSettings, updateEngineeringToleranceSettings, updateEngineeringToleranceStacks, updateEngineeringAnalysisEvidence, updateEngineeringConstraints, updateEngineeringFeatureOutputs, updateEngineeringReview, toggleEngineeringFeature, updateEngineeringFeatureLabel, removeEngineeringPart, updateEngineeringParameters, updateEngineeringEquipmentGroup, type EngineeringPart } from "../engineering/engineeringProjectModel";
 import { recomputeEngineeringFeatureGraph } from "../engineering/cadFeatureGraph";
 import { createOcctFeatureExecutor } from "../engineering/occtFeatureExecutor";
 import { solveAssemblyKinematics, validateCadJoints, type CadGeometryDefinition, type CadJoint } from "../engineering/cadKernel";
@@ -20,6 +20,8 @@ import EquipmentGroupConfigurator from "../components/cad/EquipmentGroupConfigur
 import CabinConfigurator from "../components/cad/CabinConfigurator";
 import ShaftWizard from "../components/cad/ShaftWizard";
 import type { LiftDesignInput } from "../engineering/liftDesignEngine";
+import { buildDefaultSpecs, type ElevatorCategory, type Specs } from "../engineering/elevatorCatalog";
+import { legacySpecsToLiftParameters } from "../engineering/legacyLiftDesignerAdapter";
 import EscalatorWizard from "../components/cad/EscalatorWizard";
 import { useEngineeringCloudPersistence } from "@/lib/useEngineeringCloudPersistence";
 function partFromMesh(name:string,result:NonNullable<EngineeringPart["occtMesh"]>,sourcePartIds:string[]=[],feature?:{workerType:string;parameters:Record<string,unknown>;sourceSketchId?:string}):EngineeringPart{
@@ -33,8 +35,11 @@ function partFromGeometry(name:string,definition:CadGeometryDefinition):Engineer
  const minX=Math.min(0,...xs),minY=Math.min(0,...ys),maxX=Math.max(1,...xs),maxY=Math.max(1,...ys),depth=Math.max(1,Number(definition.depthMm)||100);
  return {id:crypto.randomUUID(),kind:"cad-solid",name,x:minX,y:minY,z:0,width:maxX-minX,depth:Math.max(1,maxY-minY),height:depth,material:"user-defined",editable:true,featureOperation:definition.kind,cadGeometry:definition};
 }
-export function AdvancedCadWorkbench({onBack,equipmentType="elevator"}:{onBack:()=>void;equipmentType?:"elevator"|"escalator"}){
- const history=useEngineeringProjectHistory(()=>equipmentType==="elevator"?createEngineeringProject("elevator"):createEngineeringProject("escalator"));
+export function AdvancedCadWorkbench({onBack,equipmentType="elevator",initialCategory,initialSpecs,initialProjectName}:{onBack:()=>void;equipmentType?:"elevator"|"escalator";initialCategory?:Exclude<ElevatorCategory,"escalator">;initialSpecs?:Specs;initialProjectName?:string}){
+ const initialName=initialProjectName?.trim()||(initialCategory?`پروژه ${initialCategory}`:undefined);
+ const initialElevatorParameters=equipmentType==="elevator"&&initialCategory?{...DEFAULT_ELEVATOR_PARAMETERS,...legacySpecsToLiftParameters(initialCategory,initialSpecs??buildDefaultSpecs(initialCategory))}:undefined;
+ const initialEscalatorParameters=equipmentType==="escalator"&&initialSpecs?{...DEFAULT_ESCALATOR_PARAMETERS,riseMm:Number(initialSpecs.riseMm)||DEFAULT_ESCALATOR_PARAMETERS.riseMm,inclinationDeg:Number(initialSpecs.angleDeg)||DEFAULT_ESCALATOR_PARAMETERS.inclinationDeg,stepWidthMm:Number(initialSpecs.stepWidthMm)||DEFAULT_ESCALATOR_PARAMETERS.stepWidthMm,speedMs:Number(initialSpecs.speedMps)||DEFAULT_ESCALATOR_PARAMETERS.speedMs}:undefined;
+ const history=useEngineeringProjectHistory(()=>equipmentType==="elevator"?createEngineeringProject("elevator",initialName,initialElevatorParameters):createEngineeringProject("escalator",initialName,initialEscalatorParameters));
  const project=history.project;
  const [activeWorkspaceTab,setActiveWorkspaceTab]=useState<"design"|"cad"|"components"|"analysis"|"outputs"|"cabin">("design");
  const setProject=history.setProject;
