@@ -164,6 +164,9 @@ export type EngineeringProjectModel = {
   parametricDefinitions?: EngineeringParameterDefinition[];
   designReviews?: EngineeringReviewItem[];
   legacyDesign?: { category: ElevatorCategory; specs: Specs };
+  /** Stable link to the legacy project record during one-time workspace migration. */
+  legacySourceProjectId?: string;
+  legacySourceRevision?: number;
   updatedAt: string;
 };
 export type EngineeringDerivedModel = {
