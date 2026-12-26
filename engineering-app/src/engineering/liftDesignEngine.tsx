@@ -39,6 +39,9 @@ export type LiftDesignInput = {
   /** 0 = closed, 1 = fully open; layout kinematics only until manufacturer motion data is supplied. */
   doorOpeningFraction?: number;
   doorSlideDirection?: ElevatorDoorSlideDirection;
+  /** Selected Yaran catalogue references; IDs identify models, not certified mechanical geometry. */
+  yaranCabinDoorModelId?: string;
+  yaranLandingDoorModelId?: string;
   /** Cabin finish/configuration metadata, consumed by the central CAD model and exports. */
   cabinFinish?: "stainless" | "painted" | "mirror" | "glass";
   cabinFloorFinish?: "vinyl" | "granite" | "rubber" | "stainless";
