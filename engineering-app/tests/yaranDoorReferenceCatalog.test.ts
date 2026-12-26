@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+/* global describe, expect, it */
 import { YARAN_DOOR_REFERENCE_CATALOG } from "../src/engineering/yaranDoorReferenceCatalog";
 
 describe("Yaran door reference catalogue", () => {
