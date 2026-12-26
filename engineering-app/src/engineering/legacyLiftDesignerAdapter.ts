@@ -21,6 +21,7 @@ export function legacySpecsToLiftParameters(
   return {
     system: category,
     drive: specs.driveType === "hydraulic" ? "hydraulic" : "traction",
+    tractionMachineType: specs.driveType === "geared" ? "geared" : "gearless",
     doorOpening: specs.doorType === "center_open" ? "center" : specs.doorType === "telescopic" ? "telescopic" : "side",
     cabinFinish: ["stainless", "painted", "mirror", "glass"].includes(String(specs.finish)) ? specs.finish as LiftDesignInput["cabinFinish"] : "stainless",
     floors,
