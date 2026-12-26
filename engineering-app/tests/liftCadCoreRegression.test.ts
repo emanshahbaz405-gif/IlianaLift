@@ -34,6 +34,30 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
   };
 
 
+  it("generates one car entrance and one landing entrance per floor for each selected side", () => {
+    const opposite = buildLiftCadModel({ ...input, entranceSides: ["front", "rear"], doorOpening: "center" });
+    expect(opposite.parts.filter(part => part.kind === "door")).toHaveLength(2);
+    expect(opposite.parts.filter(part => part.kind === "landing-door")).toHaveLength(12);
+    expect(opposite.parts.find(part => part.id === "door-main")).toMatchObject({ side: "front", doorOpening: "center" });
+    expect(opposite.parts.find(part => part.id === "door-car-rear")).toMatchObject({ side: "rear", doorOpening: "center" });
+    expect(renderCadPlan(opposite)).toContain("#8db6d8");
+
+    const adjacent = buildLiftCadModel({ ...input, entranceSides: ["front", "right"], doorOpening: "telescopic" });
+    const right = adjacent.parts.find(part => part.id === "door-car-right")!;
+    expect(adjacent.parts.filter(part => part.kind === "door")).toHaveLength(2);
+    expect(right.x).toBeGreaterThan(adjacent.parts.find(part => part.id === "car-main")!.x);
+    expect(right.depth).toBe(input.doorWidthMm);
+    expect(right.width).toBe(35);
+    expect(adjacent.parts.filter(part => part.kind === "landing-door")).toHaveLength(12);
+  });
+
+  it("propagates cabin finish choices into the canonical CAD part and drawings", () => {
+    const model = buildLiftCadModel({ ...input, cabinFinish: "mirror", cabinFloorFinish: "granite", cabinMirrorSide: "rear", cabinHandrailSides: "three", cabinLighting: "indirect" });
+    expect(model.parts.find(part => part.id === "car-main")?.material).toContain("cabin-mirror");
+    expect(renderCadPlan(model)).toContain("#b8d2df");
+    expect(renderCadIsometric(model)).toContain("#b8d2df");
+  });
+
   it("measures car, counterweight, rail, buffer and machine clearances without inventing acceptance limits", () => {
     const model = buildLiftCadModel({ ...input, machineRoomArrangement: "mr", machineRoomWidthMm: 2200, machineRoomDepthMm: 2300, machineRoomHeightMm: 2400, tractionMachineWidthMm: 700, tractionMachineDepthMm: 800, tractionMachineHeightMm: 600 });
     const audit = auditLiftClearances(model);
