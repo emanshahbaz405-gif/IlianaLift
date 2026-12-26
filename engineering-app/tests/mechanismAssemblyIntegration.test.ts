@@ -40,9 +40,9 @@ describe("independent mechanism assemblies and motion evidence", () => {
 
   it("drives configured door-leaf ratios through the shared assembly solver and enforces each leaf travel limit", () => {
     const parts = [
-      part("ratio-track", "door-track", { doorAssemblyId: "ratio-door" }),
-      part("ratio-leaf-a", "door-leaf", { doorAssemblyId: "ratio-door", doorOpening: "center", motionAxis: "x", motionDirection: -1, motionRatio: 1, width: 400 }),
-      part("ratio-leaf-b", "door-leaf", { doorAssemblyId: "ratio-door", doorOpening: "center", motionAxis: "x", motionDirection: 1, motionRatio: 2, x: 400, width: 400 }),
+      part("ratio-track", "door-track", { doorAssemblyId: "ratio-door", x: 0, y: 100, z: 2000, width: 1200, depth: 20, height: 20 }),
+      part("ratio-leaf-a", "door-leaf", { doorAssemblyId: "ratio-door", doorOpening: "center", motionAxis: "x", motionDirection: -1, motionRatio: 1, x: 0, y: 100, z: 0, width: 400, depth: 20, height: 2000 }),
+      part("ratio-leaf-b", "door-leaf", { doorAssemblyId: "ratio-door", doorOpening: "center", motionAxis: "x", motionDirection: 1, motionRatio: 2, x: 400, y: 100, z: 0, width: 400, depth: 20, height: 2000 }),
     ];
     const motion = simulateDoorMechanismMotion(parts, 0, 100, 7);
     expect(motion.status).toBe("review");
