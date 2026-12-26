@@ -103,7 +103,6 @@ describe("independent mechanism assemblies and motion evidence", () => {
     let project = createEngineeringProject("elevator", "mechanism persistence");
     project = updateEngineeringParameters(project, { doorWidthMm: 900 });
     expect(project.mechanismAssemblyRecords?.some(record => record.id === "door-main")).toBe(true);
-    expect(project.assemblies?.some(assembly => assembly.id === "door-main")).toBe(true);
     expect(project.mechanismAssemblyRecords?.find(record => record.id === "door-main")?.motionStatus).toBe("blocked");
     const restored = parseEngineeringProjectModel(JSON.parse(serializeEngineeringProject(project)));
     expect(restored.mechanismAssemblyRecords?.map(record => record.id)).toEqual(project.mechanismAssemblyRecords?.map(record => record.id));
@@ -123,7 +122,6 @@ describe("independent mechanism assemblies and motion evidence", () => {
     project = updateEngineeringMechanism(project, escalator, 0);
     const derived = deriveEngineeringProject(project);
     expect(project.mechanismAssemblyRecords).toHaveLength(2);
-    expect(project.assemblies?.filter(assembly => assembly.id.startsWith("escalator-chain-"))).toHaveLength(2);
     const chainPose = derived.mechanismGeometry?.escalatorChain?.pose;
     expect(chainPose).toBeDefined();
     expect(derived.parts.filter(item => item.kind === "chain-link-reference")).toHaveLength((chainPose?.linkCount ?? 0) * 2);

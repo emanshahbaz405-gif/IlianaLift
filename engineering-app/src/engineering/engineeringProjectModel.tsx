@@ -392,7 +392,7 @@ export function updateEngineeringConstraints(project: EngineeringProjectModel, c
 }
 
 export function updateEngineeringAssemblies(project: EngineeringProjectModel, assemblies: CadAssembly[]): EngineeringProjectModel {
-  return synchronizeEngineeringMechanismAssemblies({ ...project, assemblies, revision: project.revision + 1, updatedAt: new Date().toISOString() });
+  return { ...project, assemblies, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
 export function updateEngineeringSketches(project: EngineeringProjectModel, sketches: CadSketch[]): EngineeringProjectModel {
@@ -449,7 +449,7 @@ export function updateEngineeringSketches(project: EngineeringProjectModel, sket
 }
 
 export function updateEngineeringJoints(project: EngineeringProjectModel, joints: CadJoint[]): EngineeringProjectModel {
-  return synchronizeEngineeringMechanismAssemblies({ ...project, joints, revision: project.revision + 1, updatedAt: new Date().toISOString() });
+  return { ...project, joints, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
 function synchronizeEscalatorGuideRailSweepFeatures(
@@ -742,12 +742,8 @@ export function synchronizeEngineeringMechanismAssemblies(project: EngineeringPr
       blockedReasons.push("escalator-chain: centerline motion is available; pin-axis constraints and sprocket tooth contact are blocked pending manufacturer drawings.");
     }
   }
-  const generatedAssemblyIds = new Set(records.map(record => record.id));
-  const retainedAssemblies = (project.assemblies || []).filter(assembly => !generatedAssemblyIds.has(assembly.id));
-  const persistedAssemblies: CadAssembly[] = records.map(record => ({ id: record.id, name: record.name, partIds: [...record.partIds] }));
   return {
     ...project,
-    assemblies: [...retainedAssemblies, ...persistedAssemblies],
     joints: [...retainedJoints, ...generatedJoints],
     mechanismAssemblyRecords: records,
     mechanismAssemblySourceRevision: project.revision,
