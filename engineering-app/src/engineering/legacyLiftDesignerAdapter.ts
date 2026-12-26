@@ -11,7 +11,9 @@ export function legacySpecsToLiftParameters(
   };
   const carWidthMm = value(category === "car_lift" ? "platformWidthMm" : "cabinWidthMm", 1100);
   const carDepthMm = value(category === "car_lift" ? "platformLengthMm" : "cabinDepthMm", 1400);
+  const carHeightMm = specs.cabinHeightMm !== undefined ? value("cabinHeightMm", 2200) : undefined;
   const floors = value("stops", 2);
+  const machineRoomArrangement = specs.arrangement === "machine_room" ? "mr" as const : specs.arrangement === "mrl" ? "mrl" as const : undefined;
   const loadKg = value("loadKg", 600);
   const ratedPersons = value("persons", Math.max(1, Math.ceil(loadKg / 75)));
   const personRatedCategory = category === "passenger" || category === "home";
@@ -27,6 +29,8 @@ export function legacySpecsToLiftParameters(
     ratedLoadKg,
     carWidthMm,
     carDepthMm,
+    ...(carHeightMm !== undefined ? { carHeightMm } : {}),
+    ...(machineRoomArrangement ? { machineRoomArrangement } : {}),
     shaftWidthMm: carWidthMm + value("shaftClearanceWidthMm", 350),
     shaftDepthMm: carDepthMm + value("shaftClearanceDepthMm", 950),
     doorWidthMm: value("doorWidthMm", Math.min(800, Math.max(300, carWidthMm - 100))),
