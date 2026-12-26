@@ -1,5 +1,6 @@
 import type { ElevatorEntranceSide, LiftDesignInput } from "./liftDesignEngine";
 import { YARAN_DOOR_REFERENCE_CATALOG } from "./yaranDoorReferenceCatalog";
+import { createDoorParametricBinding, type DoorParametricBinding } from "./doorFamilyParametrics";
 
 export type DoorCadEnvelope = {
   id: string; kind: "door" | "landing-door"; name: string;
@@ -16,10 +17,12 @@ export type DoorCadComponent = {
   geometryStatus: "layout-envelope-unverified";
   motionStatus: "unverified";
   parametricRelation: "family-derived-envelope" | "attached-to-leaf" | "assembly-reference";
+  parametricBinding: DoorParametricBinding;
   manufacturerModelId?: string; manufacturerSeries?: string; manufacturerModel?: string;
 };
 function makeComponent(parent:DoorCadEnvelope,id:string,kind:DoorCadComponent["kind"],role:string,box:{x:number;y:number;z:number;width:number;depth:number;height:number},attachmentPartId=parent.id):DoorCadComponent{
-  return {id:parent.id+"--"+id,kind,name:parent.name+" · "+role,...box,material:"door-"+role+"-layout-envelope-unverified",editable:parent.editable,side:parent.side,doorOpening:parent.doorOpening,doorAssemblyId:parent.id,attachmentPartId,componentRole:role,geometryStatus:"layout-envelope-unverified",motionStatus:"unverified",parametricRelation:kind==="door-leaf"?"family-derived-envelope":kind==="door-hanger"||kind==="door-shoe"?"attached-to-leaf":"assembly-reference"};
+  const partId=parent.id+"--"+id;
+  return {id:partId,kind,name:parent.name+" · "+role,...box,material:"door-"+role+"-layout-envelope-unverified",editable:parent.editable,side:parent.side,doorOpening:parent.doorOpening,doorAssemblyId:parent.id,attachmentPartId,componentRole:role,geometryStatus:"layout-envelope-unverified",motionStatus:"unverified",parametricRelation:kind==="door-leaf"?"family-derived-envelope":kind==="door-hanger"||kind==="door-shoe"?"attached-to-leaf":"assembly-reference",parametricBinding:createDoorParametricBinding({assemblyId:parent.id,partId,componentKind:kind,attachmentPartId,doorWidthMm:parent.width,doorHeightMm:parent.height})};
 }
 /** Produces family-derived layout envelopes only; motion laws and manufacturer profiles remain unverified. */
 export function buildDoorMechanismParts(parent:DoorCadEnvelope,input:LiftDesignInput):DoorCadComponent[]{
