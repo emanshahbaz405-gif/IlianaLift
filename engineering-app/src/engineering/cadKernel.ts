@@ -686,7 +686,12 @@ export function evaluateCadJointTolerances(parts: EngineeringPart[], joints: Cad
     const pivotDelta = childPivot.clone().sub(parentPivot);
     let linearResidualMm: number;
     if (joint.kind === "distance") linearResidualMm = Math.abs(parentOrigin.distanceTo(childPivot) - (joint.value || 0));
-    else if (joint.kind === "slider" || joint.kind === "cylindrical") linearResidualMm = pivotDelta.addScaledVector(worldAxis, -pivotDelta.dot(worldAxis)).length();
+    else if (joint.kind === "slider" || joint.kind === "cylindrical") {
+      const transverse = pivotDelta.clone().addScaledVector(worldAxis, -pivotDelta.dot(worldAxis)).length();
+      linearResidualMm = joint.kind === "slider" && joint.motionDriven
+        ? Math.hypot(transverse, pivotDelta.dot(worldAxis) - (joint.value || 0))
+        : transverse;
+    }
     else if (joint.kind === "planar") linearResidualMm = Math.abs(pivotDelta.dot(worldAxis));
     else if (joint.kind === "screw") {
       const expectedPivot = parentPivot.clone().addScaledVector(worldAxis, (joint.pitchMm || 0) * (joint.value || 0) / (2 * Math.PI));
@@ -866,6 +871,7 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
         const length = offset.length();
         if (length > 1e-9) offset.multiplyScalar((joint.value || 0) / length);
       }
+      if (joint.kind === "slider" && joint.motionDriven) offset.addScaledVector(localAxis, joint.value || 0);
       const target = new THREE.Vector3(parent.x, parent.y, parent.z).add(offset.applyQuaternion(parentQ));
       const childOffset = new THREE.Vector3(joint.childOffset?.x || 0, joint.childOffset?.y || 0, joint.childOffset?.z || 0);
       const childPivot = new THREE.Vector3(child.x, child.y, child.z).add(childOffset.applyQuaternion(childQ));
@@ -1308,7 +1314,8 @@ export function detectMeshInterferences(parts:EngineeringPart[],toleranceMm=0.01
     const relative=first.mesh.matrixWorld.clone().invert().multiply(second.mesh.matrixWorld);
     const surfaceHit=first.bvh.intersectsGeometry(second.mesh.geometry,relative);
     const contained=!surfaceHit&&(hasInteriorVertex(first,second.mesh)||hasInteriorVertex(second,first.mesh));
-    if(surfaceHit||contained)result.push({first:first.part,second:second.part,method:surfaceHit?"mesh-bvh":"mesh-containment"});
+    const intentionalAssemblyAttachment = first.part.attachmentPartId === second.part.id || second.part.attachmentPartId === first.part.id;
+    if((surfaceHit||contained) && !intentionalAssemblyAttachment)result.push({first:first.part,second:second.part,method:surfaceHit?"mesh-bvh":"mesh-containment"});
   }
   meshes.forEach(item=>item.mesh.geometry.dispose());
   return result;

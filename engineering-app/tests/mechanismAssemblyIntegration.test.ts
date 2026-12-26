@@ -1,6 +1,8 @@
 /* global describe, expect, it */
 import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
-import { buildDoorMechanismAssembly, buildHydraulicJackAssembly, buildEscalatorChainAssembly } from "../src/engineering/mechanismAssemblyIntegration";
+import { buildDoorMechanismAssembly, buildHydraulicJackAssembly, buildEscalatorChainAssembly, sampleDoorMechanismSweep } from "../src/engineering/mechanismAssemblyIntegration";
+import { simulateAssemblyMotion } from "../src/engineering/cadKernel";
+import { createEngineeringProject, updateEngineeringParameters, updateEngineeringMechanism, updateEngineeringPart, serializeEngineeringProject, parseEngineeringProjectModel, deriveEngineeringProject } from "../src/engineering/engineeringProjectModel";
 import { solveEscalatorChainPose, type EscalatorTrackDefinition } from "../src/engineering/mechanismKinematics";
 
 const part = (id: string, kind: string, values: Partial<EngineeringPart> = {}): EngineeringPart => ({
@@ -50,10 +52,76 @@ describe("independent mechanism assemblies and motion evidence", () => {
     ];
     const result = buildHydraulicJackAssembly(parts, 10000, 2500);
     expect(result.status).toBe("review");
-    expect(result.joints[0]).toMatchObject({ kind: "slider", axis: "z", value: 2500, motionDriven: true });
-    expect(result.parts.find(item => item.id === "hydraulic-mini80x5-ram")?.z).toBe(13000);
+    expect(result.joints[0]).toMatchObject({ kind: "slider", axis: "z", value: -2500, motionDriven: true });
+    expect(result.parts.find(item => item.id === "hydraulic-mini80x5-ram")?.z).toBe(8000);
     expect(result.sourceEvidenceState).toBe("drawing-reconstructed-partial");
     expect(buildHydraulicJackAssembly(parts, 10000, 11000).status).toBe("blocked");
+  });
+
+  it("samples a synchronized door opening and return path and flags leaf-envelope collisions", () => {
+    const parts = [
+      part("door", "door", { doorAssemblyId: "door" }),
+      part("track", "door-track", { doorAssemblyId: "door" }),
+      part("leaf-a", "door-leaf", { doorAssemblyId: "door", doorOpening: "center", motionAxis: "x", motionDirection: -1, width: 400 }),
+      part("leaf-b", "door-leaf", { doorAssemblyId: "door", doorOpening: "center", motionAxis: "x", motionDirection: 1, x: 400, width: 400 }),
+    ];
+    const sweep = sampleDoorMechanismSweep(parts, 200, 11);
+    expect(sweep.status).toBe("review");
+    expect(sweep.frames).toHaveLength(21);
+    expect(sweep.frames[0].commandMm).toBe(0);
+    expect(sweep.frames[10].commandMm).toBe(200);
+    expect(sweep.frames[10].phase).toBe("opening");
+    expect(sweep.frames[20].commandMm).toBe(0);
+    expect(sweep.frames[20].phase).toBe("closing");
+    expect(sweep.frames.every(frame => frame.collisions.length === 0)).toBe(true);
+    const overlapping = parts.map(item => item.id === "leaf-b" ? { ...item, x: 250 } : item);
+    const blockedSweep = sampleDoorMechanismSweep(overlapping, 100, 5);
+    expect(blockedSweep.frames[0].collisions).toHaveLength(1);
+  });
+
+  it("drives the hydraulic ram through the configured stroke and reverses to its saved baseline", () => {
+    const cylinder = part("hydraulic-mini80x5-cylinder-shell", "hydraulic-cylinder", { width: 100, depth: 100, height: 11000 });
+    const ram = part("hydraulic-mini80x5-ram", "hydraulic-ram", { z: 10000, width: 60, depth: 60, height: 10000, attachmentPartId: cylinder.id });
+    const joint = { id: "hydraulic-mini80x5::ram-slider", kind: "slider" as const, parentPartId: cylinder.id, childPartId: ram.id, offset: { x: 0, y: 0, z: 10000 }, axis: "z" as const, value: 0, motionDriven: true };
+    const forward = simulateAssemblyMotion([cylinder, ram], [joint], joint.id, 0, -10000, 9);
+    expect(forward.every(frame => frame.status.solved)).toBe(true);
+    expect(forward[0].parts.find(item => item.id === ram.id)?.z).toBeCloseTo(10000, 4);
+    expect(forward[8].parts.find(item => item.id === ram.id)?.z).toBeCloseTo(0, 3);
+    expect(forward.every(frame => frame.status.sweptCollisionPairs?.length === 0)).toBe(true);
+    const reverse = simulateAssemblyMotion(forward[8].parts, [joint], joint.id, -10000, 0, 9);
+    expect(reverse.every(frame => frame.status.solved)).toBe(true);
+    expect(reverse[8].parts.find(item => item.id === ram.id)?.z).toBeCloseTo(10000, 3);
+  });
+
+  it("persists generated assembly membership and evidence state across project serialization", () => {
+    let project = createEngineeringProject("elevator", "mechanism persistence");
+    project = updateEngineeringParameters(project, { doorWidthMm: 900 });
+    expect(project.mechanismAssemblyRecords?.some(record => record.id === "door-main")).toBe(true);
+    expect(project.assemblies?.some(assembly => assembly.id === "door-main")).toBe(true);
+    expect(project.mechanismAssemblyRecords?.find(record => record.id === "door-main")?.motionStatus).toBe("blocked");
+    const restored = parseEngineeringProjectModel(JSON.parse(serializeEngineeringProject(project)));
+    expect(restored.mechanismAssemblyRecords?.map(record => record.id)).toEqual(project.mechanismAssemblyRecords?.map(record => record.id));
+    expect(restored.mechanismAssemblySourceRevision).toBe(project.mechanismAssemblySourceRevision);
+    expect(restored.mechanismAssemblyBlockedReasons?.some(reason => reason.includes("motion axis/direction"))).toBe(true);
+    const leaf = deriveEngineeringProject(project).parts.find(item => item.kind === "door-leaf");
+    expect(leaf).toBeDefined();
+    project = updateEngineeringPart(project, leaf!.id, { motionAxis: "x", motionDirection: -1 });
+    const configured = project.mechanismAssemblyRecords?.find(record => record.id === "door-main");
+    expect(configured?.motionStatus).toBe("review");
+    expect(configured?.jointDefinitions?.some(joint => joint.kind === "slider" && joint.motionDriven)).toBe(true);
+    expect(project.joints?.some(joint => joint.id.startsWith("door-mechanism::") && joint.kind === "slider")).toBe(false);
+  });
+
+  it("persists escalator chain assemblies as centerline references while keeping sprocket contact blocked", () => {
+    let project = createEngineeringProject("escalator", "chain persistence");
+    project = updateEngineeringMechanism(project, escalator, 0);
+    const derived = deriveEngineeringProject(project);
+    expect(project.mechanismAssemblyRecords).toHaveLength(2);
+    expect(project.assemblies?.filter(assembly => assembly.id.startsWith("escalator-chain-"))).toHaveLength(2);
+    expect(derived.parts.filter(item => item.kind === "chain-link-reference")).toHaveLength(derived.mechanismGeometry?.escalatorChain?.pose.linkCount! * 2);
+    expect(project.mechanismAssemblyBlockedReasons?.some(reason => reason.includes("sprocket tooth contact"))).toBe(true);
+    const restored = parseEngineeringProjectModel(JSON.parse(serializeEngineeringProject(project)));
+    expect(restored.mechanismAssemblyRecords?.every(record => record.evidenceState === "centerline-only")).toBe(true);
   });
 
   it("creates independent left/right chain-link references and follows chain motion around the closed loop", () => {

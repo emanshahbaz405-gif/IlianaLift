@@ -7,6 +7,7 @@ export type MechanismAssembly = {
   name: string;
   partIds: string[];
   evidenceState: "layout-envelope-unverified" | "centerline-only" | "drawing-reconstructed-partial";
+  jointDefinitions?: CadJoint[];
 };
 export type MechanismMotionResult = {
   status: "clear" | "blocked" | "review";
@@ -69,7 +70,7 @@ export function buildDoorMechanismAssembly(parts: EngineeringPart[], commandMm: 
         item.motionFraction = travelLimit > 0 ? commandMm / travelLimit : 0;
       }
       joints.push({
-        id: groupId + "::slider::" + leaf.id, kind: "slider", parentPartId: track.id, childPartId: leaf.id,
+        id: "door-mechanism::" + groupId + "::slider::" + leaf.id, kind: "slider", parentPartId: track.id, childPartId: leaf.id,
         offset: { x: leaf.x - track.x, y: leaf.y - track.y, z: leaf.z - track.z },
         axis: leaf.motionAxis as "x" | "y", value: delta, motionDriven: true,
       });
@@ -82,7 +83,7 @@ export function buildDoorMechanismAssembly(parts: EngineeringPart[], commandMm: 
   return { status: "review", parts: next, assemblies, joints, sourceEvidenceState: "layout-envelope-unverified", reason: "Leaf translation was simulated from explicit project direction and geometric envelope only; operator synchronization, clearances and manufacturer motion law remain unverified." };
 }
 
-/** A relative ram slider preview. The command is bounded by the documented central stroke value. */
+/** A relative ram slider preview. Positive command retracts the drawing's full-extension reference pose. */
 export function buildHydraulicJackAssembly(parts: EngineeringPart[], strokeMm: number, commandMm: number): MechanismMotionResult {
   if (!Number.isFinite(strokeMm) || strokeMm <= 0 || !Number.isFinite(commandMm) || commandMm < 0 || commandMm > strokeMm) {
     return { status: "blocked", parts, assemblies: [], joints: [], reason: "Hydraulic command must remain within the configured positive cylinder stroke.", sourceEvidenceState: "drawing-reconstructed-partial" };
@@ -92,18 +93,59 @@ export function buildHydraulicJackAssembly(parts: EngineeringPart[], strokeMm: n
   if (!cylinder || !ram) return { status: "blocked", parts, assemblies: [], joints: [], reason: "The reconstructed cylinder and ram components are not both present.", sourceEvidenceState: "drawing-reconstructed-partial" };
   const next = parts.map(part => ({ ...part }));
   const movingRam = next.find(part => part.id === ram.id)!;
-  movingRam.z = ram.z + commandMm;
-  const joint: CadJoint = {
+  movingRam.z = ram.z - commandMm;
+  const head = next.find(part => part.id === "hydraulic-mini80x5-head");
+  if (head) head.z -= commandMm;
+  const footPlate = next.find(part => part.id === "hydraulic-mini80x5-foot-plate");
+  const joints: CadJoint[] = [{
     id: "hydraulic-mini80x5::ram-slider", kind: "slider", parentPartId: cylinder.id, childPartId: ram.id,
     offset: { x: ram.x - cylinder.x, y: ram.y - cylinder.y, z: ram.z - cylinder.z },
-    axis: "z", value: commandMm, motionDriven: true,
-  };
+    axis: "z", value: -commandMm, motionDriven: true,
+  }];
+  if (head) joints.push({ id: "hydraulic-mini80x5::head-fixed", kind: "fixed", parentPartId: ram.id, childPartId: head.id,
+    offset: { x: head.x - ram.x, y: head.y - ram.y, z: head.z - ram.z }, axis: "z" });
+  if (footPlate) joints.push({ id: "hydraulic-mini80x5::footplate-fixed", kind: "fixed", parentPartId: cylinder.id, childPartId: footPlate.id,
+    offset: { x: footPlate.x - cylinder.x, y: footPlate.y - cylinder.y, z: footPlate.z - cylinder.z }, axis: "z" });
   return {
     status: "review", parts: next,
-    assemblies: [{ id: "hydraulic-mini80x5", name: "Hydronic MINI 80x5 jack", partIds: [cylinder.id, ram.id], evidenceState: "drawing-reconstructed-partial" }],
-    joints: [joint], sourceEvidenceState: "drawing-reconstructed-partial",
+    assemblies: [{ id: "hydraulic-mini80x5", name: "Hydronic MINI 80x5 jack", partIds: [cylinder.id, ram.id, ...(head ? [head.id] : []), ...(footPlate ? [footPlate.id] : [])], evidenceState: "drawing-reconstructed-partial" }],
+    joints, sourceEvidenceState: "drawing-reconstructed-partial",
     reason: "Relative ram travel is simulated within the configured stroke; mounting, pressure-port, hose, seal and load-bearing details remain outside this motion preview.",
   };
+}
+
+export type DoorMechanismSweep = {
+  frames: Array<{ commandMm: number; phase: "opening" | "closing"; parts: EngineeringPart[]; collisions: Array<{ firstPartId: string; secondPartId: string }> }>;
+  status: "clear" | "blocked" | "review";
+  reason?: string;
+};
+
+/** Sampled envelope-only door sweep. This is not exact B-rep collision detection. */
+export function sampleDoorMechanismSweep(parts: EngineeringPart[], travelMm: number, frameCount = 25): DoorMechanismSweep {
+  if (!Number.isFinite(travelMm) || travelMm < 0 || !Number.isInteger(frameCount) || frameCount < 2 || frameCount > 180) {
+    return { frames: [], status: "blocked", reason: "Door sweep travel or frame count is invalid." };
+  }
+  const initial = buildDoorMechanismAssembly(parts, 0);
+  if (initial.status === "blocked") return { frames: [], status: "blocked", reason: initial.reason };
+  const frames: DoorMechanismSweep["frames"] = [];
+  for (let index = 0; index < frameCount * 2 - 1; index++) {
+    const opening = index < frameCount;
+    const progressIndex = opening ? index : frameCount * 2 - 2 - index;
+    const commandMm = travelMm * progressIndex / (frameCount - 1);
+    const pose = buildDoorMechanismAssembly(parts, commandMm);
+    if (pose.status === "blocked") return { frames, status: "blocked", reason: pose.reason };
+    const leaves = pose.parts.filter(part => part.kind === "door-leaf" && part.doorAssemblyId);
+    const collisions: Array<{ firstPartId: string; secondPartId: string }> = [];
+    const overlaps = (a: EngineeringPart, b: EngineeringPart) =>
+      a.x < b.x + b.width - 1e-8 && a.x + a.width > b.x + 1e-8 &&
+      a.y < b.y + b.depth - 1e-8 && a.y + a.depth > b.y + 1e-8 &&
+      a.z < b.z + b.height - 1e-8 && a.z + a.height > b.z + 1e-8;
+    for (let a = 0; a < leaves.length; a++) for (let b = a + 1; b < leaves.length; b++) {
+      if (overlaps(leaves[a], leaves[b])) collisions.push({ firstPartId: leaves[a].id, secondPartId: leaves[b].id });
+    }
+    frames.push({ commandMm, phase: opening ? "opening" : "closing", parts: pose.parts, collisions });
+  }
+  return { frames, status: "review", reason: "Sampled door-leaf envelope sweep only; frame, cabin and operator clearances require exact geometry and sourced motion law." };
 }
 
 /** Chain links are independent kinematic references, not fabricated solids or sprocket teeth. */

@@ -16,6 +16,7 @@ import { reconcilePersistentTopologyNames, type TopologyIdentity, type TopologyE
 import { evaluateToleranceStack, type EngineeringToleranceStack } from "./toleranceStack";
 import { solveElevatorTractionPose, solveEscalatorChainPose, sampleElevatorTractionSweep, ESCALATOR_CHAIN_MANUFACTURER_PROFILES, type ElevatorTractionDefinition, type ElevatorTractionPose, type EscalatorTrackDefinition, type EscalatorChainPose, type EscalatorChainManufacturerProfile } from "./mechanismKinematics";
 import { buildHydronicMini80x5Geometry, type HydraulicJackGeometry } from "./hydraulicJackGeometry";
+import { buildDoorMechanismAssembly, buildHydraulicJackAssembly, buildEscalatorChainAssembly, type MechanismAssembly } from "./mechanismAssemblyIntegration";
 
 export type EngineeringEquipmentType = "elevator" | "escalator";
 export type EngineeringParameters = LiftDesignInput | EscalatorInput;
@@ -159,6 +160,10 @@ export type EngineeringProjectModel = {
   assemblyToleranceSettings?: CadAssemblyToleranceSettings;
   mechanismDefinition?: ElevatorTractionDefinition | EscalatorTrackDefinition;
   mechanismDriverValue?: number;
+  /** Persisted assembly membership/evidence state for generated mechanisms. */
+  mechanismAssemblyRecords?: Array<MechanismAssembly & { motionStatus: "ready" | "blocked" | "review"; blockedReason?: string; sourceRevision: number }>;
+  mechanismAssemblySourceRevision?: number;
+  mechanismAssemblyBlockedReasons?: string[];
   toleranceStacks?: EngineeringToleranceStack[];
   featureHistory?: EngineeringFeatureRecord[];
   analysisInputs?: Record<string, number>;
@@ -238,7 +243,7 @@ export function createEngineeringProject(
     schemaVersion: 2, id: makeId(), name, equipmentType, revision: 1, units: "mm",
     parameters: { ...defaults, ...(parameters || {}) } as EngineeringParameters,
     equipmentGroup: { count: 1, clearSpacingMm: 0, axis: "x" },
-    partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [], joints: [], assemblyMotionSettings: { ...DEFAULT_CAD_MOTION_SETTINGS }, assemblyToleranceSettings: { ...DEFAULT_CAD_ASSEMBLY_TOLERANCES }, toleranceStacks: [], featureHistory: [], designReviews,
+    partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [], joints: [], assemblyMotionSettings: { ...DEFAULT_CAD_MOTION_SETTINGS }, assemblyToleranceSettings: { ...DEFAULT_CAD_ASSEMBLY_TOLERANCES }, toleranceStacks: [], featureHistory: [], designReviews, mechanismAssemblyRecords: [], mechanismAssemblyBlockedReasons: [],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -374,12 +379,12 @@ export function updateEngineeringParameters<T extends EngineeringProjectModel>(
 ): T {
   const parameters = { ...project.parameters, ...patch } as EngineeringParameters;
   const invalidated = JSON.stringify(parameters) !== JSON.stringify(project.parameters) ? invalidateFeatureGeometry(project) : {};
-  return {
+  return synchronizeEngineeringMechanismAssemblies({
     ...project, ...invalidated,
     parameters,
     revision: project.revision + 1,
     updatedAt: new Date().toISOString(),
-  };
+  }) as T;
 }
 
 export function updateEngineeringConstraints(project: EngineeringProjectModel, constraints: CadConstraint[]): EngineeringProjectModel {
@@ -679,7 +684,75 @@ export function updateEngineeringMechanism(project: EngineeringProjectModel, def
   const synchronized = definition.kind === "escalator-chain"
     ? synchronizeEscalatorGuideRailSweepFeatures(project, definition)
     : project;
-  return { ...synchronized, mechanismDefinition: JSON.parse(JSON.stringify(definition)), mechanismDriverValue: driverValue, revision: synchronized.revision + 1, updatedAt: new Date().toISOString() };
+  return synchronizeEngineeringMechanismAssemblies({ ...synchronized, mechanismDefinition: JSON.parse(JSON.stringify(definition)), mechanismDriverValue: driverValue, revision: synchronized.revision + 1, updatedAt: new Date().toISOString() });
+}
+
+/** Rebuild generated mechanism assemblies and evidence-gated joints from canonical derived geometry. */
+export function synchronizeEngineeringMechanismAssemblies(project: EngineeringProjectModel): EngineeringProjectModel {
+  const generatedPrefixes = ["door-mechanism::", "hydraulic-mini80x5::"];
+  const retainedJoints = (project.joints || []).filter(joint => !generatedPrefixes.some(prefix => joint.id.startsWith(prefix)));
+  const geometryProject = project.equipmentType === "elevator"
+    ? { ...project, joints: retainedJoints, mechanismDefinition: undefined, mechanismDriverValue: undefined }
+    : { ...project, joints: retainedJoints };
+  const derived = deriveEngineeringProject(geometryProject);
+  const records: NonNullable<EngineeringProjectModel["mechanismAssemblyRecords"]> = [];
+  const generatedJoints: CadJoint[] = [];
+  const blockedReasons: string[] = [];
+
+  if (project.equipmentType === "elevator") {
+    const doorParts = derived.parts.filter(part => Boolean(part.doorAssemblyId));
+    const doorGroups = [...new Set(doorParts.map(part => part.doorAssemblyId as string))];
+    for (const assemblyId of doorGroups) {
+      const groupParts = derived.parts.filter(part => part.doorAssemblyId === assemblyId || part.id === assemblyId);
+      const result = buildDoorMechanismAssembly(groupParts.filter(part => Boolean(part.doorAssemblyId)), 0);
+      const record = result.assemblies[0] || {
+        id: assemblyId, name: "Door assembly " + assemblyId,
+        partIds: groupParts.map(part => part.id), evidenceState: "layout-envelope-unverified" as const,
+      };
+      const structuralJoints: CadJoint[] = groupParts.flatMap(child => {
+        // Leaves are intentionally not fixed to their door envelope; their
+        // slider definitions remain in the mechanism record and are driven as a pair.
+        const parent = child.kind !== "door-leaf" && child.attachmentPartId ? groupParts.find(part => part.id === child.attachmentPartId) : undefined;
+        return parent ? [{
+          id: "door-mechanism::" + assemblyId + "::fixed::" + child.id,
+          kind: "fixed" as const, parentPartId: parent.id, childPartId: child.id,
+          offset: { x: child.x - parent.x, y: child.y - parent.y, z: child.z - parent.z }, axis: "z" as const,
+        }] : [];
+      });
+      const doorJointMap = new Map([...structuralJoints, ...result.joints].map(joint => [joint.id, joint]));
+      const persistedDoorJoints = [...doorJointMap.values()];
+      records.push({ ...record, partIds: groupParts.map(part => part.id), jointDefinitions: persistedDoorJoints, motionStatus: result.status === "blocked" ? "blocked" : "review", blockedReason: result.reason, sourceRevision: project.revision });
+      // Fixed mount/attachment constraints enter the global solver. Paired sliders
+      // stay in the assembly record so they cannot be independently driven out of sync.
+      generatedJoints.push(...structuralJoints);
+      if (result.status === "blocked" && result.reason) blockedReasons.push(assemblyId + ": " + result.reason);
+    }
+    const jack = derived.mechanismGeometry?.hydraulicJack;
+    if (jack) {
+      const result = buildHydraulicJackAssembly(derived.parts, jack.strokeMm, 0);
+      records.push(...result.assemblies.map(assembly => ({ ...assembly, jointDefinitions: result.joints, motionStatus: result.status === "blocked" ? "blocked" as const : "review" as const, blockedReason: result.reason, sourceRevision: project.revision })));
+      generatedJoints.push(...result.joints);
+      if (result.status === "blocked" && result.reason) blockedReasons.push("hydraulic-jack: " + result.reason);
+    }
+  } else {
+    const pose = derived.mechanismGeometry?.escalatorChain?.pose;
+    if (pose) {
+      const result = buildEscalatorChainAssembly(pose);
+      records.push(...result.assemblies.map(assembly => ({ ...assembly, jointDefinitions: [], motionStatus: "review" as const, blockedReason: "Pin hinge axes, chain-link solids and sprocket tooth contact remain unverified.", sourceRevision: project.revision })));
+      blockedReasons.push("escalator-chain: centerline motion is available; pin-axis constraints and sprocket tooth contact are blocked pending manufacturer drawings.");
+    }
+  }
+  const generatedAssemblyIds = new Set(records.map(record => record.id));
+  const retainedAssemblies = (project.assemblies || []).filter(assembly => !generatedAssemblyIds.has(assembly.id));
+  const persistedAssemblies: CadAssembly[] = records.map(record => ({ id: record.id, name: record.name, partIds: [...record.partIds] }));
+  return {
+    ...project,
+    assemblies: [...retainedAssemblies, ...persistedAssemblies],
+    joints: [...retainedJoints, ...generatedJoints],
+    mechanismAssemblyRecords: records,
+    mechanismAssemblySourceRevision: project.revision,
+    mechanismAssemblyBlockedReasons: blockedReasons,
+  };
 }
 
 export function updateEngineeringMotionSettings(project: EngineeringProjectModel, settings: CadMotionDriverSettings): EngineeringProjectModel {
@@ -743,7 +816,7 @@ export function updateEngineeringParts(project: EngineeringProjectModel, parts: 
       partOverrides[id] = patch;
     }
   }
-  return { ...project, partOverrides, additionalParts: parts.filter(part => additionalIds.has(part.id)), revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  return synchronizeEngineeringMechanismAssemblies({ ...project, partOverrides, additionalParts: parts.filter(part => additionalIds.has(part.id)), revision: project.revision + 1, updatedAt: new Date().toISOString() });
 }
 
 export function updateEngineeringProjectName(project: EngineeringProjectModel, name: string): EngineeringProjectModel {
@@ -756,10 +829,10 @@ export function touchEngineeringProject(project: EngineeringProjectModel): Engin
 
 export function updateEngineeringPart(project: EngineeringProjectModel, partId: string, patch: Partial<EngineeringPart>): EngineeringProjectModel {
   const existing = project.additionalParts.find(part => part.id === partId);
-  if (existing) {
-    return { ...project, additionalParts: project.additionalParts.map(part => part.id === partId ? { ...part, ...patch } : part), revision: project.revision + 1, updatedAt: new Date().toISOString() };
-  }
-  return { ...project, partOverrides: { ...project.partOverrides, [partId]: { ...project.partOverrides[partId], ...patch } }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  const updated = existing
+    ? { ...project, additionalParts: project.additionalParts.map(part => part.id === partId ? { ...part, ...patch } : part), revision: project.revision + 1, updatedAt: new Date().toISOString() }
+    : { ...project, partOverrides: { ...project.partOverrides, [partId]: { ...project.partOverrides[partId], ...patch } }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  return synchronizeEngineeringMechanismAssemblies(updated);
 }
 
 export function addEngineeringPart(project: EngineeringProjectModel, part: EngineeringPart): EngineeringProjectModel {
@@ -908,14 +981,14 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
         const depth = feature.kind === "foot-plate" ? d.widthMm : diameter;
         const height = feature.kind === "cylinder" ? d.drawingOverallLengthMm : feature.kind === "ram" ? d.strokeMm : feature.kind === "head" ? d.heightMm : d.thicknessMm;
         return {
-          id: "hydraulic-" + feature.id, kind: "hydraulic-" + feature.kind,
+          id: "hydraulic-" + feature.id, kind: feature.kind === "foot-plate" ? "hydraulic-footplate" : "hydraulic-" + feature.kind,
           name: "Hydronic MINI 80x5 · " + feature.kind,
           x: feature.origin.x - width / 2, y: feature.origin.y - depth / 2, z: feature.origin.z,
           width, depth, height, material: "manufacturer-dimensioned-reconstruction-envelope",
           editable: false, manufacturer: hydraulicJack.manufacturer, manufacturerPartNumber: hydraulicJack.designation,
           sourceReference: hydraulicJack.sourceDocument + " " + hydraulicJack.sourceRevision + " · " + hydraulicJack.sourceDate,
           description: "بازسازی اندازه‌گذاری‌شده؛ بدون B-rep ساخت و با پورت فشار حل‌نشده.",
-          attachmentPartId: "shaft-main", assemblyPath: ["elevator", "hydraulic-jack", feature.kind],
+          attachmentPartId: feature.kind === "ram" ? "hydraulic-mini80x5-cylinder-shell" : feature.kind === "head" ? "hydraulic-mini80x5-ram" : feature.kind === "foot-plate" ? "hydraulic-mini80x5-cylinder-shell" : "shaft-main", assemblyPath: ["elevator", "hydraulic-jack", feature.kind],
           geometryStatus: "layout-envelope-unverified" as const,
         };
       }) : [];
@@ -1159,7 +1232,9 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
     ...generatedRollerParts,
     ...activeAdditionalParts,
   ];
-  const parts = solveAssemblyKinematics(refreshSketchDrivenParts(solveCadConstraints(unconstrainedParts, project.constraints || []), project.sketches || []), project.joints || [], anchorPartId).parts;
+  const solvedEscalatorParts = solveAssemblyKinematics(refreshSketchDrivenParts(solveCadConstraints(unconstrainedParts, project.constraints || []), project.sketches || []), project.joints || [], anchorPartId).parts;
+  const chainAssembly = mechanismPose ? buildEscalatorChainAssembly(mechanismPose) : undefined;
+  const parts = [...solvedEscalatorParts, ...(chainAssembly?.parts || [])];
   const baseBounds = { width: report.overallEnvelopeLengthMm, depth: width + 180, height: parameters.riseMm + parameters.pitDepthMm };
   const bounds = { width: parts.reduce((value, part) => Math.max(value, part.x + part.width), baseBounds.width), depth: parts.reduce((value, part) => Math.max(value, part.y + part.depth), baseBounds.depth), height: parts.reduce((value, part) => Math.max(value, part.z + part.height), baseBounds.height) };
   return {
@@ -1208,5 +1283,5 @@ export function parseEngineeringProjectModel(value: unknown, expectedType?: Engi
   const migratedLegacyParameters = project.equipmentType === "elevator" && project.legacyDesign && project.legacyDesign.category !== "escalator"
     ? legacySpecsToLiftParameters(project.legacyDesign.category, project.legacyDesign.specs)
     : {};
-  return { ...project, parameters: { ...project.parameters, ...migratedLegacyParameters } as EngineeringParameters, equipmentGroup: project.equipmentGroup || { count: 1, clearSpacingMm: 0, axis: "x" }, legacyDesign: undefined, constraints: Array.isArray(project.constraints) ? project.constraints : [], assemblies: Array.isArray(project.assemblies) ? project.assemblies : [], sketches: Array.isArray(project.sketches) ? project.sketches : [], joints: Array.isArray(project.joints) ? project.joints : [], featureHistory: Array.isArray(project.featureHistory) ? project.featureHistory : [] } as EngineeringProjectModel;
+  return { ...project, parameters: { ...project.parameters, ...migratedLegacyParameters } as EngineeringParameters, equipmentGroup: project.equipmentGroup || { count: 1, clearSpacingMm: 0, axis: "x" }, legacyDesign: undefined, constraints: Array.isArray(project.constraints) ? project.constraints : [], assemblies: Array.isArray(project.assemblies) ? project.assemblies : [], sketches: Array.isArray(project.sketches) ? project.sketches : [], joints: Array.isArray(project.joints) ? project.joints : [], featureHistory: Array.isArray(project.featureHistory) ? project.featureHistory : [], mechanismAssemblyRecords: Array.isArray(project.mechanismAssemblyRecords) ? project.mechanismAssemblyRecords : [], mechanismAssemblyBlockedReasons: Array.isArray(project.mechanismAssemblyBlockedReasons) ? project.mechanismAssemblyBlockedReasons : [] } as EngineeringProjectModel;
 }
