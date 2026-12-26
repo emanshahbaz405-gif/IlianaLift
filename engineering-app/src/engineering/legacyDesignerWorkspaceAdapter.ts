@@ -8,11 +8,12 @@ import type { EngineeringProjectModel } from "./engineeringProjectModel";
 export function engineeringModelToLegacyDesignerSpecs(project: EngineeringProjectModel): { category: ElevatorCategory; specs: Specs } {
   const parameters = project.parameters as unknown as Record<string, unknown>;
   const system = String(parameters.system || "passenger");
+  const systemCategory = ["passenger", "freight", "hospital", "home", "car_lift", "industrial"].includes(system)
+    ? system as ElevatorCategory
+    : undefined;
   const category: ElevatorCategory = project.equipmentType === "escalator"
     ? "escalator"
-    : project.legacyDesign?.category && project.legacyDesign.category !== "escalator"
-      ? project.legacyDesign.category
-      : (["passenger", "freight", "hospital", "home", "car_lift", "industrial"].includes(system) ? system : "passenger") as ElevatorCategory;
+    : systemCategory || (project.legacyDesign?.category && project.legacyDesign.category !== "escalator" ? project.legacyDesign.category : "passenger");
   const specs: Specs = {
     ...buildDefaultSpecs(category),
     ...(project.legacyDesign?.specs || {}),

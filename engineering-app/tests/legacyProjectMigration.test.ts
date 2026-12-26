@@ -71,4 +71,15 @@ describe("legacy project migration and designer parity", () => {
       ropeCount: 6, customManufacturerNote: "catalog-reference",
     });
   });
+
+  it("follows a category change in the central model instead of keeping the legacy source category", () => {
+    const migrated = legacyProjectToEngineeringModel(legacyProject("passenger", { persons: 6, stops: 5, cabinWidthMm: 1200 }));
+    const edited = {
+      ...migrated,
+      parameters: { ...migrated.parameters, system: "freight", drive: "hydraulic", ratedLoadKg: 1800 },
+    };
+    const roundTrip = engineeringModelToLegacyDesignerSpecs(edited);
+    expect(roundTrip.category).toBe("freight");
+    expect(roundTrip.specs).toMatchObject({ loadKg: 1800, driveType: "hydraulic" });
+  });
 });
