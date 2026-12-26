@@ -57,3 +57,51 @@ export function buildDoorMechanismParts(parent:DoorCadEnvelope,input:LiftDesignI
   parts.push(makeComponent(parent,"operator","door-operator","operator envelope",operator));
   return parts;
 }
+
+
+export type CabinCadEnvelope = { id: string; x: number; y: number; z: number; width: number; depth: number; height: number };
+export type CabinCadComponent = {
+  id: string; kind: "cabin-floor" | "cabin-wall-panel" | "cabin-mirror" | "cabin-handrail" | "cabin-ceiling" | "cabin-light";
+  name: string; x: number; y: number; z: number; width: number; depth: number; height: number;
+  material: string; editable: boolean; attachmentPartId: string; componentRole: string;
+  geometryStatus: "layout-envelope-unverified";
+};
+function cabinComponent(car:CabinCadEnvelope,id:string,kind:CabinCadComponent["kind"],role:string,box:{x:number;y:number;z:number;width:number;depth:number;height:number},material:string):CabinCadComponent{
+  return {id:car.id+"--"+id,kind,name:"Cabin "+role,...box,material:material+"-layout-envelope-unverified",editable:true,attachmentPartId:car.id,componentRole:role,geometryStatus:"layout-envelope-unverified"};
+}
+/** Generates selectable interior component envelopes from central cabin parameters. Dimensions remain layout-only without a supplier drawing. */
+export function buildCabinInteriorParts(car:CabinCadEnvelope,input:LiftDesignInput):CabinCadComponent[]{
+  const panel=Math.max(1,input.doorThicknessMm||35);
+  const floorZ=car.z, ceilingZ=car.z+car.height-panel;
+  const entrances=new Set(input.entranceSides||["front"]);
+  const parts:CabinCadComponent[]=[
+    cabinComponent(car,"floor","cabin-floor","floor",{x:car.x,y:car.y,z:floorZ,width:car.width,depth:car.depth,height:panel},"floor-"+(input.cabinFloorFinish||"vinyl")),
+    cabinComponent(car,"ceiling","cabin-ceiling","ceiling",{x:car.x,y:car.y,z:ceilingZ,width:car.width,depth:car.depth,height:panel},"ceiling-finish"),
+  ];
+  const wallHeight=Math.max(1,car.height-2*panel);
+  if(!entrances.has("rear"))parts.push(cabinComponent(car,"wall-rear","cabin-wall-panel","rear wall",{x:car.x,y:car.y,z:car.z+panel,width:car.width,depth:panel,height:wallHeight},"wall-"+(input.cabinFinish||"stainless")));
+  if(!entrances.has("left"))parts.push(cabinComponent(car,"wall-left","cabin-wall-panel","left wall",{x:car.x,y:car.y+panel,z:car.z+panel,width:panel,depth:Math.max(1,car.depth-2*panel),height:wallHeight},"wall-"+(input.cabinFinish||"stainless")));
+  if(!entrances.has("right"))parts.push(cabinComponent(car,"wall-right","cabin-wall-panel","right wall",{x:car.x+car.width-panel,y:car.y+panel,z:car.z+panel,width:panel,depth:Math.max(1,car.depth-2*panel),height:wallHeight},"wall-"+(input.cabinFinish||"stainless")));
+  if(!entrances.has("front"))parts.push(cabinComponent(car,"wall-front","cabin-wall-panel","front wall",{x:car.x,y:car.y+car.depth-panel,z:car.z+panel,width:car.width,depth:panel,height:wallHeight},"wall-"+(input.cabinFinish||"stainless")));
+  const mirrorSides=input.cabinMirrorSide==="full"?["rear","left","right"].filter(side=>!entrances.has(side as "rear"|"left"|"right")):input.cabinMirrorSide==="rear"&&!entrances.has("rear")?["rear"]:[];
+  for(const side of mirrorSides){
+    const box=side==="rear"?{x:car.x+panel,y:car.y+panel,z:car.z+panel,width:car.width-2*panel,depth:Math.max(1,panel/4),height:wallHeight}
+      :side==="left"?{x:car.x+panel,y:car.y+car.depth/2-panel/8,z:car.z+panel,width:Math.max(1,panel/4),depth:panel/4,height:wallHeight}
+      :{x:car.x+car.width-panel*1.25,y:car.y+car.depth/2-panel/8,z:car.z+panel,width:Math.max(1,panel/4),depth:panel/4,height:wallHeight};
+    parts.push(cabinComponent(car,"mirror-"+side,"cabin-mirror",side+" mirror",box,"mirror-"+(input.cabinFinish||"mirror")));
+  }
+  const railSides=input.cabinHandrailSides==="three"?["rear","left","right"]:input.cabinHandrailSides==="one"?[!entrances.has("rear")?"rear":!entrances.has("right")?"right":"left"]:[];
+  for(const side of railSides){
+    if(entrances.has(side as "rear"|"left"|"right"))continue;
+    const bar=Math.max(1,panel/2),z=car.z+car.height*0.72;
+    const box=side==="rear"?{x:car.x+car.width*.2,y:car.y+car.depth-panel*1.5,z,width:car.width*.6,depth:bar,height:bar}
+      :side==="left"?{x:car.x+panel,z,y:car.y+car.depth*.2,width:bar,depth:car.depth*.6,height:bar}
+      :{x:car.x+car.width-panel-bar,y:car.y+car.depth*.2,z,width:bar,depth:car.depth*.6,height:bar};
+    parts.push(cabinComponent(car,"handrail-"+side,"cabin-handrail",side+" handrail",box,"handrail-layout"));
+  }
+  if((input.cabinLighting||"led")!=="standard"){
+    const lightT=Math.max(1,panel/4);
+    for(let i=0;i<2;i++)parts.push(cabinComponent(car,"light-"+(i+1),"cabin-light","ceiling light "+(i+1),{x:car.x+car.width*(.2+i*.4),y:car.y+car.depth*.25,z:ceilingZ,width:car.width*.2,depth:car.depth*.5,height:lightT},"lighting-"+(input.cabinLighting||"led")));
+  }
+  return parts;
+}
