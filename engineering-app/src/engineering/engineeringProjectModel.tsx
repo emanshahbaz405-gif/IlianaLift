@@ -310,7 +310,7 @@ export function updateEngineeringReview(project:EngineeringProjectModel,itemId:s
 export function updateEngineeringParameterDefinitions(project:EngineeringProjectModel,definitions:EngineeringParameterDefinition[]):EngineeringProjectModel {
   const changed=JSON.stringify(definitions)!==JSON.stringify(project.parametricDefinitions||[]);
   const invalidated=changed?invalidateFeatureGeometry(project):{};
-  return {...project,...invalidated,parametricDefinitions:definitions,revision:project.revision+1,updatedAt:new Date().toISOString()};
+  return synchronizeEngineeringMechanismAssemblies({...project,...invalidated,parametricDefinitions:definitions,revision:project.revision+1,updatedAt:new Date().toISOString()});
 }
 
 export function evaluateProjectParameters(project:EngineeringProjectModel):EngineeringExpressionResult {
@@ -388,11 +388,11 @@ export function updateEngineeringParameters<T extends EngineeringProjectModel>(
 }
 
 export function updateEngineeringConstraints(project: EngineeringProjectModel, constraints: CadConstraint[]): EngineeringProjectModel {
-  return { ...project, constraints, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  return synchronizeEngineeringMechanismAssemblies({ ...project, constraints, revision: project.revision + 1, updatedAt: new Date().toISOString() });
 }
 
 export function updateEngineeringAssemblies(project: EngineeringProjectModel, assemblies: CadAssembly[]): EngineeringProjectModel {
-  return { ...project, assemblies, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  return synchronizeEngineeringMechanismAssemblies({ ...project, assemblies, revision: project.revision + 1, updatedAt: new Date().toISOString() });
 }
 
 export function updateEngineeringSketches(project: EngineeringProjectModel, sketches: CadSketch[]): EngineeringProjectModel {
@@ -449,7 +449,7 @@ export function updateEngineeringSketches(project: EngineeringProjectModel, sket
 }
 
 export function updateEngineeringJoints(project: EngineeringProjectModel, joints: CadJoint[]): EngineeringProjectModel {
-  return { ...project, joints, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  return synchronizeEngineeringMechanismAssemblies({ ...project, joints, revision: project.revision + 1, updatedAt: new Date().toISOString() });
 }
 
 function synchronizeEscalatorGuideRailSweepFeatures(
