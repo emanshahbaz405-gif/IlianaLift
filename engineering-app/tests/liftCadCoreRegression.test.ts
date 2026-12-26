@@ -52,6 +52,16 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(openedLeaves.every(part => part.motionFraction === 1)).toBe(true);
   });
 
+
+  it("creates selectable cabin floor, wall, mirror, handrail, ceiling and light CAD components from central parameters", () => {
+    const model = buildLiftCadModel({ ...input, entranceSides: ["front"], cabinMirrorSide: "rear", cabinHandrailSides: "three", cabinLighting: "led", cabinFloorFinish: "granite" });
+    const components = model.parts.filter(part => part.id.startsWith("car-main--"));
+    expect(components.map(part => part.kind)).toEqual(expect.arrayContaining(["cabin-floor","cabin-wall-panel","cabin-mirror","cabin-handrail","cabin-ceiling","cabin-light"]));
+    expect(components.find(part => part.kind === "cabin-floor")?.material).toContain("granite");
+    expect(components.every(part => part.attachmentPartId === "car-main" && part.geometryStatus === "layout-envelope-unverified")).toBe(true);
+    expect(exportCadDxf(model)).toContain("CABIN-FLOOR");
+  });
+
   it("generates one car entrance and one landing entrance per floor for each selected side", () => {
     const opposite = buildLiftCadModel({ ...input, entranceSides: ["front", "rear"], doorOpening: "center" });
     expect(opposite.parts.filter(part => part.kind === "door")).toHaveLength(2);
