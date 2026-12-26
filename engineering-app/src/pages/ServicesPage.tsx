@@ -11,7 +11,9 @@ export function ServicesPage({ onNavigate }: { onNavigate: (view: View) => void 
   const BackArrow = isFa ? ArrowLeft : ArrowUpRight;
 
   const startDesign = (category: ElevatorCategory) => {
-    onNavigate({ name: 'designer', target: { mode: 'create', category } });
+    onNavigate(category === 'escalator'
+      ? { name: 'cadWorkspace', equipmentType: 'escalator' }
+      : { name: 'cadWorkspace', equipmentType: 'elevator', initialCategory: category });
   };
   const openWorkspace = () => {
     onNavigate(user ? { name: 'cadWorkspace' } : { name: 'auth', next: { name: 'cadWorkspace' } });
