@@ -1,5 +1,5 @@
 import { CATEGORY_FIELDS, type ElevatorCategory, type FieldKey, type Specs } from './elevatorCatalog';
-
+import type { TranslationKey } from '../i18n/translations';
 
 export type SpecIssue =
   | { key: FieldKey; reason: 'required' }
@@ -248,9 +248,9 @@ export function computeEngineeringReport(
   const oneWayTimeSeconds = kinematics.totalTime + dwellTimeSeconds;
 
   const ratedPersons = n(specs, 'persons');
-  const ratedLoadKg = category === "passenger" || category === "home" ? ratedPersons * 75 : n(specs, 'loadKg');
+  const ratedLoadKg = category === 'passenger' || category === 'home' ? ratedPersons * 75 : n(specs, 'loadKg');
   const carMassKg = n(specs, 'carMassKg');
-  if (category === "passenger" || category === "home") assumptions.push(`Passenger rated load is derived as ${ratedPersons} persons × 75 kg/person = ${ratedLoadKg} kg.`);
+  if (category === 'passenger' || category === 'home') assumptions.push(fa ? `بار نامی از ${ratedPersons} نفر × ۷۵ کیلوگرم = ${ratedLoadKg} کیلوگرم محاسبه شد.` : `Passenger rated load = ${ratedPersons} persons × 75 kg/person = ${ratedLoadKg} kg.`);
   const efficiencyPercent = n(specs, 'efficiencyPercent', 80);
   const efficiency = Math.max(0.01, Math.min(1, efficiencyPercent / 100));
   const planningAllowance = n(specs, 'serviceFactor', 1.25);
@@ -295,7 +295,7 @@ export function computeEngineeringReport(
   const overheadHeightMm = n(specs, 'overheadHeightMm');
   const cabinAreaM2 = (cabinWidthMm * cabinDepthMm) / 1_000_000;
 
-  // Rope MBL ratio is shown only when actual rope count and manufacturer MBL are supplied.
+  // Rope MBL ratio is shown only when the project supplies the actual rope count and manufacturer MBL.
   const ropeCountProvided = optionalN(specs, 'ropeCount');
   const ropeMblKN = optionalN(specs, 'ropeMinBreakingLoadKN');
   const suspensionRatio = optionalN(specs, 'suspensionRatio', 1);
@@ -305,6 +305,9 @@ export function computeEngineeringReport(
     ropeSafetyFactor = (ropeMblKN * 1000) / Math.max(tensionPerRopeN, 1);
   } else if (driveType !== 'hydraulic') {
     assumptions.push(fa ? 'تعداد طناب و حداقل نیروی گسیختگی واقعی از دیتاشیت سازنده وارد نشده‌اند؛ پیشنهاد تعداد طناب و ضریب MBL تولید نمی‌شود.' : 'Actual rope count and manufacturer minimum breaking load are missing; no rope-count recommendation or MBL ratio is generated.');
+  }
+  if (category === 'passenger' || category === 'home') {
+    assumptions.push(fa ? 'بار نامی آسانسور نفرمحور از تعداد نفرات × ۷۵ کیلوگرم محاسبه شده است.' : 'Passenger rated load is calculated as rated persons × 75 kg/person.');
   }
 
   // -----------------------------------------------------------------------
@@ -447,10 +450,10 @@ export function computeEstimates(category: ElevatorCategory, specs: Specs): Esti
   return computeEngineeringReport(category, specs).estimates;
 }
 
-export function getWarnings(category: ElevatorCategory, specs: Specs): string[] {
+export function getWarnings(category: ElevatorCategory, specs: Specs): TranslationKey[] {
   if (category === 'escalator') return [];
 
-  const warnings: string[] = [];
+  const warnings: TranslationKey[] = [];
   const speed = n(specs, 'speedMps');
   const stops = n(specs, 'stops');
 
