@@ -1,4 +1,4 @@
-import { useRef, useState, type SetStateAction } from "react";
+import { useCallback, useRef, useState, type SetStateAction } from "react";
 import type { EngineeringProjectModel } from "./engineeringProjectModel";
 
 export function useEngineeringProjectHistory(initial: () => EngineeringProjectModel) {
@@ -7,7 +7,7 @@ export function useEngineeringProjectHistory(initial: () => EngineeringProjectMo
   const past = useRef<EngineeringProjectModel[]>([]);
   const future = useRef<EngineeringProjectModel[]>([]);
   const [, refresh] = useState(0);
-  const setProject = (action: SetStateAction<EngineeringProjectModel>) => {
+  const setProject = useCallback((action: SetStateAction<EngineeringProjectModel>) => {
     const current = projectRef.current;
     const next = typeof action === "function" ? (action as (value: EngineeringProjectModel) => EngineeringProjectModel)(current) : action;
     if (next !== current) {
@@ -18,7 +18,7 @@ export function useEngineeringProjectHistory(initial: () => EngineeringProjectMo
       setProjectState(next);
       refresh(value => value + 1);
     }
-  };
+  }, []);
   const undo = () => {
     const previous = past.current.pop();
     if (!previous) return;
