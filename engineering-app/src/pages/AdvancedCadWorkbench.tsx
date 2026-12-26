@@ -24,6 +24,9 @@ import { buildDefaultSpecs, type ElevatorCategory, type Specs } from "../enginee
 import { legacySpecsToLiftParameters } from "../engineering/legacyLiftDesignerAdapter";
 import EscalatorWizard from "../components/cad/EscalatorWizard";
 import { useEngineeringCloudPersistence } from "@/lib/useEngineeringCloudPersistence";
+import { getProject } from "@/lib/projects";
+import { findEngineeringProjectForLegacySource } from "@/lib/engineeringProjects";
+import { legacyProjectToEngineeringModel } from "../engineering/legacyProjectMigration";
 function partFromMesh(name:string,result:NonNullable<EngineeringPart["occtMesh"]>,sourcePartIds:string[]=[],feature?:{workerType:string;parameters:Record<string,unknown>;sourceSketchId?:string}):EngineeringPart{
  const p=result.positions;let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
  for(let i=0;i<p.length;i+=3){minX=Math.min(minX,p[i]);maxX=Math.max(maxX,p[i]);minY=Math.min(minY,p[i+1]);maxY=Math.max(maxY,p[i+1]);minZ=Math.min(minZ,p[i+2]);maxZ=Math.max(maxZ,p[i+2]);}
@@ -35,7 +38,7 @@ function partFromGeometry(name:string,definition:CadGeometryDefinition):Engineer
  const minX=Math.min(0,...xs),minY=Math.min(0,...ys),maxX=Math.max(1,...xs),maxY=Math.max(1,...ys),depth=Math.max(1,Number(definition.depthMm)||100);
  return {id:crypto.randomUUID(),kind:"cad-solid",name,x:minX,y:minY,z:0,width:maxX-minX,depth:Math.max(1,maxY-minY),height:depth,material:"user-defined",editable:true,featureOperation:definition.kind,cadGeometry:definition};
 }
-export function AdvancedCadWorkbench({onBack,equipmentType="elevator",initialCategory,initialSpecs,initialProjectName}:{onBack:()=>void;equipmentType?:"elevator"|"escalator";initialCategory?:Exclude<ElevatorCategory,"escalator">;initialSpecs?:Specs;initialProjectName?:string}){
+export function AdvancedCadWorkbench({onBack,equipmentType="elevator",initialCategory,initialSpecs,initialProjectName,legacyProjectId}:{onBack:()=>void;equipmentType?:"elevator"|"escalator";initialCategory?:Exclude<ElevatorCategory,"escalator">;initialSpecs?:Specs;initialProjectName?:string;legacyProjectId?:string}){
  const initialName=initialProjectName?.trim()||(initialCategory?`پروژه ${initialCategory}`:undefined);
  const initialElevatorParameters=equipmentType==="elevator"&&initialCategory?{...DEFAULT_ELEVATOR_PARAMETERS,...legacySpecsToLiftParameters(initialCategory,initialSpecs??buildDefaultSpecs(initialCategory))}:undefined;
  const initialEscalatorParameters=equipmentType==="escalator"&&initialSpecs?{...DEFAULT_ESCALATOR_PARAMETERS,riseMm:Number(initialSpecs.riseMm)||DEFAULT_ESCALATOR_PARAMETERS.riseMm,inclinationDeg:Number(initialSpecs.angleDeg)||DEFAULT_ESCALATOR_PARAMETERS.inclinationDeg,stepWidthMm:Number(initialSpecs.stepWidthMm)||DEFAULT_ESCALATOR_PARAMETERS.stepWidthMm,speedMs:Number(initialSpecs.speedMps)||DEFAULT_ESCALATOR_PARAMETERS.speedMs}:undefined;
@@ -57,6 +60,32 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator",initialCat
  const [selectedCloudVersion,setSelectedCloudVersion]=useState("");
  const restoreCloudProject=useCallback((model:typeof project)=>setProject(model),[setProject]);
  const cloud=useEngineeringCloudPersistence(project,restoreCloudProject);
+ const [legacyProjectLoadState,setLegacyProjectLoadState]=useState<"loading"|"ready"|"error">(legacyProjectId?"loading":"ready");
+ const [legacyProjectLoadError,setLegacyProjectLoadError]=useState("");
+ useEffect(()=>{
+  if(!legacyProjectId){setLegacyProjectLoadState("ready");return;}
+  let active=true;
+  setLegacyProjectLoadState("loading");setLegacyProjectLoadError("");
+  void (async()=>{
+   const legacy=await getProject(legacyProjectId);
+   if(!legacy)throw new Error("پروژه قدیمی پیدا نشد یا دسترسی به آن وجود ندارد.");
+   const existing=await findEngineeringProjectForLegacySource(legacy.id);
+   if(!active)return;
+   if(existing){
+    await cloud.load(existing.id);
+    if(active)setLegacyProjectLoadState("ready");
+    return;
+   }
+   history.setProject(legacyProjectToEngineeringModel(legacy));
+   setActiveWorkspaceTab("design");
+   setLegacyProjectLoadState("ready");
+  })().catch(error=>{
+   if(!active)return;
+   setLegacyProjectLoadError(error instanceof Error?error.message:"انتقال پروژه قدیمی ناموفق بود.");
+   setLegacyProjectLoadState("error");
+  });
+  return()=>{active=false;};
+ },[legacyProjectId,cloud.load,history.setProject]);
  const derived=useMemo(()=>deriveEngineeringProject(project),[project]);
  const parts=derived.parts;
  const viewportParts=motionPreviewParts||parts;
@@ -98,8 +127,11 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator",initialCat
   }finally{setOcctInterferenceBusy(false);}
  };
  const recompute=async()=>{const sourceProject=project;const result=await recomputeEngineeringFeatureGraph(sourceProject,createOcctFeatureExecutor(sourceProject),()=>history.getCurrentProject()===sourceProject);if(result.rolledBack||result.failed.length||result.stale)throw new Error(result.failed.map(x=>x.message).join("; ")||"بازسازی به‌دلیل تغییر نسخه پروژه لغو شد.");if(history.getCurrentProject()!==sourceProject)throw new Error("پروژه پس از بازسازی تغییر کرده است؛ خروجی منسوخ اعمال نشد.");history.setProject(current=>current===sourceProject?updateEngineeringFeatureOutputs(current,result.parts,result.completed):current);return {completed:result.completed,preserved:result.preserved,revision:history.getCurrentProject().revision};};
- return <div className="min-h-screen bg-slate-100 px-3 py-5 text-slate-800 sm:px-6" dir="auto">
+ return <>
+  {legacyProjectLoadState!=="ready"&&<div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-100 p-5" dir="rtl"><div className="w-full max-w-lg rounded-xl border bg-white p-6 text-center shadow-lg">{legacyProjectLoadState==="loading"?<><div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-amber-700"/><h2 className="font-bold">در حال انتقال و بازیابی پروژه قبلی</h2><p className="mt-2 text-sm text-slate-600">اطلاعات پروژه و نسخه مهندسی قبلی بررسی می‌شود؛ لطفاً صفحه را نبندید.</p></>:<><h2 className="font-bold text-rose-800">بازکردن پروژه ناموفق بود</h2><p role="alert" className="mt-2 text-sm text-slate-600">{legacyProjectLoadError}</p><button type="button" onClick={onBack} className="mt-5 min-h-11 rounded-lg bg-slate-800 px-5 py-2 text-sm text-white">بازگشت به داشبورد</button></>}</div></div>}
+  <div className="min-h-screen bg-slate-100 px-3 py-5 text-slate-800 sm:px-6" dir="auto">
   <div className="mx-auto max-w-[1600px] space-y-4">
+   {legacyProjectId&&legacyProjectLoadState==="ready"&&<div className="rounded border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">پروژهٔ قدیمی با شناسهٔ اصلی حفظ شده و در مدل مرکزی مهندسی باز شده است. مشخصات و نسخهٔ مبدأ در فرادادهٔ پروژه نگهداری می‌شوند. {cloud.message}</div>}
    <header className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-white p-4"><div className="min-w-[260px] flex-1"><p className="text-xs tracking-widest text-amber-700">ILIANA LIFT / ADVANCED CAD</p><h1 className="text-2xl font-bold">{project.equipmentType==="elevator"?"محیط مهندسی پیشرفته آسانسور":"محیط مهندسی پیشرفته پله‌برقی"}</h1><p className="text-xs text-slate-500">Feature history · Sketch constraints · OCCT B-rep · Assembly · Interference · CAD interchange</p><input aria-label="نام پروژه" className="mt-2 w-full max-w-sm rounded border px-2 py-1 text-sm" value={project.name} onChange={event=>history.setProject(current=>({...current,name:event.target.value,revision:current.revision+1,updatedAt:new Date().toISOString()}))}/><p className="mt-1 text-xs text-slate-500">{cloud.message||"پروژه تا اولین ذخیره صریح فقط محلی است."}</p></div><div className="flex flex-wrap items-center gap-2"><span className="rounded border px-3 py-2 text-xs">REV {project.revision} · {parts.length} قطعه · سرور {cloud.serverRevision||"—"}</span><button className="rounded bg-amber-700 px-3 py-2 text-sm text-white disabled:opacity-50" disabled={cloud.status==="saving"} onClick={()=>void cloud.saveNow()}>{cloud.status==="saving"?"در حال ذخیره…":"ذخیره / همگام‌سازی"}</button><select aria-label="بازیابی پروژه ابری" className="max-w-48 rounded border px-2 py-2 text-xs" value={selectedCloudProject} onChange={event=>{const id=event.target.value;setSelectedCloudProject(id);setSelectedCloudVersion("");if(id)void cloud.load(id).catch(error=>alert(error instanceof Error?error.message:"بازیابی پروژه ناموفق بود"));}}><option value="">بازیابی پروژه…</option>{cloud.projects.map(item=><option key={item.id} value={item.id}>{item.name} · v{item.revision}</option>)}</select>{cloud.projectId&&<select aria-label="تاریخچه نسخه‌های CAD" className="max-w-44 rounded border px-2 py-2 text-xs" value={selectedCloudVersion} onChange={event=>{const revision=event.target.value;setSelectedCloudVersion(revision);if(revision)void cloud.restoreVersion(Number(revision)).catch(error=>alert(error instanceof Error?error.message:"بازیابی نسخه ناموفق بود"));}}><option value="">تاریخچه نسخه‌ها…</option>{cloud.versions.map(version=><option key={version.id} value={version.revision}>نسخه {version.revision} · {new Date(version.createdAt).toLocaleString()}</option>)}</select>}{cloud.recoveryAvailable&&<button className="rounded border border-amber-700 px-3 py-2 text-xs text-amber-800" onClick={cloud.restoreLocalDraft}>بازیابی پیش‌نویس محلی</button>}{cloud.status==="conflict"&&cloud.recoveryAvailable&&<button className="rounded border border-rose-700 px-3 py-2 text-xs text-rose-800" onClick={()=>void cloud.saveRecoveredCopy()}>ذخیره پیش‌نویس به‌عنوان پروژه جداگانه</button>}<button className="rounded bg-slate-800 px-3 py-2 text-sm text-white" onClick={onBack}>بازگشت به داشبورد</button></div></header>
    <div className="rounded border bg-white px-3 py-2 text-xs text-slate-600">خروجی‌های هندسه، قطعات و نقشه از نسخه {derived.sourceRevision} مدل مرکزی مشتق شده‌اند.{derived.parameterIssues.length>0&&<div role="alert" className="mt-2 space-y-1 rounded border border-amber-300 bg-amber-50 p-2 text-amber-900"><b>برخی روابط پارامتریک اعمال نشده‌اند:</b>{derived.parameterIssues.map((issue,index)=><p key={issue.parameter+"-"+index}>{issue.parameter}: {issue.message}</p>)}</div>}</div>
    <nav aria-label="بخش‌های محیط طراحی" className="sticky top-2 z-20 flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur">
@@ -129,5 +161,6 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator",initialCat
    {activeWorkspaceTab==="components"&&<SheetMetalPanelTool/>}
    {activeWorkspaceTab==="outputs"&&<CadInterchangePanel project={project} parts={parts} sketches={(project.sketches||[]) as CadSketch[]} drawings={derived.drawings} onImportPart={addPart} onImportSketches={sketches=>history.setProject(current=>updateEngineeringSketches(current,[...(current.sketches||[]),...sketches]))} onImportProject={next=>history.setProject(next)}/>}
   </div>
- </div>;
+  </div>
+ </>;
 }
