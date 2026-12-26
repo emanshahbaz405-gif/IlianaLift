@@ -1,4 +1,4 @@
-import type { ElevatorCategory } from '@/lib/elevatorCatalog';
+import type { ElevatorCategory, Specs } from '@/lib/elevatorCatalog';
 
 export type DesignerTarget =
   | { mode: 'create'; category: ElevatorCategory }
@@ -12,7 +12,7 @@ export type View =
   | { name: 'account' }
   | { name: 'newProject' }
   | { name: 'designer'; target: DesignerTarget }
-  | { name: 'cadWorkspace'; equipmentType?: 'elevator' | 'escalator'; initialCategory?: Exclude<ElevatorCategory, 'escalator'> }
+  | { name: 'cadWorkspace'; equipmentType?: 'elevator' | 'escalator'; initialCategory?: Exclude<ElevatorCategory, 'escalator'>; initialSpecs?: Specs; initialProjectName?: string }
   | { name: 'services' }
   | { name: 'about' }
   | { name: 'contact' }
