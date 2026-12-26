@@ -1,8 +1,43 @@
 import { MANUFACTURER_REFERENCE_CATALOG } from "./manufacturerReferenceCatalog";
 
+export type ElevatorEntranceSide = "front" | "rear" | "left" | "right";
+export type ElevatorDoorOpening = "side" | "center" | "telescopic";
+export type ElevatorEntranceArrangement = "single" | "opposite" | "adjacent" | "custom";
+
+export function resolveElevatorEntranceSides(input: Pick<LiftDesignInput, "entranceSides">): ElevatorEntranceSide[] {
+  const valid: ElevatorEntranceSide[] = ["front", "rear", "left", "right"];
+  const supplied = Array.isArray(input.entranceSides) ? input.entranceSides : ["front"];
+  return valid.filter(side => supplied.includes(side));
+}
+
+export function getElevatorEntranceArrangement(sides: ElevatorEntranceSide[]): ElevatorEntranceArrangement {
+  if (sides.length <= 1) return "single";
+  if (sides.length === 2 && ((sides.includes("front") && sides.includes("rear")) || (sides.includes("left") && sides.includes("right")))) return "opposite";
+  if (sides.length === 2) return "adjacent";
+  return "custom";
+}
+
+export function validateElevatorEntranceConfiguration(input: Pick<LiftDesignInput, "entranceSides" | "doorWidthMm" | "carWidthMm" | "carDepthMm">): string[] {
+  const sides = resolveElevatorEntranceSides(input);
+  const errors: string[] = [];
+  if (Array.isArray(input.entranceSides) && (input.entranceSides.length < 1 || input.entranceSides.length > 4 || new Set(input.entranceSides).size !== input.entranceSides.length || input.entranceSides.some(side => !["front", "rear", "left", "right"].includes(side)))) errors.push("تعداد و سمت ورودی‌ها باید شامل یک تا چهار سمت یکتا باشد.");
+  if (!Number.isFinite(input.doorWidthMm) || input.doorWidthMm <= 0) errors.push("عرض درب باید عددی و بزرگ‌تر از صفر باشد.");
+  if (sides.some(side => (side === "front" || side === "rear" ? input.carWidthMm : input.carDepthMm) < input.doorWidthMm)) errors.push("عرض درب در یکی از سمت‌های انتخاب‌شده از عرض همان وجه کابین بیشتر است.");
+  return errors;
+}
+
 export type LiftDesignInput = {
   system: "passenger" | "freight" | "hospital" | "panoramic" | "home" | "car_lift" | "industrial";
   drive: "traction" | "hydraulic";
+  /** Entrance sides are the single source of truth; count and arrangement are derived. */
+  entranceSides?: ElevatorEntranceSide[];
+  doorOpening?: ElevatorDoorOpening;
+  /** Cabin finish/configuration metadata, consumed by the central CAD model and exports. */
+  cabinFinish?: "stainless" | "painted" | "mirror" | "glass";
+  cabinFloorFinish?: "vinyl" | "granite" | "rubber" | "stainless";
+  cabinMirrorSide?: "none" | "rear" | "full";
+  cabinHandrailSides?: "none" | "one" | "three";
+  cabinLighting?: "standard" | "led" | "indirect";
   /** Central traction drive arrangement. Undefined legacy projects are treated as MRL. */
   machineRoomArrangement?: "mr" | "mrl";
   machineRoomWidthMm?: number;
