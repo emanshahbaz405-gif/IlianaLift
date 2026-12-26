@@ -166,7 +166,7 @@ export type EngineeringDerivedModel = {
 };
 
 export const DEFAULT_ELEVATOR_PARAMETERS: LiftDesignInput = {
-  system: "passenger", drive: "traction", floors: 6, travelMm: 18000,
+  system: "passenger", drive: "traction", entranceSides: ["front"], doorOpening: "side", cabinFinish: "stainless", cabinFloorFinish: "vinyl", cabinMirrorSide: "none", cabinHandrailSides: "one", cabinLighting: "led", floors: 6, travelMm: 18000,
   ratedPersons: 8, carWidthMm: 1100, carDepthMm: 1400, carHeightMm: 2200, doorHeightMm: 2100, doorThicknessMm: 35, railOffsetMm: 90, railWidthMm: 70, railDepthMm: 50, counterweightWidthMm: 140, counterweightDepthMm: 420, counterweightHeightMm: 1900, bufferWidthMm: 200, bufferDepthMm: 200, bufferHeightMm: 300, shaftWidthMm: 1800,
   shaftDepthMm: 1900, doorWidthMm: 800, pitMm: 1400, overheadMm: 4200,
   speedMs: 1, carMassKg: 900, balanceFactor: .45, efficiency: .8,
