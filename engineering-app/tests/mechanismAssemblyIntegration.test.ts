@@ -1,6 +1,6 @@
 /* global describe, expect, it */
 import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
-import { buildDoorMechanismAssembly, buildHydraulicJackAssembly, buildEscalatorChainAssembly, sampleDoorMechanismSweep, simulateDoorMechanismMotion } from "../src/engineering/mechanismAssemblyIntegration";
+import { buildDoorMechanismAssembly, buildHydraulicJackAssembly, buildEscalatorChainAssembly, sampleDoorMechanismSweep, simulateDoorMechanismMotion, simulateHydraulicJackMotion } from "../src/engineering/mechanismAssemblyIntegration";
 import { simulateAssemblyMotion } from "../src/engineering/cadKernel";
 import { createEngineeringProject, updateEngineeringParameters, updateEngineeringMechanism, updateEngineeringPart, serializeEngineeringProject, parseEngineeringProjectModel, deriveEngineeringProject } from "../src/engineering/engineeringProjectModel";
 import { solveEscalatorChainPose, type EscalatorTrackDefinition } from "../src/engineering/mechanismKinematics";
@@ -114,6 +114,23 @@ describe("independent mechanism assemblies and motion evidence", () => {
     const reverse = simulateAssemblyMotion(forward[8].parts, [joint], joint.id, -10000, 0, 9);
     expect(reverse.every(frame => frame.status.solved)).toBe(true);
     expect(reverse[8].parts.find(item => item.id === ram.id)?.z).toBeCloseTo(10000, 3);
+  });
+
+  it("samples hydraulic jack stroke and blocks collisions with external obstacles", () => {
+    const base = [
+      part("hydraulic-mini80x5-cylinder-shell", "hydraulic-cylinder", { width: 100, depth: 100, height: 11000 }),
+      part("hydraulic-mini80x5-ram", "hydraulic-ram", { z: 10000, width: 60, depth: 60, height: 10000, attachmentPartId: "hydraulic-mini80x5-cylinder-shell" }),
+      part("hydraulic-mini80x5-head", "hydraulic-head", { z: 10000, width: 80, depth: 80, height: 100, attachmentPartId: "hydraulic-mini80x5-ram" }),
+      part("hydraulic-mini80x5-foot-plate", "hydraulic-footplate", { z: -100, width: 120, depth: 120, height: 100, attachmentPartId: "hydraulic-mini80x5-cylinder-shell" }),
+      part("clear-obstacle", "fixture", { x: 500, y: 500, z: 5000, width: 100, depth: 100, height: 100 }),
+    ];
+    const clear = simulateHydraulicJackMotion(base, 10000, 0, 10000, 9);
+    expect(clear.status).toBe("review");
+    expect(clear.frames.every(frame => frame.status.solved)).toBe(true);
+    expect(clear.frames[8].parts.find(item => item.id === "hydraulic-mini80x5-ram")?.z).toBeCloseTo(0, 2);
+    const obstacle = base.map(item => item.id === "clear-obstacle" ? { ...item, x: 20, y: 20 } : item);
+    expect(simulateHydraulicJackMotion(obstacle, 10000, 0, 10000, 9).status).toBe("blocked");
+    expect(simulateHydraulicJackMotion(base, 10000, 0, 10001, 9).status).toBe("blocked");
   });
 
   it("synchronizes multiple slider joints with explicit ratios and returns to the baseline", () => {
