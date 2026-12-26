@@ -56,6 +56,14 @@ describe("legacy project migration", () => {
     expect(migrated.legacyDesign).toEqual({ category: "passenger", specs });
   });
 
+
+  it("does not mutate the source project while creating its central representation", () => {
+    const source = legacyProject("freight", { loadKg: 2500, stops: 4, cabinWidthMm: 1800 });
+    const before = JSON.parse(JSON.stringify(source));
+    legacyProjectToEngineeringModel(source);
+    expect(source).toEqual(before);
+  });
+
   it("maps escalator inputs while retaining all original legacy fields", () => {
     const specs = { riseMm: 6200, angleDeg: 35, stepWidthMm: 1000, speedMps: 0.5, stops: 2 };
     const migrated = legacyProjectToEngineeringModel(legacyProject("escalator", specs));
