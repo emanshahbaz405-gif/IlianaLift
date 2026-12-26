@@ -1,5 +1,5 @@
 import type { EngineeringPart } from "./engineeringProjectModel";
-import type { CadJoint } from "./cadKernel";
+import { simulateAssemblyMotion, type CadMotionFrame, type CadJoint } from "./cadKernel";
 import type { EscalatorChainPose } from "./mechanismKinematics";
 
 export type MechanismAssembly = {
@@ -116,6 +116,58 @@ export function buildHydraulicJackAssembly(parts: EngineeringPart[], strokeMm: n
     assemblies: [{ id: "hydraulic-mini80x5", name: "Hydronic MINI 80x5 jack", partIds: [cylinder.id, ram.id, ...(head ? [head.id] : []), ...(footPlate ? [footPlate.id] : [])], evidenceState: "drawing-reconstructed-partial" }],
     joints, sourceEvidenceState: "drawing-reconstructed-partial",
     reason: "Relative ram travel is simulated within the configured stroke; mounting, pressure-port, hose, seal and load-bearing details remain outside this motion preview.",
+  };
+}
+
+export type DoorMechanismMotion = {
+  status: "review" | "blocked";
+  frames: CadMotionFrame[];
+  joints: CadJoint[];
+  reason: string;
+};
+
+/**
+ * Drives the real door slider constraints through the shared assembly solver.
+ * Ratios are explicit project inputs; this does not certify a manufacturer's operator law.
+ */
+export function simulateDoorMechanismMotion(parts: EngineeringPart[], fromCommandMm: number, toCommandMm: number, frameCount = 25): DoorMechanismMotion {
+  if (![fromCommandMm, toCommandMm].every(Number.isFinite) || fromCommandMm < 0 || toCommandMm < 0 || !Number.isInteger(frameCount) || frameCount < 2 || frameCount > 180) {
+    return { status: "blocked", frames: [], joints: [], reason: "Door motion range or frame count is invalid." };
+  }
+  const initial = buildDoorMechanismAssembly(parts, 0);
+  if (initial.status === "blocked") return { status: "blocked", frames: [], joints: initial.joints, reason: initial.reason || "Door assembly is not configured." };
+  const targetCheck = buildDoorMechanismAssembly(parts, Math.max(fromCommandMm, toCommandMm));
+  if (targetCheck.status === "blocked") return { status: "blocked", frames: [], joints: initial.joints, reason: targetCheck.reason || "Door travel limit exceeded." };
+  const driver = initial.joints.find(joint => joint.kind === "slider");
+  const driverLeaf = parts.find(part => part.id === driver?.childPartId);
+  if (!driver || !driverLeaf?.motionDirection || !driverLeaf.motionRatio) {
+    return { status: "blocked", frames: [], joints: initial.joints, reason: "A configured primary door-leaf slider is required." };
+  }
+  const signedDriverScale = driverLeaf.motionDirection * driverLeaf.motionRatio;
+  const frames = simulateAssemblyMotion(
+    initial.parts, initial.joints, driver.id,
+    fromCommandMm * signedDriverScale, toCommandMm * signedDriverScale,
+    frameCount,
+  );
+  if (frames.some(frame => !frame.status.solved)) {
+    return { status: "blocked", frames, joints: initial.joints, reason: "The assembly solver could not converge across the requested door travel; the last valid pose is retained." };
+  }
+  const nonSeamCollisions = frames.some(frame => {
+    const currentPairs = frame.status.collisionPairs || [];
+    const sweptPairs = frame.status.sweptCollisionPairs || [];
+    const expectedLeafSeam = (firstId: string, secondId: string) => {
+      const first = parts.find(part => part.id === firstId);
+      const second = parts.find(part => part.id === secondId);
+      return frame.index === 0 && first?.kind === "door-leaf" && second?.kind === "door-leaf" &&
+        first.doorAssemblyId === second.doorAssemblyId && first.doorOpening === "center" && second.doorOpening === "center";
+    };
+    return currentPairs.some(pair => !expectedLeafSeam(pair.firstId, pair.secondId)) ||
+      sweptPairs.some(pair => !(expectedLeafSeam(pair.firstId, pair.secondId) && pair.sampleAlpha <= 1e-8));
+  });
+  if (nonSeamCollisions) return { status: "blocked", frames, joints: initial.joints, reason: "A non-designated collision was detected during door assembly motion." };
+  return {
+    status: "review", frames, joints: initial.joints,
+    reason: "Per-leaf slider ratios were solved through the shared assembly solver. Geometry and clearances remain envelope-level; the selected operator law still requires manufacturer verification.",
   };
 }
 
