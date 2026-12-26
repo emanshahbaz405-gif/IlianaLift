@@ -80,13 +80,13 @@ export function buildCabinInteriorParts(car:CabinCadEnvelope,input:LiftDesignInp
     cabinComponent(car,"ceiling","cabin-ceiling","ceiling",{x:car.x+panel,y:car.y+panel,z:ceilingZ,width:Math.max(1,car.width-2*panel),depth:Math.max(1,car.depth-2*panel),height:panel},"ceiling-finish"),
   ];
   const wallHeight=Math.max(1,car.height-4*panel),wallZ=car.z+2*panel;
-  if(!entrances.has("rear"))parts.push(cabinComponent(car,"wall-rear","cabin-wall-panel","rear wall",{x:car.x+panel,y:car.y+panel,z:wallZ,width:car.width-2*panel,depth:panel,height:wallHeight},"wall-"+(input.cabinFinish||"stainless")));
+  if(!entrances.has("rear"))parts.push(cabinComponent(car,"wall-rear","cabin-wall-panel","rear wall",{x:car.x+panel,y:car.y+panel,z:wallZ,width:Math.max(1,car.width-2*panel),depth:panel,height:wallHeight},"wall-"+(input.cabinFinish||"stainless")));
   if(!entrances.has("left"))parts.push(cabinComponent(car,"wall-left","cabin-wall-panel","left wall",{x:car.x+panel,y:car.y+2*panel,z:wallZ,width:panel,depth:Math.max(1,car.depth-4*panel),height:wallHeight},"wall-"+(input.cabinFinish||"stainless")));
   if(!entrances.has("right"))parts.push(cabinComponent(car,"wall-right","cabin-wall-panel","right wall",{x:car.x+car.width-2*panel,y:car.y+2*panel,z:wallZ,width:panel,depth:Math.max(1,car.depth-4*panel),height:wallHeight},"wall-"+(input.cabinFinish||"stainless")));
   if(!entrances.has("front"))parts.push(cabinComponent(car,"wall-front","cabin-wall-panel","front wall",{x:car.x+panel,y:car.y+car.depth-2*panel,z:wallZ,width:car.width-2*panel,depth:panel,height:wallHeight},"wall-"+(input.cabinFinish||"stainless")));
   const mirrorSides=input.cabinMirrorSide==="full"?["rear","left","right"].filter(side=>!entrances.has(side as "rear"|"left"|"right")):input.cabinMirrorSide==="rear"&&!entrances.has("rear")?["rear"]:[];
   for(const side of mirrorSides){
-    const box=side==="rear"?{x:car.x+2*panel,y:car.y+2*panel,z:wallZ,width:car.width-4*panel,depth:Math.max(1,panel/4),height:wallHeight}
+    const box=side==="rear"?{x:car.x+2*panel,y:car.y+2*panel,z:wallZ,width:Math.max(1,car.width-4*panel),depth:Math.max(1,panel/4),height:wallHeight}
       :side==="left"?{x:car.x+2*panel,y:car.y+car.depth*.2,z:wallZ,width:Math.max(1,panel/4),depth:car.depth*.6,height:wallHeight}
       :{x:car.x+car.width-panel*2.25,y:car.y+car.depth*.2,z:wallZ,width:Math.max(1,panel/4),depth:car.depth*.6,height:wallHeight};
     parts.push(cabinComponent(car,"mirror-"+side,"cabin-mirror",side+" mirror",box,"mirror-"+(input.cabinFinish||"mirror")));
