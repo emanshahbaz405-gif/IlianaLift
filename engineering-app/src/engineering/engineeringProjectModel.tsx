@@ -206,7 +206,7 @@ export function createEngineeringProject(
   const designReviews:EngineeringReviewItem[]=reviewTitles.map(title=>({id:makeId(),category:equipmentType,title,status:"open" as const}));
   return {
     schemaVersion: 2, id: makeId(), name, equipmentType, revision: 1, units: "mm",
-    parameters: { ...(parameters || defaults) } as EngineeringParameters,
+    parameters: { ...defaults, ...(parameters || {}) } as EngineeringParameters,
     equipmentGroup: { count: 1, clearSpacingMm: 0, axis: "x" },
     partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [], joints: [], assemblyMotionSettings: { ...DEFAULT_CAD_MOTION_SETTINGS }, assemblyToleranceSettings: { ...DEFAULT_CAD_ASSEMBLY_TOLERANCES }, toleranceStacks: [], featureHistory: [], designReviews,
     updatedAt: new Date().toISOString(),
