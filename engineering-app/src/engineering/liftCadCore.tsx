@@ -3,9 +3,9 @@ import { MANUFACTURER_REFERENCE_CATALOG } from "./manufacturerReferenceCatalog";
 import { buildHydronicMini80x5Geometry, validateHydraulicPipeRoute, type HydraulicJackGeometry, type HydraulicPipeRoute, type HydraulicPortReference } from "./hydraulicJackGeometry";
 import { buildPulleyRopePath } from "./pulleyRopeGeometry";
 import type { ElevatorTractionPose } from "./mechanismKinematics";
-import { buildDoorMechanismParts, type DoorCadEnvelope } from "./doorMechanismGeometry";
+import { buildDoorMechanismParts, buildCabinInteriorParts, type DoorCadEnvelope, type CabinCadEnvelope } from "./doorMechanismGeometry";
 
-export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweight" | "buffer" | "machine-room" | "traction-machine" | "traction-sheave" | "rope-anchor" | "hydraulic-cylinder" | "hydraulic-footplate" | "hydraulic-power-unit" | "hydraulic-support" | "maintenance-access" | "machine-extraction-path" | "machine-access-door" | "machine-vertical-access" | "machine-maintenance-platform" | "machine-vertical-extraction-path" | "machine-hoist" | "landing-door" | "door-leaf" | "door-track" | "door-hanger" | "door-shoe" | "door-operator";
+export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweight" | "buffer" | "machine-room" | "traction-machine" | "traction-sheave" | "rope-anchor" | "hydraulic-cylinder" | "hydraulic-footplate" | "hydraulic-power-unit" | "hydraulic-support" | "maintenance-access" | "machine-extraction-path" | "machine-access-door" | "machine-vertical-access" | "machine-maintenance-platform" | "machine-vertical-extraction-path" | "machine-hoist" | "landing-door" | "door-leaf" | "door-track" | "door-hanger" | "door-shoe" | "door-operator" | "cabin-floor" | "cabin-wall-panel" | "cabin-mirror" | "cabin-handrail" | "cabin-ceiling" | "cabin-light";
 export type CadPart = { id: string; kind: CadPartKind; name: string; x: number; y: number; z: number; width: number; depth: number; height: number; material: string; editable: boolean; anchorRole?: "car-moving" | "counterweight-moving" | "fixed-overhead"; attachmentPartId?: string; groupId?: string; groupIndex?: number; side?: ElevatorEntranceSide; doorOpening?: ElevatorDoorOpening; doorAssemblyId?: string; componentRole?: string; motionAxis?: "x" | "y"; motionDirection?: -1 | 1; motionTravelMm?: number; motionFraction?: number; geometryStatus?: "layout-envelope-unverified" };
 export type CadPath = { id: string; kind: "traction-rope"; ropeIndex: number; diameterMm: number; points: Array<{ x: number; y: number; z: number }>; material: "rope-specification-unverified"; centerOffsetMm?: number; startAnchorId?: string; endAnchorId?: string; startAnchorRole?: "car-moving" | "fixed-overhead"; endAnchorRole?: "counterweight-moving" | "fixed-overhead"; movingPulleyPartIds?: string[]; movingPulleyContactZones?: Array<{ bodyPartId: string; center: Vec3; radiusMm: number; clearanceMm: number }> };
 export type LiftCadModel = { schemaVersion: 1; units: "mm"; revision: number; parameters: LiftDesignInput; parts: CadPart[]; paths?: CadPath[]; ropeLayout?: { centerSpacingMm: number; minimumSurfaceGapMm: number; requiredFaceWidthMm: number; availableFaceWidthMm?: number; fitsSheaveFace?: boolean; spacingSource: "configured" | "provisional-diameter-derived" }; hydraulicJackGeometry?: HydraulicJackGeometry | null; hydraulicPipeRoutes?: HydraulicPipeRoute[]; hydraulicPortReferences?: HydraulicPortReference[]; bounds: { width: number; depth: number; height: number } };
@@ -650,12 +650,12 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
     return { ...common, x: shaftW - doorThickness, y: (shaftD - doorWidth) / 2, width: doorThickness, depth: doorWidth };
   }));
   const doorMechanismParts: CadPart[] = [...carDoorParts, ...landingDoorParts].flatMap(parent => buildDoorMechanismParts(parent as DoorCadEnvelope, input) as CadPart[]);
-  const parts: CadPart[] = [
+  const cabinInteriorParts: CadPart[] = buildCabinInteriorParts({id:"car-main",x:carX,y:carY,z:carZ,width:carW,depth:carD,height:carHeight} as CabinCadEnvelope,input) as CadPart[];\n  const parts: CadPart[] = [
     { id: "shaft-main", kind: "shaft", name: "Shaft envelope", x: 0, y: 0, z: -input.pitMm, width: shaftW, depth: shaftD, height: input.travelMm + input.pitMm + input.overheadMm, material: "boundary", editable: false },
     { id: "car-main", kind: "car", name: "Elevator car · " + (input.cabinFinish ?? "stainless") + " finish", x: carX, y: carY, z: carZ, width: carW, depth: carD, height: carHeight, material: "cabin-" + (input.cabinFinish ?? "stainless") + ";floor-" + (input.cabinFloorFinish ?? "vinyl"), editable: true },
     ...carDoorParts,
     ...landingDoorParts,
-    ...doorMechanismParts,
+    ...doorMechanismParts,\n    ...cabinInteriorParts,
     { id: "rail-left", kind: "guide-rail", name: "Guide rail L", x: carX - railOffset, y: carY + 45, z: 0, width: railWidth, depth: railDepth, height: input.travelMm, material: "not-selected", editable: true },
     { id: "rail-right", kind: "guide-rail", name: "Guide rail R", x: carX + carW + railOffset - railWidth, y: carY + 45, z: 0, width: railWidth, depth: railDepth, height: input.travelMm, material: "not-selected", editable: true },
     ...(input.drive === "traction" ? [{ id: "counterweight-main", kind: "counterweight" as const, name: "Counterweight envelope", x: counterweightCenterX - counterweightWidth / 2, y: carY + (carD - counterweightDepth) / 2, z: counterweightZ, width: counterweightWidth, depth: counterweightDepth, height: counterweightHeight, material: "not-selected", editable: true }] : []),
@@ -816,7 +816,7 @@ export function renderCadPlan(model: LiftCadModel, dimensions = true, showCounte
   model.parts.filter(p => p.kind === "guide-rail" || p.kind === "buffer").forEach(p => { body += rect(p, "#d7b76b", "#f5dfaa", 1); });
   if (showCounterweight) model.parts.filter(p => p.kind === "counterweight").forEach(p => { body += rect(p, "#9a8050", "#f0d48d", 2); });
   body += `<text x="${ox}" y="${oy-18}" fill="#d7b76b" font-size="12">SHAFT ${shaft.width} × ${shaft.depth} mm</text><text x="${ox+car.x*s}" y="${oy+(model.bounds.depth-car.y)*s+18}" fill="#fff" font-size="12">CAR ${car.width} × ${car.depth} mm</text>`;
-  model.parts.filter(p => p.kind.startsWith("door-")).forEach(p => { body += rect(p, "none", "#8db6d8", 1); });\n  if (dimensions) body += `<path d="M${ox} ${oy+model.bounds.depth*s+22}H${ox+shaft.width*s} M${ox} ${oy+model.bounds.depth*s+16}v12 M${ox+shaft.width*s} ${oy+model.bounds.depth*s+16}v12" stroke="#e6edf5"/><text x="${ox+shaft.width*s/2}" y="${oy+model.bounds.depth*s+42}" text-anchor="middle" fill="#e6edf5" font-size="11">${shaft.width} mm</text>`;
+  model.parts.filter(p => p.kind.startsWith("door-") || p.kind.startsWith("cabin-")).forEach(p => { body += rect(p, "none", "#8db6d8", 1); });\n  if (dimensions) body += `<path d="M${ox} ${oy+model.bounds.depth*s+22}H${ox+shaft.width*s} M${ox} ${oy+model.bounds.depth*s+16}v12 M${ox+shaft.width*s} ${oy+model.bounds.depth*s+16}v12" stroke="#e6edf5"/><text x="${ox+shaft.width*s/2}" y="${oy+model.bounds.depth*s+42}" text-anchor="middle" fill="#e6edf5" font-size="11">${shaft.width} mm</text>`;
   return svgFrame(body, "2D PLAN");
 }
 
@@ -844,7 +844,7 @@ export function renderCadIsometric(model: LiftCadModel): string {
   const project = (x:number,y:number,z:number) => [ox+(x-y)*s*.72, oy-(x+y)*s*.36-z*s];
   const box = (p:CadPart, color:string) => { const a=project(p.x,p.y,p.z),b=project(p.x+p.width,p.y,p.z),c=project(p.x+p.width,p.y+p.depth,p.z),e=project(p.x,p.y,p.z+p.height),f=project(p.x+p.width,p.y,p.z+p.height),g=project(p.x+p.width,p.y+p.depth,p.z+p.height),h=project(p.x,p.y+p.depth,p.z+p.height); return `<g fill="${color}" fill-opacity=".22" stroke="#d7b76b" stroke-width="2"><path d="M${a}L${b}L${f}L${e}Z"/><path d="M${b}L${c}L${g}L${f}Z"/><path d="M${e}L${f}L${g}L${h}Z"/></g>`; };
   let body = model.parts.filter(p=>p.kind==="shaft").map(p=>box(p,"#647b91")).join("");
-  body += model.parts.filter(p=>p.kind==="car").map(p=>box(p,cabinFinishColor(model))).join("");
+  body += model.parts.filter(p=>p.kind==="car").map(p=>box(p,cabinFinishColor(model))).join("");\n  body += model.parts.filter(p=>p.kind.startsWith("cabin-")).map(p=>box(p,"#9ab5c8")).join("");
   body += model.parts.filter(p=>p.kind==="traction-sheave").map(p=>box(p,"#d1a34b")).join("");
   body += model.parts.filter(p=>p.kind==="hydraulic-cylinder"||p.kind==="hydraulic-power-unit").map(p=>box(p,"#4b8c8a")).join("");
   if(model.hydraulicJackGeometry){
