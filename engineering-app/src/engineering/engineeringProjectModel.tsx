@@ -128,7 +128,8 @@ export type EngineeringReviewItem = { id:string; category:string; title:string; 
 
 export type EngineeringInputEvidence = ManufacturerEvidence & { verifiedValue?: number };
 
-export type EngineeringEquipmentGroup = { count: number; clearSpacingMm: number; axis: "x" | "y" };\nexport type EngineeringEquipmentGroupAudit = { status: "not-applicable" | "clear" | "review-required" | "blocked"; instanceCount: number; axis: "x" | "y"; configuredClearSpacingMm: number; minimumMeasuredShaftGapMm: number | null; interferencePairs: Array<{ firstPartId: string; secondPartId: string }>; findings: string[]; maintenanceAccessConfiguredInstances: number; maintenanceAccessRequiredInstances: number };
+export type EngineeringEquipmentGroup = { count: number; clearSpacingMm: number; axis: "x" | "y" };
+export type EngineeringEquipmentGroupAudit = { status: "not-applicable" | "clear" | "review-required" | "blocked"; instanceCount: number; axis: "x" | "y"; configuredClearSpacingMm: number; minimumMeasuredShaftGapMm: number | null; interferencePairs: Array<{ firstPartId: string; secondPartId: string }>; findings: string[]; maintenanceAccessConfiguredInstances: number; maintenanceAccessRequiredInstances: number };
 
 export type EngineeringProjectModel = {
   schemaVersion: 2;
