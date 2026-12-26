@@ -161,7 +161,7 @@ export function simulateDoorMechanismMotion(parts: EngineeringPart[], fromComman
       return first?.kind === "door-leaf" && second?.kind === "door-leaf" &&
         first.doorAssemblyId === second.doorAssemblyId && first.doorOpening === "center" && second.doorOpening === "center";
     };
-    return currentPairs.some(pair => !expectedLeafSeam(pair.firstId, pair.secondId)) ||
+    return currentPairs.some(pair => !(frame.index === 0 && expectedLeafSeam(pair.firstId, pair.secondId))) ||
       sweptPairs.some(pair => !(expectedLeafSeam(pair.firstId, pair.secondId) && pair.sampleAlpha <= 1e-8));
   });
   if (nonSeamCollisions) return { status: "blocked", frames, joints: initial.joints, reason: "A non-designated collision was detected during door assembly motion." };
