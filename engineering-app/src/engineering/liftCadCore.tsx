@@ -9,7 +9,7 @@ export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweig
 export type CadPart = { id: string; kind: CadPartKind; name: string; x: number; y: number; z: number; width: number; depth: number; height: number; material: string; editable: boolean; anchorRole?: "car-moving" | "counterweight-moving" | "fixed-overhead"; attachmentPartId?: string; groupId?: string; groupIndex?: number; side?: ElevatorEntranceSide; doorOpening?: ElevatorDoorOpening; doorAssemblyId?: string; componentRole?: string; motionAxis?: "x" | "y"; motionDirection?: -1 | 1; motionTravelMm?: number; motionFraction?: number; geometryStatus?: "layout-envelope-unverified" };
 export type CadPath = { id: string; kind: "traction-rope"; ropeIndex: number; diameterMm: number; points: Array<{ x: number; y: number; z: number }>; material: "rope-specification-unverified"; centerOffsetMm?: number; startAnchorId?: string; endAnchorId?: string; startAnchorRole?: "car-moving" | "fixed-overhead"; endAnchorRole?: "counterweight-moving" | "fixed-overhead"; movingPulleyPartIds?: string[]; movingPulleyContactZones?: Array<{ bodyPartId: string; center: Vec3; radiusMm: number; clearanceMm: number }> };
 export type LiftCadModel = { schemaVersion: 1; units: "mm"; revision: number; parameters: LiftDesignInput; parts: CadPart[]; paths?: CadPath[]; ropeLayout?: { centerSpacingMm: number; minimumSurfaceGapMm: number; requiredFaceWidthMm: number; availableFaceWidthMm?: number; fitsSheaveFace?: boolean; spacingSource: "configured" | "provisional-diameter-derived" }; hydraulicJackGeometry?: HydraulicJackGeometry | null; hydraulicPipeRoutes?: HydraulicPipeRoute[]; hydraulicPortReferences?: HydraulicPortReference[]; bounds: { width: number; depth: number; height: number } };
-export type CadAssemblyIssue = { severity: "error" | "warning"; partId: string; otherPartId?: string; category?: "shaft-boundary" | "part-interference" | "rope-interference" | "rope-crossing" | "hydraulic-pipe-interference"; message: string };
+export type CadAssemblyIssue = { severity: "error" | "warning"; partId: string; otherPartId?: string; category?: "shaft-boundary" | "part-interference" | "rope-interference" | "rope-crossing" | "hydraulic-pipe-interference" | "door-mechanism-interference"; message: string };
 
 type Vec3 = { x:number; y:number; z:number };
 const EPSILON = 1e-7;
@@ -444,6 +444,13 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
       pair.moving.z<=pair.stopZ+EPSILON&&pair.moving.z<=pair.contactZ+EPSILON&&
       pair.moving.z>=pair.contactZ-stroke-EPSILON&&penetration<=stroke+EPSILON;
     if(!validContact)issues.push({severity:"error",partId:pair.buffer.id,otherPartId:pair.moving.id,category:"part-interference",message:`درگیری بافر ${pair.label} خارج از محدوده تماس/فشردگی مستند است؛ تراز تماس، پایین‌ترین توقف و کورس مجاز بافر باید اصلاح شوند.`});
+  }
+
+  const doorLeaves=model.parts.filter(part=>part.kind==="door-leaf");
+  for(let i=0;i<doorLeaves.length;i++)for(let j=i+1;j<doorLeaves.length;j++){
+    const first=doorLeaves[i],second=doorLeaves[j];
+    if(first.doorAssemblyId!==second.doorAssemblyId)continue;
+    if(boxOverlap3d(first,second))issues.push({severity:"error",partId:first.id,otherPartId:second.id,category:"door-mechanism-interference",message:"دو لته متعلق به یک مجموعه در وضعیت حرکت تعریف‌شده با یکدیگر هم‌پوشانی دارند."});
   }
   const solidParts=model.parts.filter(part=>part.kind!=="shaft"&&part.kind!=="machine-room");
   for(let i=0;i<solidParts.length;i++)for(let j=i+1;j<solidParts.length;j++){
