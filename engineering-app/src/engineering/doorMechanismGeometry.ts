@@ -13,7 +13,7 @@ export type DoorCadComponent = {
   name: string; x: number; y: number; z: number; width: number; depth: number; height: number;
   material: string; editable: boolean; side: ElevatorEntranceSide; doorOpening: NonNullable<LiftDesignInput["doorOpening"]>;
   doorAssemblyId: string; attachmentPartId: string; componentRole: string;
-  motionAxis?: "x" | "y"; motionDirection?: -1 | 1; motionTravelMm?: number; motionFraction?: number;
+  motionAxis?: "x" | "y"; motionDirection?: -1 | 1; motionRatio?: number; motionTravelMm?: number; motionFraction?: number;
   geometryStatus: "layout-envelope-unverified";
   motionStatus: "unverified";
   parametricRelation: "family-derived-envelope" | "attached-to-leaf" | "assembly-reference";
