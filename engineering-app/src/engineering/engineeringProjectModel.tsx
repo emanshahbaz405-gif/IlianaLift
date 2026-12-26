@@ -158,7 +158,8 @@ export type EngineeringDerivedModel = {
   drawings: { plan: string; elevation: string; isometric: string };
   elevatorCadModel?: LiftCadModel;
   mechanismPose?: ElevatorTractionPose | EscalatorChainPose;
-  clearanceAudit?: { measurements: CadClearanceMeasurement[]; maintenance: LiftMaintenanceAccessAudit };\n  equipmentGroupAudit?: EngineeringEquipmentGroupAudit;
+  clearanceAudit?: { measurements: CadClearanceMeasurement[]; maintenance: LiftMaintenanceAccessAudit };
+  equipmentGroupAudit?: EngineeringEquipmentGroupAudit;
   mechanismMotionValidation?: {
     status: "not-configured" | "clear" | "review" | "blocked";
     sampleCount: number;
@@ -865,7 +866,8 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
           [group.axis]: part[group.axis] + offset,
           featureOperation: "equipment-group-instance",
           sourcePartIds: [part.id],
-          attachmentPartId: part.attachmentPartId ? part.attachmentPartId + "--group-" + instance : undefined,\n          doorAssemblyId: part.doorAssemblyId ? part.doorAssemblyId + "--group-" + instance : undefined,
+          attachmentPartId: part.attachmentPartId ? part.attachmentPartId + "--group-" + instance : undefined,
+          doorAssemblyId: part.doorAssemblyId ? part.doorAssemblyId + "--group-" + instance : undefined,
           groupId: "elevator-group",
           groupIndex: instance,
           assemblyPath: [...(part.assemblyPath || []), "group-" + instance],
