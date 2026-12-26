@@ -796,7 +796,7 @@ export function renderCadPlan(model: LiftCadModel, dimensions = true, showCounte
   const part = (id: string) => model.parts.find(p => p.id === id)!;
   const shaft = part("shaft-main"), car = part("car-main");
   const rect = (p: CadPart, fill: string, stroke: string, sw = 2) => `<rect x="${ox + p.x*s}" y="${oy + (model.bounds.depth-p.y-p.depth)*s}" width="${p.width*s}" height="${p.depth*s}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
-  let body = rect(shaft, "none", "#d7b76b", 4);
+  let body = model.parts.filter(p => p.kind === "shaft").map(p => rect(p, "none", "#d7b76b", 4)).join("");
   model.parts.filter(p => p.kind === "car").forEach(p => { body += rect(p, cabinFinishColor(model), "#e8d39b", 3); });
   model.parts.filter(p => p.kind === "machine-room").forEach(p => { body += rect(p, "none", "#8ba6c2", 2); });
   model.parts.filter(p => p.kind === "traction-machine" || p.kind === "traction-sheave").forEach(p => { body += rect(p, "#b18a48", "#f0d48d", 2); });
