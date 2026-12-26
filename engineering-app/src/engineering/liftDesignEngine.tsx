@@ -1,7 +1,7 @@
 import { MANUFACTURER_REFERENCE_CATALOG } from "./manufacturerReferenceCatalog";
 
 export type ElevatorEntranceSide = "front" | "rear" | "left" | "right";
-export type ElevatorDoorOpening = "side" | "center" | "telescopic";
+export type ElevatorDoorOpening = "side" | "center" | "telescopic";\nexport type ElevatorDoorSlideDirection = "left" | "right";
 export type ElevatorEntranceArrangement = "single" | "opposite" | "adjacent" | "custom";
 
 export function resolveElevatorEntranceSides(input: Pick<LiftDesignInput, "entranceSides">): ElevatorEntranceSide[] {
@@ -21,7 +21,7 @@ export function validateElevatorEntranceConfiguration(input: Pick<LiftDesignInpu
   const sides = resolveElevatorEntranceSides(input);
   const errors: string[] = [];
   if (Array.isArray(input.entranceSides) && (input.entranceSides.length < 1 || input.entranceSides.length > 4 || new Set(input.entranceSides).size !== input.entranceSides.length || input.entranceSides.some(side => !["front", "rear", "left", "right"].includes(side)))) errors.push("تعداد و سمت ورودی‌ها باید شامل یک تا چهار سمت یکتا باشد.");
-  if (!Number.isFinite(input.doorWidthMm) || input.doorWidthMm <= 0) errors.push("عرض درب باید عددی و بزرگ‌تر از صفر باشد.");
+  if (input.doorOpeningFraction !== undefined && (!Number.isFinite(input.doorOpeningFraction) || input.doorOpeningFraction < 0 || input.doorOpeningFraction > 1)) errors.push("درصد بازشدگی درب باید بین صفر و یک باشد.");\n  if (!Number.isFinite(input.doorWidthMm) || input.doorWidthMm <= 0) errors.push("عرض درب باید عددی و بزرگ‌تر از صفر باشد.");
   if (sides.some(side => (side === "front" || side === "rear" ? input.carWidthMm : input.carDepthMm) < input.doorWidthMm)) errors.push("عرض درب در یکی از سمت‌های انتخاب‌شده از عرض همان وجه کابین بیشتر است.");
   return errors;
 }
@@ -32,7 +32,7 @@ export type LiftDesignInput = {
   tractionMachineType?: "gearless" | "geared";
   /** Entrance sides are the single source of truth; count and arrangement are derived. */
   entranceSides?: ElevatorEntranceSide[];
-  doorOpening?: ElevatorDoorOpening;
+  doorOpening?: ElevatorDoorOpening;\n  /** 0 = closed, 1 = fully open; layout kinematics only until manufacturer motion data is supplied. */\n  doorOpeningFraction?: number;\n  doorSlideDirection?: ElevatorDoorSlideDirection;
   /** Cabin finish/configuration metadata, consumed by the central CAD model and exports. */
   cabinFinish?: "stainless" | "painted" | "mirror" | "glass";
   cabinFloorFinish?: "vinyl" | "granite" | "rubber" | "stainless";
