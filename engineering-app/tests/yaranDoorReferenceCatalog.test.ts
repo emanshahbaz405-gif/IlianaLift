@@ -1,6 +1,7 @@
 /* global describe, expect, it */
 import { YARAN_DOOR_REFERENCE_CATALOG } from "../src/engineering/yaranDoorReferenceCatalog";
 import { buildDoorMechanismParts, type DoorCadEnvelope } from "../src/engineering/doorMechanismGeometry";
+import { evaluateTelescopicMotionLaw } from "../src/engineering/doorFamilyParametrics";
 
 describe("Yaran door reference catalogue", () => {
   it("contains ten uniquely identified cabin and landing door variants", () => {
