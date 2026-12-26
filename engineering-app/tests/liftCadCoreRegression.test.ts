@@ -72,6 +72,17 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(validateCadAssembly(invalid).some(issue => issue.partId === "elevator-entrances" && issue.severity === "error")).toBe(true);
   });
 
+
+  it("keeps telescopic leaf envelopes separated and blocks motion without supplier ratios", () => {
+    const closed = buildLiftCadModel({ ...input, doorOpening: "telescopic", doorOpeningFraction: 0 });
+    const leaves = closed.parts.filter(part => part.kind === "door-leaf" && part.doorAssemblyId === "door-main");
+    expect(leaves).toHaveLength(2);
+    expect(leaves[0].depth).toBeLessThan(leaves[1].depth + leaves[0].depth);
+    expect(leaves[0].motionTravelMm).toBe(0);
+    const unsupported = buildLiftCadModel({ ...input, doorOpening: "telescopic", doorOpeningFraction: 0.5 });
+    expect(validateCadAssembly(unsupported).some(issue => issue.partId === "elevator-entrances" && issue.severity === "error")).toBe(true);
+  });
+
   it("generates one car entrance and one landing entrance per floor for each selected side", () => {
     const opposite = buildLiftCadModel({ ...input, entranceSides: ["front", "rear"], doorOpening: "center" });
     expect(opposite.parts.filter(part => part.kind === "door")).toHaveLength(2);
