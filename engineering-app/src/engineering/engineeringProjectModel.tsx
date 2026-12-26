@@ -827,10 +827,10 @@ export function auditEngineeringEquipmentGroup(parts: EngineeringPart[], group: 
     for(const other of members.filter(member=>member.instance!==instance))for(const part of other.parts.filter(item=>item.kind!=="shaft")){
       movementPathEnvelopeChecks++;
       const overlap=pathBox.x<part.x+part.width&&pathBox.x+pathBox.width>part.x&&pathBox.y<part.y+part.depth&&pathBox.y+pathBox.depth>part.y&&pathBox.z<part.z+part.height&&pathBox.z+pathBox.height>part.z;
-      if(overlap){movementPathPotentialInterferences++;if(interferencePairs.length<100)interferencePairs.push({firstPartId:path.id,secondPartId:part.id});}
+      if(overlap)movementPathPotentialInterferences++;
     }
   }
-  if(movementPathPotentialInterferences)findings.push("پاکت محافظه‌کارانه مسیر طناب/حرکت با تجهیزات دستگاه دیگر هم‌پوشانی دارد؛ بررسی دقیق segment-to-solid لازم است.");
+  if(movementPathPotentialInterferences)findings.push("پاکت محافظه‌کارانه مسیر طناب/حرکت احتمال نزدیکی به تجهیزات دستگاه دیگر را نشان می‌دهد؛ بررسی دقیق segment-to-solid لازم است.");
   const accessConfigured=members.filter(member=>member.parts.some(part=>part.kind==="maintenance-access"||part.kind==="machine-maintenance-platform")&&member.parts.some(part=>part.kind==="machine-extraction-path"||part.kind==="machine-vertical-extraction-path")).length;
   if(accessConfigured!==group.count)findings.push("دسترسی تعمیراتی و مسیر بیرون‌آوری برای همه دستگاه‌های گروه تعریف نشده است؛ فقط "+accessConfigured+" از "+group.count+" دستگاه دارای هر دو پاکت هستند.");
   const sweptCars=members.filter(member=>member.car).map(member=>({instance:member.instance,car:member.car as EngineeringPart,box:{x:(member.car as EngineeringPart).x,y:(member.car as EngineeringPart).y,z:0,width:(member.car as EngineeringPart).width,depth:(member.car as EngineeringPart).depth,height:parameters.travelMm+(member.car as EngineeringPart).height}}));
