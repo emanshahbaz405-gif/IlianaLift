@@ -16,7 +16,6 @@ const AuthPage = lazy(() => import('@/pages/AuthPage').then((module) => ({ defau
 const PartnerRegisterPage = lazy(() => import('@/pages/PartnerRegisterPage').then((module) => ({ default: module.PartnerRegisterPage })));
 const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((module) => ({ default: module.DashboardPage })));
 const NewProjectPage = lazy(() => import('@/pages/NewProjectPage').then((module) => ({ default: module.NewProjectPage })));
-const DesignerPage = lazy(() => import('@/pages/DesignerPage').then((module) => ({ default: module.DesignerPage })));
 const CadWorkspacePage = lazy(() => import('@/pages/CadWorkspacePage').then((module) => ({ default: module.CadWorkspacePage })));
 const ServicesPage = lazy(() => import('@/pages/ServicesPage').then((module) => ({ default: module.ServicesPage })));
 const AboutPage = lazy(() => import('@/pages/AboutPage').then((module) => ({ default: module.AboutPage })));
@@ -149,8 +148,7 @@ function App() {
       case 'dashboard': return <DashboardPage onNavigate={navigate} />;
       case 'account': return <AccountPage />;
       case 'newProject': return <NewProjectPage onNavigate={navigate} />;
-      case 'designer': return <DesignerPage target={view.target} onNavigate={navigate} />;
-      case 'cadWorkspace': return <CadWorkspacePage onNavigate={navigate} equipmentType={view.equipmentType} initialCategory={view.initialCategory} initialSpecs={view.initialSpecs} initialProjectName={view.initialProjectName} />;
+      case 'cadWorkspace': return <CadWorkspacePage onNavigate={navigate} equipmentType={view.equipmentType} initialCategory={view.initialCategory} initialSpecs={view.initialSpecs} initialProjectName={view.initialProjectName} legacyProjectId={view.legacyProjectId} />;
       case 'services': return <ServicesPage onNavigate={navigate} />;
       case 'about': return <AboutPage onNavigate={navigate} />;
       case 'contact': return <ContactPage />;
