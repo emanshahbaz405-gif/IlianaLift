@@ -116,11 +116,15 @@ export type EngineeringReviewItem = { id:string; category:string; title:string; 
 
 export type EngineeringInputEvidence = ManufacturerEvidence & { verifiedValue?: number };
 
+export type EngineeringEquipmentGroup = { count: number; clearSpacingMm: number; axis: "x" | "y" };
+
 export type EngineeringProjectModel = {
   schemaVersion: 2;
   id: string;
   name: string;
   equipmentType: EngineeringEquipmentType;
+  /** Group instances are derived from the canonical equipment model, never stored as duplicate parts. */
+  equipmentGroup?: EngineeringEquipmentGroup;
   revision: number;
   units: "mm";
   parameters: EngineeringParameters;
@@ -275,6 +279,15 @@ export function updateElevatorParametersAndLegacyDesign(
     revision: project.revision + 1,
     updatedAt: new Date().toISOString(),
   };
+}
+
+export function updateEngineeringEquipmentGroup(project: EngineeringProjectModel, group: EngineeringEquipmentGroup): EngineeringProjectModel {
+  if (!Number.isInteger(group.count) || group.count < 1 || group.count > 8) throw new Error("تعداد دستگاه‌های گروه باید عدد صحیح بین ۱ تا ۸ باشد.");
+  if (!Number.isFinite(group.clearSpacingMm) || group.clearSpacingMm < 0) throw new Error("فاصله آزاد گروه باید عددی و نامنفی باشد.");
+  if (group.axis !== "x" && group.axis !== "y") throw new Error("محور جانمایی گروه معتبر نیست.");
+  const current = project.equipmentGroup || { count: 1, clearSpacingMm: 0, axis: "x" as const };
+  if (JSON.stringify(current) === JSON.stringify(group)) return project;
+  return { ...project, equipmentGroup: { ...group }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
 export function updateEngineeringReview(project:EngineeringProjectModel,itemId:string,patch:Partial<EngineeringReviewItem>):EngineeringProjectModel {
@@ -800,13 +813,46 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
       ...activeAdditionalParts,
     ];
     const solvedParts = solveAssemblyKinematics(refreshSketchDrivenParts(solveCadConstraints(unconstrainedParts, project.constraints || []), project.sketches || []), project.joints || [], anchorPartId).parts;
-    const parts = mechanismPose ? solvedParts.map(part =>
+    const baseSolvedParts = mechanismPose ? solvedParts.map(part =>
       part.id === "car-main" || part.id === "door-main" ? { ...part, z: mechanismPose.carZMm } :
       part.id === "counterweight-main" ? { ...part, z: mechanismPose.counterweightZMm } : part
     ) : solvedParts;
+    const group = project.equipmentGroup || { count: 1, clearSpacingMm: 0, axis: "x" as const };
+    const groupPitch = (group.axis === "x" ? parameters.shaftWidthMm : parameters.shaftDepthMm) + group.clearSpacingMm;
+    const groupClones: EngineeringPart[] = [];
+    const clonedPaths = (baseCadModel.paths || []).flatMap(path => Array.from({ length: Math.max(0, group.count - 1) }, (_, index) => {
+      const instance = index + 2, offset = groupPitch * (instance - 1);
+      const shift = (point: {x:number;y:number;z:number}) => ({ ...point, [group.axis]: point[group.axis] + offset });
+      return {
+        ...path,
+        id: path.id + "--group-" + instance,
+        points: path.points.map(shift),
+        startAnchorId: path.startAnchorId ? path.startAnchorId + "--group-" + instance : undefined,
+        endAnchorId: path.endAnchorId ? path.endAnchorId + "--group-" + instance : undefined,
+        movingPulleyPartIds: path.movingPulleyPartIds?.map(id => id + "--group-" + instance),
+        movingPulleyContactZones: path.movingPulleyContactZones?.map(zone => ({ ...zone, bodyPartId: zone.bodyPartId + "--group-" + instance as "car-main" | "counterweight-main", center: shift(zone.center) })),
+      };
+    }));
+    for (let instance = 2; instance <= group.count; instance++) {
+      const offset = groupPitch * (instance - 1);
+      for (const part of baseSolvedParts) {
+        groupClones.push({
+          ...part,
+          id: part.id + "--group-" + instance,
+          name: "آسانسور " + instance + " · " + part.name,
+          [group.axis]: part[group.axis] + offset,
+          featureOperation: "equipment-group-instance",
+          sourcePartIds: [part.id],
+          groupId: "elevator-group",
+          groupIndex: instance,
+          assemblyPath: [...(part.assemblyPath || []), "group-" + instance],
+        });
+      }
+    }
+    const parts = [...baseSolvedParts, ...groupClones];
     // buildLiftCadModel has already solved the current anchor, tangent contacts,
     // pulley wraps and rope legs at this pose; never translate stale samples.
-    const mechanismPaths = baseCadModel.paths;
+    const mechanismPaths = [...(baseCadModel.paths || []), ...clonedPaths];
     const mechanismMotionValidation = project.mechanismDefinition?.kind === "elevator-traction"
       ? (() => {
           const maximumStepMm = 50;
