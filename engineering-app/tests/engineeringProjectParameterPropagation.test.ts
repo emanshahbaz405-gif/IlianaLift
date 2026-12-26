@@ -87,7 +87,9 @@ describe("central engineering parameter propagation", () => {
     const updated = updateEngineeringEquipmentGroup(project, { count: 2, clearSpacingMm: 300, axis: "x" });
     const derived = deriveEngineeringProject(updated);
     expect(derived.equipmentGroupAudit?.instanceCount).toBe(2);
-    expect(derived.equipmentGroupAudit?.minimumMeasuredShaftGapMm).toBe(300);\n    expect(derived.equipmentGroupAudit?.minimumMeasuredCabinGapMm).toBe(1000);\n    expect(derived.equipmentGroupAudit?.minimumMeasuredEquipmentClearanceMm).not.toBeNull();
+    expect(derived.equipmentGroupAudit?.minimumMeasuredShaftGapMm).toBe(300);
+    expect(derived.equipmentGroupAudit?.minimumMeasuredCabinGapMm).toBe(1000);
+    expect(derived.equipmentGroupAudit?.minimumMeasuredEquipmentClearanceMm).not.toBeNull();
     expect(derived.equipmentGroupAudit?.status).toBe("review-required");
     expect(derived.equipmentGroupAudit?.maintenanceAccessConfiguredInstances).toBe(0);
     const secondCar = derived.parts.find(part => part.id === "car-main--group-2")!;
