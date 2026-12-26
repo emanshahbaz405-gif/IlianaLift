@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { getElevatorEntranceArrangement, isPersonRatedLiftSystem, resolveElevatorEntranceSides, type ElevatorEntranceArrangement, type ElevatorEntranceSide, type LiftDesignInput } from "../../engineering/liftDesignEngine";
 import { validateShaftWizard, type ShaftWizardStep } from "../../engineering/shaftWizardValidation";
+import { YARAN_DOOR_REFERENCE_CATALOG } from "../../engineering/yaranDoorReferenceCatalog";
 import { useLanguage } from "../helpers/i18n";
 
 type Props = { value: LiftDesignInput; onApply: (patch: Partial<LiftDesignInput>) => void };
@@ -129,6 +130,23 @@ export default function ShaftWizard({ value, onApply }: Props) {
       <div className="mt-3 flex flex-wrap gap-2">{([{id:"single",label:"یک‌طرفه"},{id:"opposite",label:"دوطرفه روبه‌رو"},{id:"adjacent",label:"مجاور"},{id:"custom",label:"سفارشی"}] as const).map(item=><button key={item.id} type="button" aria-pressed={getElevatorEntranceArrangement(entranceSides)===item.id} onClick={()=>setEntranceArrangement(item.id)} className={"min-h-10 rounded border px-3 text-xs "+(getElevatorEntranceArrangement(entranceSides)===item.id?"border-[#092b46] bg-[#092b46] text-white":"bg-white text-slate-700")}>{item.label}</button>)}</div>
       <div className="mt-3 grid gap-2 sm:grid-cols-4">{([{id:"front",label:"جلو · Y+"},{id:"rear",label:"عقب · Y−"},{id:"left",label:"چپ · X−"},{id:"right",label:"راست · X+"}] as const).map(item=><label key={item.id} className="flex min-h-10 items-center gap-2 rounded border bg-white px-3 text-xs"><input type="checkbox" checked={entranceSides.includes(item.id)} onChange={()=>toggleEntranceSide(item.id)}/>{item.label}</label>)}</div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="grid gap-1 text-xs">نوع بازشوی درب<select className="min-h-10 rounded border bg-white px-2" value={draft.doorOpening??"side"} onChange={event=>setDraft(old=>({...old,doorOpening:event.target.value as LiftDesignInput["doorOpening"]}))}><option value="side">بازشوی جانبی / یک‌طرفه</option><option value="center">بازشوی مرکزی از وسط</option><option value="telescopic">تلسکوپی چندلته</option></select></label><p className="self-end text-xs leading-5 text-slate-500">سمت‌های درب، پاکت کابین و درهای طبقات از همین انتخاب ساخته می‌شوند. جهت دقیق بازشو و تعداد لته‌ها تا انتخاب سیستم سازنده، پاکت مفهومی باقی می‌ماند.</p></div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {(["cabin","landing"] as const).map(location=>{
+          const field=location==="cabin"?"yaranCabinDoorModelId":"yaranLandingDoorModelId";
+          const selected=YARAN_DOOR_REFERENCE_CATALOG.find(item=>item.id===draft[field]);
+          const label=location==="cabin"?"مدل درب کابین یاران":"مدل درب طبقه یاران";
+          return <label key={location} className="grid gap-1 text-xs">{label}
+            <select className="min-h-10 rounded border bg-white px-2" value={draft[field]??""} onChange={event=>{
+              const model=YARAN_DOOR_REFERENCE_CATALOG.find(item=>item.id===event.target.value);
+              setDraft(old=>({...old,[field]:event.target.value||undefined,...(model?{doorOpening:model.opening==="center-opening"?"center":"telescopic",doorSlideDirection:model.opening==="telescopic-left"?"left":"right"}:{})}));
+            }}>
+              <option value="">انتخاب نشده</option>
+              {YARAN_DOOR_REFERENCE_CATALOG.filter(item=>item.location===location).map(item=><option key={item.id} value={item.id} disabled={draft.doorWidthMm<item.openingWidthMm.min||draft.doorWidthMm>item.openingWidthMm.max}>{item.series} · {item.model} · صفحه {item.source.page} · {item.openingWidthMm.min}–{item.openingWidthMm.max} mm</option>)}
+            </select>
+            {selected&&<span className="text-[10px] text-slate-500">مدل مرجع انتخاب‌شده: {selected.series}/{selected.model}. ابعاد ورودی {selected.openingWidthMm.min}–{selected.openingWidthMm.max} mm؛ حرکت و هندسه ساخت هنوز تأیید نشده.</span>}
+          </label>;
+        })}
+      </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1 text-xs">وضعیت حرکت لته‌ها · {Math.round((draft.doorOpening==="telescopic"?0:draft.doorOpeningFraction??0)*100)}٪ باز
           <input type="range" min="0" max="1" step="0.05" disabled={draft.doorOpening==="telescopic"} value={draft.doorOpening==="telescopic"?0:draft.doorOpeningFraction??0} onChange={event=>setDraft(old=>({...old,doorOpeningFraction:Number(event.target.value)}))}/>
