@@ -44,8 +44,8 @@ function intentionalPartContact(a:CadPart,b:CadPart):boolean {
     (a.id==="buffer-counterweight"&&b.kind==="counterweight")||(b.id==="buffer-counterweight"&&a.kind==="counterweight");
   const alignedDoorPair = (a.kind === "door" && b.kind === "landing-door" || b.kind === "door" && a.kind === "landing-door") && a.side === b.side;
   const doorAssemblyContact = Boolean(a.doorAssemblyId && a.doorAssemblyId === b.doorAssemblyId);
-  const doorCarEnvelopeContact = (a.kind === "car" && b.kind.startsWith("door-")) || (b.kind === "car" && a.kind.startsWith("door-"));
-  return intentionalBufferContact||alignedDoorPair||doorAssemblyContact||doorCarEnvelopeContact||(kinds.includes("car")&&kinds.includes("door"))||(kinds.includes("traction-machine")&&kinds.includes("traction-sheave"))||(kinds.includes("car")&&kinds.includes("traction-sheave"))||(kinds.includes("counterweight")&&kinds.includes("traction-sheave"))||pairedHydraulicFootplate||pairedHydraulicSupport||(kinds.includes("rope-anchor")&&(kinds.includes("car")||kinds.includes("counterweight")));
+  const doorCarEnvelopeContact = (a.kind === "car" && b.kind.startsWith("door-")) || (b.kind === "car" && a.kind.startsWith("door-"));\n  const cabinAssemblyContact = (a.kind === "car" && b.kind.startsWith("cabin-")) || (b.kind === "car" && a.kind.startsWith("cabin-")) || (a.kind.startsWith("cabin-") && b.kind.startsWith("cabin-") && a.attachmentPartId === b.attachmentPartId);
+  return intentionalBufferContact||alignedDoorPair||doorAssemblyContact||doorCarEnvelopeContact||cabinAssemblyContact||(kinds.includes("car")&&kinds.includes("door"))||(kinds.includes("traction-machine")&&kinds.includes("traction-sheave"))||(kinds.includes("car")&&kinds.includes("traction-sheave"))||(kinds.includes("counterweight")&&kinds.includes("traction-sheave"))||pairedHydraulicFootplate||pairedHydraulicSupport||(kinds.includes("rope-anchor")&&(kinds.includes("car")||kinds.includes("counterweight")));
 }
 
 export const LIFT_PART_LIBRARY: ReadonlyArray<{ kind: CadPartKind; nameFa: string; nameEn: string; material: string; descriptionFa: string; descriptionEn: string }> = [
@@ -647,7 +647,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
   const doorOpening = input.doorOpening ?? "side";
   const carDoorParts: CadPart[] = entranceSides.map((side, index) => {
     const doorWidth = Math.max(0, input.doorWidthMm);
-    const common = { id: index === 0 ? "door-main" : "door-car-" + side, kind: "door" as const, name: "Car entrance · " + side + " · " + doorOpening, z: carZ, height: doorHeight, material: "user-configured-" + doorOpening + "-opening-envelope", editable: true, side, doorOpening };
+    const common = { id: index === 0 ? "door-main" : "door-car-" + side, kind: "door" as const, name: "Car entrance · " + side + " · " + doorOpening, z: carZ, height: doorHeight, material: "user-configured-" + doorOpening + "-opening-envelope", editable: true, side, doorOpening, doorAssemblyId: index === 0 ? "door-main" : "door-car-" + side };
     if (side === "front") return { ...common, x: carX + (carW - doorWidth) / 2, y: carY + carD - doorThickness, width: doorWidth, depth: doorThickness };
     if (side === "rear") return { ...common, x: carX + (carW - doorWidth) / 2, y: carY, width: doorWidth, depth: doorThickness };
     if (side === "left") return { ...common, x: carX, y: carY + (carD - doorWidth) / 2, width: doorThickness, depth: doorWidth };
@@ -655,7 +655,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
   });
   const landingDoorParts: CadPart[] = entranceSides.flatMap(side => Array.from({ length: Math.max(1, Math.floor(input.floors)) }, (_, floorIndex) => {
     const doorWidth = Math.max(0, input.doorWidthMm), floorZ = input.floors > 1 ? floorIndex * input.travelMm / (input.floors - 1) : 0;
-    const common = { id: "landing-door-" + side + "-floor-" + (floorIndex + 1), kind: "landing-door" as const, name: "Landing entrance · " + side + " · floor " + (floorIndex + 1), z: floorZ, height: doorHeight, material: "landing-door-" + doorOpening + "-envelope-unverified", editable: false, side, doorOpening };
+    const common = { id: "landing-door-" + side + "-floor-" + (floorIndex + 1), kind: "landing-door" as const, name: "Landing entrance · " + side + " · floor " + (floorIndex + 1), z: floorZ, height: doorHeight, material: "landing-door-" + doorOpening + "-envelope-unverified", editable: false, side, doorOpening, doorAssemblyId: "landing-door-" + side + "-floor-" + (floorIndex + 1) };
     if (side === "front") return { ...common, x: (shaftW - doorWidth) / 2, y: shaftD - doorThickness, width: doorWidth, depth: doorThickness };
     if (side === "rear") return { ...common, x: (shaftW - doorWidth) / 2, y: 0, width: doorWidth, depth: doorThickness };
     if (side === "left") return { ...common, x: 0, y: (shaftD - doorWidth) / 2, width: doorThickness, depth: doorWidth };
