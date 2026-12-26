@@ -43,7 +43,8 @@ function intentionalPartContact(a:CadPart,b:CadPart):boolean {
     (a.id==="buffer-car"&&b.kind==="car")||(b.id==="buffer-car"&&a.kind==="car")||
     (a.id==="buffer-counterweight"&&b.kind==="counterweight")||(b.id==="buffer-counterweight"&&a.kind==="counterweight");
   const alignedDoorPair = (a.kind === "door" && b.kind === "landing-door" || b.kind === "door" && a.kind === "landing-door") && a.side === b.side;
-  const doorAssemblyContact = Boolean(a.doorAssemblyId && a.doorAssemblyId === b.doorAssemblyId);\n  const doorCarEnvelopeContact = (a.kind === "car" && b.kind.startsWith("door-")) || (b.kind === "car" && a.kind.startsWith("door-"));
+  const doorAssemblyContact = Boolean(a.doorAssemblyId && a.doorAssemblyId === b.doorAssemblyId);
+  const doorCarEnvelopeContact = (a.kind === "car" && b.kind.startsWith("door-")) || (b.kind === "car" && a.kind.startsWith("door-"));
   return intentionalBufferContact||alignedDoorPair||doorAssemblyContact||doorCarEnvelopeContact||(kinds.includes("car")&&kinds.includes("door"))||(kinds.includes("traction-machine")&&kinds.includes("traction-sheave"))||(kinds.includes("car")&&kinds.includes("traction-sheave"))||(kinds.includes("counterweight")&&kinds.includes("traction-sheave"))||pairedHydraulicFootplate||pairedHydraulicSupport||(kinds.includes("rope-anchor")&&(kinds.includes("car")||kinds.includes("counterweight")));
 }
 
@@ -110,6 +111,17 @@ export function createLibraryPart(kind: CadPartKind, model: LiftCadModel, sequen
     "machine-maintenance-platform": { name: "Additional maintenance platform", x: model.parameters.machineMaintenancePlatformXmm??0, y: model.parameters.machineMaintenancePlatformYmm??0, z: model.parameters.machineMaintenancePlatformZmm??0, width: model.parameters.machineMaintenancePlatformWidthMm??0, depth: model.parameters.machineMaintenancePlatformDepthMm??0, height: model.parameters.machineMaintenancePlatformThicknessMm??0 },
     "machine-vertical-extraction-path": { name: "Additional vertical extraction path", x: model.parameters.machineVerticalExtractionXmm??0, y: model.parameters.machineVerticalExtractionYmm??0, z: model.parameters.machineVerticalExtractionZmm??0, width: model.parameters.machineVerticalExtractionWidthMm??0, depth: model.parameters.machineVerticalExtractionDepthMm??0, height: model.parameters.machineVerticalExtractionHeightMm??0 },
     "machine-hoist": { name: "Additional machine hoist envelope", x: model.parameters.machineHoistXmm??0, y: model.parameters.machineHoistYmm??0, z: model.parameters.machineHoistZmm??0, width: model.parameters.machineHoistWidthMm??0, depth: model.parameters.machineHoistDepthMm??0, height: model.parameters.machineHoistHeightMm??0 },
+    "door-leaf": { name: "Additional door leaf envelope", x: car.x, y: car.y + car.depth - 35, z: car.z, width: model.parameters.doorWidthMm, depth: model.parameters.doorThicknessMm, height: model.parameters.doorHeightMm },
+    "door-track": { name: "Additional door track envelope", x: car.x, y: car.y + car.depth - 35, z: car.z + car.height - model.parameters.doorThicknessMm, width: model.parameters.doorWidthMm, depth: model.parameters.doorThicknessMm, height: model.parameters.doorThicknessMm },
+    "door-hanger": { name: "Additional door hanger envelope", x: car.x + car.width/2, y: car.y + car.depth - 35, z: car.z + car.height - 70, width: 35, depth: 35, height: 35 },
+    "door-shoe": { name: "Additional door guide shoe envelope", x: car.x + car.width/2, y: car.y + car.depth - 35, z: car.z, width: 35, depth: 35, height: 35 },
+    "door-operator": { name: "Additional door operator envelope", x: car.x + car.width/2 - 35, y: car.y + car.depth - 35, z: car.z + car.height, width: 70, depth: 35, height: 35 },
+    "cabin-floor": { name: "Additional cabin floor envelope", x: car.x, y: car.y, z: car.z, width: car.width, depth: car.depth, height: model.parameters.doorThicknessMm },
+    "cabin-wall-panel": { name: "Additional cabin wall panel envelope", x: car.x, y: car.y, z: car.z, width: car.width, depth: model.parameters.doorThicknessMm, height: car.height },
+    "cabin-mirror": { name: "Additional cabin mirror envelope", x: car.x, y: car.y, z: car.z, width: car.width, depth: 5, height: car.height },
+    "cabin-handrail": { name: "Additional cabin handrail envelope", x: car.x, y: car.y, z: car.z + car.height*0.72, width: car.width/2, depth: 25, height: 25 },
+    "cabin-ceiling": { name: "Additional cabin ceiling envelope", x: car.x, y: car.y, z: car.z + car.height - model.parameters.doorThicknessMm, width: car.width, depth: car.depth, height: model.parameters.doorThicknessMm },
+    "cabin-light": { name: "Additional cabin light envelope", x: car.x + car.width/4, y: car.y + car.depth/4, z: car.z + car.height - model.parameters.doorThicknessMm, width: car.width/4, depth: car.depth/2, height: 5 },
   };
   return { ...common, ...presets[kind] };
 }
@@ -650,12 +662,14 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
     return { ...common, x: shaftW - doorThickness, y: (shaftD - doorWidth) / 2, width: doorThickness, depth: doorWidth };
   }));
   const doorMechanismParts: CadPart[] = [...carDoorParts, ...landingDoorParts].flatMap(parent => buildDoorMechanismParts(parent as DoorCadEnvelope, input) as CadPart[]);
-  const cabinInteriorParts: CadPart[] = buildCabinInteriorParts({id:"car-main",x:carX,y:carY,z:carZ,width:carW,depth:carD,height:carHeight} as CabinCadEnvelope,input) as CadPart[];\n  const parts: CadPart[] = [
+  const cabinInteriorParts: CadPart[] = buildCabinInteriorParts({id:"car-main",x:carX,y:carY,z:carZ,width:carW,depth:carD,height:carHeight} as CabinCadEnvelope,input) as CadPart[];
+  const parts: CadPart[] = [
     { id: "shaft-main", kind: "shaft", name: "Shaft envelope", x: 0, y: 0, z: -input.pitMm, width: shaftW, depth: shaftD, height: input.travelMm + input.pitMm + input.overheadMm, material: "boundary", editable: false },
     { id: "car-main", kind: "car", name: "Elevator car · " + (input.cabinFinish ?? "stainless") + " finish", x: carX, y: carY, z: carZ, width: carW, depth: carD, height: carHeight, material: "cabin-" + (input.cabinFinish ?? "stainless") + ";floor-" + (input.cabinFloorFinish ?? "vinyl"), editable: true },
     ...carDoorParts,
     ...landingDoorParts,
-    ...doorMechanismParts,\n    ...cabinInteriorParts,
+    ...doorMechanismParts,
+    ...cabinInteriorParts,
     { id: "rail-left", kind: "guide-rail", name: "Guide rail L", x: carX - railOffset, y: carY + 45, z: 0, width: railWidth, depth: railDepth, height: input.travelMm, material: "not-selected", editable: true },
     { id: "rail-right", kind: "guide-rail", name: "Guide rail R", x: carX + carW + railOffset - railWidth, y: carY + 45, z: 0, width: railWidth, depth: railDepth, height: input.travelMm, material: "not-selected", editable: true },
     ...(input.drive === "traction" ? [{ id: "counterweight-main", kind: "counterweight" as const, name: "Counterweight envelope", x: counterweightCenterX - counterweightWidth / 2, y: carY + (carD - counterweightDepth) / 2, z: counterweightZ, width: counterweightWidth, depth: counterweightDepth, height: counterweightHeight, material: "not-selected", editable: true }] : []),
@@ -816,7 +830,8 @@ export function renderCadPlan(model: LiftCadModel, dimensions = true, showCounte
   model.parts.filter(p => p.kind === "guide-rail" || p.kind === "buffer").forEach(p => { body += rect(p, "#d7b76b", "#f5dfaa", 1); });
   if (showCounterweight) model.parts.filter(p => p.kind === "counterweight").forEach(p => { body += rect(p, "#9a8050", "#f0d48d", 2); });
   body += `<text x="${ox}" y="${oy-18}" fill="#d7b76b" font-size="12">SHAFT ${shaft.width} × ${shaft.depth} mm</text><text x="${ox+car.x*s}" y="${oy+(model.bounds.depth-car.y)*s+18}" fill="#fff" font-size="12">CAR ${car.width} × ${car.depth} mm</text>`;
-  model.parts.filter(p => p.kind.startsWith("door-") || p.kind.startsWith("cabin-")).forEach(p => { body += rect(p, "none", "#8db6d8", 1); });\n  if (dimensions) body += `<path d="M${ox} ${oy+model.bounds.depth*s+22}H${ox+shaft.width*s} M${ox} ${oy+model.bounds.depth*s+16}v12 M${ox+shaft.width*s} ${oy+model.bounds.depth*s+16}v12" stroke="#e6edf5"/><text x="${ox+shaft.width*s/2}" y="${oy+model.bounds.depth*s+42}" text-anchor="middle" fill="#e6edf5" font-size="11">${shaft.width} mm</text>`;
+  model.parts.filter(p => p.kind.startsWith("door-") || p.kind.startsWith("cabin-")).forEach(p => { body += rect(p, "none", "#8db6d8", 1); });
+  if (dimensions) body += `<path d="M${ox} ${oy+model.bounds.depth*s+22}H${ox+shaft.width*s} M${ox} ${oy+model.bounds.depth*s+16}v12 M${ox+shaft.width*s} ${oy+model.bounds.depth*s+16}v12" stroke="#e6edf5"/><text x="${ox+shaft.width*s/2}" y="${oy+model.bounds.depth*s+42}" text-anchor="middle" fill="#e6edf5" font-size="11">${shaft.width} mm</text>`;
   return svgFrame(body, "2D PLAN");
 }
 
@@ -844,7 +859,8 @@ export function renderCadIsometric(model: LiftCadModel): string {
   const project = (x:number,y:number,z:number) => [ox+(x-y)*s*.72, oy-(x+y)*s*.36-z*s];
   const box = (p:CadPart, color:string) => { const a=project(p.x,p.y,p.z),b=project(p.x+p.width,p.y,p.z),c=project(p.x+p.width,p.y+p.depth,p.z),e=project(p.x,p.y,p.z+p.height),f=project(p.x+p.width,p.y,p.z+p.height),g=project(p.x+p.width,p.y+p.depth,p.z+p.height),h=project(p.x,p.y+p.depth,p.z+p.height); return `<g fill="${color}" fill-opacity=".22" stroke="#d7b76b" stroke-width="2"><path d="M${a}L${b}L${f}L${e}Z"/><path d="M${b}L${c}L${g}L${f}Z"/><path d="M${e}L${f}L${g}L${h}Z"/></g>`; };
   let body = model.parts.filter(p=>p.kind==="shaft").map(p=>box(p,"#647b91")).join("");
-  body += model.parts.filter(p=>p.kind==="car").map(p=>box(p,cabinFinishColor(model))).join("");\n  body += model.parts.filter(p=>p.kind.startsWith("cabin-")).map(p=>box(p,"#9ab5c8")).join("");
+  body += model.parts.filter(p=>p.kind==="car").map(p=>box(p,cabinFinishColor(model))).join("");
+  body += model.parts.filter(p=>p.kind.startsWith("cabin-")).map(p=>box(p,"#9ab5c8")).join("");
   body += model.parts.filter(p=>p.kind==="traction-sheave").map(p=>box(p,"#d1a34b")).join("");
   body += model.parts.filter(p=>p.kind==="hydraulic-cylinder"||p.kind==="hydraulic-power-unit").map(p=>box(p,"#4b8c8a")).join("");
   if(model.hydraulicJackGeometry){
