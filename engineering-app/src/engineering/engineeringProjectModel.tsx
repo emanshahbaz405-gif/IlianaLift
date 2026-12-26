@@ -810,6 +810,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
           [group.axis]: part[group.axis] + offset,
           featureOperation: "equipment-group-instance",
           sourcePartIds: [part.id],
+          attachmentPartId: part.attachmentPartId ? part.attachmentPartId + "--group-" + instance : undefined,
           groupId: "elevator-group",
           groupIndex: instance,
           assemblyPath: [...(part.assemblyPath || []), "group-" + instance],
