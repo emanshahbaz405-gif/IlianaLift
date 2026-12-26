@@ -871,7 +871,6 @@ export function solveAssemblyKinematics(parts: EngineeringPart[], joints: CadJoi
         const length = offset.length();
         if (length > 1e-9) offset.multiplyScalar((joint.value || 0) / length);
       }
-      if (joint.kind === "slider" && joint.motionDriven) offset.addScaledVector(localAxis, joint.value || 0);
       const target = new THREE.Vector3(parent.x, parent.y, parent.z).add(offset.applyQuaternion(parentQ));
       const childOffset = new THREE.Vector3(joint.childOffset?.x || 0, joint.childOffset?.y || 0, joint.childOffset?.z || 0);
       const childPivot = new THREE.Vector3(child.x, child.y, child.z).add(childOffset.applyQuaternion(childQ));
