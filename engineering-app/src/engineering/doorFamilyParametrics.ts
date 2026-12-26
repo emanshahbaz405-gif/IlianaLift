@@ -26,6 +26,7 @@ type BindingInput = {
   assemblyId: string;
   partId: string;
   componentKind: "door-leaf" | "door-track" | "door-hanger" | "door-shoe" | "door-operator";
+  componentRole: string;
   attachmentPartId: string;
   doorWidthMm: number;
   doorHeightMm: number;
@@ -35,16 +36,16 @@ const unresolvedDimension = (): DoorParametricDimension => ({
   evidence: "unresolved",
   sourceRef: null,
 });
-function roleFor(kind: BindingInput["componentKind"]): DoorFamilyPartRole {
+function roleFor(kind: BindingInput["componentKind"], componentRole: string): DoorFamilyPartRole {
   if (kind === "door-leaf") return "leaf";
-  if (kind === "door-track") return "upper-track";
+  if (kind === "door-track") return componentRole.includes("lower") ? "lower-guide" : "upper-track";
   if (kind === "door-hanger") return "hanger";
   if (kind === "door-shoe") return "shoe";
   return "operator";
 }
 /** Binds each envelope to central project datums while keeping manufacturing dimensions explicitly unresolved. */
 export function createDoorParametricBinding(input: BindingInput): DoorParametricBinding {
-  const role = roleFor(input.componentKind);
+  const role = roleFor(input.componentKind, input.componentRole);
   const dependencies = role === "leaf"
     ? ["doorWidthMm", "doorHeightMm"]
     : role === "upper-track" || role === "lower-guide" || role === "operator"
