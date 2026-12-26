@@ -208,7 +208,6 @@ export function createEngineeringProject(
     parameters: { ...(parameters || defaults) } as EngineeringParameters,
     equipmentGroup: { count: 1, clearSpacingMm: 0, axis: "x" },
     partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [], joints: [], assemblyMotionSettings: { ...DEFAULT_CAD_MOTION_SETTINGS }, assemblyToleranceSettings: { ...DEFAULT_CAD_ASSEMBLY_TOLERANCES }, toleranceStacks: [], featureHistory: [], designReviews,
-    legacyDesign: equipmentType === "elevator" ? { category: "passenger", specs: buildDefaultSpecs("passenger") } : undefined,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -243,52 +242,19 @@ function invalidateFeatureGeometry(project: EngineeringProjectModel): Pick<Engin
   return { additionalParts, featureHistory };
 }
 
+/** @deprecated Compatibility entry point. Legacy form data is immediately mapped into central parameters and is not stored as a parallel profile. */
 export function updateLegacyDesignProfile(project: EngineeringProjectModel, category: ElevatorCategory, specs: Specs): EngineeringProjectModel {
-  const now = new Date().toISOString();
-  if (category === "escalator" || project.equipmentType !== "elevator") {
-    return { ...project, legacyDesign: { category, specs: { ...specs } }, revision: project.revision + 1, updatedAt: now };
-  }
-  const parameters = { ...(project.parameters as LiftDesignInput), ...legacySpecsToLiftParameters(category, specs) };
-  const synchronizedSpecs = liftParametersToLegacySpecs(category, parameters, specs);
-  const parameterChanged = JSON.stringify(parameters) !== JSON.stringify(project.parameters);
-  const invalidated = parameterChanged ? invalidateFeatureGeometry(project) : {};
-  return {
-    ...project, ...invalidated,
-    legacyDesign: { category, specs: synchronizedSpecs },
-    parameters: parameters as EngineeringParameters,
-    revision: project.revision + 1,
-    updatedAt: now,
-  };
+  if (category === "escalator" || project.equipmentType !== "elevator") return project;
+  return updateEngineeringParameters(project, legacySpecsToLiftParameters(category, specs));
 }
 
+/** @deprecated Use updateEngineeringParameters; retained for saved callers during migration. */
 export function updateElevatorParametersAndLegacyDesign(
   project: EngineeringProjectModel,
   patch: Partial<LiftDesignInput>,
 ): EngineeringProjectModel {
   if (project.equipmentType !== "elevator") throw new Error("پارامترهای آسانسور را نمی‌توان روی پروژه پله‌برقی اعمال کرد.");
-  const parameters = { ...(project.parameters as LiftDesignInput), ...patch };
-  const category = project.legacyDesign?.category && project.legacyDesign.category !== "escalator"
-    ? project.legacyDesign.category
-    : parameters.system === "panoramic" ? "passenger" : parameters.system;
-  const currentSpecs = project.legacyDesign?.specs || buildDefaultSpecs(category);
-  const specs = liftParametersToLegacySpecs(category, parameters, currentSpecs);
-  const invalidated = JSON.stringify(parameters) !== JSON.stringify(project.parameters) ? invalidateFeatureGeometry(project) : {};
-  return {
-    ...project, ...invalidated,
-    parameters,
-    legacyDesign: { category, specs },
-    revision: project.revision + 1,
-    updatedAt: new Date().toISOString(),
-  };
-}
-
-export function updateEngineeringEquipmentGroup(project: EngineeringProjectModel, group: EngineeringEquipmentGroup): EngineeringProjectModel {
-  if (!Number.isInteger(group.count) || group.count < 1 || group.count > 8) throw new Error("تعداد دستگاه‌های گروه باید عدد صحیح بین ۱ تا ۸ باشد.");
-  if (!Number.isFinite(group.clearSpacingMm) || group.clearSpacingMm < 0) throw new Error("فاصله آزاد گروه باید عددی و نامنفی باشد.");
-  if (group.axis !== "x" && group.axis !== "y") throw new Error("محور جانمایی گروه معتبر نیست.");
-  const current = project.equipmentGroup || { count: 1, clearSpacingMm: 0, axis: "x" as const };
-  if (JSON.stringify(current) === JSON.stringify(group)) return project;
-  return { ...project, equipmentGroup: { ...group }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  return updateEngineeringParameters(project, patch);
 }
 
 export function updateEngineeringReview(project:EngineeringProjectModel,itemId:string,patch:Partial<EngineeringReviewItem>):EngineeringProjectModel {
@@ -1078,5 +1044,8 @@ export function parseEngineeringProjectModel(value: unknown, expectedType?: Engi
   if (project.equipmentType !== "elevator" && project.equipmentType !== "escalator") throw new Error("نوع دستگاه در مدل پروژه معتبر نیست.");
   if (expectedType && project.equipmentType !== expectedType) throw new Error("این پروژه متعلق به نوع دستگاه دیگری است.");
   if (!project.parameters || typeof project.parameters !== "object" || !Array.isArray(project.additionalParts) || !project.partOverrides || typeof project.partOverrides !== "object") throw new Error("پارامترها یا اسمبلی پروژه ناقص است.");
-  return { ...project, equipmentGroup: project.equipmentGroup || { count: 1, clearSpacingMm: 0, axis: "x" }, legacyDesign: project.legacyDesign || (project.equipmentType === "elevator" ? { category: "passenger", specs: buildDefaultSpecs("passenger") } : undefined), constraints: Array.isArray(project.constraints) ? project.constraints : [], assemblies: Array.isArray(project.assemblies) ? project.assemblies : [], sketches: Array.isArray(project.sketches) ? project.sketches : [], joints: Array.isArray(project.joints) ? project.joints : [], featureHistory: Array.isArray(project.featureHistory) ? project.featureHistory : [] } as EngineeringProjectModel;
+  const migratedLegacyParameters = project.equipmentType === "elevator" && project.legacyDesign && project.legacyDesign.category !== "escalator"
+    ? legacySpecsToLiftParameters(project.legacyDesign.category, project.legacyDesign.specs)
+    : {};
+  return { ...project, parameters: { ...migratedLegacyParameters, ...project.parameters } as EngineeringParameters, equipmentGroup: project.equipmentGroup || { count: 1, clearSpacingMm: 0, axis: "x" }, legacyDesign: undefined, constraints: Array.isArray(project.constraints) ? project.constraints : [], assemblies: Array.isArray(project.assemblies) ? project.assemblies : [], sketches: Array.isArray(project.sketches) ? project.sketches : [], joints: Array.isArray(project.joints) ? project.joints : [], featureHistory: Array.isArray(project.featureHistory) ? project.featureHistory : [] } as EngineeringProjectModel;
 }
