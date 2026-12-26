@@ -53,7 +53,13 @@ export type EngineeringPart = {
   occtFeature?: { workerType: string; parameters: Record<string, unknown>; sourceSketchId?: string };
   occtMesh?: { positions: number[]; normals: number[]; indices: number[]; brep: string; volumeMm3: number; faceGroups?: number[]; faceGroupsIndexed?: number[]; topologyIdentity?: TopologyIdentity; topologyEvolution?: TopologyEvolutionRecord[] };
   geometryProvenance?: { featureId: string; sourceProjectRevision: number; committedProjectRevision: number; sourceSketchRevisions: Record<string, number> };
-  doorAssemblyId?: string;\n  componentRole?: string;\n  motionAxis?: "x" | "y";\n  motionDirection?: -1 | 1;\n  motionTravelMm?: number;\n  motionFraction?: number;\n  geometryStatus?: "current" | "stale" | "layout-envelope-unverified";
+  doorAssemblyId?: string;
+  componentRole?: string;
+  motionAxis?: "x" | "y";
+  motionDirection?: -1 | 1;
+  motionTravelMm?: number;
+  motionFraction?: number;
+  geometryStatus?: "current" | "stale" | "layout-envelope-unverified";
 };
 export type EngineeringFeatureRecord = { id: string; operation: string; label: string; outputPartId?: string; inputPartIds?: string[]; dependencies?: string[]; sourceSketchIds?: string[]; sourceSketchRevisions?: Record<string,number>; parameters?: Record<string, unknown>; createdAt: string; status: "active" | "suppressed" | "removed" };
 export type EngineeringComponentDefinition = {
