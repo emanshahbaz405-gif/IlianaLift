@@ -20,9 +20,9 @@ export type DoorCadComponent = {
   parametricBinding: DoorParametricBinding;
   manufacturerModelId?: string; manufacturerSeries?: string; manufacturerModel?: string;
 };
-function makeComponent(parent:DoorCadEnvelope,id:string,kind:DoorCadComponent["kind"],role:string,box:{x:number;y:number;z:number;width:number;depth:number;height:number},attachmentPartId=parent.id):DoorCadComponent{
+function makeComponent(parent:DoorCadEnvelope,id:string,kind:DoorCadComponent["kind"],role:string,box:{x:number;y:number;z:number;width:number;depth:number;height:number},attachmentPartId=parent.id,datumWidthMm=parent.width,datumHeightMm:number|null=parent.height):DoorCadComponent{
   const partId=parent.id+"--"+id;
-  return {id:partId,kind,name:parent.name+" · "+role,...box,material:"door-"+role+"-layout-envelope-unverified",editable:parent.editable,side:parent.side,doorOpening:parent.doorOpening,doorAssemblyId:parent.id,attachmentPartId,componentRole:role,geometryStatus:"layout-envelope-unverified",motionStatus:"unverified",parametricRelation:kind==="door-leaf"?"family-derived-envelope":kind==="door-hanger"||kind==="door-shoe"?"attached-to-leaf":"assembly-reference",parametricBinding:createDoorParametricBinding({assemblyId:parent.id,partId,componentKind:kind,componentRole:role,attachmentPartId,doorWidthMm:parent.width,doorHeightMm:parent.height})};
+  return {id:partId,kind,name:parent.name+" · "+role,...box,material:"door-"+role+"-layout-envelope-unverified",editable:parent.editable,side:parent.side,doorOpening:parent.doorOpening,doorAssemblyId:parent.id,attachmentPartId,componentRole:role,geometryStatus:"layout-envelope-unverified",motionStatus:"unverified",parametricRelation:kind==="door-leaf"?"family-derived-envelope":kind==="door-hanger"||kind==="door-shoe"?"attached-to-leaf":"assembly-reference",parametricBinding:createDoorParametricBinding({assemblyId:parent.id,partId,componentKind:kind,componentRole:role,attachmentPartId,doorWidthMm:datumWidthMm,doorHeightMm:datumHeightMm})};
 }
 /** Produces family-derived layout envelopes only; motion laws and manufacturer profiles remain unverified. */
 export function buildDoorMechanismParts(parent:DoorCadEnvelope,input:LiftDesignInput):DoorCadComponent[]{
@@ -46,24 +46,24 @@ export function buildDoorMechanismParts(parent:DoorCadEnvelope,input:LiftDesignI
       : {x:parent.x+(opening==="telescopic"?i*parent.width/leafCount:0),y:parent.y+(centered?i*leafWidth:0)+shift,z:parent.z,width:parent.width/(opening==="telescopic"?leafCount:1),depth:leafWidth,height:parent.height};
     const leafRole=opening==="telescopic"?"telescopic leaf "+(i+1)+" · motion ratio pending manufacturer":"leaf "+(i+1);
     const leafPartId=parent.id+"--leaf-"+(i+1);
-    parts.push(makeComponent({...parent,doorOpening:opening},"leaf-"+(i+1),"door-leaf",leafRole,leafBox));
+    parts.push(makeComponent({...parent,doorOpening:opening},"leaf-"+(i+1),"door-leaf",leafRole,leafBox,parent.id,input.doorWidthMm,input.doorHeightMm??null));
     const componentSize=thickness;
     const hangerBox=horizontal
       ? {x:leafBox.x+leafBox.width/2-componentSize/2,y:leafBox.y,z:parent.z+parent.height-componentSize,width:componentSize,depth:leafBox.depth,height:componentSize}
       : {x:leafBox.x,y:leafBox.y+leafBox.depth/2-componentSize/2,z:parent.z+parent.height-componentSize,width:leafBox.width,depth:componentSize,height:componentSize};
-    parts.push(makeComponent({...parent,doorOpening:opening},"hanger-"+(i+1),"door-hanger","hanger "+(i+1),hangerBox,leafPartId));
+    parts.push(makeComponent({...parent,doorOpening:opening},"hanger-"+(i+1),"door-hanger","hanger "+(i+1),hangerBox,leafPartId,input.doorWidthMm,input.doorHeightMm??null));
     const shoeBox=horizontal
       ? {x:leafBox.x+leafBox.width/2-componentSize/2,y:leafBox.y,z:parent.z,width:componentSize,depth:leafBox.depth,height:componentSize}
       : {x:leafBox.x,y:leafBox.y+leafBox.depth/2-componentSize/2,z:parent.z,width:leafBox.width,depth:componentSize,height:componentSize};
-    parts.push(makeComponent({...parent,doorOpening:opening},"shoe-"+(i+1),"door-shoe","guide shoe "+(i+1),shoeBox,leafPartId));
+    parts.push(makeComponent({...parent,doorOpening:opening},"shoe-"+(i+1),"door-shoe","guide shoe "+(i+1),shoeBox,leafPartId,input.doorWidthMm,input.doorHeightMm??null));
   }
   const mechanismParent={...parent,doorOpening:opening};
   const trackHeight=thickness;
   const track={x:parent.x,y:parent.y,z:parent.z+parent.height-trackHeight,width:parent.width,depth:parent.depth,height:trackHeight};
-  parts.push(makeComponent(mechanismParent,"track-top","door-track","upper track",track));
-  parts.push(makeComponent(mechanismParent,"track-bottom","door-track","lower guide track",{...track,z:parent.z}));
+  parts.push(makeComponent(mechanismParent,"track-top","door-track","upper track",track,parent.id,input.doorWidthMm,input.doorHeightMm??null));
+  parts.push(makeComponent(mechanismParent,"track-bottom","door-track","lower guide track",{...track,z:parent.z},parent.id,input.doorWidthMm,input.doorHeightMm??null));
   const operator={x:parent.x+parent.width/2-thickness/2,y:parent.y+parent.depth/2-thickness/2,z:parent.z+parent.height,width:thickness,depth:thickness,height:thickness};
-  parts.push(makeComponent(mechanismParent,"operator","door-operator","operator envelope",operator));
+  parts.push(makeComponent(mechanismParent,"operator","door-operator","operator envelope",operator,parent.id,input.doorWidthMm,input.doorHeightMm??null));
   return parts.map(part=>reference?{...part,manufacturerModelId:reference.id,manufacturerSeries:reference.series,manufacturerModel:reference.model}:part);
 }
 
