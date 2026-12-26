@@ -94,10 +94,7 @@ describe("independent mechanism assemblies and motion evidence", () => {
     expect(forward.every(frame => frame.status.solved)).toBe(true);
     expect(forward[0].parts.find(item => item.id === ram.id)?.z).toBeCloseTo(10000, 4);
     expect(forward[8].parts.find(item => item.id === ram.id)?.z).toBeCloseTo(0, 3);
-    const leafContactIds = new Set([leafA.id, leafB.id]);
-    expect(forward.every(frame => frame.status.sweptCollisionPairs?.every(pair =>
-      leafContactIds.has(pair.firstId) && leafContactIds.has(pair.secondId)
-    ))).toBe(true);
+    expect(forward.every(frame => frame.status.sweptCollisionPairs?.length === 0)).toBe(true);
     const reverse = simulateAssemblyMotion(forward[8].parts, [joint], joint.id, -10000, 0, 9);
     expect(reverse.every(frame => frame.status.solved)).toBe(true);
     expect(reverse[8].parts.find(item => item.id === ram.id)?.z).toBeCloseTo(10000, 3);
@@ -114,7 +111,10 @@ describe("independent mechanism assemblies and motion evidence", () => {
     expect(forward.every(frame => frame.status.solved)).toBe(true);
     expect(forward[6].parts.find(item => item.id === leafA.id)?.x).toBeCloseTo(-100, 2);
     expect(forward[6].parts.find(item => item.id === leafB.id)?.x).toBeCloseTo(500, 2);
-    expect(forward.every(frame => frame.status.sweptCollisionPairs?.length === 0)).toBe(true);
+    const leafContactIds = new Set([leafA.id, leafB.id]);
+    expect(forward.every(frame => frame.status.sweptCollisionPairs?.every(pair =>
+      leafContactIds.has(pair.firstId) && leafContactIds.has(pair.secondId)
+    ))).toBe(true);
     const reverse = simulateAssemblyMotion(forward[6].parts, [driver, follower], driver.id, -100, 0, 7, { synchronizedSliderRatios: { [follower.id]: -1 } });
     expect(reverse.every(frame => frame.status.solved)).toBe(true);
     expect(reverse[6].parts.find(item => item.id === leafA.id)?.x).toBeCloseTo(0, 2);
