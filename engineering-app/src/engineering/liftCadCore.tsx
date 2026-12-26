@@ -647,7 +647,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
   }));
   const parts: CadPart[] = [
     { id: "shaft-main", kind: "shaft", name: "Shaft envelope", x: 0, y: 0, z: -input.pitMm, width: shaftW, depth: shaftD, height: input.travelMm + input.pitMm + input.overheadMm, material: "boundary", editable: false },
-    { id: "car-main", kind: "car", name: "Elevator car", x: carX, y: carY, z: carZ, width: carW, depth: carD, height: carHeight, material: "assembly", editable: true },
+    { id: "car-main", kind: "car", name: "Elevator car · " + (input.cabinFinish ?? "stainless") + " finish", x: carX, y: carY, z: carZ, width: carW, depth: carD, height: carHeight, material: "cabin-" + (input.cabinFinish ?? "stainless") + ";floor-" + (input.cabinFloorFinish ?? "vinyl"), editable: true },
     ...carDoorParts,
     ...landingDoorParts,
     { id: "rail-left", kind: "guide-rail", name: "Guide rail L", x: carX - railOffset, y: carY + 45, z: 0, width: railWidth, depth: railDepth, height: input.travelMm, material: "not-selected", editable: true },
@@ -782,6 +782,11 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
   return { schemaVersion: 1, units: "mm", revision, parameters: { ...input, machineRoomArrangement }, parts, paths, ropeLayout, hydraulicJackGeometry, hydraulicPipeRoutes: [], hydraulicPortReferences: hydraulicJackGeometry?.ports ?? [], bounds: { width: overallWidth, depth: overallDepth, height: overallHeight } };
 }
 
+function cabinFinishColor(model: LiftCadModel): string {
+  const colors: Record<NonNullable<LiftDesignInput["cabinFinish"]>, string> = { stainless: "#8f9da8", painted: "#31516b", mirror: "#b8d2df", glass: "#73aebf" };
+  return colors[model.parameters.cabinFinish ?? "stainless"];
+}
+
 function svgFrame(content: string, title: string) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="820" viewBox="0 0 900 615"><rect width="900" height="615" fill="#101d2c"/><defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#34475d" stroke-width=".7"/></pattern></defs><rect width="900" height="615" fill="url(#grid)"/><g font-family="Arial,sans-serif">${content}<text x="28" y="34" fill="#d7b76b" font-size="14" letter-spacing="2">ILIANA LIFT · ${title}</text><text x="28" y="590" fill="#9cabb9" font-size="10">PARAMETRIC MODEL · mm · NOT FOR CONSTRUCTION</text></g></svg>`;
 }
@@ -792,7 +797,7 @@ export function renderCadPlan(model: LiftCadModel, dimensions = true, showCounte
   const shaft = part("shaft-main"), car = part("car-main");
   const rect = (p: CadPart, fill: string, stroke: string, sw = 2) => `<rect x="${ox + p.x*s}" y="${oy + (model.bounds.depth-p.y-p.depth)*s}" width="${p.width*s}" height="${p.depth*s}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
   let body = rect(shaft, "none", "#d7b76b", 4);
-  model.parts.filter(p => p.kind === "car").forEach(p => { body += rect(p, "#31516b", "#e8d39b", 3); });
+  model.parts.filter(p => p.kind === "car").forEach(p => { body += rect(p, cabinFinishColor(model), "#e8d39b", 3); });
   model.parts.filter(p => p.kind === "machine-room").forEach(p => { body += rect(p, "none", "#8ba6c2", 2); });
   model.parts.filter(p => p.kind === "traction-machine" || p.kind === "traction-sheave").forEach(p => { body += rect(p, "#b18a48", "#f0d48d", 2); });
   model.parts.filter(p => p.kind === "hydraulic-cylinder" || p.kind === "hydraulic-footplate" || p.kind === "hydraulic-power-unit").forEach(p => { body += rect(p, "#4b8c8a", "#b2e0d9", 2); });
@@ -813,7 +818,7 @@ export function renderCadElevation(model: LiftCadModel): string {
   const p = model.parameters, scale = Math.min(360 / Math.max(1, model.bounds.height), 1.1), x = 340, top = 100, w = 190, h = p.travelMm*scale;
   const car = model.parts.find(item => item.kind === "car")!;
   const cy = top + (p.travelMm-car.z-car.height)*scale;
-  let body = `<rect x="${x}" y="${top}" width="${w}" height="${h}" fill="none" stroke="#d7b76b" stroke-width="4"/><rect x="${x+24}" y="${cy}" width="${w-48}" height="${Math.max(28,car.height*scale)}" fill="#31516b" stroke="#e8d39b" stroke-width="3"/>`;
+  let body = `<rect x="${x}" y="${top}" width="${w}" height="${h}" fill="none" stroke="#d7b76b" stroke-width="4"/><rect x="${x+24}" y="${cy}" width="${w-48}" height="${Math.max(28,car.height*scale)}" fill="${cabinFinishColor(model)}" stroke="#e8d39b" stroke-width="3"/>`;
   const machineRoom = model.parts.find(item => item.kind === "machine-room");
   const tractionMachine = model.parts.find(item => item.kind === "traction-machine");
   if (machineRoom) body += `<rect x="${x}" y="${top-machineRoom.height*scale}" width="${w}" height="${machineRoom.height*scale}" fill="#24394d" stroke="#8ba6c2" stroke-width="3"/><text x="${x+8}" y="${top-machineRoom.height*scale+18}" fill="#dce4ec" font-size="10">MR MACHINE ROOM</text>`;
@@ -823,7 +828,7 @@ export function renderCadElevation(model: LiftCadModel): string {
     body+=`<rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="#4b8c8a" stroke="#b2e0d9" stroke-width="2"/>`;
   }
   for(const path of model.paths||[]){const pts=path.points.map(pt=>`${x+pt.x*scale*.04},${top+(p.travelMm-pt.z)*scale}`);body+=`<polyline points="${pts.join(" ")}" fill="none" stroke="#f1d28a" stroke-width="2"/>`;}
-  for (let i=0;i<p.floors;i++){const y=top+h-i/(p.floors-1)*h;body+=`<path d="M${x-75} ${y}H${x+w+75}" stroke="#8296aa"/><text x="${x-88}" y="${y+4}" fill="#dce4ec" font-size="11" text-anchor="end">${i+1}</text>`;}
+  for (let i=0;i<p.floors;i++){const y=top+h-i/(p.floors-1)*h;body+=`<path d="M${x-75} ${y}H${x+w+75}" stroke="#8296aa"/><text x="${x-88}" y="${y+4}" fill="#dce4ec" font-size="11" text-anchor="end">${i+1}</text>`;if((p.entranceSides??["front"]).includes("front")||(p.entranceSides??["front"]).includes("rear"))body+=`<path d="M${x+24} ${y}h${w-48}" stroke="#8db6d8" stroke-width="2"/>`;}
   body += `<text x="${x+w+24}" y="${top+18}" fill="#d7b76b" font-size="12">OH ${p.overheadMm} mm</text><text x="${x+w+24}" y="${top+h+18}" fill="#d7b76b" font-size="12">PIT ${p.pitMm} mm</text><text x="${x}" y="${top+h+55}" fill="#d7b76b" font-size="12">TRAVEL ${p.travelMm} mm</text>`;
   return svgFrame(body, "SHAFT ELEVATION");
 }
@@ -833,7 +838,7 @@ export function renderCadIsometric(model: LiftCadModel): string {
   const project = (x:number,y:number,z:number) => [ox+(x-y)*s*.72, oy-(x+y)*s*.36-z*s];
   const box = (p:CadPart, color:string) => { const a=project(p.x,p.y,p.z),b=project(p.x+p.width,p.y,p.z),c=project(p.x+p.width,p.y+p.depth,p.z),e=project(p.x,p.y,p.z+p.height),f=project(p.x+p.width,p.y,p.z+p.height),g=project(p.x+p.width,p.y+p.depth,p.z+p.height),h=project(p.x,p.y+p.depth,p.z+p.height); return `<g fill="${color}" fill-opacity=".22" stroke="#d7b76b" stroke-width="2"><path d="M${a}L${b}L${f}L${e}Z"/><path d="M${b}L${c}L${g}L${f}Z"/><path d="M${e}L${f}L${g}L${h}Z"/></g>`; };
   let body = model.parts.filter(p=>p.kind==="shaft").map(p=>box(p,"#647b91")).join("");
-  body += model.parts.filter(p=>p.kind==="car").map(p=>box(p,"#31516b")).join("");
+  body += model.parts.filter(p=>p.kind==="car").map(p=>box(p,cabinFinishColor(model))).join("");
   body += model.parts.filter(p=>p.kind==="traction-sheave").map(p=>box(p,"#d1a34b")).join("");
   body += model.parts.filter(p=>p.kind==="hydraulic-cylinder"||p.kind==="hydraulic-power-unit").map(p=>box(p,"#4b8c8a")).join("");
   if(model.hydraulicJackGeometry){
