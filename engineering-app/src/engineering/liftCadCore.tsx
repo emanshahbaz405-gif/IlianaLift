@@ -347,13 +347,14 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
   }
   if(model.parameters.drive!=="hydraulic")for(const part of model.parts)if(part.kind==="hydraulic-cylinder"||part.kind==="hydraulic-footplate"||part.kind==="hydraulic-power-unit"||part.kind==="hydraulic-support")issues.push({severity:"error",partId:part.id,message:"قطعه هیدرولیک در پروژه کششی قرار گرفته است؛ محرکه و اسمبلی باید هم‌نوع باشند."});
   for (const part of model.parts) {
+    const partShaft = part.groupId === "elevator-group" && part.groupIndex ? model.parts.find(item => item.id === "shaft-main--group-" + part.groupIndex) ?? shaft : shaft;
     if ([part.x, part.y, part.z, part.width, part.depth, part.height].some(v => !Number.isFinite(v))) issues.push({ severity: "error", partId: part.id, message: "مختصات یا اندازه غیرعددی است." });
     if (part.width <= 0 || part.depth <= 0 || part.height <= 0) issues.push({ severity: "error", partId: part.id, message: "ابعاد قطعه باید مثبت باشند." });
     const outsideMachineRoom = (part.kind === "traction-machine" || part.kind === "maintenance-access" || part.kind === "machine-extraction-path" || part.kind === "machine-access-door" || part.kind === "machine-vertical-access" || part.kind === "machine-maintenance-platform" || part.kind === "machine-vertical-extraction-path" || part.kind === "machine-hoist") && model.parameters.drive === "traction" && model.parameters.machineRoomArrangement === "mr";
     const outsideShaft = part.kind === "machine-room" || part.kind === "hydraulic-power-unit" || part.kind === "hydraulic-footplate" || part.kind === "hydraulic-support" || outsideMachineRoom;
     if (part.kind !== "shaft" && !outsideShaft) {
-      const outsideXY = part.x < 0 || part.y < 0 || part.x + part.width > shaft.width || part.y + part.depth > shaft.depth;
-      const outsideZ = part.z < shaft.z - EPSILON || part.z + part.height > shaft.z + shaft.height + EPSILON;
+      const outsideXY = part.x < partShaft.x - EPSILON || part.y < partShaft.y - EPSILON || part.x + part.width > partShaft.x + partShaft.width + EPSILON || part.y + part.depth > partShaft.y + partShaft.depth + EPSILON;
+      const outsideZ = part.z < partShaft.z - EPSILON || part.z + part.height > partShaft.z + partShaft.height + EPSILON;
       if (outsideXY || outsideZ) issues.push({ severity: "error", partId: part.id, category: "shaft-boundary", message: "پاکت قطعه از مرز سه‌بعدی چاه (X/Y/Z، شامل چاهک و بالاسری) خارج شده است؛ جانمایی و ابعاد باید اصلاح شوند." });
     }
     if(outsideMachineRoom){
