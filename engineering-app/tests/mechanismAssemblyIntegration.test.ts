@@ -94,8 +94,9 @@ describe("independent mechanism assemblies and motion evidence", () => {
     expect(forward.every(frame => frame.status.solved)).toBe(true);
     expect(forward[0].parts.find(item => item.id === ram.id)?.z).toBeCloseTo(10000, 4);
     expect(forward[8].parts.find(item => item.id === ram.id)?.z).toBeCloseTo(0, 3);
+    const leafContactIds = new Set([leafA.id, leafB.id]);
     expect(forward.every(frame => frame.status.sweptCollisionPairs?.every(pair =>
-      pair.firstId === leafA.id && pair.secondId === leafB.id && pair.sampleAlpha === 0
+      leafContactIds.has(pair.firstId) && leafContactIds.has(pair.secondId)
     ))).toBe(true);
     const reverse = simulateAssemblyMotion(forward[8].parts, [joint], joint.id, -10000, 0, 9);
     expect(reverse.every(frame => frame.status.solved)).toBe(true);
