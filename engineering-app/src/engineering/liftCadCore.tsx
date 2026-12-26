@@ -648,11 +648,13 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
     if (side === "left") return { ...common, x: 0, y: (shaftD - doorWidth) / 2, width: doorThickness, depth: doorWidth };
     return { ...common, x: shaftW - doorThickness, y: (shaftD - doorWidth) / 2, width: doorThickness, depth: doorWidth };
   }));
+  const doorMechanismParts: CadPart[] = [...carDoorParts, ...landingDoorParts].flatMap(parent => buildDoorMechanismParts(parent as DoorCadEnvelope, input) as CadPart[]);
   const parts: CadPart[] = [
     { id: "shaft-main", kind: "shaft", name: "Shaft envelope", x: 0, y: 0, z: -input.pitMm, width: shaftW, depth: shaftD, height: input.travelMm + input.pitMm + input.overheadMm, material: "boundary", editable: false },
     { id: "car-main", kind: "car", name: "Elevator car · " + (input.cabinFinish ?? "stainless") + " finish", x: carX, y: carY, z: carZ, width: carW, depth: carD, height: carHeight, material: "cabin-" + (input.cabinFinish ?? "stainless") + ";floor-" + (input.cabinFloorFinish ?? "vinyl"), editable: true },
     ...carDoorParts,
     ...landingDoorParts,
+    ...doorMechanismParts,
     { id: "rail-left", kind: "guide-rail", name: "Guide rail L", x: carX - railOffset, y: carY + 45, z: 0, width: railWidth, depth: railDepth, height: input.travelMm, material: "not-selected", editable: true },
     { id: "rail-right", kind: "guide-rail", name: "Guide rail R", x: carX + carW + railOffset - railWidth, y: carY + 45, z: 0, width: railWidth, depth: railDepth, height: input.travelMm, material: "not-selected", editable: true },
     ...(input.drive === "traction" ? [{ id: "counterweight-main", kind: "counterweight" as const, name: "Counterweight envelope", x: counterweightCenterX - counterweightWidth / 2, y: carY + (carD - counterweightDepth) / 2, z: counterweightZ, width: counterweightWidth, depth: counterweightDepth, height: counterweightHeight, material: "not-selected", editable: true }] : []),
