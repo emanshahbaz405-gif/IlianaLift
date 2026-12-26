@@ -1149,7 +1149,7 @@ export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoin
   if (!["revolute", "slider", "screw"].includes(driver.kind)) throw new Error("برای محرک حرکت فقط اتصال لولایی، کشویی یا پیچی پشتیبانی می‌شود.");
   if (!Number.isFinite(fromValue) || !Number.isFinite(toValue)) throw new Error("محدوده حرکت معتبر نیست.");
   if (!Number.isFinite(frameCount)) throw new Error("تعداد فریم معتبر نیست.");
-  const synchronizedRatios = options.synchronizedSliderRatios || {};
+  const synchronizedRatios = { ...Object.fromEntries(joints.filter(joint => joint.id !== driverJointId && joint.kind === "slider" && Number.isFinite(joint.ratio) && joint.ratio !== 0).map(joint => [joint.id, joint.ratio as number])), ...(options.synchronizedSliderRatios || {}) };
   for (const [jointId, ratio] of Object.entries(synchronizedRatios)) {
     const synchronizedJoint = joints.find(joint => joint.id === jointId);
     if (!synchronizedJoint || synchronizedJoint.kind !== "slider" || jointId === driverJointId || !Number.isFinite(ratio) || ratio === 0) {
