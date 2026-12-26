@@ -24,6 +24,7 @@ export function buildDoorMechanismParts(parent:DoorCadEnvelope,input:LiftDesignI
   const horizontal=parent.side==="front"||parent.side==="rear";
   const axis=horizontal?"x":"y";
   const openingLength=horizontal?parent.width:parent.depth;
+  const opening=parent.doorOpening;
   const fraction=opening==="telescopic"?0:validFraction(input.doorOpeningFraction);
   const direction:1|-1=input.doorSlideDirection==="left"?-1:1;
   const leafCount=opening==="center"||opening==="telescopic"?2:1;
