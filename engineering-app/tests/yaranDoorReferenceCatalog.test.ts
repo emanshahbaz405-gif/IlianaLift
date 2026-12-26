@@ -36,7 +36,7 @@ describe("Yaran door reference catalogue", () => {
       side: "front", doorOpening: "telescopic",
     };
     const t3p = buildDoorMechanismParts(parent, {
-      doorOpening: "telescopic", doorWidthMm: 900, doorSlideDirection: "left",
+      doorOpening: "telescopic", doorWidthMm: 900, doorHeightMm: 2100, doorSlideDirection: "left",
       yaranCabinDoorModelId: "yaran-cabin-h3-2-t3p-l",
     } as never);
     expect(t3p.filter(part => part.kind === "door-leaf")).toHaveLength(3);
@@ -45,7 +45,7 @@ describe("Yaran door reference catalogue", () => {
 
     const landing: DoorCadEnvelope = { ...parent, id: "landing-door-test", kind: "landing-door" };
     const m2p = buildDoorMechanismParts(landing, {
-      doorOpening: "center", doorWidthMm: 900,
+      doorOpening: "center", doorWidthMm: 900, doorHeightMm: 2100,
       yaranLandingDoorModelId: "yaran-landing-h1-m2p",
     } as never);
     expect(m2p.filter(part => part.kind === "door-leaf")).toHaveLength(2);
