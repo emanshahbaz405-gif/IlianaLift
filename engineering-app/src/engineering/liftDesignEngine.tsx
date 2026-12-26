@@ -22,7 +22,8 @@ export function validateElevatorEntranceConfiguration(input: Pick<LiftDesignInpu
   const sides = resolveElevatorEntranceSides(input);
   const errors: string[] = [];
   if (Array.isArray(input.entranceSides) && (input.entranceSides.length < 1 || input.entranceSides.length > 4 || new Set(input.entranceSides).size !== input.entranceSides.length || input.entranceSides.some(side => !["front", "rear", "left", "right"].includes(side)))) errors.push("تعداد و سمت ورودی‌ها باید شامل یک تا چهار سمت یکتا باشد.");
-  if (input.doorOpeningFraction !== undefined && (!Number.isFinite(input.doorOpeningFraction) || input.doorOpeningFraction < 0 || input.doorOpeningFraction > 1)) errors.push("درصد بازشدگی درب باید بین صفر و یک باشد.");\n  if (input.doorOpening === "telescopic" && (input.doorOpeningFraction ?? 0) > 0) errors.push("حرکت لته‌های تلسکوپی تا ورود نسبت حرکت و ابعاد معتبر سازنده قابل محاسبه نیست.");
+  if (input.doorOpeningFraction !== undefined && (!Number.isFinite(input.doorOpeningFraction) || input.doorOpeningFraction < 0 || input.doorOpeningFraction > 1)) errors.push("درصد بازشدگی درب باید بین صفر و یک باشد.");
+  if (input.doorOpening === "telescopic" && (input.doorOpeningFraction ?? 0) > 0) errors.push("حرکت لته‌های تلسکوپی تا ورود نسبت حرکت و ابعاد معتبر سازنده قابل محاسبه نیست.");
   if (!Number.isFinite(input.doorWidthMm) || input.doorWidthMm <= 0) errors.push("عرض درب باید عددی و بزرگ‌تر از صفر باشد.");
   if (sides.some(side => (side === "front" || side === "rear" ? input.carWidthMm : input.carDepthMm) < input.doorWidthMm)) errors.push("عرض درب در یکی از سمت‌های انتخاب‌شده از عرض همان وجه کابین بیشتر است.");
   return errors;
