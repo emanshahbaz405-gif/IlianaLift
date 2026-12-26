@@ -4,6 +4,7 @@ import {
   deriveEngineeringProject,
   getProjectParameterIssues,
   updateEngineeringParameterDefinitions,
+  updateEngineeringEquipmentGroup,
   updateLegacyDesignProfile,
   type EngineeringPart,
 } from "../src/engineering/engineeringProjectModel";
@@ -77,6 +78,32 @@ describe("central engineering parameter propagation", () => {
     expect(analysis.sourceRevision).toBe(updated.revision);
     expect(analysis.metrics.find(item => item.label === "بار نامی")?.value).toBe(750);
     expect(derived.drawings.plan).not.toBe(deriveEngineeringProject(project).drawings.plan);
+  });
+
+  it("derives multiple elevator instances from one central project without storing duplicate parts", () => {
+    const project = createEngineeringProject("elevator");
+    const updated = updateEngineeringEquipmentGroup(project, { count: 3, clearSpacingMm: 300, axis: "x" });
+    const derived = deriveEngineeringProject(updated);
+    const baseShaft = derived.parts.find(part => part.id === "shaft-main")!;
+    const secondShaft = derived.parts.find(part => part.id === "shaft-main--group-2")!;
+    const thirdCar = derived.parts.find(part => part.id === "car-main--group-3")!;
+    expect(updated.additionalParts).toHaveLength(0);
+    expect(updated.equipmentGroup).toEqual({ count: 3, clearSpacingMm: 300, axis: "x" });
+    expect(secondShaft.x).toBe(baseShaft.width + 300);
+    expect(thirdCar.x).toBe(baseShaft.width * 2 + 600 + derived.parts.find(part => part.id === "car-main")!.x);
+    expect(derived.parts.filter(part => part.groupId === "elevator-group" && part.groupIndex === 2)).toHaveLength(derived.parts.filter(part => !part.groupId).length);
+    expect(derived.bounds.width).toBeGreaterThan(baseShaft.width * 2);
+    expect(derived.drawings.plan).toContain("SHAFT");
+  });
+
+  it("derives the elevator group along the selected Y axis and validates spacing", () => {
+    const project = createEngineeringProject("elevator");
+    const updated = updateEngineeringEquipmentGroup(project, { count: 2, clearSpacingMm: 250, axis: "y" });
+    const derived = deriveEngineeringProject(updated);
+    expect(derived.parts.find(part => part.id === "shaft-main--group-2")?.y).toBe(1900 + 250);
+    expect(derived.bounds.depth).toBe(4050);
+    expect(() => updateEngineeringEquipmentGroup(project, { count: 9, clearSpacingMm: 0, axis: "x" })).toThrow();
+    expect(() => updateEngineeringEquipmentGroup(project, { count: 2, clearSpacingMm: -1, axis: "x" })).toThrow();
   });
 
   it("propagates escalator expressions to its calculation, component envelopes and drawings", () => {
