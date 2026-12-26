@@ -819,7 +819,7 @@ export function auditEngineeringEquipmentGroup(parts: EngineeringPart[], group: 
   let movementPathEnvelopeChecks=0,movementPathPotentialInterferences=0;
   for(const path of paths){
     if(path.points.length<2)continue;
-    const instanceMatch=path.id.match(/--group-(\\d+)$/),instance=instanceMatch?Number(instanceMatch[1]):1;
+    const instanceMatch=path.id.match(/--group-(\d+)$/),instance=instanceMatch?Number(instanceMatch[1]):1;
     const owner=members.find(member=>member.instance===instance);
     if(!owner)continue;
     const radius=path.diameterMm/2;
