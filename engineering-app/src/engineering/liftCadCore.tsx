@@ -44,7 +44,8 @@ function intentionalPartContact(a:CadPart,b:CadPart):boolean {
     (a.id==="buffer-counterweight"&&b.kind==="counterweight")||(b.id==="buffer-counterweight"&&a.kind==="counterweight");
   const alignedDoorPair = (a.kind === "door" && b.kind === "landing-door" || b.kind === "door" && a.kind === "landing-door") && a.side === b.side;
   const doorAssemblyContact = Boolean(a.doorAssemblyId && a.doorAssemblyId === b.doorAssemblyId);
-  const doorCarEnvelopeContact = (a.kind === "car" && b.kind.startsWith("door-")) || (b.kind === "car" && a.kind.startsWith("door-"));\n  const cabinAssemblyContact = (a.kind === "car" && b.kind.startsWith("cabin-")) || (b.kind === "car" && a.kind.startsWith("cabin-")) || (a.kind.startsWith("cabin-") && b.kind.startsWith("cabin-") && a.attachmentPartId === b.attachmentPartId);
+  const doorCarEnvelopeContact = (a.kind === "car" && b.kind.startsWith("door-")) || (b.kind === "car" && a.kind.startsWith("door-"));
+  const cabinAssemblyContact = (a.kind === "car" && b.kind.startsWith("cabin-")) || (b.kind === "car" && a.kind.startsWith("cabin-")) || (a.kind.startsWith("cabin-") && b.kind.startsWith("cabin-") && a.attachmentPartId === b.attachmentPartId);
   return intentionalBufferContact||alignedDoorPair||doorAssemblyContact||doorCarEnvelopeContact||cabinAssemblyContact||(kinds.includes("car")&&kinds.includes("door"))||(kinds.includes("traction-machine")&&kinds.includes("traction-sheave"))||(kinds.includes("car")&&kinds.includes("traction-sheave"))||(kinds.includes("counterweight")&&kinds.includes("traction-sheave"))||pairedHydraulicFootplate||pairedHydraulicSupport||(kinds.includes("rope-anchor")&&(kinds.includes("car")||kinds.includes("counterweight")));
 }
 
