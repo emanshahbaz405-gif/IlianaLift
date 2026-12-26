@@ -100,6 +100,24 @@ describe("independent mechanism assemblies and motion evidence", () => {
     expect(reverse[8].parts.find(item => item.id === ram.id)?.z).toBeCloseTo(10000, 3);
   });
 
+  it("synchronizes multiple slider joints with explicit ratios and returns to the baseline", () => {
+    const track = part("sync-track", "door-track", { width: 1200, depth: 40, height: 20 });
+    const leafA = part("sync-leaf-a", "door-leaf", { x: 0, y: 100, width: 400, depth: 20, height: 2000 });
+    const leafB = part("sync-leaf-b", "door-leaf", { x: 400, y: 100, width: 400, depth: 20, height: 2000 });
+    const driver = { id: "sync-slider-a", kind: "slider" as const, parentPartId: track.id, childPartId: leafA.id, offset: { x: 0, y: 100, z: 0 }, axis: "x" as const, value: 0, motionDriven: true };
+    const follower = { id: "sync-slider-b", kind: "slider" as const, parentPartId: track.id, childPartId: leafB.id, offset: { x: 400, y: 100, z: 0 }, axis: "x" as const, value: 0, motionDriven: true };
+    const parts = [track, leafA, leafB];
+    const forward = simulateAssemblyMotion(parts, [driver, follower], driver.id, 0, -100, 7, { synchronizedSliderRatios: { [follower.id]: -1 } });
+    expect(forward.every(frame => frame.status.solved)).toBe(true);
+    expect(forward[6].parts.find(item => item.id === leafA.id)?.x).toBeCloseTo(-100, 3);
+    expect(forward[6].parts.find(item => item.id === leafB.id)?.x).toBeCloseTo(500, 3);
+    expect(forward.every(frame => frame.status.sweptCollisionPairs?.length === 0)).toBe(true);
+    const reverse = simulateAssemblyMotion(forward[6].parts, [driver, follower], driver.id, -100, 0, 7, { synchronizedSliderRatios: { [follower.id]: -1 } });
+    expect(reverse.every(frame => frame.status.solved)).toBe(true);
+    expect(reverse[6].parts.find(item => item.id === leafA.id)?.x).toBeCloseTo(0, 3);
+    expect(reverse[6].parts.find(item => item.id === leafB.id)?.x).toBeCloseTo(400, 3);
+  });
+
   it("persists generated assembly membership and evidence state across project serialization", () => {
     let project = createEngineeringProject("elevator", "mechanism persistence");
     project = updateEngineeringParameters(project, { doorWidthMm: 900 });
