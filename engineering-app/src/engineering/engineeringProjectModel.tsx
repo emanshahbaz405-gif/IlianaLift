@@ -806,9 +806,9 @@ export function auditEngineeringEquipmentGroup(parts: EngineeringPart[], group: 
   }
   for(let firstIndex=0;firstIndex<members.length;firstIndex++)for(let secondIndex=firstIndex+1;secondIndex<members.length;secondIndex++){
     for(const first of members[firstIndex].parts){
-      if(first.kind==="shaft"||first.kind==="machine-room")continue;
+      if(first.kind==="shaft")continue;
       for(const second of members[secondIndex].parts){
-        if(second.kind==="shaft"||second.kind==="machine-room")continue;
+        if(second.kind==="shaft")continue;
         const overlap=first.x<second.x+second.width-1e-7&&first.x+first.width>second.x+1e-7&&first.y<second.y+second.depth-1e-7&&first.y+first.depth>second.y+1e-7&&first.z<second.z+second.height-1e-7&&first.z+first.height>second.z+1e-7;
         if(overlap&&interferencePairs.length<100)interferencePairs.push({firstPartId:first.id,secondPartId:second.id});
       }
