@@ -29,6 +29,7 @@ export function validateElevatorEntranceConfiguration(input: Pick<LiftDesignInpu
 export type LiftDesignInput = {
   system: "passenger" | "freight" | "hospital" | "panoramic" | "home" | "car_lift" | "industrial";
   drive: "traction" | "hydraulic";
+  tractionMachineType?: "gearless" | "geared";
   /** Entrance sides are the single source of truth; count and arrangement are derived. */
   entranceSides?: ElevatorEntranceSide[];
   doorOpening?: ElevatorDoorOpening;
