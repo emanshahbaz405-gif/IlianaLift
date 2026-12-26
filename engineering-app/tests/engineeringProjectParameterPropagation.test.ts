@@ -2,8 +2,10 @@
 import {
   createEngineeringProject,
   deriveEngineeringProject,
+  DEFAULT_ELEVATOR_PARAMETERS,
   getProjectParameterIssues,
   updateEngineeringParameterDefinitions,
+  updateEngineeringMechanism,
   updateEngineeringEquipmentGroup,
   auditEngineeringEquipmentGroup,
   updateLegacyDesignProfile,
@@ -64,6 +66,79 @@ describe("central engineering parameter propagation", () => {
     expect(snapshot).toMatchObject({ geometryStatus: "stale" });
     expect(snapshot.occtMesh).toBeUndefined();
     expect(snapshot.geometryProvenance).toBeUndefined();
+    expect(deriveEngineeringProject(updated).parts.some(part => part.id === outputPart.id)).toBe(false);
+  });
+
+
+  it("rebuilds central door assemblies from changed opening parameters without retaining prior leaf geometry", () => {
+    const project = createEngineeringProject("elevator", "Door propagation", {
+      ...DEFAULT_ELEVATOR_PARAMETERS, doorOpening: "center",
+      yaranCabinDoorModelId: "yaran-cabin-h1-1-m2p",
+    });
+    const first = deriveEngineeringProject(project);
+    const firstLeaf = first.parts.find(part => part.id === "door-main--leaf-1");
+    expect(firstLeaf).toBeDefined();
+    expect(first.mechanismGeometry?.sourceRevision).toBe(project.revision);
+    expect(first.mechanismGeometry?.doorAssemblies.some(item => item.assemblyId === "door-main" && item.partIds.includes("door-main--leaf-1"))).toBe(true);
+
+    const updated = updateEngineeringParameterDefinitions(project, [
+      { id: "door-width-change", name: "doorWidth", expression: "1000 mm", dimension: "length", targetParameter: "doorWidthMm" },
+      { id: "door-height-change", name: "doorHeight", expression: "2200 mm", dimension: "length", targetParameter: "doorHeightMm" },
+    ]);
+    const rebuilt = deriveEngineeringProject(updated);
+    const rebuiltLeaf = rebuilt.parts.find(part => part.id === "door-main--leaf-1");
+    expect(rebuilt.sourceRevision).toBe(updated.revision);
+    expect(rebuiltLeaf?.width).not.toBe(firstLeaf?.width);
+    expect(rebuiltLeaf?.height).toBe(2200);
+    expect(rebuilt.mechanismGeometry?.sourceRevision).toBe(updated.revision);
+  });
+
+  it("derives Hydronic jack envelopes and unresolved port evidence from central hydraulic parameters", () => {
+    const project = createEngineeringProject("elevator", "Hydraulic central geometry", {
+      ...DEFAULT_ELEVATOR_PARAMETERS, drive: "hydraulic",
+      hydraulicCylinderConstruction: "plunger", hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5",
+      hydraulicJackType: "direct-acting", hydraulicCylinderStrokeMm: 10000,
+      hydraulicRopingRatio: 1, hydraulicCylinderPlacement: "center",
+    });
+    const first = deriveEngineeringProject(project);
+    expect(first.mechanismGeometry?.hydraulicJack?.geometryStatus).toBe("drawing-reconstructed-partial");
+    expect(first.mechanismGeometry?.hydraulicJack?.ports[0].status).toBe("unresolved-manufacturer-detail");
+    const cylinder = first.parts.find(part => part.id === "hydraulic-mini80x5-cylinder-shell");
+    expect(cylinder?.height).toBeGreaterThan(10000);
+
+    const updated = updateEngineeringParameterDefinitions(project, [
+      { id: "hydraulic-stroke-change", name: "jackStroke", expression: "12000 mm", dimension: "length", targetParameter: "hydraulicCylinderStrokeMm" },
+    ]);
+    const rebuilt = deriveEngineeringProject(updated);
+    expect(rebuilt.sourceRevision).toBe(updated.revision);
+    expect(rebuilt.parts.find(part => part.id === cylinder?.id)?.height).toBeGreaterThan(cylinder?.height ?? 0);
+    expect(rebuilt.mechanismGeometry?.hydraulicJack?.ports[0].position).toBeNull();
+  });
+
+  it("keeps escalator chain pitch geometry and manufacturer evidence synchronized to the central mechanism revision", () => {
+    const project = createEngineeringProject("escalator", "Central chain geometry");
+    const definition = {
+      kind: "escalator-chain" as const,
+      closedPath: [
+        { x: 0, y: 0, z: 0 }, { x: 900, y: 0, z: 0 },
+        { x: 900, y: 0, z: 468 }, { x: 0, y: 0, z: 468 },
+        { x: 0, y: 0, z: 0 },
+      ],
+      chainPitchMm: 68.4, sprocketToothCount: 12,
+      driveSprocketCenter: { x: 0, y: 0, z: 0 },
+      idlerSprocketCenter: { x: 900, y: 0, z: 468 },
+      chainSpacingMm: 200, rollerAxleOffsetMm: 200,
+      manufacturerProfileId: "donghua-c-13t-14-29", rollerDiameterMm: 32,
+    };
+    const firstProject = updateEngineeringMechanism(project, definition, 0);
+    const first = deriveEngineeringProject(firstProject);
+    const movedProject = updateEngineeringMechanism(firstProject, definition, 100);
+    const moved = deriveEngineeringProject(movedProject);
+    expect(first.mechanismGeometry?.escalatorChain?.manufacturerProfile?.pitchMm).toBe(68.4);
+    expect(first.mechanismGeometry?.escalatorChain?.pose.linkCount).toBe(40);
+    expect(first.mechanismGeometry?.escalatorChain?.sprocketToothProfileStatus).toBe("not-published-in-sourced-chain-datasheet");
+    expect(moved.mechanismGeometry?.sourceRevision).toBe(movedProject.revision);
+    expect(moved.mechanismGeometry?.escalatorChain?.pose.linkPositions[0]).not.toEqual(first.mechanismGeometry?.escalatorChain?.pose.linkPositions[0]);
   });
 
   it("propagates elevator expressions into geometry, rated load, analysis and drawings", () => {

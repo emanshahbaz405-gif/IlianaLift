@@ -14,7 +14,8 @@ import { evaluateEngineeringParameters, type EngineeringExpressionIssue, type En
 import type { ManufacturerEvidence } from "./manufacturerEvidence";
 import { reconcilePersistentTopologyNames, type TopologyIdentity, type TopologyEvolutionRecord } from "./persistentTopology";
 import { evaluateToleranceStack, type EngineeringToleranceStack } from "./toleranceStack";
-import { solveElevatorTractionPose, solveEscalatorChainPose, sampleElevatorTractionSweep, type ElevatorTractionDefinition, type ElevatorTractionPose, type EscalatorTrackDefinition, type EscalatorChainPose } from "./mechanismKinematics";
+import { solveElevatorTractionPose, solveEscalatorChainPose, sampleElevatorTractionSweep, ESCALATOR_CHAIN_MANUFACTURER_PROFILES, type ElevatorTractionDefinition, type ElevatorTractionPose, type EscalatorTrackDefinition, type EscalatorChainPose, type EscalatorChainManufacturerProfile } from "./mechanismKinematics";
+import { buildHydronicMini80x5Geometry, type HydraulicJackGeometry } from "./hydraulicJackGeometry";
 
 export type EngineeringEquipmentType = "elevator" | "escalator";
 export type EngineeringParameters = LiftDesignInput | EscalatorInput;
@@ -179,6 +180,12 @@ export type EngineeringDerivedModel = {
   drawings: { plan: string; elevation: string; isometric: string };
   elevatorCadModel?: LiftCadModel;
   mechanismPose?: ElevatorTractionPose | EscalatorChainPose;
+  mechanismGeometry?: {
+    sourceRevision: number;
+    doorAssemblies: Array<{ assemblyId: string; partIds: string[]; geometryStatus: "layout-envelope-unverified" }>;
+    hydraulicJack?: HydraulicJackGeometry | null;
+    escalatorChain?: { pose: EscalatorChainPose; manufacturerProfile?: EscalatorChainManufacturerProfile; sprocketToothProfileStatus: "not-published-in-sourced-chain-datasheet" | "not-selected" };
+  };
   clearanceAudit?: { measurements: CadClearanceMeasurement[]; maintenance: LiftMaintenanceAccessAudit };
   equipmentGroupAudit?: EngineeringEquipmentGroupAudit;
   mechanismMotionValidation?: {
@@ -865,7 +872,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
     "step-guide-rail-" + side + "-bridge-raw",
   ]));
   const activeAdditionalParts = project.additionalParts.filter(part =>
-    !suppressedPartIds.has(part.id) && !(continuousRailSweepsCurrent && internalRailSweepOutputIds.has(part.id))
+    part.geometryStatus !== "stale" && !suppressedPartIds.has(part.id) && !(continuousRailSweepsCurrent && internalRailSweepOutputIds.has(part.id))
   );
   if (project.equipmentType === "elevator") {
     const parameters = resolveProjectParameterValues(project) as LiftDesignInput;
@@ -876,8 +883,44 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
     // Rebuild every rope tangent/contact from the actual current moving-pulley
     // centers. Translating an old sampled arc would leave its tangent legs stale.
     const baseCadModel = buildLiftCadModel(parameters, project.revision, mechanismPose);
+    // Door components are already generated from the same resolved parameter set by
+    // buildLiftCadModel. Keep their assembly membership explicit in the central result.
+    const doorAssemblyIds = [...new Set(baseCadModel.parts
+      .filter(part => part.kind === "door" || part.kind === "landing-door")
+      .map(part => part.doorAssemblyId || part.id))];
+    const doorAssemblies = doorAssemblyIds.map(assemblyId => ({
+      assemblyId,
+      partIds: baseCadModel.parts.filter(part => part.doorAssemblyId === assemblyId || part.id === assemblyId).map(part => part.id),
+      geometryStatus: "layout-envelope-unverified" as const,
+    }));
+    // Hydronic geometry is rebuilt from the central resolved parameters on every
+    // derive. Only the documented plunger family is reconstructed; unresolved
+    // ports remain unresolved and no hose geometry is fabricated.
+    const hydraulicJack = parameters.drive === "hydraulic" && parameters.hydraulicCylinderConstruction === "plunger"
+      ? buildHydronicMini80x5Geometry(parameters) : null;
+    const hydraulicJackParts: EngineeringPart[] = hydraulicJack ? hydraulicJack.features
+      .filter(feature => feature.kind !== "mounting-hole" && feature.kind !== "center-hole")
+      .map(feature => {
+        const d = feature.dimensions;
+        const diameter = d.outerDiameterMm ?? d.diameterMm ?? d.outerDiameterMm;
+        const width = feature.kind === "foot-plate" ? d.lengthMm : diameter;
+        const depth = feature.kind === "foot-plate" ? d.widthMm : diameter;
+        const height = feature.kind === "cylinder" ? d.drawingOverallLengthMm : feature.kind === "ram" ? d.strokeMm : feature.kind === "head" ? d.heightMm : d.thicknessMm;
+        return {
+          id: "hydraulic-" + feature.id, kind: "hydraulic-" + feature.kind,
+          name: "Hydronic MINI 80x5 · " + feature.kind,
+          x: feature.origin.x - width / 2, y: feature.origin.y - depth / 2, z: feature.origin.z,
+          width, depth, height, material: "manufacturer-dimensioned-reconstruction-envelope",
+          editable: false, manufacturer: hydraulicJack.manufacturer, manufacturerPartNumber: hydraulicJack.designation,
+          sourceReference: hydraulicJack.sourceDocument + " " + hydraulicJack.sourceRevision + " · " + hydraulicJack.sourceDate,
+          description: "بازسازی اندازه‌گذاری‌شده؛ بدون B-rep ساخت و با پورت فشار حل‌نشده.",
+          attachmentPartId: "shaft-main", assemblyPath: ["elevator", "hydraulic-jack", feature.kind],
+          geometryStatus: "layout-envelope-unverified" as const,
+        };
+      }) : [];
     const unconstrainedParts: EngineeringPart[] = [
       ...baseCadModel.parts.map((part: CadPart) => ({ ...part, ...project.partOverrides[part.id] })),
+      ...hydraulicJackParts,
       ...activeAdditionalParts,
     ];
     const solvedParts = solveAssemblyKinematics(refreshSketchDrivenParts(solveCadConstraints(unconstrainedParts, project.constraints || []), project.sketches || []), project.joints || [], anchorPartId).parts;
@@ -1022,6 +1065,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
       },
       elevatorCadModel,
       mechanismPose,
+      mechanismGeometry: { sourceRevision: project.revision, doorAssemblies, hydraulicJack },
       mechanismMotionValidation,
       clearanceAudit,
       equipmentGroupAudit: auditEngineeringEquipmentGroup(parts, group, parameters, mechanismPaths),
@@ -1042,6 +1086,9 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
   const mechanismPose = project.mechanismDefinition?.kind === "escalator-chain" && Number.isFinite(project.mechanismDriverValue)
     ? solveEscalatorChainPose(project.mechanismDefinition, project.mechanismDriverValue as number) : undefined;
   const trackGeometry = mechanismPose?.sprocketTrackGeometry;
+  const chainDefinition = project.mechanismDefinition?.kind === "escalator-chain" ? project.mechanismDefinition : undefined;
+  const chainManufacturerProfile = chainDefinition?.manufacturerProfileId
+    ? ESCALATOR_CHAIN_MANUFACTURER_PROFILES.find(profile => profile.id === chainDefinition.manufacturerProfileId) : undefined;
   const boundsOf = (points: Array<{x:number;y:number;z:number}>) => {
     const minX=Math.min(...points.map(point=>point.x)),maxX=Math.max(...points.map(point=>point.x));
     const minY=Math.min(...points.map(point=>point.y)),maxY=Math.max(...points.map(point=>point.y));
@@ -1123,6 +1170,15 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
       isometric: renderEscalatorSvg(parameters, "iso"),
     },
     mechanismPose,
+    mechanismGeometry: chainDefinition && mechanismPose ? {
+      sourceRevision: project.revision,
+      doorAssemblies: [],
+      escalatorChain: {
+        pose: mechanismPose,
+        manufacturerProfile: chainManufacturerProfile,
+        sprocketToothProfileStatus: chainManufacturerProfile?.sprocketToothProfileStatus ?? "not-selected",
+      },
+    } : undefined,
   };
 }
 
