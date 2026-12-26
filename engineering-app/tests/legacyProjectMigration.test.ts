@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { legacyProjectToEngineeringModel } from "../src/engineering/legacyProjectMigration";
-import { createProjectDocument, type ElevatorProject } from "../src/lib/projects";
+import type { ElevatorProject } from "../src/lib/projects";
+import { createProjectDocument } from "../src/lib/projectDocument";
 
 function legacyProject(category: ElevatorProject["category"], specs: ElevatorProject["specs"]): ElevatorProject {
   return {
