@@ -14,6 +14,8 @@ export function useEngineeringCloudPersistence(
   onRestore:(model:EngineeringProjectModel)=>void,
 ){
   const [projectId,setProjectId]=useState<string|null>(null);
+  const projectIdRef=useRef<string|null>(projectId);
+  projectIdRef.current=projectId;
   const [serverRevision,setServerRevision]=useState(0);
   const [projects,setProjects]=useState<EngineeringProjectSummary[]>([]);
   const [versions,setVersions]=useState<EngineeringProjectVersion[]>([]);
@@ -42,11 +44,12 @@ export function useEngineeringCloudPersistence(
   const refreshList=useCallback(async()=>{
     try{setProjects(await listEngineeringProjects());}catch(error){setMessage(error instanceof Error?error.message:'Unable to list cloud projects');}
   },[]);
-  const refreshVersions=useCallback(async(id=projectId)=>{
-    if(!id){setVersions([]);return;}
-    try{setVersions(await listEngineeringProjectVersions(id));}
+  const refreshVersions=useCallback(async(id?:string)=>{
+    const targetId=id??projectIdRef.current;
+    if(!targetId){setVersions([]);return;}
+    try{setVersions(await listEngineeringProjectVersions(targetId));}
     catch(error){setMessage(error instanceof Error?error.message:'Unable to load version history');}
-  },[projectId]);
+  },[]);
   useEffect(()=>{void refreshList();},[refreshList]);
   const persist=useCallback(async()=>{
     if(saving.current){pending.current=true;return;}
