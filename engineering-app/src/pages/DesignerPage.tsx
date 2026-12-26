@@ -34,6 +34,7 @@ interface DesignerPageProps {
 
 type LoadState = 'loading' | 'ready' | 'error' | 'notFound';
 
+/** @deprecated No longer routed by App; retained only until legacy-only panels receive a parity review. */
 export function DesignerPage({ target, onNavigate }: DesignerPageProps) {
   const { t, lang } = useLanguage();
   const { user } = useAuth();
