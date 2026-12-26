@@ -60,6 +60,7 @@ export type EngineeringPart = {
   componentRole?: string;
   motionAxis?: "x" | "y";
   motionDirection?: -1 | 1;
+  motionRatio?: number;
   motionTravelMm?: number;
   motionFraction?: number;
   geometryStatus?: "current" | "stale" | "layout-envelope-unverified";
