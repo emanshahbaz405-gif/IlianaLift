@@ -128,8 +128,8 @@ describe("Yaran door reference catalogue", () => {
       relativeTravelRatios: [], evidence: "manufacturer-source", sourceRef: "Yaran p.92",
     })).toBeNull();
     expect(evaluateTelescopicMotionLaw({
-      panelCount: 3, direction: "left", closedEndpointMm: 0, openEndpointMm: 500,
-      relativeTravelRatios: [1, 0.5, 0.25], evidence: "manufacturer-source", sourceRef: "Yaran p.92",
+      panelCount: 3, direction: "left", closedEndpointMm: 0, openEndpointMm: -500,
+      relativeTravelRatios: [1, 0.5, 0.25], evidence: "manufacturer-source", sourceRef: "test-fixture:synthetic-ratios",
     })?.panelPositionsMm).toEqual([-500, -250, -125]);
     expect(evaluateTelescopicMotionLaw({
       panelCount: 3, direction: "right", closedEndpointMm: 0, openEndpointMm: 500,
