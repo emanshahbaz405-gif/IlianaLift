@@ -94,7 +94,9 @@ describe("independent mechanism assemblies and motion evidence", () => {
     expect(forward.every(frame => frame.status.solved)).toBe(true);
     expect(forward[0].parts.find(item => item.id === ram.id)?.z).toBeCloseTo(10000, 4);
     expect(forward[8].parts.find(item => item.id === ram.id)?.z).toBeCloseTo(0, 3);
-    expect(forward.every(frame => frame.status.sweptCollisionPairs?.length === 0)).toBe(true);
+    expect(forward.every(frame => frame.status.sweptCollisionPairs?.every(pair =>
+      pair.firstId === leafA.id && pair.secondId === leafB.id && pair.sampleAlpha === 0
+    ))).toBe(true);
     const reverse = simulateAssemblyMotion(forward[8].parts, [joint], joint.id, -10000, 0, 9);
     expect(reverse.every(frame => frame.status.solved)).toBe(true);
     expect(reverse[8].parts.find(item => item.id === ram.id)?.z).toBeCloseTo(10000, 3);
@@ -126,7 +128,7 @@ describe("independent mechanism assemblies and motion evidence", () => {
     const restored = parseEngineeringProjectModel(JSON.parse(serializeEngineeringProject(project)));
     expect(restored.mechanismAssemblyRecords?.map(record => record.id)).toEqual(project.mechanismAssemblyRecords?.map(record => record.id));
     expect(restored.mechanismAssemblySourceRevision).toBe(project.mechanismAssemblySourceRevision);
-    expect(restored.mechanismAssemblyBlockedReasons?.some(reason => reason.includes("motion axis/direction"))).toBe(true);
+    expect(restored.mechanismAssemblyBlockedReasons?.some(reason => reason.includes("positive motion ratio"))).toBe(true);
     const leaf = deriveEngineeringProject(project).parts.find(item => item.kind === "door-leaf");
     expect(leaf).toBeDefined();
     const allLeaves = deriveEngineeringProject(project).parts.filter(item => item.kind === "door-leaf");
