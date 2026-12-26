@@ -47,8 +47,8 @@ export function buildDoorMechanismAssembly(parts: EngineeringPart[], commandMm: 
     if (groupLeafs.some(leaf => leaf.doorOpening === "telescopic")) {
       return { status: "blocked", parts, assemblies, joints, reason: "Telescopic leaf ratios and operator linkage are not manufacturer-verified; no synchronized motion is generated.", sourceEvidenceState: "layout-envelope-unverified" };
     }
-    if (groupLeafs.some(leaf => !leaf.motionAxis || !leaf.motionDirection)) {
-      return { status: "blocked", parts, assemblies, joints, reason: "Door leaf motion axis/direction has not been explicitly configured; no travel direction is inferred.", sourceEvidenceState: "layout-envelope-unverified" };
+    if (groupLeafs.some(leaf => !leaf.motionAxis || !leaf.motionDirection || !Number.isFinite(leaf.motionRatio) || (leaf.motionRatio ?? 0) <= 0)) {
+      return { status: "blocked", parts, assemblies, joints, reason: "Every door leaf requires an explicitly configured axis, direction and positive motion ratio; no operator law is inferred.", sourceEvidenceState: "layout-envelope-unverified" };
     }
     if (groupLeafs.length > 1 && groupLeafs.length !== 2) {
       return { status: "blocked", parts, assemblies, joints, reason: "Only a two-leaf center-opening arrangement has an explicit supported conceptual motion rule.", sourceEvidenceState: "layout-envelope-unverified" };
@@ -59,20 +59,25 @@ export function buildDoorMechanismAssembly(parts: EngineeringPart[], commandMm: 
     const groupParts = doorParts.filter(part => part.doorAssemblyId === groupId || part.id === groupId);
     const track = groupParts.find(part => part.kind === "door-track");
     if (!track) return { status: "blocked", parts, assemblies, joints, reason: "A guide-track component is required as the slider reference.", sourceEvidenceState: "layout-envelope-unverified" };
+    const driverLeaf = groupLeafs[0];
+    const driverMagnitude = driverLeaf.motionRatio as number;
     for (const leaf of groupLeafs) {
-      const travelLimit = leaf.motionAxis === "x" ? leaf.width : leaf.depth;
-      if (commandMm > travelLimit + 1e-8) return { status: "blocked", parts, assemblies, joints, reason: "Door command exceeds the geometric leaf-envelope travel limit.", sourceEvidenceState: "layout-envelope-unverified" };
-      const delta = commandMm * (leaf.motionDirection as -1 | 1);
+      const relativeRatio = (leaf.motionDirection as -1 | 1) * (leaf.motionRatio as number) / ((driverLeaf.motionDirection as -1 | 1) * driverMagnitude);
+      const leafTravel = commandMm * Math.abs(relativeRatio);
+      const geometricLimit = leaf.motionAxis === "x" ? leaf.width : leaf.depth;
+      const travelLimit = Number.isFinite(leaf.motionTravelMm) && (leaf.motionTravelMm ?? 0) > 0 ? Math.min(geometricLimit, leaf.motionTravelMm as number) : geometricLimit;
+      if (leafTravel > travelLimit + 1e-8) return { status: "blocked", parts, assemblies, joints, reason: "Synchronized door-leaf command exceeds the configured or geometric travel limit for " + leaf.id + ".", sourceEvidenceState: "layout-envelope-unverified" };
+      const delta = commandMm * relativeRatio;
       const movement = axisVector(leaf.motionAxis as "x" | "y", delta);
       const attached = next.filter(part => part.id === leaf.id || part.attachmentPartId === leaf.id);
       for (const item of attached) {
         item.x += movement.x; item.y += movement.y; item.z += movement.z;
-        item.motionFraction = travelLimit > 0 ? commandMm / travelLimit : 0;
+        item.motionFraction = travelLimit > 0 ? leafTravel / travelLimit : 0;
       }
       joints.push({
         id: "door-mechanism::" + groupId + "::slider::" + leaf.id, kind: "slider", parentPartId: track.id, childPartId: leaf.id,
         offset: { x: leaf.x - track.x, y: leaf.y - track.y, z: leaf.z - track.z },
-        axis: leaf.motionAxis as "x" | "y", value: delta, motionDriven: true,
+        axis: leaf.motionAxis as "x" | "y", value: delta, ratio: leaf.id === driverLeaf.id ? undefined : relativeRatio, motionDriven: true,
       });
       for (const child of groupParts.filter(part => part.attachmentPartId === leaf.id)) {
         joints.push(fixedJoint(groupId + "::fixed::" + child.id, leaf, child));
