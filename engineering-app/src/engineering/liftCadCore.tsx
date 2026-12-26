@@ -499,7 +499,9 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
     const radius=rope.diameterMm/2;
     for(let segment=0;segment<rope.points.length-1;segment++){
       const start=rope.points[segment],end=rope.points[segment+1];
+      const segmentBounds={minX:Math.min(start.x,end.x)-radius,maxX:Math.max(start.x,end.x)+radius,minY:Math.min(start.y,end.y)-radius,maxY:Math.max(start.y,end.y)+radius,minZ:Math.min(start.z,end.z)-radius,maxZ:Math.max(start.z,end.z)+radius};
       for(const part of solidParts){
+        if(segmentBounds.maxX<part.x||segmentBounds.minX>part.x+part.width||segmentBounds.maxY<part.y||segmentBounds.minY>part.y+part.depth||segmentBounds.maxZ<part.z||segmentBounds.minZ>part.z+part.height)continue;
         if(part.kind==="traction-sheave"||part.kind==="traction-machine")continue; // Sheave contact is intentional; the motor is only a coarse envelope containing the sheave, not a solid B-rep.
         if(part.kind==="rope-anchor"&&((part.id===rope.startAnchorId&&segment===0)||(part.id===rope.endAnchorId&&segment===rope.points.length-2)))continue; // Termination contact is intentional at the anchor end face.
         const closest=segmentBoxClosest(start,end,part);
