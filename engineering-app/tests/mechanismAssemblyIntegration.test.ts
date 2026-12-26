@@ -79,6 +79,7 @@ describe("independent mechanism assemblies and motion evidence", () => {
     expect(sweep.frames[20].commandMm).toBe(0);
     expect(sweep.frames[20].phase).toBe("closing");
     expect(sweep.frames.every(frame => frame.collisions.length === 0)).toBe(true);
+    expect(sampleDoorMechanismSweep(parts, 401, 11).status).toBe("blocked");
     const overlapping = parts.map(item => item.id === "leaf-b" ? { ...item, x: 250 } : item);
     const blockedSweep = sampleDoorMechanismSweep(overlapping, 100, 5);
     expect(blockedSweep.status).toBe("blocked");
@@ -123,6 +124,13 @@ describe("independent mechanism assemblies and motion evidence", () => {
     project = updateEngineeringMechanism(project, escalator, 0);
     const derived = deriveEngineeringProject(project);
     expect(project.mechanismAssemblyRecords).toHaveLength(2);
+    const movedProject = updateEngineeringMechanism(project, escalator, 100);
+    const moved = deriveEngineeringProject(movedProject);
+    const returnedProject = updateEngineeringMechanism(movedProject, escalator, 0);
+    const returned = deriveEngineeringProject(returnedProject);
+    expect(moved.parts.find(item => item.kind === "chain-link-reference")?.x).not.toBe(derived.parts.find(item => item.kind === "chain-link-reference")?.x);
+    expect(returned.parts.filter(item => item.kind === "chain-link-reference").map(item => [item.x,item.y,item.z])).toEqual(derived.parts.filter(item => item.kind === "chain-link-reference").map(item => [item.x,item.y,item.z]));
+    project = returnedProject;
     const chainPose = derived.mechanismGeometry?.escalatorChain?.pose;
     expect(chainPose).toBeDefined();
     expect(derived.parts.filter(item => item.kind === "chain-link-reference")).toHaveLength((chainPose?.linkCount ?? 0) * 2);
