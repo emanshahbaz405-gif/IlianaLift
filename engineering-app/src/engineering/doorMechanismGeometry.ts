@@ -99,9 +99,9 @@ export function buildCabinInteriorParts(car:CabinCadEnvelope,input:LiftDesignInp
       :{x:car.x+car.width-panel-bar,y:car.y+car.depth*.2,z,width:bar,depth:car.depth*.6,height:bar};
     parts.push(cabinComponent(car,"handrail-"+side,"cabin-handrail",side+" handrail",box,"handrail-layout"));
   }
-  if((input.cabinLighting||"led")!=="standard"){
+  if((input.cabinLighting??"standard")!=="standard"){
     const lightT=Math.max(1,panel/4);
-    for(let i=0;i<2;i++)parts.push(cabinComponent(car,"light-"+(i+1),"cabin-light","ceiling light "+(i+1),{x:car.x+car.width*(.2+i*.4),y:car.y+car.depth*.25,z:ceilingZ,width:car.width*.2,depth:car.depth*.5,height:lightT},"lighting-"+(input.cabinLighting||"led")));
+    for(let i=0;i<2;i++)parts.push(cabinComponent(car,"light-"+(i+1),"cabin-light","ceiling light "+(i+1),{x:car.x+car.width*(.2+i*.4),y:car.y+car.depth*.25,z:ceilingZ,width:car.width*.2,depth:car.depth*.5,height:lightT},"lighting-"+(input.cabinLighting??"standard")));
   }
   return parts;
 }
