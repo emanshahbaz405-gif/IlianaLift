@@ -90,8 +90,15 @@ describe('full engineering D1 snapshots',()=>{
     expect((await call(db,'/api/admin/engineering-projects/'+created.id,otherAdmin)).status).toBe(403);
   });
 
-  it('stores and restores the complete CAD/assembly/feature document for its owner only',async()=>{
-    const db=fakeD1(),document={schemaVersion:1,equipmentType:'elevator',project:makeModel()};
+  it('stores and restores legacy source identity and all original specifications through versioned D1 snapshots',async()=>{
+    const db=fakeD1();
+    const legacyModel={
+      ...makeModel(),
+      legacySourceProjectId:'legacy-project-42',
+      legacySourceRevision:7,
+      legacyDesign:{category:'passenger',specs:{persons:6,stops:8,cabinWidthMm:1200,ropeCount:6,manufacturerNote:'source-only'}},
+    };
+    const document={schemaVersion:1,equipmentType:'elevator',project:legacyModel};
     const created=await call(db,'/api/engineering-projects','user-a','POST',{name:'Lift A',document});
     const result=await created.json();
     expect(created.status).toBe(201);
@@ -101,6 +108,9 @@ describe('full engineering D1 snapshots',()=>{
     expect(data.snapshot.document.project.additionalParts[0].occtMesh.brep).toBe('brep-data');
     expect(data.snapshot.document.project.assemblies[0].id).toBe('assembly-1');
     expect(data.snapshot.document.project.featureHistory[0].id).toBe('feature-1');
+    expect(data.snapshot.document.project.legacySourceProjectId).toBe('legacy-project-42');
+    expect(data.snapshot.document.project.legacySourceRevision).toBe(7);
+    expect(data.snapshot.document.project.legacyDesign).toEqual(legacyModel.legacyDesign);
     expect((await call(db,'/api/engineering-projects/'+result.id,'user-b')).status).toBe(404);
     expect((await call(db,'/api/engineering-projects','user-b')).status).toBe(200);
     expect((await (await call(db,'/api/engineering-projects','user-b')).json()).projects).toHaveLength(0);
