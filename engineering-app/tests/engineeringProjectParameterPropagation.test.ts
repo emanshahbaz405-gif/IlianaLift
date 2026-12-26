@@ -11,8 +11,23 @@ import {
 } from "../src/engineering/engineeringProjectModel";
 import { buildDefaultSpecs } from "../src/engineering/elevatorCatalog";
 import { calculateAdvancedEngineering } from "../src/engineering/engineeringAnalysis";
+import { buildCabinInteriorParts } from "../src/engineering/doorMechanismGeometry";
 
 describe("central engineering parameter propagation", () => {
+  it("keeps cabin wall and mirror envelopes non-negative for undersized input geometry", () => {
+    const parts = buildCabinInteriorParts(
+      { id: "tiny-car", x: 0, y: 0, z: 0, width: 50, depth: 50, height: 2000 },
+      {
+        doorThicknessMm: 35,
+        entranceSides: [],
+        cabinMirrorSide: "full",
+        cabinLighting: "standard",
+      } as unknown as import("../src/engineering/liftDesignEngine").LiftDesignInput,
+    );
+    expect(parts.length).toBeGreaterThan(0);
+    expect(parts.every(part => [part.width, part.depth, part.height].every(value => Number.isFinite(value) && value > 0))).toBe(true);
+  });
+
 
   it("invalidates active OCCT feature outputs when parametric definitions change", () => {
     const project = createEngineeringProject("elevator");
