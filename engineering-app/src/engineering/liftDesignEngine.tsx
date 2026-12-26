@@ -17,7 +17,7 @@ export function getElevatorEntranceArrangement(sides: ElevatorEntranceSide[]): E
   return "custom";
 }
 
-export function validateElevatorEntranceConfiguration(input: Pick<LiftDesignInput, "entranceSides" | "doorWidthMm" | "carWidthMm" | "carDepthMm">): string[] {
+export function validateElevatorEntranceConfiguration(input: Pick<LiftDesignInput, "entranceSides" | "doorWidthMm" | "carWidthMm" | "carDepthMm" | "doorOpeningFraction">): string[] {
   const sides = resolveElevatorEntranceSides(input);
   const errors: string[] = [];
   if (Array.isArray(input.entranceSides) && (input.entranceSides.length < 1 || input.entranceSides.length > 4 || new Set(input.entranceSides).size !== input.entranceSides.length || input.entranceSides.some(side => !["front", "rear", "left", "right"].includes(side)))) errors.push("تعداد و سمت ورودی‌ها باید شامل یک تا چهار سمت یکتا باشد.");
