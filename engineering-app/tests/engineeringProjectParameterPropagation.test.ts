@@ -4,7 +4,7 @@ import {
   deriveEngineeringProject,
   getProjectParameterIssues,
   updateEngineeringParameterDefinitions,
-  updateEngineeringEquipmentGroup,
+  updateEngineeringEquipmentGroup,\n  auditEngineeringEquipmentGroup,
   updateLegacyDesignProfile,
   type EngineeringPart,
 } from "../src/engineering/engineeringProjectModel";
@@ -78,6 +78,22 @@ describe("central engineering parameter propagation", () => {
     expect(analysis.sourceRevision).toBe(updated.revision);
     expect(analysis.metrics.find(item => item.label === "بار نامی")?.value).toBe(750);
     expect(derived.drawings.plan).not.toBe(deriveEngineeringProject(project).drawings.plan);
+  });
+
+
+  it("audits group shaft spacing, inter-instance equipment collisions and missing service access", () => {
+    const project = createEngineeringProject("elevator");
+    const updated = updateEngineeringEquipmentGroup(project, { count: 2, clearSpacingMm: 300, axis: "x" });
+    const derived = deriveEngineeringProject(updated);
+    expect(derived.equipmentGroupAudit?.instanceCount).toBe(2);
+    expect(derived.equipmentGroupAudit?.minimumMeasuredShaftGapMm).toBe(300);
+    expect(derived.equipmentGroupAudit?.status).toBe("review-required");
+    expect(derived.equipmentGroupAudit?.maintenanceAccessConfiguredInstances).toBe(0);
+    const secondCar = derived.parts.find(part => part.id === "car-main--group-2")!;
+    const collided = derived.parts.map(part => part.id === secondCar.id ? { ...part, x: derived.parts.find(item => item.id === "car-main")!.x } : part);
+    const collisionAudit = auditEngineeringEquipmentGroup(collided, { count: 2, clearSpacingMm: 300, axis: "x" }, updated.parameters as import("../src/engineering/liftDesignEngine").LiftDesignInput);
+    expect(collisionAudit.status).toBe("blocked");
+    expect(collisionAudit.interferencePairs.length).toBeGreaterThan(0);
   });
 
   it("derives multiple elevator instances from one central project without storing duplicate parts", () => {
