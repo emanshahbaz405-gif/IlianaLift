@@ -979,6 +979,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
       mechanismPose,
       mechanismMotionValidation,
       clearanceAudit,
+      equipmentGroupAudit: auditEngineeringEquipmentGroup(parts, group, parameters),
     };
   }
   const parameters = resolveProjectParameterValues(project) as EscalatorInput;
