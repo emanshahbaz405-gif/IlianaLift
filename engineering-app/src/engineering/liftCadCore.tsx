@@ -39,13 +39,16 @@ function intentionalPartContact(a:CadPart,b:CadPart):boolean {
   const kinds=[a.kind,b.kind];
   const pairedHydraulicFootplate=(a.kind==="hydraulic-cylinder"&&b.kind==="hydraulic-footplate"&&b.attachmentPartId===a.id)||(b.kind==="hydraulic-cylinder"&&a.kind==="hydraulic-footplate"&&a.attachmentPartId===b.id);
   const pairedHydraulicSupport=(a.kind==="hydraulic-footplate"&&b.kind==="hydraulic-support"&&b.attachmentPartId===a.id)||(b.kind==="hydraulic-footplate"&&a.kind==="hydraulic-support"&&a.attachmentPartId===b.id);
-  const intentionalBufferContact =
-    (a.id==="buffer-car"&&b.kind==="car")||(b.id==="buffer-car"&&a.kind==="car")||
-    (a.id==="buffer-counterweight"&&b.kind==="counterweight")||(b.id==="buffer-counterweight"&&a.kind==="counterweight");
-  const alignedDoorPair = (a.kind === "door" && b.kind === "landing-door" || b.kind === "door" && a.kind === "landing-door") && a.side === b.side;
-  const doorAssemblyContact = Boolean(a.doorAssemblyId && a.doorAssemblyId === b.doorAssemblyId);
-  const doorCarEnvelopeContact = (a.kind === "car" && b.kind.startsWith("door-")) || (b.kind === "car" && a.kind.startsWith("door-"));
-  const cabinAssemblyContact = (a.kind === "car" && b.kind.startsWith("cabin-")) || (b.kind === "car" && a.kind.startsWith("cabin-")) || (a.kind.startsWith("cabin-") && b.kind.startsWith("cabin-") && a.attachmentPartId === b.attachmentPartId);\n  const doorCabinMountContact = (a.kind === "cabin-floor" && (b.kind === "door-shoe" || (b.kind === "door-track" && b.componentRole === "lower guide track"))) || (b.kind === "cabin-floor" && (a.kind === "door-shoe" || (a.kind === "door-track" && a.componentRole === "lower guide track")));
+  const intentionalBufferContact=(a.id==="buffer-car"&&b.kind==="car")||(b.id==="buffer-car"&&a.kind==="car")||(a.id==="buffer-counterweight"&&b.kind==="counterweight")||(b.id==="buffer-counterweight"&&a.kind==="counterweight");
+  const alignedDoorPair=(a.kind==="door"&&b.kind==="landing-door"||b.kind==="door"&&a.kind==="landing-door")&&a.side===b.side;
+  const doorAssemblyContact=Boolean(a.doorAssemblyId&&a.doorAssemblyId===b.doorAssemblyId);
+  const doorCarEnvelopeContact=(a.kind==="car"&&b.kind.startsWith("door-"))||(b.kind==="car"&&a.kind.startsWith("door-"));
+  const cabinAssemblyContact=(a.kind==="car"&&b.kind.startsWith("cabin-"))||(b.kind==="car"&&a.kind.startsWith("cabin-"))||(a.kind.startsWith("cabin-")&&b.kind.startsWith("cabin-")&&a.attachmentPartId===b.attachmentPartId);
+  const doorCabinMountContact=
+    (a.kind==="cabin-floor"&&(b.kind==="door"||b.kind==="door-leaf"||b.kind==="door-shoe"||(b.kind==="door-track"&&b.componentRole==="lower guide track")))||
+    (b.kind==="cabin-floor"&&(a.kind==="door"||a.kind==="door-leaf"||a.kind==="door-shoe"||(a.kind==="door-track"&&a.componentRole==="lower guide track")))||
+    (a.kind==="cabin-ceiling"&&(b.kind==="door-track"||b.kind==="door-hanger"))||
+    (b.kind==="cabin-ceiling"&&(a.kind==="door-track"||a.kind==="door-hanger"));
   return intentionalBufferContact||alignedDoorPair||doorAssemblyContact||doorCarEnvelopeContact||cabinAssemblyContact||doorCabinMountContact||(kinds.includes("car")&&kinds.includes("door"))||(kinds.includes("traction-machine")&&kinds.includes("traction-sheave"))||(kinds.includes("car")&&kinds.includes("traction-sheave"))||(kinds.includes("counterweight")&&kinds.includes("traction-sheave"))||pairedHydraulicFootplate||pairedHydraulicSupport||(kinds.includes("rope-anchor")&&(kinds.includes("car")||kinds.includes("counterweight")));
 }
 
