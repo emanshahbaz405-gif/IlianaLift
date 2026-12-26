@@ -104,6 +104,10 @@ describe("Yaran door reference catalogue", () => {
     expect(afterLeaf.parametricBinding.datumReferences.width.valueMm).toBe(1100);
     expect(afterLeaf.parametricBinding.datumReferences.height.valueMm).toBe(2200);
     expect(Object.values(afterLeaf.parametricBinding.familyDimensions).every(dimension => dimension.valueMm === null && dimension.evidence === "unresolved")).toBe(true);
+    const staleEnvelope = buildDoorMechanismParts(parent, { doorWidthMm: 1100, doorHeightMm: 2200, doorOpening: "center" } as never);
+    const staleLeaf = staleEnvelope.find(part => part.id.endsWith("--leaf-1"))!;
+    expect(staleLeaf.parametricBinding.datumReferences.width.valueMm).toBe(1100);
+    expect(staleLeaf.parametricBinding.datumReferences.height.valueMm).toBe(2200);
     expect(changed.find(part => part.id.endsWith("--track-top"))?.parametricBinding.role).toBe("upper-track");
     expect(changed.find(part => part.id.endsWith("--track-bottom"))?.parametricBinding.role).toBe("lower-guide");
   });
