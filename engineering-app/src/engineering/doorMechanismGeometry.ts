@@ -1,4 +1,5 @@
 import type { ElevatorEntranceSide, LiftDesignInput } from "./liftDesignEngine";
+import { YARAN_DOOR_REFERENCE_CATALOG } from "./yaranDoorReferenceCatalog";
 
 export type DoorCadEnvelope = {
   id: string; kind: "door" | "landing-door"; name: string;
@@ -13,6 +14,7 @@ export type DoorCadComponent = {
   doorAssemblyId: string; attachmentPartId: string; componentRole: string;
   motionAxis?: "x" | "y"; motionDirection?: -1 | 1; motionTravelMm?: number; motionFraction?: number;
   geometryStatus: "layout-envelope-unverified";
+  manufacturerModelId?: string; manufacturerSeries?: string; manufacturerModel?: string;
 };
 const validFraction=(value:number|undefined)=>Number.isFinite(value)?Math.max(0,Math.min(1,value as number)):0;
 function makeComponent(parent:DoorCadEnvelope,id:string,kind:DoorCadComponent["kind"],role:string,box:{x:number;y:number;z:number;width:number;depth:number;height:number},motion?:Pick<DoorCadComponent,"motionAxis"|"motionDirection"|"motionTravelMm"|"motionFraction">):DoorCadComponent{
@@ -24,10 +26,12 @@ export function buildDoorMechanismParts(parent:DoorCadEnvelope,input:LiftDesignI
   const horizontal=parent.side==="front"||parent.side==="rear";
   const axis=horizontal?"x":"y";
   const openingLength=horizontal?parent.width:parent.depth;
-  const opening=parent.doorOpening;
+  const selectedModelId=parent.kind==="landing-door"?input.yaranLandingDoorModelId:input.yaranCabinDoorModelId;
+  const reference=YARAN_DOOR_REFERENCE_CATALOG.find(item=>item.id===selectedModelId);
+  const opening=reference?(reference.opening==="center-opening"?"center":"telescopic"):parent.doorOpening;
   const fraction=opening==="telescopic"?0:validFraction(input.doorOpeningFraction);
-  const direction:1|-1=input.doorSlideDirection==="left"?-1:1;
-  const leafCount=opening==="center"||opening==="telescopic"?2:1;
+  const direction:1|-1=reference?(reference.opening==="telescopic-left"?-1:1):input.doorSlideDirection==="left"?-1:1;
+  const leafCount=reference?.panelCount??(opening==="center"||opening==="telescopic"?2:1);
   const leafWidth=opening==="telescopic"?openingLength:openingLength/leafCount;
   const parts:DoorCadComponent[]=[];
   for(let i=0;i<leafCount;i++){
@@ -56,7 +60,7 @@ export function buildDoorMechanismParts(parent:DoorCadEnvelope,input:LiftDesignI
   parts.push(makeComponent(parent,"track-bottom","door-track","lower guide track",{...track,z:parent.z}));
   const operator={x:parent.x+parent.width/2-thickness/2,y:parent.y+parent.depth/2-thickness/2,z:parent.z+parent.height,width:thickness,depth:thickness,height:thickness};
   parts.push(makeComponent(parent,"operator","door-operator","operator envelope",operator));
-  return parts;
+  return parts.map(part=>reference?{...part,manufacturerModelId:reference.id,manufacturerSeries:reference.series,manufacturerModel:reference.model}:part);
 }
 
 
