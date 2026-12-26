@@ -1,6 +1,6 @@
 import type { LiftDesignInput, LiftDesignResult } from "./liftDesignEngine";
-import { buildDefaultSpecs, type ElevatorCategory, type Specs } from "./elevatorCatalog";
-import { legacySpecsToLiftParameters, liftParametersToLegacySpecs } from "./legacyLiftDesignerAdapter";
+import type { ElevatorCategory, Specs } from "./elevatorCatalog";
+import { legacySpecsToLiftParameters } from "./legacyLiftDesignerAdapter";
 import { solveCadConstraints, type CadConstraint } from "./parametricCad";
 import { isPersonRatedLiftSystem, liftDesignEngine } from "./liftDesignEngine";
 import { buildLiftCadModel, validateCadAssembly, auditLiftClearances, type LiftCadModel, type CadPart, type CadAssemblyIssue, type CadClearanceMeasurement, type LiftMaintenanceAccessAudit } from "./liftCadCore";
@@ -1048,5 +1048,5 @@ export function parseEngineeringProjectModel(value: unknown, expectedType?: Engi
   const migratedLegacyParameters = project.equipmentType === "elevator" && project.legacyDesign && project.legacyDesign.category !== "escalator"
     ? legacySpecsToLiftParameters(project.legacyDesign.category, project.legacyDesign.specs)
     : {};
-  return { ...project, parameters: { ...migratedLegacyParameters, ...project.parameters } as EngineeringParameters, equipmentGroup: project.equipmentGroup || { count: 1, clearSpacingMm: 0, axis: "x" }, legacyDesign: undefined, constraints: Array.isArray(project.constraints) ? project.constraints : [], assemblies: Array.isArray(project.assemblies) ? project.assemblies : [], sketches: Array.isArray(project.sketches) ? project.sketches : [], joints: Array.isArray(project.joints) ? project.joints : [], featureHistory: Array.isArray(project.featureHistory) ? project.featureHistory : [] } as EngineeringProjectModel;
+  return { ...project, parameters: { ...project.parameters, ...migratedLegacyParameters } as EngineeringParameters, equipmentGroup: project.equipmentGroup || { count: 1, clearSpacingMm: 0, axis: "x" }, legacyDesign: undefined, constraints: Array.isArray(project.constraints) ? project.constraints : [], assemblies: Array.isArray(project.assemblies) ? project.assemblies : [], sketches: Array.isArray(project.sketches) ? project.sketches : [], joints: Array.isArray(project.joints) ? project.joints : [], featureHistory: Array.isArray(project.featureHistory) ? project.featureHistory : [] } as EngineeringProjectModel;
 }
