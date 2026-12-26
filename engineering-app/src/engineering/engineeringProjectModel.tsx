@@ -117,7 +117,7 @@ export type EngineeringReviewItem = { id:string; category:string; title:string; 
 
 export type EngineeringInputEvidence = ManufacturerEvidence & { verifiedValue?: number };
 
-export type EngineeringEquipmentGroup = { count: number; clearSpacingMm: number; axis: "x" | "y" };
+export type EngineeringEquipmentGroup = { count: number; clearSpacingMm: number; axis: "x" | "y" };\nexport type EngineeringEquipmentGroupAudit = { status: "not-applicable" | "clear" | "review-required" | "blocked"; instanceCount: number; axis: "x" | "y"; configuredClearSpacingMm: number; minimumMeasuredShaftGapMm: number | null; interferencePairs: Array<{ firstPartId: string; secondPartId: string }>; findings: string[]; maintenanceAccessConfiguredInstances: number; maintenanceAccessRequiredInstances: number };
 
 export type EngineeringProjectModel = {
   schemaVersion: 2;
@@ -158,7 +158,7 @@ export type EngineeringDerivedModel = {
   drawings: { plan: string; elevation: string; isometric: string };
   elevatorCadModel?: LiftCadModel;
   mechanismPose?: ElevatorTractionPose | EscalatorChainPose;
-  clearanceAudit?: { measurements: CadClearanceMeasurement[]; maintenance: LiftMaintenanceAccessAudit };
+  clearanceAudit?: { measurements: CadClearanceMeasurement[]; maintenance: LiftMaintenanceAccessAudit };\n  equipmentGroupAudit?: EngineeringEquipmentGroupAudit;
   mechanismMotionValidation?: {
     status: "not-configured" | "clear" | "review" | "blocked";
     sampleCount: number;
@@ -764,6 +764,51 @@ export function removeEngineeringPart(project: EngineeringProjectModel, partId: 
   return { ...project, additionalParts: project.additionalParts.filter(part => part.id !== partId), featureHistory: (project.featureHistory || []).map(feature => feature.outputPartId === partId ? { ...feature, status: "removed" as const } : feature), revision: project.revision + 1, updatedAt: now };
 }
 
+
+export function auditEngineeringEquipmentGroup(parts: EngineeringPart[], group: EngineeringEquipmentGroup, parameters: LiftDesignInput): EngineeringEquipmentGroupAudit {
+  const findings: string[] = [];
+  const interferencePairs: Array<{firstPartId:string;secondPartId:string}> = [];
+  if (group.count <= 1) return {status:"not-applicable",instanceCount:group.count,axis:group.axis,configuredClearSpacingMm:group.clearSpacingMm,minimumMeasuredShaftGapMm:null,interferencePairs,findings:["گروه چندآسانسوره تعریف نشده است."],maintenanceAccessConfiguredInstances:0,maintenanceAccessRequiredInstances:0};
+  const members = Array.from({length:group.count},(_,index)=>{
+    const instance=index+1;
+    const memberParts=parts.filter(part=>instance===1?!part.groupId:part.groupIndex===instance);
+    return {instance,parts:memberParts,shaft:memberParts.find(part=>part.id===(instance===1?"shaft-main":"shaft-main--group-"+instance)),car:memberParts.find(part=>part.id===(instance===1?"car-main":"car-main--group-"+instance))};
+  });
+  const missingShafts=members.filter(member=>!member.shaft);
+  if(missingShafts.length)findings.push("پاکت چاه برای دستگاه‌های گروه "+missingShafts.map(item=>item.instance).join("، ")+" موجود نیست.");
+  const gaps:number[]=[];
+  for(let index=0;index<members.length-1;index++){
+    const first=members[index].shaft,second=members[index+1].shaft;
+    if(!first||!second)continue;
+    const gap=group.axis==="x"?second.x-(first.x+first.width):second.y-(first.y+first.depth);
+    gaps.push(gap);
+    if(gap<-1e-6)findings.push("پاکت چاه آسانسورهای "+members[index].instance+" و "+members[index+1].instance+" روی محور "+group.axis.toUpperCase()+" هم‌پوشانی دارد.");
+    if(Math.abs(gap-group.clearSpacingMm)>1e-4)findings.push("فاصله واقعی چاه‌های مجاور با فاصله آزاد تعریف‌شده گروه یکسان نیست.");
+  }
+  for(let firstIndex=0;firstIndex<members.length;firstIndex++)for(let secondIndex=firstIndex+1;secondIndex<members.length;secondIndex++){
+    for(const first of members[firstIndex].parts){
+      if(first.kind==="shaft"||first.kind==="machine-room")continue;
+      for(const second of members[secondIndex].parts){
+        if(second.kind==="shaft"||second.kind==="machine-room")continue;
+        const overlap=first.x<second.x+second.width-1e-7&&first.x+first.width>second.x+1e-7&&first.y<second.y+second.depth-1e-7&&first.y+first.depth>second.y+1e-7&&first.z<second.z+second.height-1e-7&&first.z+first.height>second.z+1e-7;
+        if(overlap&&interferencePairs.length<100)interferencePairs.push({firstPartId:first.id,secondPartId:second.id});
+      }
+    }
+  }
+  if(interferencePairs.length)findings.push("تداخل حجمی بین تجهیزات دو یا چند دستگاه گروهی شناسایی شد؛ شناسه قطعات در گزارش ممیزی ثبت شده است.");
+  const accessConfigured=members.filter(member=>member.parts.some(part=>part.kind==="maintenance-access"||part.kind==="machine-maintenance-platform")&&member.parts.some(part=>part.kind==="machine-extraction-path"||part.kind==="machine-vertical-extraction-path")).length;
+  if(accessConfigured!==group.count)findings.push("دسترسی تعمیراتی و مسیر بیرون‌آوری برای همه دستگاه‌های گروه تعریف نشده است؛ فقط "+accessConfigured+" از "+group.count+" دستگاه دارای هر دو پاکت هستند.");
+  const sweptCars=members.filter(member=>member.car).map(member=>({instance:member.instance,car:member.car as EngineeringPart,box:{x:(member.car as EngineeringPart).x,y:(member.car as EngineeringPart).y,z:0,width:(member.car as EngineeringPart).width,depth:(member.car as EngineeringPart).depth,height:Math.max(parameters.travelMm,(member.car as EngineeringPart).z+(member.car as EngineeringPart).height)}}));
+  for(let i=0;i<sweptCars.length;i++)for(let j=i+1;j<sweptCars.length;j++){
+    const a=sweptCars[i].box,b=sweptCars[j].box;
+    if(a.x<b.x+b.width-1e-7&&a.x+a.width>b.x+1e-7&&a.y<b.y+b.depth-1e-7&&a.y+a.depth>b.y+1e-7&&a.z<b.z+b.height-1e-7&&a.z+a.height>b.z+1e-7)
+      findings.push("پاکت جاروب‌شده کل کورس کابین‌های "+sweptCars[i].instance+" و "+sweptCars[j].instance+" هم‌پوشانی دارد.");
+  }
+  const blocked=missingShafts.length>0||findings.some(item=>item.includes("هم‌پوشانی")||item.includes("تداخل حجمی"));
+  const review=findings.length>0;
+  return {status:blocked?"blocked":review?"review-required":"clear",instanceCount:group.count,axis:group.axis,configuredClearSpacingMm:group.clearSpacingMm,minimumMeasuredShaftGapMm:gaps.length?Math.min(...gaps):null,interferencePairs,findings,maintenanceAccessConfiguredInstances:accessConfigured,maintenanceAccessRequiredInstances:group.count};
+}
+
 export function deriveEngineeringProject(project: EngineeringProjectModel, anchorPartId?: string): EngineeringDerivedModel {
   const suppressedPartIds = new Set((project.featureHistory || []).filter(feature => feature.status === "suppressed" && feature.outputPartId).map(feature => feature.outputPartId as string));
   const continuousRailSweepsCurrent = (["left","right"] as const).every(side =>
@@ -820,7 +865,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
           [group.axis]: part[group.axis] + offset,
           featureOperation: "equipment-group-instance",
           sourcePartIds: [part.id],
-          attachmentPartId: part.attachmentPartId ? part.attachmentPartId + "--group-" + instance : undefined,
+          attachmentPartId: part.attachmentPartId ? part.attachmentPartId + "--group-" + instance : undefined,\n          doorAssemblyId: part.doorAssemblyId ? part.doorAssemblyId + "--group-" + instance : undefined,
           groupId: "elevator-group",
           groupIndex: instance,
           assemblyPath: [...(part.assemblyPath || []), "group-" + instance],
