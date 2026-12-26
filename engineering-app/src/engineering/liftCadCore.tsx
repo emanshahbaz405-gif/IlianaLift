@@ -861,6 +861,10 @@ export function renderCadElevation(model: LiftCadModel): string {
   }
   for(const path of model.paths||[]){const pts=path.points.map(pt=>`${x+pt.x*scale*.04},${top+(p.travelMm-pt.z)*scale}`);body+=`<polyline points="${pts.join(" ")}" fill="none" stroke="#f1d28a" stroke-width="2"/>`;}
   for (let i=0;i<p.floors;i++){const y=top+h-i/(p.floors-1)*h;body+=`<path d="M${x-75} ${y}H${x+w+75}" stroke="#8296aa"/><text x="${x-88}" y="${y+4}" fill="#dce4ec" font-size="11" text-anchor="end">${i+1}</text>`;if((p.entranceSides??["front"]).includes("front")||(p.entranceSides??["front"]).includes("rear"))body+=`<path d="M${x+24} ${y}h${w-48}" stroke="#8db6d8" stroke-width="2"/>`;}
+  for(const part of model.parts.filter(item=>item.kind.startsWith("door-")||item.kind.startsWith("cabin-"))){
+    const px=x+part.x*scale*.04,py=top+(p.travelMm-part.z-part.height)*scale,pw=Math.max(2,part.width*scale*.04),ph=Math.max(2,part.height*scale);
+    body+=`<rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="none" stroke="#8db6d8" stroke-width="1"/>`;
+  }
   body += `<text x="${x+w+24}" y="${top+18}" fill="#d7b76b" font-size="12">OH ${p.overheadMm} mm</text><text x="${x+w+24}" y="${top+h+18}" fill="#d7b76b" font-size="12">PIT ${p.pitMm} mm</text><text x="${x}" y="${top+h+55}" fill="#d7b76b" font-size="12">TRAVEL ${p.travelMm} mm</text>`;
   return svgFrame(body, "SHAFT ELEVATION");
 }
@@ -899,6 +903,7 @@ export function renderCadIsometric(model: LiftCadModel): string {
   }
   for(const path of model.paths||[]){const pts=path.points.map(pt=>project(pt.x,pt.y,pt.z));body+=`<polyline points="${pts.map(pt=>pt.join(",")).join(" ")}" fill="none" stroke="#f1d28a" stroke-width="2"/>`;}
   body += model.parts.filter(p=>p.kind==="door"||p.kind==="landing-door").map(p=>box(p,p.kind==="landing-door"?"#6b8da8":"#d7b76b")).join("");
+  body += model.parts.filter(p=>p.kind.startsWith("door-")).map(p=>box(p,"#8db6d8")).join("");
   body += model.parts.filter(p=>p.kind==="counterweight"||p.kind==="guide-rail").map(p=>box(p,"#b78f3a")).join("");
   body += `<text x="28" y="70" fill="#e8d39b" font-size="12">${model.bounds.width} × ${model.bounds.depth} × ${model.bounds.height} mm</text>`;
   return svgFrame(body, "ISOMETRIC MODEL");
