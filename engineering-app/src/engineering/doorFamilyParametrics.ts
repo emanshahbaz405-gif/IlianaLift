@@ -79,7 +79,7 @@ export type TelescopicMotionLawInput = {
   sourceRef: string;
 };
 export type TelescopicMotionEvaluation = {
-  status: "source-backed";
+  status: "evaluated-from-explicit-inputs";
   direction: "left" | "right";
   panelPositionsMm: number[];
   totalTravelMm: number;
@@ -91,13 +91,13 @@ export function evaluateTelescopicMotionLaw(input: TelescopicMotionLawInput | nu
   if (!Number.isInteger(input.panelCount) || input.panelCount < 2 || input.relativeTravelRatios.length !== input.panelCount) return null;
   if (!Number.isFinite(input.closedEndpointMm) || !Number.isFinite(input.openEndpointMm)) return null;
   if (input.relativeTravelRatios.some(ratio => !Number.isFinite(ratio) || ratio < 0 || ratio > 1)) return null;
-  const totalTravelMm = input.openEndpointMm - input.closedEndpointMm;
-  const sign = input.direction === "left" ? -1 : 1;
+  const signedTravelMm = input.openEndpointMm - input.closedEndpointMm;
+  if ((input.direction === "left" && signedTravelMm > 0) || (input.direction === "right" && signedTravelMm < 0)) return null;
   return {
-    status: "source-backed",
+    status: "evaluated-from-explicit-inputs",
     direction: input.direction,
-    panelPositionsMm: input.relativeTravelRatios.map(ratio => input.closedEndpointMm + sign * totalTravelMm * ratio),
-    totalTravelMm: Math.abs(totalTravelMm),
+    panelPositionsMm: input.relativeTravelRatios.map(ratio => input.closedEndpointMm + signedTravelMm * ratio),
+    totalTravelMm: Math.abs(signedTravelMm),
     sourceRef: input.sourceRef,
   };
 }
