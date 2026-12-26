@@ -34,7 +34,7 @@ export function NewProjectPage({ onNavigate }: NewProjectPageProps) {
             key={category}
             category={category}
             index={index}
-            onSelect={(cat) => onNavigate({ name: 'designer', target: { mode: 'create', category: cat } })}
+            onSelect={(cat) => cat === 'escalator' ? onNavigate({ name: 'cadWorkspace', equipmentType: 'escalator' }) : onNavigate({ name: 'cadWorkspace', equipmentType: 'elevator', initialCategory: cat })}
           />
         ))}
       </div>
