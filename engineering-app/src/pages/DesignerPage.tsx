@@ -340,7 +340,7 @@ export function DesignerPage({ target, onNavigate }: DesignerPageProps) {
             </span>
           )}
 
-          <button type="button" onClick={() => onNavigate({ name: "cadWorkspace", equipmentType: "elevator", initialCategory: category === "escalator" ? "passenger" : category, initialSpecs: specs, initialProjectName: name })} className="btn-primary">
+          <button type="button" onClick={() => category === "escalator" ? onNavigate({ name: "cadWorkspace", equipmentType: "escalator", initialSpecs: specs, initialProjectName: name }) : onNavigate({ name: "cadWorkspace", equipmentType: "elevator", initialCategory: category, initialSpecs: specs, initialProjectName: name })} className="btn-primary">
             {lang === "fa" ? "انتقال به محیط مهندسی پیشرفته" : "Move to advanced engineering"}
           </button>
 
