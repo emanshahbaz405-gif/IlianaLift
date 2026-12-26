@@ -62,6 +62,16 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(exportCadDxf(model)).toContain("CABIN-FLOOR");
   });
 
+
+  it("detects door leaf overlap and rejects out-of-range opening fractions", () => {
+    const model = buildLiftCadModel({ ...input, doorOpening: "center", doorOpeningFraction: 0.5 });
+    const leaves = model.parts.filter(part => part.kind === "door-leaf" && part.doorAssemblyId === "door-main");
+    const overlapped = { ...model, parts: model.parts.map(part => part.id === leaves[1].id ? { ...part, x: leaves[0].x } : part) };
+    expect(validateCadAssembly(overlapped).some(issue => issue.category === "door-mechanism-interference" && issue.partId === leaves[0].id)).toBe(true);
+    const invalid = buildLiftCadModel({ ...input, doorOpeningFraction: 1.2 });
+    expect(validateCadAssembly(invalid).some(issue => issue.partId === "elevator-entrances" && issue.severity === "error")).toBe(true);
+  });
+
   it("generates one car entrance and one landing entrance per floor for each selected side", () => {
     const opposite = buildLiftCadModel({ ...input, entranceSides: ["front", "rear"], doorOpening: "center" });
     expect(opposite.parts.filter(part => part.kind === "door")).toHaveLength(2);
