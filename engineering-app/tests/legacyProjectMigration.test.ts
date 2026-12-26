@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { legacyProjectToEngineeringModel } from "../src/engineering/legacyProjectMigration";
+import { createProjectDocument, type ElevatorProject } from "../src/lib/projects";
+
+function legacyProject(category: ElevatorProject["category"], specs: ElevatorProject["specs"]): ElevatorProject {
+  return {
+    id: "legacy-project-42",
+    name: "Legacy lift project",
+    category,
+    specs,
+    schemaVersion: 1,
+    revision: 7,
+    document: createProjectDocument(category, specs),
+    user_id: "user-1",
+    created_at: "2026-01-01T00:00:00.000Z",
+    updated_at: "2026-01-02T00:00:00.000Z",
+  };
+}
+
+describe("legacy project migration", () => {
+  it("maps elevator parameters and preserves the exact legacy specification and source revision", () => {
+    const specs = {
+      persons: 6,
+      loadKg: 450,
+      stops: 8,
+      cabinWidthMm: 1200,
+      cabinDepthMm: 1500,
+      cabinHeightMm: 2200,
+      doorWidthMm: 900,
+      pitDepthMm: 1500,
+      overheadHeightMm: 4300,
+      speedMps: 1.6,
+      driveType: "gearless",
+      arrangement: "mrl",
+    };
+    const migrated = legacyProjectToEngineeringModel(legacyProject("passenger", specs));
+
+    expect(migrated.equipmentType).toBe("elevator");
+    expect(migrated.parameters).toMatchObject({
+      system: "passenger",
+      ratedPersons: 6,
+      ratedLoadKg: 450,
+      floors: 8,
+      carWidthMm: 1200,
+      carDepthMm: 1500,
+      doorWidthMm: 900,
+      pitMm: 1500,
+      overheadMm: 4300,
+      speedMs: 1.6,
+      drive: "traction",
+      machineRoomArrangement: "mrl",
+    });
+    expect(migrated.legacySourceProjectId).toBe("legacy-project-42");
+    expect(migrated.legacySourceRevision).toBe(7);
+    expect(migrated.legacyDesign).toEqual({ category: "passenger", specs });
+  });
+
+  it("maps escalator inputs while retaining all original legacy fields", () => {
+    const specs = { riseMm: 6200, angleDeg: 35, stepWidthMm: 1000, speedMps: 0.5, stops: 2 };
+    const migrated = legacyProjectToEngineeringModel(legacyProject("escalator", specs));
+
+    expect(migrated.equipmentType).toBe("escalator");
+    expect(migrated.parameters).toMatchObject({
+      riseMm: 6200,
+      inclinationDeg: 35,
+      stepWidthMm: 1000,
+      speedMs: 0.5,
+    });
+    expect(migrated.legacyDesign).toEqual({ category: "escalator", specs });
+    expect(migrated.legacySourceProjectId).toBe("legacy-project-42");
+  });
+});
