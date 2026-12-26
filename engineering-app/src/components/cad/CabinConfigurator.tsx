@@ -23,7 +23,7 @@ export default function CabinConfigurator({value,onChange}:Props) {
   const finish = value.cabinFinish ?? "stainless";
   const swatch:Record<string,string>={stainless:"#9aa8b2",painted:"#31516b",mirror:"#c6dce8",glass:"#83b8c8"};
   return <section className="rounded-xl border border-slate-200 bg-white p-4 text-slate-800">
-    <header className="mb-4"><span className="text-xs font-bold tracking-widest text-amber-700">ILIANA LIFT / CABIN CONFIGURATOR</span><h2 className="mt-1 text-lg font-bold">پیکربندی داخلی کابین</h2><p className="mt-1 text-xs leading-5 text-slate-500">گزینه‌های ظاهری و اجزای داخلی در پارامترهای مرکزی پروژه ذخیره می‌شوند؛ ابعاد اصلی کابین و در از ShaftWizard خوانده می‌شوند.</p></header>
+    <header className="mb-4"><span className="text-xs font-bold tracking-widest text-amber-700">ILIANA LIFT / CABIN CONFIGURATOR</span><h2 className="mt-1 text-lg font-bold">پیکربندی داخلی کابین</h2><p className="mt-1 text-xs leading-5 text-slate-500">گزینه‌های ظاهری در مدل مرکزی ذخیره و به قطعات CAD کف، دیواره، آینه، دستگیره، سقف و روشنایی تبدیل می‌شوند؛ پاکت‌ها تا ورود نقشه سازنده، هندسه جانمایی تأییدنشده هستند.</p></header>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {select("cabinFinish","پوشش دیواره")}
       {select("cabinFloorFinish","کف کابین")}
@@ -33,7 +33,7 @@ export default function CabinConfigurator({value,onChange}:Props) {
     </div>
     <div className="mt-4 flex items-center gap-3 rounded-lg border bg-slate-50 p-3">
       <span className="h-12 w-12 rounded-md border border-slate-400" style={{backgroundColor:swatch[finish]}}/>
-      <div><b className="text-sm">نمایه متریال کابین</b><p className="text-xs text-slate-500">رنگ و متریال انتخاب‌شده به پاکت کابین و خروجی‌های CAD منتقل می‌شود. هندسه دقیق پنل‌ها، اتصالات و چراغ‌ها در مرحله مدل‌سازی سازنده‌محور تکمیل خواهد شد.</p></div>
+      <div><b className="text-sm">نمایه متریال کابین</b><p className="text-xs text-slate-500">انتخاب‌ها به قطعات مستقل CAD و خروجی DXF منتقل می‌شوند. ضخامت‌ها و جزئیات نصب فعلاً پاکت جانمایی‌اند و برای ساخت باید با نقشه سازنده جایگزین شوند.</p></div>
     </div>
   </section>;
 }
