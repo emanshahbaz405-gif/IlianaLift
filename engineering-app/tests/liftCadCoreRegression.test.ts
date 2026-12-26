@@ -34,6 +34,24 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
   };
 
 
+
+  it("derives independent door leaves, upper/lower tracks, hangers, shoes and operator with bounded opening travel", () => {
+    const closed = buildLiftCadModel({ ...input, doorOpening: "center", doorOpeningFraction: 0 });
+    const opened = buildLiftCadModel({ ...input, doorOpening: "center", doorOpeningFraction: 1 });
+    const closedLeaves = closed.parts.filter(part => part.kind === "door-leaf" && part.doorAssemblyId === "door-main");
+    const openedLeaves = opened.parts.filter(part => part.kind === "door-leaf" && part.doorAssemblyId === "door-main");
+    expect(closedLeaves).toHaveLength(2);
+    expect(openedLeaves).toHaveLength(2);
+    expect(openedLeaves[0].x).toBeLessThan(closedLeaves[0].x);
+    expect(openedLeaves[1].x).toBeGreaterThan(closedLeaves[1].x);
+    expect(opened.parts.filter(part => part.doorAssemblyId === "door-main" && part.kind === "door-track")).toHaveLength(2);
+    expect(opened.parts.filter(part => part.doorAssemblyId === "door-main" && part.kind === "door-hanger")).toHaveLength(2);
+    expect(opened.parts.filter(part => part.doorAssemblyId === "door-main" && part.kind === "door-shoe")).toHaveLength(2);
+    expect(opened.parts.some(part => part.doorAssemblyId === "door-main" && part.kind === "door-operator")).toBe(true);
+    expect(openedLeaves.every(part => part.geometryStatus === "layout-envelope-unverified")).toBe(true);
+    expect(openedLeaves.every(part => part.motionFraction === 1)).toBe(true);
+  });
+
   it("generates one car entrance and one landing entrance per floor for each selected side", () => {
     const opposite = buildLiftCadModel({ ...input, entranceSides: ["front", "rear"], doorOpening: "center" });
     expect(opposite.parts.filter(part => part.kind === "door")).toHaveLength(2);
