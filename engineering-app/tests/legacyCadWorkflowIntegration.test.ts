@@ -35,6 +35,13 @@ describe("legacy lift data migration into the canonical engineering model", () =
     expect(derived.drawings.plan).not.toBe(deriveEngineeringProject(project).drawings.plan);
   });
 
+  it("migrates category-specific cabin height and MR arrangement into central CAD parameters", () => {
+    const specs = { ...buildDefaultSpecs("freight"), cabinHeightMm: 2550, arrangement: "machine_room" };
+    const updated = updateLegacyDesignProfile(createEngineeringProject("elevator"), "freight", specs);
+    expect(updated.parameters).toMatchObject({ system: "freight", carHeightMm: 2550, machineRoomArrangement: "mr" });
+    expect(deriveEngineeringProject(updated).parts.find(part => part.id === "car-main")?.height).toBe(2550);
+  });
+
   it("normalizes passenger capacity to 75 kg per person during legacy data migration", () => {
     const specs = { ...buildDefaultSpecs("passenger"), persons: 8, loadKg: 630 };
     const updated = updateLegacyDesignProfile(createEngineeringProject("elevator"), "passenger", specs);
