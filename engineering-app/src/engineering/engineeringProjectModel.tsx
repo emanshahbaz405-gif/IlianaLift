@@ -805,7 +805,8 @@ export function auditEngineeringEquipmentGroup(parts: EngineeringPart[], group: 
     gaps.push(gap);
     if(gap<-1e-6)findings.push("پاکت چاه آسانسورهای "+members[index].instance+" و "+members[index+1].instance+" روی محور "+group.axis.toUpperCase()+" هم‌پوشانی دارد.");
     if(Math.abs(gap-group.clearSpacingMm)>1e-4)findings.push("فاصله واقعی چاه‌های مجاور با فاصله آزاد تعریف‌شده گروه یکسان نیست.");
-    const firstCar=members[index].car,secondCar=members[index+1].car;\n    if(firstCar&&secondCar){const carGap=group.axis==="x"?secondCar.x-(firstCar.x+firstCar.width):secondCar.y-(firstCar.y+firstCar.depth);cabinGaps.push(carGap);if(carGap<0)findings.push("پاکت کابین‌های مجاور در گروه روی محور انتخاب‌شده هم‌پوشانی دارد.");}
+    const firstCar=members[index].car,secondCar=members[index+1].car;
+    if(firstCar&&secondCar){const carGap=group.axis==="x"?secondCar.x-(firstCar.x+firstCar.width):secondCar.y-(firstCar.y+firstCar.depth);cabinGaps.push(carGap);if(carGap<0)findings.push("پاکت کابین‌های مجاور در گروه روی محور انتخاب‌شده هم‌پوشانی دارد.");}
   }
   for(let firstIndex=0;firstIndex<members.length;firstIndex++)for(let secondIndex=firstIndex+1;secondIndex<members.length;secondIndex++){
     for(const first of members[firstIndex].parts){
