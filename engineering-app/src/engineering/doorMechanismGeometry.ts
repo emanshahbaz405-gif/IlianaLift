@@ -32,7 +32,6 @@ export function buildDoorMechanismParts(parent:DoorCadEnvelope,input:LiftDesignI
   const reference=candidate&&candidate.location===expectedLocation&&input.doorWidthMm>=candidate.openingWidthMm.min&&input.doorWidthMm<=candidate.openingWidthMm.max&&input.doorHeightMm!==undefined&&input.doorHeightMm>=candidate.openingHeightMm.min&&input.doorHeightMm<=candidate.openingHeightMm.max?candidate:undefined;
   const opening=reference?(reference.opening==="center-opening"?"center":"telescopic"):parent.doorOpening;
   // Manufacturer motion law is unavailable; generate only the closed-position reference envelope.
-  const direction:1|-1=reference?(reference.opening==="telescopic-left"?-1:1):input.doorSlideDirection==="left"?-1:1;
   const leafCount=reference?.panelCount??(opening==="center"||opening==="telescopic"?2:1);
   const leafWidth=opening==="telescopic"?openingLength:openingLength/leafCount;
   const parts:DoorCadComponent[]=[];
