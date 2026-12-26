@@ -88,4 +88,53 @@ describe("Yaran door reference catalogue", () => {
     expect(parts.filter(part => part.kind === "door-leaf")).toHaveLength(1);
   });
 
+
+  it("propagates width and height datums while leaving manufacturing dimensions unresolved", () => {
+    const parent: DoorCadEnvelope = {
+      id: "datum-propagation", kind: "door", name: "Door", x: 10, y: 20, z: 30,
+      width: 900, depth: 40, height: 2100, material: "test", editable: true,
+      side: "front", doorOpening: "center",
+    };
+    const baseline = buildDoorMechanismParts(parent, { doorWidthMm: 900, doorHeightMm: 2100, doorOpening: "center" } as never);
+    const changed = buildDoorMechanismParts({ ...parent, width: 1100, height: 2200 }, { doorWidthMm: 1100, doorHeightMm: 2200, doorOpening: "center" } as never);
+    const beforeLeaf = baseline.find(part => part.id.endsWith("--leaf-1"))!;
+    const afterLeaf = changed.find(part => part.id.endsWith("--leaf-1"))!;
+    expect(afterLeaf.width).not.toBe(beforeLeaf.width);
+    expect(afterLeaf.height).toBe(2200);
+    expect(afterLeaf.parametricBinding.datumReferences.width.valueMm).toBe(1100);
+    expect(afterLeaf.parametricBinding.datumReferences.height.valueMm).toBe(2200);
+    expect(Object.values(afterLeaf.parametricBinding.familyDimensions).every(dimension => dimension.valueMm === null && dimension.evidence === "unresolved")).toBe(true);
+    expect(changed.find(part => part.id.endsWith("--track-top"))?.parametricBinding.role).toBe("upper-track");
+    expect(changed.find(part => part.id.endsWith("--track-bottom"))?.parametricBinding.role).toBe("lower-guide");
+  });
+
+  it("does not propagate a door edit into a separate assembly", () => {
+    const parent: DoorCadEnvelope = {
+      id: "door-b", kind: "door", name: "B", x: 3000, y: 0, z: 0,
+      width: 900, depth: 40, height: 2100, material: "test", editable: true,
+      side: "front", doorOpening: "center",
+    };
+    const before = buildDoorMechanismParts(parent, { doorWidthMm: 900, doorHeightMm: 2100, doorOpening: "center" } as never);
+    const after = buildDoorMechanismParts(parent, { doorWidthMm: 900, doorHeightMm: 2100, doorOpening: "center" } as never);
+    expect(after).toEqual(before);
+    expect(after.every(part => part.doorAssemblyId === "door-b")).toBe(true);
+    expect(after.every(part => !part.parametricBinding.dependencies.includes("door-a--leaf-1"))).toBe(true);
+  });
+
+  it("requires complete source-backed telescopic ratios and endpoints before evaluating motion", () => {
+    expect(evaluateTelescopicMotionLaw(undefined)).toBeNull();
+    expect(evaluateTelescopicMotionLaw({
+      panelCount: 3, direction: "left", closedEndpointMm: 0, openEndpointMm: 500,
+      relativeTravelRatios: [], evidence: "manufacturer-source", sourceRef: "Yaran p.92",
+    })).toBeNull();
+    expect(evaluateTelescopicMotionLaw({
+      panelCount: 3, direction: "left", closedEndpointMm: 0, openEndpointMm: 500,
+      relativeTravelRatios: [1, 0.5, 0.25], evidence: "manufacturer-source", sourceRef: "Yaran p.92",
+    })?.panelPositionsMm).toEqual([-500, -250, -125]);
+    expect(evaluateTelescopicMotionLaw({
+      panelCount: 3, direction: "right", closedEndpointMm: 0, openEndpointMm: 500,
+      relativeTravelRatios: [1, 0.5, 0.25], evidence: "manufacturer-source", sourceRef: "",
+    })).toBeNull();
+  });
+
 });
