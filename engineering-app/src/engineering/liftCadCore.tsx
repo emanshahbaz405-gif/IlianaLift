@@ -125,7 +125,7 @@ export function createLibraryPart(kind: CadPartKind, model: LiftCadModel, sequen
     "cabin-mirror": { name: "Additional cabin mirror envelope", x: car.x, y: car.y, z: car.z, width: car.width, depth: 5, height: car.height },
     "cabin-handrail": { name: "Additional cabin handrail envelope", x: car.x, y: car.y, z: car.z + car.height*0.72, width: car.width/2, depth: 25, height: 25 },
     "cabin-ceiling": { name: "Additional cabin ceiling envelope", x: car.x, y: car.y, z: car.z + car.height - (model.parameters.doorThicknessMm ?? 35), width: car.width, depth: car.depth, height: model.parameters.doorThicknessMm ?? 35 },
-    "cabin-light": { name: "Additional cabin light envelope", x: car.x + car.width/4, y: car.y + car.depth/4, z: car.z + car.height - model.parameters.doorThicknessMm, width: car.width/4, depth: car.depth/2, height: 5 },
+    "cabin-light": { name: "Additional cabin light envelope", x: car.x + car.width/4, y: car.y + car.depth/4, z: car.z + car.height - (model.parameters.doorThicknessMm ?? 35), width: car.width/4, depth: car.depth/2, height: 5 },
   };
   return { ...common, ...presets[kind] };
 }
