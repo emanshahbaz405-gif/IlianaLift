@@ -12,7 +12,7 @@ export type View =
   | { name: 'account' }
   | { name: 'newProject' }
   | { name: 'designer'; target: DesignerTarget }
-  | { name: 'cadWorkspace' }
+  | { name: 'cadWorkspace'; equipmentType?: 'elevator' | 'escalator'; initialCategory?: Exclude<ElevatorCategory, 'escalator'> }
   | { name: 'services' }
   | { name: 'about' }
   | { name: 'contact' }
