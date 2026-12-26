@@ -1,4 +1,5 @@
 import { isPersonRatedLiftSystem, liftDesignEngine, validateElevatorEntranceConfiguration, type LiftDesignInput } from "./liftDesignEngine";
+import { YARAN_DOOR_REFERENCE_CATALOG } from "./yaranDoorReferenceCatalog";
 
 export type ShaftWizardStep = 0 | 1 | 2;
 
@@ -53,6 +54,21 @@ export function validateShaftWizard(input: LiftDesignInput): ShaftWizardValidati
   if (input.shaftDepthMm <= input.carDepthMm) add(1, "عمق کابین باید از عمق چاه کمتر باشد.");
   if (input.doorWidthMm >= input.carWidthMm) add(1, "عرض درب باید از عرض کابین کمتر باشد.");
   for (const message of validateElevatorEntranceConfiguration(input)) add(1, message);
+  for (const [field, location] of [["yaranCabinDoorModelId", "cabin"], ["yaranLandingDoorModelId", "landing"]] as const) {
+    const modelId = input[field];
+    if (!modelId) continue;
+    const model = YARAN_DOOR_REFERENCE_CATALOG.find(item => item.id === modelId);
+    if (!model || model.location !== location) {
+      add(1, location === "cabin" ? "مدل درب کابین یاران معتبر نیست." : "مدل درب طبقه یاران معتبر نیست.");
+      continue;
+    }
+    if (input.doorWidthMm < model.openingWidthMm.min || input.doorWidthMm > model.openingWidthMm.max) {
+      add(1, "عرض ورودی با بازه مجاز مدل درب یاران انتخاب‌شده سازگار نیست.");
+    }
+    if (input.doorHeightMm < model.openingHeightMm.min || input.doorHeightMm > model.openingHeightMm.max) {
+      add(1, "ارتفاع ورودی با بازه منتشرشده مدل درب یاران سازگار نیست؛ علامت ستاره ارتفاع نیز باید بررسی شود.");
+    }
+  }
 
   if (!(input.travelMm > 0) || !Number.isFinite(input.travelMm)) add(2, "طول مسیر باید عددی مثبت باشد.");
   if (!(input.pitMm > 0) || !Number.isFinite(input.pitMm)) add(2, "عمق چاهک باید عددی مثبت باشد.");
