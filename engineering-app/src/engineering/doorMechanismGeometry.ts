@@ -19,7 +19,7 @@ export type DoorCadComponent = {
   manufacturerModelId?: string; manufacturerSeries?: string; manufacturerModel?: string;
 };
 function makeComponent(parent:DoorCadEnvelope,id:string,kind:DoorCadComponent["kind"],role:string,box:{x:number;y:number;z:number;width:number;depth:number;height:number},attachmentPartId=parent.id):DoorCadComponent{
-  return {id:parent.id+"--"+id,kind,name:parent.name+" · "+role,...box,material:"door-"+role+"-layout-envelope-unverified",editable:parent.editable,side:parent.side,doorOpening:parent.doorOpening,doorAssemblyId:parent.id,attachmentPartId,componentRole:role,geometryStatus:"layout-envelope-unverified",motionStatus:"unverified",parametricRelation:kind==="door-leaf"?"family-derived-envelope":kind==="door-hanger"||kind==="door-shoe"?"attached-to-leaf":"assembly-reference",...motion};
+  return {id:parent.id+"--"+id,kind,name:parent.name+" · "+role,...box,material:"door-"+role+"-layout-envelope-unverified",editable:parent.editable,side:parent.side,doorOpening:parent.doorOpening,doorAssemblyId:parent.id,attachmentPartId,componentRole:role,geometryStatus:"layout-envelope-unverified",motionStatus:"unverified",parametricRelation:kind==="door-leaf"?"family-derived-envelope":kind==="door-hanger"||kind==="door-shoe"?"attached-to-leaf":"assembly-reference"};
 }
 /** Produces family-derived layout envelopes only; motion laws and manufacturer profiles remain unverified. */
 export function buildDoorMechanismParts(parent:DoorCadEnvelope,input:LiftDesignInput):DoorCadComponent[]{
