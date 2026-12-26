@@ -42,8 +42,9 @@ function intentionalPartContact(a:CadPart,b:CadPart):boolean {
   const intentionalBufferContact =
     (a.id==="buffer-car"&&b.kind==="car")||(b.id==="buffer-car"&&a.kind==="car")||
     (a.id==="buffer-counterweight"&&b.kind==="counterweight")||(b.id==="buffer-counterweight"&&a.kind==="counterweight");
-  const alignedDoorPair = (a.kind === "door" && b.kind === "landing-door" || b.kind === "door" && a.kind === "landing-door") && a.side === b.side;\n  const doorAssemblyContact = Boolean(a.doorAssemblyId && a.doorAssemblyId === b.doorAssemblyId);
-  return intentionalBufferContact||alignedDoorPair||doorAssemblyContact||(kinds.includes("car")&&kinds.includes("door"))||(kinds.includes("traction-machine")&&kinds.includes("traction-sheave"))||(kinds.includes("car")&&kinds.includes("traction-sheave"))||(kinds.includes("counterweight")&&kinds.includes("traction-sheave"))||pairedHydraulicFootplate||pairedHydraulicSupport||(kinds.includes("rope-anchor")&&(kinds.includes("car")||kinds.includes("counterweight")));
+  const alignedDoorPair = (a.kind === "door" && b.kind === "landing-door" || b.kind === "door" && a.kind === "landing-door") && a.side === b.side;
+  const doorAssemblyContact = Boolean(a.doorAssemblyId && a.doorAssemblyId === b.doorAssemblyId);\n  const doorCarEnvelopeContact = (a.kind === "car" && b.kind.startsWith("door-")) || (b.kind === "car" && a.kind.startsWith("door-"));
+  return intentionalBufferContact||alignedDoorPair||doorAssemblyContact||doorCarEnvelopeContact||(kinds.includes("car")&&kinds.includes("door"))||(kinds.includes("traction-machine")&&kinds.includes("traction-sheave"))||(kinds.includes("car")&&kinds.includes("traction-sheave"))||(kinds.includes("counterweight")&&kinds.includes("traction-sheave"))||pairedHydraulicFootplate||pairedHydraulicSupport||(kinds.includes("rope-anchor")&&(kinds.includes("car")||kinds.includes("counterweight")));
 }
 
 export const LIFT_PART_LIBRARY: ReadonlyArray<{ kind: CadPartKind; nameFa: string; nameEn: string; material: string; descriptionFa: string; descriptionEn: string }> = [
