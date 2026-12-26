@@ -42,12 +42,12 @@ export function buildDoorMechanismParts(parent:DoorCadEnvelope,input:LiftDesignI
     parts.push(makeComponent(parent,"leaf-"+(i+1),"door-leaf",leafRole,leafBox,{motionAxis:axis,motionDirection:sign,motionTravelMm:travel,motionFraction:fraction}));
     const componentSize=thickness;
     const hangerBox=horizontal
-      ? {x:leafBox.x+leafWidth/2-componentSize/2,y:parent.y,z:parent.z+parent.height-componentSize,width:componentSize,depth:parent.depth,height:componentSize}
-      : {x:parent.x,y:leafBox.y+leafWidth/2-componentSize/2,z:parent.z+parent.height-componentSize,width:parent.width,depth:componentSize,height:componentSize};
+      ? {x:leafBox.x+leafBox.width/2-componentSize/2,y:leafBox.y,z:parent.z+parent.height-componentSize,width:componentSize,depth:leafBox.depth,height:componentSize}
+      : {x:leafBox.x,y:leafBox.y+leafBox.depth/2-componentSize/2,z:parent.z+parent.height-componentSize,width:leafBox.width,depth:componentSize,height:componentSize};
     parts.push(makeComponent(parent,"hanger-"+(i+1),"door-hanger","hanger "+(i+1),hangerBox));
     const shoeBox=horizontal
-      ? {x:leafBox.x+leafWidth/2-componentSize/2,y:parent.y,z:parent.z,width:componentSize,depth:parent.depth,height:componentSize}
-      : {x:parent.x,y:leafBox.y+leafWidth/2-componentSize/2,z:parent.z,width:parent.width,depth:componentSize,height:componentSize};
+      ? {x:leafBox.x+leafBox.width/2-componentSize/2,y:leafBox.y,z:parent.z,width:componentSize,depth:leafBox.depth,height:componentSize}
+      : {x:leafBox.x,y:leafBox.y+leafBox.depth/2-componentSize/2,z:parent.z,width:leafBox.width,depth:componentSize,height:componentSize};
     parts.push(makeComponent(parent,"shoe-"+(i+1),"door-shoe","guide shoe "+(i+1),shoeBox));
   }
   const trackHeight=thickness;
