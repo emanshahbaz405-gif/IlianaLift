@@ -42,7 +42,7 @@ describe("independent mechanism assemblies and motion evidence", () => {
     const noDirection = [part("track", "door-track", { doorAssemblyId: "d" }), part("leaf", "door-leaf", { doorAssemblyId: "d", doorOpening: "side" })];
     expect(buildDoorMechanismAssembly(noDirection, 20).status).toBe("blocked");
     const telescopic = [part("track", "door-track", { doorAssemblyId: "t" }), part("leaf", "door-leaf", { doorAssemblyId: "t", doorOpening: "telescopic", motionAxis: "x", motionDirection: 1 })];
-    expect(buildDoorMechanismAssembly(telescopic, 20).reason).toMatch(/motion law/);
+    expect(buildDoorMechanismAssembly(telescopic, 20).reason).toMatch(/not manufacturer-verified/);
   });
 
   it("creates a bounded hydraulic ram slider without upgrading the envelope to a manufacturing solid", () => {
@@ -114,6 +114,7 @@ describe("independent mechanism assemblies and motion evidence", () => {
     const configured = project.mechanismAssemblyRecords?.find(record => record.id === "door-main");
     expect(configured?.motionStatus).toBe("review");
     expect(configured?.jointDefinitions?.some(joint => joint.kind === "slider" && joint.motionDriven)).toBe(true);
+    expect(configured?.jointDefinitions?.some(joint => joint.kind === "fixed")).toBe(true);
     expect(project.joints?.some(joint => joint.id.startsWith("door-mechanism::") && joint.kind === "slider")).toBe(false);
   });
 

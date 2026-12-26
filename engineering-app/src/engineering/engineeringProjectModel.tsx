@@ -722,9 +722,10 @@ export function synchronizeEngineeringMechanismAssemblies(project: EngineeringPr
       const doorJointMap = new Map([...structuralJoints, ...result.joints].map(joint => [joint.id, joint]));
       const persistedDoorJoints = [...doorJointMap.values()];
       records.push({ ...record, partIds: groupParts.map(part => part.id), jointDefinitions: persistedDoorJoints, motionStatus: result.status === "blocked" ? "blocked" : "review", blockedReason: result.reason, sourceRevision: project.revision });
-      // Fixed mount/attachment constraints enter the global solver. Paired sliders
-      // stay in the assembly record so they cannot be independently driven out of sync.
-      generatedJoints.push(...structuralJoints);
+      // Structural and paired-slider constraints are persisted with this mechanism
+      // record. They are not injected into the generic solver until a synchronized
+      // multi-leaf door driver is available.
+
       if (result.status === "blocked" && result.reason) blockedReasons.push(assemblyId + ": " + result.reason);
     }
     const jack = derived.mechanismGeometry?.hydraulicJack;
