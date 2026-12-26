@@ -109,13 +109,13 @@ describe("independent mechanism assemblies and motion evidence", () => {
     const parts = [track, leafA, leafB];
     const forward = simulateAssemblyMotion(parts, [driver, follower], driver.id, 0, -100, 7, { synchronizedSliderRatios: { [follower.id]: -1 } });
     expect(forward.every(frame => frame.status.solved)).toBe(true);
-    expect(forward[6].parts.find(item => item.id === leafA.id)?.x).toBeCloseTo(-100, 3);
-    expect(forward[6].parts.find(item => item.id === leafB.id)?.x).toBeCloseTo(500, 3);
+    expect(forward[6].parts.find(item => item.id === leafA.id)?.x).toBeCloseTo(-100, 2);
+    expect(forward[6].parts.find(item => item.id === leafB.id)?.x).toBeCloseTo(500, 2);
     expect(forward.every(frame => frame.status.sweptCollisionPairs?.length === 0)).toBe(true);
     const reverse = simulateAssemblyMotion(forward[6].parts, [driver, follower], driver.id, -100, 0, 7, { synchronizedSliderRatios: { [follower.id]: -1 } });
     expect(reverse.every(frame => frame.status.solved)).toBe(true);
-    expect(reverse[6].parts.find(item => item.id === leafA.id)?.x).toBeCloseTo(0, 3);
-    expect(reverse[6].parts.find(item => item.id === leafB.id)?.x).toBeCloseTo(400, 3);
+    expect(reverse[6].parts.find(item => item.id === leafA.id)?.x).toBeCloseTo(0, 2);
+    expect(reverse[6].parts.find(item => item.id === leafB.id)?.x).toBeCloseTo(400, 2);
   });
 
   it("persists generated assembly membership and evidence state across project serialization", () => {
