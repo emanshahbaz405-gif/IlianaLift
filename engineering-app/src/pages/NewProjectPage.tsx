@@ -1,6 +1,6 @@
 import { ArrowLeft } from 'lucide-react';
 import { useLanguage } from '@/i18n/useLanguage';
-import { CATEGORIES } from '@/lib/elevatorCatalog';
+import { CATEGORIES } from '@/engineering/elevatorCatalog';
 import type { View } from '@/lib/view';
 import { CategoryCard } from '@/components/CategoryCard';
 
