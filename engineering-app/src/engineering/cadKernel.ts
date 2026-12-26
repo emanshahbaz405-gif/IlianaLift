@@ -1143,12 +1143,19 @@ export function detectSweptMeshInterferences(
   return [...collisions.values()];
 }
 
-export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoint[], driverJointId: string, fromValue: number, toValue: number, frameCount = 24, options: { mode?: "spatial" | "planar" } = {}): CadMotionFrame[] {
+export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoint[], driverJointId: string, fromValue: number, toValue: number, frameCount = 24, options: { mode?: "spatial" | "planar"; synchronizedSliderRatios?: Record<string, number> } = {}): CadMotionFrame[] {
   const driver = joints.find(joint => joint.id === driverJointId);
   if (!driver) throw new Error("اتصال محرک برای شبیه‌سازی پیدا نشد.");
   if (!["revolute", "slider", "screw"].includes(driver.kind)) throw new Error("برای محرک حرکت فقط اتصال لولایی، کشویی یا پیچی پشتیبانی می‌شود.");
   if (!Number.isFinite(fromValue) || !Number.isFinite(toValue)) throw new Error("محدوده حرکت معتبر نیست.");
   if (!Number.isFinite(frameCount)) throw new Error("تعداد فریم معتبر نیست.");
+  const synchronizedRatios = options.synchronizedSliderRatios || {};
+  for (const [jointId, ratio] of Object.entries(synchronizedRatios)) {
+    const synchronizedJoint = joints.find(joint => joint.id === jointId);
+    if (!synchronizedJoint || synchronizedJoint.kind !== "slider" || jointId === driverJointId || !Number.isFinite(ratio) || ratio === 0) {
+      throw new Error("نسبت هم‌زمان‌سازی فقط برای اتصال کشویی مستقل با نسبت متناهی و غیرصفر مجاز است.");
+    }
+  }
   const jointIssues = validateCadJoints(parts, joints);
   if (jointIssues.length) throw new Error("حرکت به دلیل وجود اتصال نامعتبر متوقف شد: " + jointIssues.map(issue => issue.message).join(" "));
   const count = Math.max(2, Math.min(180, Math.floor(frameCount)));
@@ -1187,7 +1194,9 @@ export function simulateAssemblyMotion(parts: EngineeringPart[], joints: CadJoin
 
     const frameJoints = joints.map(joint => joint.id === driverJointId
       ? { ...joint, value: driverValue, motionDriven: true }
-      : joint);
+      : Object.prototype.hasOwnProperty.call(synchronizedRatios, joint.id)
+        ? { ...joint, value: driverValue * synchronizedRatios[joint.id], motionDriven: true }
+        : joint);
     const solved = solveAssemblyKinematics(seed, frameJoints, driver.parentPartId, options);
     const continuity = index === 0 ? 0 : Math.sqrt(solved.parts.reduce((sum, part, partIndex) => {
       const previous = seed[partIndex];
