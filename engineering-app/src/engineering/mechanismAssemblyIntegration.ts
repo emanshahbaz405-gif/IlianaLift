@@ -193,8 +193,22 @@ export function simulateHydraulicJackMotion(parts: EngineeringPart[], strokeMm: 
   if (frames.some(frame => !frame.status.solved)) {
     return { status: "blocked", frames, joints: initial.joints, reason: "The assembly solver could not converge through the requested hydraulic stroke; the last valid pose is retained." };
   }
+  const byId = new Map(parts.map(part => [part.id, part]));
+  const attachedTo = (childId: string, ancestorId: string) => {
+    let current = byId.get(childId);
+    const visited = new Set<string>();
+    while (current?.attachmentPartId && !visited.has(current.id)) {
+      if (current.attachmentPartId === ancestorId) return true;
+      visited.add(current.id);
+      current = byId.get(current.attachmentPartId);
+    }
+    return false;
+  };
+  const isIntentionalAttachment = (firstId: string, secondId: string) =>
+    attachedTo(firstId, secondId) || attachedTo(secondId, firstId);
   const hasCollision = frames.some(frame =>
-    (frame.status.collisionCount || 0) > 0 || (frame.status.sweptCollisionPairs?.length || 0) > 0
+    (frame.status.collisionPairs || []).some(pair => !isIntentionalAttachment(pair.firstId, pair.secondId)) ||
+    (frame.status.sweptCollisionPairs || []).some(pair => !isIntentionalAttachment(pair.firstId, pair.secondId))
   );
   if (hasCollision) return { status: "blocked", frames, joints: initial.joints, reason: "Hydraulic ram or head intersects another non-attached component during the sampled stroke." };
   return {
