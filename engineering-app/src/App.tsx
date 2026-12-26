@@ -150,7 +150,7 @@ function App() {
       case 'account': return <AccountPage />;
       case 'newProject': return <NewProjectPage onNavigate={navigate} />;
       case 'designer': return <DesignerPage target={view.target} onNavigate={navigate} />;
-      case 'cadWorkspace': return <CadWorkspacePage onNavigate={navigate} equipmentType={view.equipmentType} initialCategory={view.initialCategory} />;
+      case 'cadWorkspace': return <CadWorkspacePage onNavigate={navigate} equipmentType={view.equipmentType} initialCategory={view.initialCategory} initialSpecs={view.initialSpecs} initialProjectName={view.initialProjectName} />;
       case 'services': return <ServicesPage onNavigate={navigate} />;
       case 'about': return <AboutPage onNavigate={navigate} />;
       case 'contact': return <ContactPage />;
