@@ -28,7 +28,7 @@ export function buildDoorMechanismParts(parent:DoorCadEnvelope,input:LiftDesignI
   const openingLength=horizontal?parent.width:parent.depth;
   const selectedModelId=parent.kind==="landing-door"?input.yaranLandingDoorModelId:input.yaranCabinDoorModelId;
   const candidate=YARAN_DOOR_REFERENCE_CATALOG.find(item=>item.id===selectedModelId);
-  const reference=candidate&&input.doorWidthMm>=candidate.openingWidthMm.min&&input.doorWidthMm<=candidate.openingWidthMm.max&&input.doorHeightMm>=candidate.openingHeightMm.min&&input.doorHeightMm<=candidate.openingHeightMm.max?candidate:undefined;
+  const reference=candidate&&input.doorWidthMm>=candidate.openingWidthMm.min&&input.doorWidthMm<=candidate.openingWidthMm.max&&input.doorHeightMm!==undefined&&input.doorHeightMm>=candidate.openingHeightMm.min&&input.doorHeightMm<=candidate.openingHeightMm.max?candidate:undefined;
   const opening=reference?(reference.opening==="center-opening"?"center":"telescopic"):parent.doorOpening;
   const fraction=opening==="telescopic"?0:validFraction(input.doorOpeningFraction);
   const direction:1|-1=reference?(reference.opening==="telescopic-left"?-1:1):input.doorSlideDirection==="left"?-1:1;
