@@ -171,6 +171,38 @@ export function simulateDoorMechanismMotion(parts: EngineeringPart[], fromComman
   };
 }
 
+export type HydraulicJackMotion = {
+  status: "review" | "blocked";
+  frames: CadMotionFrame[];
+  joints: CadJoint[];
+  reason: string;
+};
+
+/** Drives the reconstructed hydraulic ram through its full configured stroke using the shared solver. */
+export function simulateHydraulicJackMotion(parts: EngineeringPart[], strokeMm: number, fromCommandMm: number, toCommandMm: number, frameCount = 25): HydraulicJackMotion {
+  if (![strokeMm, fromCommandMm, toCommandMm].every(Number.isFinite) || strokeMm <= 0 ||
+      fromCommandMm < 0 || toCommandMm < 0 || fromCommandMm > strokeMm || toCommandMm > strokeMm ||
+      !Number.isInteger(frameCount) || frameCount < 2 || frameCount > 180) {
+    return { status: "blocked", frames: [], joints: [], reason: "Hydraulic command must remain within the configured cylinder stroke." };
+  }
+  const initial = buildHydraulicJackAssembly(parts, strokeMm, 0);
+  if (initial.status === "blocked") return { status: "blocked", frames: [], joints: initial.joints, reason: initial.reason || "Hydraulic jack assembly is incomplete." };
+  const driver = initial.joints.find(joint => joint.id === "hydraulic-mini80x5::ram-slider");
+  if (!driver) return { status: "blocked", frames: [], joints: initial.joints, reason: "Hydraulic ram slider constraint is missing." };
+  const frames = simulateAssemblyMotion(initial.parts, initial.joints, driver.id, -fromCommandMm, -toCommandMm, frameCount);
+  if (frames.some(frame => !frame.status.solved)) {
+    return { status: "blocked", frames, joints: initial.joints, reason: "The assembly solver could not converge through the requested hydraulic stroke; the last valid pose is retained." };
+  }
+  const hasCollision = frames.some(frame =>
+    (frame.status.collisionCount || 0) > 0 || (frame.status.sweptCollisionPairs?.length || 0) > 0
+  );
+  if (hasCollision) return { status: "blocked", frames, joints: initial.joints, reason: "Hydraulic ram or head intersects another non-attached component during the sampled stroke." };
+  return {
+    status: "review", frames, joints: initial.joints,
+    reason: "Hydraulic ram travel and sampled collision checks use the shared assembly solver. The reconstructed geometry remains drawing-envelope-level; ports, hoses, seals and load-bearing validation are unresolved.",
+  };
+}
+
 export type DoorMechanismSweep = {
   frames: Array<{ commandMm: number; phase: "opening" | "closing"; parts: EngineeringPart[]; collisions: Array<{ firstPartId: string; secondPartId: string }> }>;
   status: "clear" | "blocked" | "review";
