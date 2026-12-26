@@ -4,7 +4,8 @@ import {
   deriveEngineeringProject,
   getProjectParameterIssues,
   updateEngineeringParameterDefinitions,
-  updateEngineeringEquipmentGroup,\n  auditEngineeringEquipmentGroup,
+  updateEngineeringEquipmentGroup,
+  auditEngineeringEquipmentGroup,
   updateLegacyDesignProfile,
   type EngineeringPart,
 } from "../src/engineering/engineeringProjectModel";
