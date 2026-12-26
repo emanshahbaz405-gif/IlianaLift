@@ -146,6 +146,19 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator",initialCat
    {activeWorkspaceTab==="design"&&project.equipmentType==="escalator"&&<EscalatorWizard value={project.parameters as import("../engineering/escalatorDesignEngine").EscalatorInput} onApply={patch=>{history.setProject(current=>updateEngineeringParameters(current,patch));setActiveWorkspaceTab("cad");}}/>}
    {activeWorkspaceTab==="legacy"&&<LegacyDesignerToolsPanel project={project} onProjectChange={history.setProject}/>}
    {activeWorkspaceTab==="cad"&&transformError&&<p role="alert" className="rounded border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-800">{transformError}</p>}
+   {activeWorkspaceTab==="cad"&&parts.find(part=>part.id===selectedPartId)?.kind==="door-leaf"&&(()=>{
+    const leaf=parts.find(part=>part.id===selectedPartId)!;
+    return <section className="space-y-3 rounded-lg border border-sky-200 bg-white p-3">
+     <div><h2 className="font-bold">تنظیم حرکت لته درب</h2><p className="text-xs leading-5 text-amber-800">این مقادیر ورودی صریح پروژه‌اند، نه قانون تأییدشده اپراتور سازنده. برای درب تلسکوپی تا دریافت مستند سازنده، حرکت همچنان مسدود می‌ماند.</p></div>
+     <div className="grid gap-3 sm:grid-cols-2">
+      <label className="space-y-1 text-sm"><span>محور حرکت</span><select className="w-full rounded border p-2" value={leaf.motionAxis||"x"} onChange={event=>history.setProject(current=>updateEngineeringPart(current,leaf.id,{motionAxis:event.currentTarget.value as "x"|"y"}))}><option value="x">X</option><option value="y">Y</option></select></label>
+      <label className="space-y-1 text-sm"><span>جهت حرکت</span><select className="w-full rounded border p-2" value={String(leaf.motionDirection??"")} onChange={event=>history.setProject(current=>updateEngineeringPart(current,leaf.id,{motionDirection:Number(event.currentTarget.value) as -1|1}))}><option value="">تعیین نشده</option><option value="-1">منفی</option><option value="1">مثبت</option></select></label>
+      <label className="space-y-1 text-sm"><span>نسبت حرکت نسبت به لته محرک</span><input className="w-full rounded border p-2" type="number" min="0.001" step="0.01" value={leaf.motionRatio??""} placeholder="مثلاً 1 یا 2" onChange={event=>{const value=event.currentTarget.valueAsNumber;if(Number.isFinite(value)&&value>0)history.setProject(current=>updateEngineeringPart(current,leaf.id,{motionRatio:value}));}}/></label>
+      <label className="space-y-1 text-sm"><span>حد کورس این لته (mm، اختیاری)</span><input className="w-full rounded border p-2" type="number" min="1" step="1" value={leaf.motionTravelMm??""} placeholder="حداکثر پاکت هندسی" onChange={event=>{const value=event.currentTarget.valueAsNumber;if(Number.isFinite(value)&&value>0)history.setProject(current=>updateEngineeringPart(current,leaf.id,{motionTravelMm:value}));}}/></label>
+     </div>
+    </section>;
+   })()}
+
    {activeWorkspaceTab==="cad"&&<section className="space-y-2 rounded-lg border bg-white p-3">
     <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold">اعتبارسنجی مونتاژ و تداخل دقیق OCCT</h2><p className="text-xs text-slate-500">قیود اتصال قبل از ذخیره تبدیل گروهی بررسی می‌شوند؛ تداخل B-rep با موقعیت، اندازه و چرخش فعلی قطعات محاسبه می‌شود.</p></div><button type="button" className="min-h-10 rounded bg-amber-700 px-3 text-sm text-white disabled:opacity-50" disabled={occtInterferenceBusy||parts.filter(part=>part.occtMesh?.brep).length<2} onClick={()=>void runExactOcctInterference()}>{occtInterferenceBusy?"در حال بررسی هندسه دقیق…":"اجرای بررسی دقیق OCCT"}</button></div>
     <p className="text-xs text-slate-600">{parts.filter(part=>part.occtMesh?.brep).length} قطعه دارای B-rep از {parts.length} قطعه؛ جفت‌های بررسی‌شده: {occtInterferenceReport?.checkedPairs??"—"} · تلرانس فاصله: 0.001 mm · تلرانس حجم: 0.001 mm³</p>
