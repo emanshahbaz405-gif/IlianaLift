@@ -22,8 +22,8 @@ describe("independent mechanism assemblies and motion evidence", () => {
     const parts = [
       part("door", "door", { doorAssemblyId: "door" }),
       part("track", "door-track", { doorAssemblyId: "door", x: 0 }),
-      part("leaf-a", "door-leaf", { doorAssemblyId: "door", doorOpening: "center", motionAxis: "x", motionDirection: -1, width: 400 }),
-      part("leaf-b", "door-leaf", { doorAssemblyId: "door", doorOpening: "center", motionAxis: "x", motionDirection: 1, x: 400, width: 400 }),
+      part("leaf-a", "door-leaf", { doorAssemblyId: "door", doorOpening: "center", motionAxis: "x", motionDirection: -1, motionRatio: 1, width: 400 }),
+      part("leaf-b", "door-leaf", { doorAssemblyId: "door", doorOpening: "center", motionAxis: "x", motionDirection: 1, motionRatio: 1, x: 400, width: 400 }),
       part("hanger-a", "door-hanger", { doorAssemblyId: "door", attachmentPartId: "leaf-a", x: 10 }),
       part("shoe-a", "door-shoe", { doorAssemblyId: "door", attachmentPartId: "leaf-a", x: 20 }),
     ];
@@ -129,7 +129,7 @@ describe("independent mechanism assemblies and motion evidence", () => {
     expect(restored.mechanismAssemblyBlockedReasons?.some(reason => reason.includes("motion axis/direction"))).toBe(true);
     const leaf = deriveEngineeringProject(project).parts.find(item => item.kind === "door-leaf");
     expect(leaf).toBeDefined();
-    project = updateEngineeringPart(project, leaf!.id, { motionAxis: "x", motionDirection: -1 });
+    project = updateEngineeringPart(project, leaf!.id, { motionAxis: "x", motionDirection: -1, motionRatio: 1 });
     const configured = project.mechanismAssemblyRecords?.find(record => record.id === "door-main");
     expect(configured?.motionStatus).toBe("review");
     expect(configured?.jointDefinitions?.some(joint => joint.kind === "slider" && joint.motionDriven)).toBe(true);
