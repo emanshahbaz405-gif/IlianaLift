@@ -8,13 +8,13 @@ import {
   buildDefaultSpecs,
   type ElevatorCategory,
   type Specs,
-} from '@/lib/elevatorCatalog';
+} from '@/engineering/elevatorCatalog';
 import {
   computeEngineeringReport,
   getWarnings,
   validateSpecs,
   type SpecIssue,
-} from '@/lib/elevatorCalculations';
+} from '@/engineering/elevatorCalculations';
 import { createProject, getProject, updateProject, ProjectConflictError } from '@/lib/projects';
 import { clearProjectDraft, readProjectDraft, saveProjectDraft, type ProjectDraftV1 } from '@/lib/projectDrafts';
 import type { DesignerTarget, View } from '@/lib/view';
