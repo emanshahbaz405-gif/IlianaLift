@@ -1,10 +1,11 @@
 import { useMemo } from "react";
 import { useLanguage } from "@/i18n/useLanguage";
-import { computeEngineeringReport, getWarnings } from "@/engineering/elevatorCalculations";
+import { computeEngineeringReport, getWarnings, validateSpecs } from "@/engineering/elevatorCalculations";
 import { legacySpecsToLiftParameters } from "@/engineering/legacyLiftDesignerAdapter";
 import { engineeringModelToLegacyDesignerSpecs } from "@/engineering/legacyDesignerWorkspaceAdapter";
 import { updateEngineeringParameters, type EngineeringProjectModel } from "@/engineering/engineeringProjectModel";
 import { ComponentTablesPanel } from "@/components/designer/ComponentTablesPanel";
+import { GuidedSpecsForm } from "@/components/designer/GuidedSpecsForm";
 import { EstimatesPanel } from "@/components/designer/EstimatesPanel";
 import { ElevatorSheet } from "@/components/designer/ElevatorSheet";
 import { QuoteRequestPanel } from "@/components/designer/QuoteRequestPanel";
@@ -18,6 +19,7 @@ export default function LegacyDesignerToolsPanel({ project, onProjectChange }: {
   const { category, specs } = useMemo(() => engineeringModelToLegacyDesignerSpecs(project), [project]);
   const report = useMemo(() => computeEngineeringReport(category, specs, lang), [category, specs, lang]);
   const warnings = useMemo(() => getWarnings(category, specs), [category, specs]);
+  const formIssues = useMemo(() => new Map(validateSpecs(category, specs).map(issue => [issue.key, issue.reason] as const)), [category, specs]);
 
   const updateSpec = (key: string, value: string | number) => {
     const nextSpecs = { ...specs, [key]: value };
@@ -40,6 +42,7 @@ export default function LegacyDesignerToolsPanel({ project, onProjectChange }: {
           ? "گزارش‌ها و کنترل‌های استاندارد در این بخش راهنما هستند و تأیید طراحی، ساخت یا نصب محسوب نمی‌شوند."
           : "Reports and standards checks are indicative only, not design, construction or installation approval."}</p>
       </section>
+      <GuidedSpecsForm category={category} specs={specs} onChange={updateSpec} issues={formIssues} startUnlocked />
       <StandardsCheckPanel category={category} specs={specs} />
       <ComponentTablesPanel category={category} specs={specs} onChange={updateSpec} />
       <section className="rounded-xl border bg-white p-4 sm:p-6">
