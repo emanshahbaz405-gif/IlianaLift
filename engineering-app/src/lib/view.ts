@@ -1,5 +1,10 @@
 import type { ElevatorCategory, Specs } from '@/lib/elevatorCatalog';
 
+/** @deprecated Legacy page type retained only while its source and unique panels are archived. It is not an active View route. */
+export type DesignerTarget =
+  | { mode: 'create'; category: ElevatorCategory }
+  | { mode: 'edit'; projectId: string };
+
 export type View =
   | { name: 'home' }
   | { name: 'auth'; next: View }
