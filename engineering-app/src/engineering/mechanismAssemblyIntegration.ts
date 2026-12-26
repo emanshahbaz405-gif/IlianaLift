@@ -67,7 +67,7 @@ export function buildDoorMechanismAssembly(parts: EngineeringPart[], commandMm: 
       const geometricLimit = leaf.motionAxis === "x" ? leaf.width : leaf.depth;
       const travelLimit = Number.isFinite(leaf.motionTravelMm) && (leaf.motionTravelMm ?? 0) > 0 ? Math.min(geometricLimit, leaf.motionTravelMm as number) : geometricLimit;
       if (leafTravel > travelLimit + 1e-8) return { status: "blocked", parts, assemblies, joints, reason: "Synchronized door-leaf command exceeds the configured or geometric travel limit for " + leaf.id + ".", sourceEvidenceState: "layout-envelope-unverified" };
-      const delta = commandMm * relativeRatio;
+      const delta = commandMm * (leaf.motionDirection as -1 | 1) * (leaf.motionRatio as number);
       const movement = axisVector(leaf.motionAxis as "x" | "y", delta);
       const attached = next.filter(part => part.id === leaf.id || part.attachmentPartId === leaf.id);
       for (const item of attached) {
