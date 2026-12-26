@@ -55,6 +55,7 @@ export type EngineeringPart = {
   occtMesh?: { positions: number[]; normals: number[]; indices: number[]; brep: string; volumeMm3: number; faceGroups?: number[]; faceGroupsIndexed?: number[]; topologyIdentity?: TopologyIdentity; topologyEvolution?: TopologyEvolutionRecord[] };
   geometryProvenance?: { featureId: string; sourceProjectRevision: number; committedProjectRevision: number; sourceSketchRevisions: Record<string, number> };
   doorAssemblyId?: string;
+  doorOpening?: LiftDesignInput["doorOpening"];
   componentRole?: string;
   motionAxis?: "x" | "y";
   motionDirection?: -1 | 1;
