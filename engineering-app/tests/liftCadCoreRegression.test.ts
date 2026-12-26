@@ -35,21 +35,21 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
 
 
 
-  it("derives independent door leaves, upper/lower tracks, hangers, shoes and operator with bounded opening travel", () => {
+  it("derives door layout envelopes and keeps motion disabled until supplier kinematics are verified", () => {
     const closed = buildLiftCadModel({ ...input, doorOpening: "center", doorOpeningFraction: 0 });
     const opened = buildLiftCadModel({ ...input, doorOpening: "center", doorOpeningFraction: 1 });
     const closedLeaves = closed.parts.filter(part => part.kind === "door-leaf" && part.doorAssemblyId === "door-main");
     const openedLeaves = opened.parts.filter(part => part.kind === "door-leaf" && part.doorAssemblyId === "door-main");
     expect(closedLeaves).toHaveLength(2);
     expect(openedLeaves).toHaveLength(2);
-    expect(openedLeaves[0].x).toBeLessThan(closedLeaves[0].x);
-    expect(openedLeaves[1].x).toBeGreaterThan(closedLeaves[1].x);
+    expect(openedLeaves.map(part => part.x)).toEqual(closedLeaves.map(part => part.x));
+    expect(openedLeaves.every(part => part.motionTravelMm === undefined && part.motionFraction === undefined && part.motionStatus === "unverified")).toBe(true);
     expect(opened.parts.filter(part => part.doorAssemblyId === "door-main" && part.kind === "door-track")).toHaveLength(2);
     expect(opened.parts.filter(part => part.doorAssemblyId === "door-main" && part.kind === "door-hanger")).toHaveLength(2);
     expect(opened.parts.filter(part => part.doorAssemblyId === "door-main" && part.kind === "door-shoe")).toHaveLength(2);
     expect(opened.parts.some(part => part.doorAssemblyId === "door-main" && part.kind === "door-operator")).toBe(true);
     expect(openedLeaves.every(part => part.geometryStatus === "layout-envelope-unverified")).toBe(true);
-    expect(openedLeaves.every(part => part.motionFraction === 1)).toBe(true);
+    expect(openedLeaves.every(part => part.geometryStatus === "layout-envelope-unverified")).toBe(true);
   });
 
 
@@ -78,7 +78,7 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     const leaves = closed.parts.filter(part => part.kind === "door-leaf" && part.doorAssemblyId === "door-main");
     expect(leaves).toHaveLength(2);
     expect(leaves[0].y).not.toBe(leaves[1].y);
-    expect(leaves[0].motionTravelMm).toBe(0);
+    expect(leaves.every(part => part.motionTravelMm === undefined && part.motionFraction === undefined && part.motionStatus === "unverified")).toBe(true);
     const unsupported = buildLiftCadModel({ ...input, doorOpening: "telescopic", doorOpeningFraction: 0.5 });
     expect(validateCadAssembly(unsupported).some(issue => issue.partId === "elevator-entrances" && issue.severity === "error")).toBe(true);
   });
