@@ -3,7 +3,7 @@ import type { ElevatorCategory, Specs } from "./elevatorCatalog";
 import { legacySpecsToLiftParameters } from "./legacyLiftDesignerAdapter";
 import { solveCadConstraints, type CadConstraint } from "./parametricCad";
 import { isPersonRatedLiftSystem, liftDesignEngine } from "./liftDesignEngine";
-import { buildLiftCadModel, validateCadAssembly, auditLiftClearances, type LiftCadModel, type CadPart, type CadAssemblyIssue, type CadClearanceMeasurement, type LiftMaintenanceAccessAudit } from "./liftCadCore";
+import { buildLiftCadModel, validateCadAssembly, auditLiftClearances, type LiftCadModel, type CadPart, type CadPath, type CadAssemblyIssue, type CadClearanceMeasurement, type LiftMaintenanceAccessAudit } from "./liftCadCore";
 import type { EscalatorInput, EscalatorReport } from "./escalatorDesignEngine";
 import { calculateEscalator, renderEscalatorSvg } from "./escalatorDesignEngine";
 import type { CadAssembly, CadSketch } from "./cadAdvanced";
@@ -135,7 +135,7 @@ export type EngineeringReviewItem = { id:string; category:string; title:string; 
 export type EngineeringInputEvidence = ManufacturerEvidence & { verifiedValue?: number };
 
 export type EngineeringEquipmentGroup = { count: number; clearSpacingMm: number; axis: "x" | "y" };
-export type EngineeringEquipmentGroupAudit = { status: "not-applicable" | "clear" | "review-required" | "blocked"; instanceCount: number; axis: "x" | "y"; configuredClearSpacingMm: number; minimumMeasuredShaftGapMm: number | null; interferencePairs: Array<{ firstPartId: string; secondPartId: string }>; findings: string[]; maintenanceAccessConfiguredInstances: number; maintenanceAccessRequiredInstances: number };
+export type EngineeringEquipmentGroupAudit = { status: "not-applicable" | "clear" | "review-required" | "blocked"; instanceCount: number; axis: "x" | "y"; configuredClearSpacingMm: number; minimumMeasuredShaftGapMm: number | null; minimumMeasuredCabinGapMm: number | null; minimumMeasuredEquipmentClearanceMm: number | null; movementPathEnvelopeChecks: number; movementPathPotentialInterferences: number; interferencePairs: Array<{ firstPartId: string; secondPartId: string }>; findings: string[]; maintenanceAccessConfiguredInstances: number; maintenanceAccessRequiredInstances: number };
 
 export type EngineeringProjectModel = {
   schemaVersion: 2;
@@ -784,10 +784,10 @@ export function removeEngineeringPart(project: EngineeringProjectModel, partId: 
 }
 
 
-export function auditEngineeringEquipmentGroup(parts: EngineeringPart[], group: EngineeringEquipmentGroup, parameters: LiftDesignInput): EngineeringEquipmentGroupAudit {
+export function auditEngineeringEquipmentGroup(parts: EngineeringPart[], group: EngineeringEquipmentGroup, parameters: LiftDesignInput, paths: CadPath[] = []): EngineeringEquipmentGroupAudit {
   const findings: string[] = [];
   const interferencePairs: Array<{firstPartId:string;secondPartId:string}> = [];
-  if (group.count <= 1) return {status:"not-applicable",instanceCount:group.count,axis:group.axis,configuredClearSpacingMm:group.clearSpacingMm,minimumMeasuredShaftGapMm:null,interferencePairs,findings:["گروه چندآسانسوره تعریف نشده است."],maintenanceAccessConfiguredInstances:0,maintenanceAccessRequiredInstances:0};
+  if (group.count <= 1) return {status:"not-applicable",instanceCount:group.count,axis:group.axis,configuredClearSpacingMm:group.clearSpacingMm,minimumMeasuredShaftGapMm:null,minimumMeasuredCabinGapMm:null,minimumMeasuredEquipmentClearanceMm:null,movementPathEnvelopeChecks:0,movementPathPotentialInterferences:0,interferencePairs,findings:["گروه چندآسانسوره تعریف نشده است."],maintenanceAccessConfiguredInstances:0,maintenanceAccessRequiredInstances:0};
   const members = Array.from({length:group.count},(_,index)=>{
     const instance=index+1;
     const memberParts=parts.filter(part=>instance===1?!part.groupId:part.groupIndex===instance);
@@ -795,14 +795,14 @@ export function auditEngineeringEquipmentGroup(parts: EngineeringPart[], group: 
   });
   const missingShafts=members.filter(member=>!member.shaft);
   if(missingShafts.length)findings.push("پاکت چاه برای دستگاه‌های گروه "+missingShafts.map(item=>item.instance).join("، ")+" موجود نیست.");
-  const gaps:number[]=[];
+  const gaps:number[]=[];\n  const cabinGaps:number[]=[];\n  let minimumEquipmentClearance=Number.POSITIVE_INFINITY;
   for(let index=0;index<members.length-1;index++){
     const first=members[index].shaft,second=members[index+1].shaft;
     if(!first||!second)continue;
     const gap=group.axis==="x"?second.x-(first.x+first.width):second.y-(first.y+first.depth);
     gaps.push(gap);
     if(gap<-1e-6)findings.push("پاکت چاه آسانسورهای "+members[index].instance+" و "+members[index+1].instance+" روی محور "+group.axis.toUpperCase()+" هم‌پوشانی دارد.");
-    if(Math.abs(gap-group.clearSpacingMm)>1e-4)findings.push("فاصله واقعی چاه‌های مجاور با فاصله آزاد تعریف‌شده گروه یکسان نیست.");
+    if(Math.abs(gap-group.clearSpacingMm)>1e-4)findings.push("فاصله واقعی چاه‌های مجاور با فاصله آزاد تعریف‌شده گروه یکسان نیست.");\n    const firstCar=members[index].car,secondCar=members[index+1].car;\n    if(firstCar&&secondCar){const carGap=group.axis==="x"?secondCar.x-(firstCar.x+firstCar.width):secondCar.y-(firstCar.y+firstCar.depth);cabinGaps.push(carGap);if(carGap<0)findings.push("پاکت کابین‌های مجاور در گروه روی محور انتخاب‌شده هم‌پوشانی دارد.");}
   }
   for(let firstIndex=0;firstIndex<members.length;firstIndex++)for(let secondIndex=firstIndex+1;secondIndex<members.length;secondIndex++){
     for(const first of members[firstIndex].parts){
@@ -815,9 +815,25 @@ export function auditEngineeringEquipmentGroup(parts: EngineeringPart[], group: 
     }
   }
   if(interferencePairs.length)findings.push("تداخل حجمی بین تجهیزات دو یا چند دستگاه گروهی شناسایی شد؛ شناسه قطعات در گزارش ممیزی ثبت شده است.");
+
+  let movementPathEnvelopeChecks=0,movementPathPotentialInterferences=0;
+  for(const path of paths){
+    if(path.points.length<2)continue;
+    const instanceMatch=path.id.match(/--group-(\\d+)$/),instance=instanceMatch?Number(instanceMatch[1]):1;
+    const owner=members.find(member=>member.instance===instance);
+    if(!owner)continue;
+    const radius=path.diameterMm/2;
+    const pathBox={x:Math.min(...path.points.map(point=>point.x))-radius,y:Math.min(...path.points.map(point=>point.y))-radius,z:Math.min(...path.points.map(point=>point.z))-radius,width:Math.max(...path.points.map(point=>point.x))-Math.min(...path.points.map(point=>point.x))+2*radius,depth:Math.max(...path.points.map(point=>point.y))-Math.min(...path.points.map(point=>point.y))+2*radius,height:Math.max(...path.points.map(point=>point.z))-Math.min(...path.points.map(point=>point.z))+2*radius};
+    for(const other of members.filter(member=>member.instance!==instance))for(const part of other.parts.filter(item=>item.kind!=="shaft")){
+      movementPathEnvelopeChecks++;
+      const overlap=pathBox.x<part.x+part.width&&pathBox.x+pathBox.width>part.x&&pathBox.y<part.y+part.depth&&pathBox.y+pathBox.depth>part.y&&pathBox.z<part.z+part.height&&pathBox.z+pathBox.height>part.z;
+      if(overlap){movementPathPotentialInterferences++;if(interferencePairs.length<100)interferencePairs.push({firstPartId:path.id,secondPartId:part.id});}
+    }
+  }
+  if(movementPathPotentialInterferences)findings.push("پاکت محافظه‌کارانه مسیر طناب/حرکت با تجهیزات دستگاه دیگر هم‌پوشانی دارد؛ بررسی دقیق segment-to-solid لازم است.");
   const accessConfigured=members.filter(member=>member.parts.some(part=>part.kind==="maintenance-access"||part.kind==="machine-maintenance-platform")&&member.parts.some(part=>part.kind==="machine-extraction-path"||part.kind==="machine-vertical-extraction-path")).length;
   if(accessConfigured!==group.count)findings.push("دسترسی تعمیراتی و مسیر بیرون‌آوری برای همه دستگاه‌های گروه تعریف نشده است؛ فقط "+accessConfigured+" از "+group.count+" دستگاه دارای هر دو پاکت هستند.");
-  const sweptCars=members.filter(member=>member.car).map(member=>({instance:member.instance,car:member.car as EngineeringPart,box:{x:(member.car as EngineeringPart).x,y:(member.car as EngineeringPart).y,z:0,width:(member.car as EngineeringPart).width,depth:(member.car as EngineeringPart).depth,height:Math.max(parameters.travelMm,(member.car as EngineeringPart).z+(member.car as EngineeringPart).height)}}));
+  const sweptCars=members.filter(member=>member.car).map(member=>({instance:member.instance,car:member.car as EngineeringPart,box:{x:(member.car as EngineeringPart).x,y:(member.car as EngineeringPart).y,z:0,width:(member.car as EngineeringPart).width,depth:(member.car as EngineeringPart).depth,height:parameters.travelMm+(member.car as EngineeringPart).height}}));
   for(let i=0;i<sweptCars.length;i++)for(let j=i+1;j<sweptCars.length;j++){
     const a=sweptCars[i].box,b=sweptCars[j].box;
     if(a.x<b.x+b.width-1e-7&&a.x+a.width>b.x+1e-7&&a.y<b.y+b.depth-1e-7&&a.y+a.depth>b.y+1e-7&&a.z<b.z+b.height-1e-7&&a.z+a.height>b.z+1e-7)
@@ -825,7 +841,7 @@ export function auditEngineeringEquipmentGroup(parts: EngineeringPart[], group: 
   }
   const blocked=missingShafts.length>0||findings.some(item=>item.includes("هم‌پوشانی")||item.includes("تداخل حجمی"));
   const review=findings.length>0;
-  return {status:blocked?"blocked":review?"review-required":"clear",instanceCount:group.count,axis:group.axis,configuredClearSpacingMm:group.clearSpacingMm,minimumMeasuredShaftGapMm:gaps.length?Math.min(...gaps):null,interferencePairs,findings,maintenanceAccessConfiguredInstances:accessConfigured,maintenanceAccessRequiredInstances:group.count};
+  return {status:blocked?"blocked":review?"review-required":"clear",instanceCount:group.count,axis:group.axis,configuredClearSpacingMm:group.clearSpacingMm,minimumMeasuredShaftGapMm:gaps.length?Math.min(...gaps):null,minimumMeasuredCabinGapMm:cabinGaps.length?Math.min(...cabinGaps):null,minimumMeasuredEquipmentClearanceMm:Number.isFinite(minimumEquipmentClearance)?minimumEquipmentClearance:null,movementPathEnvelopeChecks,movementPathPotentialInterferences,interferencePairs,findings,maintenanceAccessConfiguredInstances:accessConfigured,maintenanceAccessRequiredInstances:group.count};
 }
 
 export function deriveEngineeringProject(project: EngineeringProjectModel, anchorPartId?: string): EngineeringDerivedModel {
@@ -997,7 +1013,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
       mechanismPose,
       mechanismMotionValidation,
       clearanceAudit,
-      equipmentGroupAudit: auditEngineeringEquipmentGroup(parts, group, parameters),
+      equipmentGroupAudit: auditEngineeringEquipmentGroup(parts, group, parameters, mechanismPaths),
     };
   }
   const parameters = resolveProjectParameterValues(project) as EscalatorInput;
