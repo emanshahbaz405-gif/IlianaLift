@@ -77,3 +77,13 @@ export async function createEngineeringProject(name:string,model:EngineeringProj
 export async function saveEngineeringProject(id:string,name:string,model:EngineeringProjectModel,expectedRevision:number):Promise<EngineeringProjectSummary>{
   return request<EngineeringProjectSummary>(`/api/engineering-projects/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify({name,document:{schemaVersion:1,equipmentType:model.equipmentType,project:JSON.parse(serializeEngineeringModel(model))},expectedRevision})});
 }
+
+/** Find a previously migrated legacy project so reopening it never creates a duplicate. */
+export async function findEngineeringProjectForLegacySource(sourceProjectId:string):Promise<EngineeringProjectSnapshot|null>{
+  const projects=await listEngineeringProjects();
+  for(const project of projects){
+    const snapshot=await loadEngineeringProject(project.id);
+    if(snapshot.snapshot.document.legacySourceProjectId===sourceProjectId)return snapshot;
+  }
+  return null;
+}
