@@ -158,7 +158,7 @@ export function simulateDoorMechanismMotion(parts: EngineeringPart[], fromComman
     const expectedLeafSeam = (firstId: string, secondId: string) => {
       const first = parts.find(part => part.id === firstId);
       const second = parts.find(part => part.id === secondId);
-      return frame.index === 0 && first?.kind === "door-leaf" && second?.kind === "door-leaf" &&
+      return first?.kind === "door-leaf" && second?.kind === "door-leaf" &&
         first.doorAssemblyId === second.doorAssemblyId && first.doorOpening === "center" && second.doorOpening === "center";
     };
     return currentPairs.some(pair => !expectedLeafSeam(pair.firstId, pair.secondId)) ||
