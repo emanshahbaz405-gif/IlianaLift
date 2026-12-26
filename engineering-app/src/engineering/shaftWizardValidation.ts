@@ -65,7 +65,7 @@ export function validateShaftWizard(input: LiftDesignInput): ShaftWizardValidati
     if (input.doorWidthMm < model.openingWidthMm.min || input.doorWidthMm > model.openingWidthMm.max) {
       add(1, "عرض ورودی با بازه مجاز مدل درب یاران انتخاب‌شده سازگار نیست.");
     }
-    if (input.doorHeightMm < model.openingHeightMm.min || input.doorHeightMm > model.openingHeightMm.max) {
+    if (input.doorHeightMm !== undefined && (input.doorHeightMm < model.openingHeightMm.min || input.doorHeightMm > model.openingHeightMm.max)) {
       add(1, "ارتفاع ورودی با بازه منتشرشده مدل درب یاران سازگار نیست؛ علامت ستاره ارتفاع نیز باید بررسی شود.");
     }
   }
