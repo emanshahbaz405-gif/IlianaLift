@@ -795,21 +795,28 @@ export function auditEngineeringEquipmentGroup(parts: EngineeringPart[], group: 
   });
   const missingShafts=members.filter(member=>!member.shaft);
   if(missingShafts.length)findings.push("پاکت چاه برای دستگاه‌های گروه "+missingShafts.map(item=>item.instance).join("، ")+" موجود نیست.");
-  const gaps:number[]=[];\n  const cabinGaps:number[]=[];\n  let minimumEquipmentClearance=Number.POSITIVE_INFINITY;
+  const gaps:number[]=[];
+  const cabinGaps:number[]=[];
+  let minimumEquipmentClearance=Number.POSITIVE_INFINITY;
   for(let index=0;index<members.length-1;index++){
     const first=members[index].shaft,second=members[index+1].shaft;
     if(!first||!second)continue;
     const gap=group.axis==="x"?second.x-(first.x+first.width):second.y-(first.y+first.depth);
     gaps.push(gap);
     if(gap<-1e-6)findings.push("پاکت چاه آسانسورهای "+members[index].instance+" و "+members[index+1].instance+" روی محور "+group.axis.toUpperCase()+" هم‌پوشانی دارد.");
-    if(Math.abs(gap-group.clearSpacingMm)>1e-4)findings.push("فاصله واقعی چاه‌های مجاور با فاصله آزاد تعریف‌شده گروه یکسان نیست.");\n    const firstCar=members[index].car,secondCar=members[index+1].car;\n    if(firstCar&&secondCar){const carGap=group.axis==="x"?secondCar.x-(firstCar.x+firstCar.width):secondCar.y-(firstCar.y+firstCar.depth);cabinGaps.push(carGap);if(carGap<0)findings.push("پاکت کابین‌های مجاور در گروه روی محور انتخاب‌شده هم‌پوشانی دارد.");}
+    if(Math.abs(gap-group.clearSpacingMm)>1e-4)findings.push("فاصله واقعی چاه‌های مجاور با فاصله آزاد تعریف‌شده گروه یکسان نیست.");
+    const firstCar=members[index].car,secondCar=members[index+1].car;\n    if(firstCar&&secondCar){const carGap=group.axis==="x"?secondCar.x-(firstCar.x+firstCar.width):secondCar.y-(firstCar.y+firstCar.depth);cabinGaps.push(carGap);if(carGap<0)findings.push("پاکت کابین‌های مجاور در گروه روی محور انتخاب‌شده هم‌پوشانی دارد.");}
   }
   for(let firstIndex=0;firstIndex<members.length;firstIndex++)for(let secondIndex=firstIndex+1;secondIndex<members.length;secondIndex++){
     for(const first of members[firstIndex].parts){
       if(first.kind==="shaft")continue;
       for(const second of members[secondIndex].parts){
         if(second.kind==="shaft")continue;
-        const overlap=first.x<second.x+second.width-1e-7&&first.x+first.width>second.x+1e-7&&first.y<second.y+second.depth-1e-7&&first.y+first.depth>second.y+1e-7&&first.z<second.z+second.height-1e-7&&first.z+first.height>second.z+1e-7;
+        const dx=Math.max(0,first.x-(second.x+second.width),second.x-(first.x+first.width));
+        const dy=Math.max(0,first.y-(second.y+second.depth),second.y-(first.y+first.depth));
+        const dz=Math.max(0,first.z-(second.z+second.height),second.z-(first.z+first.height));
+        minimumEquipmentClearance=Math.min(minimumEquipmentClearance,Math.hypot(dx,dy,dz));
+        const overlap=dx===0&&dy===0&&dz===0&&first.x<second.x+second.width-1e-7&&first.x+first.width>second.x+1e-7&&first.y<second.y+second.depth-1e-7&&first.y+first.depth>second.y+1e-7&&first.z<second.z+second.height-1e-7&&first.z+first.height>second.z+1e-7;
         if(overlap&&interferencePairs.length<100)interferencePairs.push({firstPartId:first.id,secondPartId:second.id});
       }
     }
