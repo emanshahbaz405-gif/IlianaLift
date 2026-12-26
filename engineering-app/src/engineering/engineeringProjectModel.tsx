@@ -32,6 +32,7 @@ export type EngineeringPart = {
   editable: boolean;
   featureOperation?: string;
   sourcePartIds?: string[];
+  attachmentPartId?: string;
   manufacturer?: string;
   manufacturerPartNumber?: string;
   manufacturerEvidence?: ManufacturerEvidence;
@@ -255,6 +256,15 @@ export function updateElevatorParametersAndLegacyDesign(
 ): EngineeringProjectModel {
   if (project.equipmentType !== "elevator") throw new Error("پارامترهای آسانسور را نمی‌توان روی پروژه پله‌برقی اعمال کرد.");
   return updateEngineeringParameters(project, patch);
+}
+
+export function updateEngineeringEquipmentGroup(project: EngineeringProjectModel, group: EngineeringEquipmentGroup): EngineeringProjectModel {
+  if (!Number.isInteger(group.count) || group.count < 1 || group.count > 8) throw new Error("تعداد دستگاه‌های گروه باید عدد صحیح بین ۱ تا ۸ باشد.");
+  if (!Number.isFinite(group.clearSpacingMm) || group.clearSpacingMm < 0) throw new Error("فاصله آزاد گروه باید عددی و نامنفی باشد.");
+  if (group.axis !== "x" && group.axis !== "y") throw new Error("محور جانمایی گروه معتبر نیست.");
+  const current = project.equipmentGroup || { count: 1, clearSpacingMm: 0, axis: "x" as const };
+  if (JSON.stringify(current) === JSON.stringify(group)) return project;
+  return { ...project, equipmentGroup: { ...group }, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
 export function updateEngineeringReview(project:EngineeringProjectModel,itemId:string,patch:Partial<EngineeringReviewItem>):EngineeringProjectModel {
