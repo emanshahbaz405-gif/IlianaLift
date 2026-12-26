@@ -410,7 +410,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                 index={index}
                 busy={busyId === project.id}
                 ownerName={isOwner ? ownerMap.get(project.user_id)?.full_name : undefined}
-                onOpen={() => onNavigate({ name: 'designer', target: { mode: 'edit', projectId: project.id } })}
+                onOpen={() => onNavigate({ name: 'cadWorkspace', equipmentType: project.category === 'escalator' ? 'escalator' : 'elevator', legacyProjectId: project.id })}
                 onDuplicate={() => handleDuplicate(project)}
                 onDelete={() => setPendingDelete(project)}
                 canManage={user?.role !== 'partner'}
