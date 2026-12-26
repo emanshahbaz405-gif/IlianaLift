@@ -89,6 +89,7 @@ export function createLibraryPart(kind: CadPartKind, model: LiftCadModel, sequen
     shaft: { name: "Auxiliary shaft envelope", x: 0, y: 0, z: 0, width: shaft.width, depth: shaft.depth, height: shaft.height },
     car: { name: "Additional car envelope", x: car.x, y: car.y, z: car.z, width: car.width, depth: car.depth, height: car.height },
     door: { name: "Additional entrance", x: car.x + (car.width - 800) / 2, y: car.y + car.depth - 35, z: car.z, width: 800, depth: 35, height: 2100 },
+    "landing-door": { name: "Additional landing entrance envelope", x: (shaft.width - 800) / 2, y: shaft.depth - 35, z: 0, width: 800, depth: 35, height: 2100, side: "front", doorOpening: model.parameters.doorOpening ?? "side" },
     "guide-rail": { name: "Additional guide rail", x: car.x - 90, y: car.y + 45, z: 0, width: 70, depth: 50, height: model.parameters.travelMm },
     counterweight: { name: "Additional counterweight", x: shaft.width - 180, y: car.y, z: car.z, width: 140, depth: 420, height: 1900 },
     buffer: { name: "Additional buffer", x: car.x + car.width / 2 - 100, y: car.y + car.depth / 2 - 100, z: -model.parameters.pitMm, width: 200, depth: 200, height: 300 },
