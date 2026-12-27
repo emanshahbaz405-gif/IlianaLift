@@ -48,7 +48,7 @@ export async function inspectDoorMechanismMotionCollisions(
     return { status: "blocked", travelMm, sampledFrames: 0, checkedPairs: 0, findings: [], unverifiedPartIds: [], reason: "هیچ لته مستقلی در اسمبلی درب وجود ندارد." };
   }
   const relevant = parts.filter(part => classifyDoorCollisionPair(leaves[0], part) !== null || leaves.some(leaf => leaf.id === part.id));
-  const unverifiedPartIds = relevant.filter(part => !part.occtMesh?.brep).map(part => part.id);
+  const unverifiedPartIds = relevant.filter(part => !part.occtMesh?.brep || part.geometryStatus === "stale").map(part => part.id);
   const opening = simulateDoorMechanismMotion(parts, 0, travelMm, frameCount);
   if (opening.status === "blocked") {
     return { status: "blocked", travelMm, sampledFrames: 0, checkedPairs: 0, findings: [], unverifiedPartIds, reason: opening.reason };
@@ -67,7 +67,7 @@ export async function inspectDoorMechanismMotionCollisions(
   for (const pass of passes) {
     for (const frame of pass.frames) {
       const frameRelevant = frame.parts.filter(part => relevant.some(item => item.id === part.id));
-      const exactParts = frameRelevant.filter(part => typeof part.occtMesh?.brep === "string" && part.occtMesh.brep.length > 0);
+      const exactParts = frameRelevant.filter(part => typeof part.occtMesh?.brep === "string" && part.occtMesh.brep.length > 0 && part.geometryStatus !== "stale");
       sampledFrames++;
       if (exactParts.length < 2) continue;
       const report = await inspect(exactParts, { volumeToleranceMm3: 0.001, distanceToleranceMm: 0.001, timeoutMs: 60000 });
@@ -79,7 +79,8 @@ export async function inspectDoorMechanismMotionCollisions(
         if (!first || !second) continue;
         const category = classifyDoorCollisionPair(first, second);
         if (!category || pair.kind === "separated") continue;
-        findings.push({ phase: pass.phase, frameIndex: frame.index, commandMm: frame.driverValue, category, pair });
+        const commandMm = pass.phase === "opening" ? travelMm * frame.index / Math.max(1, frameCount - 1) : travelMm * (frameCount - 1 - frame.index) / Math.max(1, frameCount - 1);
+        findings.push({ phase: pass.phase, frameIndex: frame.index, commandMm, category, pair });
       }
     }
   }
