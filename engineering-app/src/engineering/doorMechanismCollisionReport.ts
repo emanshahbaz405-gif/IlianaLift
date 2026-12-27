@@ -20,18 +20,17 @@ export type DoorMechanismCollisionReport = {
   reason: string;
 };
 
-const kindOf = (part: EngineeringPart) => (part.componentRole || part.kind || "").toLowerCase();
+const kindsOf = (part: EngineeringPart) => [part.kind, part.componentRole || ""].map(value => value.toLowerCase());
 export function classifyDoorCollisionPair(first: EngineeringPart, second: EngineeringPart): DoorCollisionCategory | null {
-  const a = kindOf(first), b = kindOf(second);
-  const aLeaf = a === "door-leaf" || first.kind === "door-leaf";
-  const bLeaf = b === "door-leaf" || second.kind === "door-leaf";
+  const firstKinds = kindsOf(first), secondKinds = kindsOf(second);
+  const aLeaf = firstKinds.includes("door-leaf");
+  const bLeaf = secondKinds.includes("door-leaf");
   if (!aLeaf && !bLeaf) return null;
-  const other = aLeaf ? second : first;
-  const role = kindOf(other);
-  if (role === "door-leaf" || other.kind === "door-leaf") return "leaf";
-  if (/door[-_ ]?(frame|jamb|header|sill|track)|frame|jamb/.test(role)) return "frame";
-  if (role === "car" || role === "cabin" || role.startsWith("cabin-") || role.includes("cabin")) return "cabin";
-  if (role.includes("operator")) return "operator";
+  const otherKinds = aLeaf ? secondKinds : firstKinds;
+  if (otherKinds.includes("door-leaf")) return "leaf";
+  if (otherKinds.some(role => /door[-_ ]?(frame|jamb|header|sill|track)|frame|jamb/.test(role))) return "frame";
+  if (otherKinds.some(role => role === "car" || role === "cabin" || role.startsWith("cabin-") || role.includes("cabin"))) return "cabin";
+  if (otherKinds.some(role => role.includes("operator"))) return "operator";
   return null;
 }
 
