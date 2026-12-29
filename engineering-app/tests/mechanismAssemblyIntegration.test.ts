@@ -223,11 +223,11 @@ describe("independent mechanism assemblies and motion evidence", () => {
   it("persists the elevator traction rope, sheave and moving-car reference assembly from the central model", () => {
     const initial = updateElevatorParametersAndLegacyDesign(
       createEngineeringProject("elevator", "Traction assembly integration"),
-      { tractionRopeCount: 4, tractionRopeDiameterMm: 10, tractionSuspensionRatio: 1,
+      { tractionRopeCount: 4, tractionRopeDiameterMm: 10, tractionSuspensionRatio: 2,
         tractionSheaveDiameterMm: 400, tractionSheaveGrooveCount: 4 },
     );
     const definition = {
-      kind: "elevator-traction" as const, reeving: "1:1" as const,
+      kind: "elevator-traction" as const, reeving: "2:1" as const,
       sheavePitchRadiusMm: 200, ropeCount: 4,
       carSuspensionPoints: [
         { x: 250, y: 250, z: 0 }, { x: 750, y: 250, z: 0 },
