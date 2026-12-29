@@ -450,7 +450,12 @@ export function updateEngineeringSketches(project: EngineeringProjectModel, sket
 }
 
 export function updateEngineeringJoints(project: EngineeringProjectModel, joints: CadJoint[]): EngineeringProjectModel {
-  return { ...project, joints, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  return synchronizeEngineeringMechanismAssemblies({
+    ...project,
+    joints,
+    revision: project.revision + 1,
+    updatedAt: new Date().toISOString(),
+  });
 }
 
 function synchronizeEscalatorGuideRailSweepFeatures(
