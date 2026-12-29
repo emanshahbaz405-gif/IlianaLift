@@ -53,6 +53,7 @@ export function useEngineeringCloudPersistence(
   },[]);
   useEffect(()=>{void refreshList();},[refreshList]);
   const persist=useCallback(async()=>{
+    if(accessLevel==='view'){setStatus('saved');setMessage('این پروژه فقط برای مشاهده به شما تخصیص داده شده است؛ برای ویرایش، دسترسی ویرایش لازم است.');return;}
     if(saving.current){pending.current=true;return;}
     saving.current=true;
     const snapshot=latest.current;
