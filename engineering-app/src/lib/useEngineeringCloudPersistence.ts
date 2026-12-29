@@ -16,7 +16,7 @@ export function useEngineeringCloudPersistence(
   const [projectId,setProjectId]=useState<string|null>(null);
   const projectIdRef=useRef<string|null>(projectId);
   projectIdRef.current=projectId;
-  const [serverRevision,setServerRevision]=useState(0);
+  const [serverRevision,setServerRevision]=useState(0);\n  const [accessLevel,setAccessLevel]=useState<'owner'|'view'|'edit'>('owner');
   const [projects,setProjects]=useState<EngineeringProjectSummary[]>([]);
   const [versions,setVersions]=useState<EngineeringProjectVersion[]>([]);
   const [status,setStatus]=useState<SaveState>('local');
@@ -62,7 +62,7 @@ export function useEngineeringCloudPersistence(
         ? await saveEngineeringProject(id,snapshot.name,snapshot,revision.current)
         : await createEngineeringProject(snapshot.name,snapshot);
       if(!id)skipNextAutosave.current=true;
-      setProjectId(result.id);setServerRevision(result.revision);revision.current=result.revision;
+      setProjectId(result.id);setServerRevision(result.revision);revision.current=result.revision;setAccessLevel(result.accessLevel||'owner');
       setStatus('saved');setMessage(`نسخه ${result.revision} در سرور ذخیره شد.`);
       try{localStorage.removeItem(draftKey(result.id));localStorage.removeItem(draftKey(snapshot.id));}
       catch(error){setMessage(error instanceof Error?`ذخیره سرور موفق بود؛ پاک‌سازی پیش‌نویس محلی انجام نشد: ${error.message}`:'ذخیره سرور موفق بود؛ پاک‌سازی پیش‌نویس محلی انجام نشد.');}
@@ -79,16 +79,16 @@ export function useEngineeringCloudPersistence(
       saving.current=false;
       if(pending.current){pending.current=false;queue.current=queue.current.then(()=>persist()).catch(()=>undefined);}
     }
-  },[projectId,refreshList,refreshVersions,writeLocalDraft]);
+  },[accessLevel,projectId,refreshList,refreshVersions,writeLocalDraft]);
   useEffect(()=>{
     if(skipNextAutosave.current){skipNextAutosave.current=false;return;}
     writeLocalDraft(projectId||project.id,project,revision.current);
-    if(!projectId||statusRef.current==='conflict')return;
+    if(!projectId||accessLevel==='view'||statusRef.current==='conflict')return;
     const timer=window.setTimeout(()=>{
       queue.current=queue.current.then(()=>persist()).catch(()=>undefined);
     },1200);
     return()=>window.clearTimeout(timer);
-  },[project,projectId,persist,writeLocalDraft]);
+  },[accessLevel,project,projectId,persist,writeLocalDraft]);
   useEffect(()=>{
     const retry=()=>{if(status==='offline'){queue.current=queue.current.then(()=>persist()).catch(()=>undefined);}};
     window.addEventListener('online',retry);
@@ -152,5 +152,5 @@ export function useEngineeringCloudPersistence(
       setStatus('offline');setMessage(error instanceof Error?error.message:'ذخیره نسخه بازیابی‌شده ناموفق بود.');
     }
   },[refreshList,refreshVersions]);
-  return {projectId,serverRevision,projects,versions,status,message,recoveryAvailable,saveNow,load,restoreLocalDraft,restoreVersion,saveRecoveredCopy,refreshList,refreshVersions};
+  return {projectId,serverRevision,accessLevel,projects,versions,status,message,recoveryAvailable,saveNow,load,restoreLocalDraft,restoreVersion,saveRecoveredCopy,refreshList,refreshVersions};
 }
