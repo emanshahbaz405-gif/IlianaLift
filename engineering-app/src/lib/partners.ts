@@ -9,3 +9,17 @@ export async function reviewPartner(userId:string,status:'approved'|'rejected',r
 export async function listProjectAssignments(){return (await request<{assignments:ProjectAssignment[]}>('/api/admin/project-assignments')).assignments;}
 export async function assignPartner(projectId:string,partnerUserId:string,accessLevel:'view'|'edit'){return request('/api/admin/projects/'+encodeURIComponent(projectId)+'/assignments',{method:'POST',body:JSON.stringify({partnerUserId,accessLevel})});}
 export async function removePartnerAssignment(projectId:string,partnerUserId:string){return request('/api/admin/projects/'+encodeURIComponent(projectId)+'/assignments/'+encodeURIComponent(partnerUserId),{method:'DELETE'});}
+
+export interface EngineeringProjectAssignment {
+  project_id:string; partner_user_id:string; access_level:'view'|'edit';
+  project_name:string; full_name:string; email:string; created_at:string;
+}
+export async function listEngineeringProjectAssignments(){
+  return (await request<{assignments:EngineeringProjectAssignment[]}>('/api/admin/engineering-project-assignments')).assignments;
+}
+export async function assignEngineeringProjectPartner(projectId:string,partnerUserId:string,accessLevel:'view'|'edit'){
+  return request<{ok:boolean;projectId:string;partnerUserId:string;accessLevel:'view'|'edit'}>('/api/admin/engineering-projects/'+encodeURIComponent(projectId)+'/assignments',{method:'POST',body:JSON.stringify({partnerUserId,accessLevel})});
+}
+export async function removeEngineeringProjectPartner(projectId:string,partnerUserId:string){
+  return request<{ok:boolean;removed:number}>('/api/admin/engineering-projects/'+encodeURIComponent(projectId)+'/assignments/'+encodeURIComponent(partnerUserId),{method:'DELETE'});
+}
