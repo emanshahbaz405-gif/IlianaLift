@@ -741,6 +741,48 @@ export function synchronizeEngineeringMechanismAssemblies(project: EngineeringPr
       generatedJoints.push(...result.joints);
       if (result.status === "blocked" && result.reason) blockedReasons.push("hydraulic-jack: " + result.reason);
     }
+    if (project.mechanismDefinition?.kind === "elevator-traction") {
+      const tractionDerived = deriveEngineeringProject(project);
+      const tractionParts = new Map(tractionDerived.parts.map(part => [part.id, part]));
+      const corePartIds = [
+        "shaft-main", "car-main", "counterweight-main", "traction-machine-main",
+        "traction-sheave-drive", "traction-sheave-car", "traction-sheave-counterweight",
+      ];
+      const partIds = corePartIds.filter(id => tractionParts.has(id));
+      const joints: CadJoint[] = [];
+      const shaft = tractionParts.get("shaft-main");
+      const addSlider = (partId: string, value: number) => {
+        const child = tractionParts.get(partId);
+        if (!shaft || !child) return;
+        joints.push({
+          id: "elevator-traction::main::slider::" + partId,
+          kind: "slider", parentPartId: shaft.id, childPartId: child.id,
+          offset: { x: child.x - shaft.x, y: child.y - shaft.y, z: child.z - shaft.z },
+          childOffset: { x: 0, y: 0, z: 0 }, axis: "z", value, motionDriven: true,
+        });
+      };
+      addSlider("car-main", tractionDerived.mechanismPose && "carDisplacementMm" in tractionDerived.mechanismPose ? tractionDerived.mechanismPose.carDisplacementMm : 0);
+      addSlider("counterweight-main", tractionDerived.mechanismPose && "counterweightDisplacementMm" in tractionDerived.mechanismPose ? tractionDerived.mechanismPose.counterweightDisplacementMm : 0);
+      const addFixed = (parentId: string, childId: string) => {
+        const parent = tractionParts.get(parentId), child = tractionParts.get(childId);
+        if (parent && child) joints.push(fixedJoint("elevator-traction::main::fixed::" + childId, parent, child));
+      };
+      addFixed("traction-machine-main", "traction-sheave-drive");
+      addFixed("car-main", "traction-sheave-car");
+      addFixed("counterweight-main", "traction-sheave-counterweight");
+      const reason = "حرکت طولی کابین و وزنه تعادل و مسیرهای طناب از مدل مرکزی بازسازی می‌شوند؛ اتصال‌های این اسمبلی فعلاً مرجع سینماتیکی هستند. شیار فلکه، مهار طناب، ترمز و هندسه ساخت باید با نقشه سازنده تأیید شوند.";
+      records.push({
+        id: "elevator-traction::main",
+        name: "Traction drive, suspension and moving sheaves",
+        partIds,
+        jointDefinitions: joints,
+        evidenceState: "centerline-only",
+        motionStatus: "review",
+        blockedReason: reason,
+        sourceRevision: project.revision,
+      });
+      blockedReasons.push("elevator-traction: " + reason);
+    }
   } else {
     const pose = derived.mechanismGeometry?.escalatorChain?.pose;
     if (pose) {
