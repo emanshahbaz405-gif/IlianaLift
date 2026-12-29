@@ -765,7 +765,12 @@ export function synchronizeEngineeringMechanismAssemblies(project: EngineeringPr
       addSlider("counterweight-main", tractionDerived.mechanismPose && "counterweightDisplacementMm" in tractionDerived.mechanismPose ? tractionDerived.mechanismPose.counterweightDisplacementMm : 0);
       const addFixed = (parentId: string, childId: string) => {
         const parent = tractionParts.get(parentId), child = tractionParts.get(childId);
-        if (parent && child) joints.push(fixedJoint("elevator-traction::main::fixed::" + childId, parent, child));
+        if (parent && child) joints.push({
+          id: "elevator-traction::main::fixed::" + childId,
+          kind: "fixed", parentPartId: parent.id, childPartId: child.id,
+          offset: { x: child.x - parent.x, y: child.y - parent.y, z: child.z - parent.z },
+          axis: "z",
+        });
       };
       addFixed("traction-machine-main", "traction-sheave-drive");
       addFixed("car-main", "traction-sheave-car");
