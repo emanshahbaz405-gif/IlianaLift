@@ -1,6 +1,12 @@
 name: IlianaLift staging validation
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/staging-validation.yml'
+      - 'cloudflare/worker/**'
+      - 'scripts/staging/**'
   workflow_dispatch:
 
 permissions:
