@@ -134,7 +134,7 @@ export async function handleEngineeringProjectRoute(request,env,user,path) {
     const rows=await env.DB.prepare("SELECT a.project_id,a.partner_user_id,a.access_level,a.created_at,p.name AS project_name,u.full_name,u.email FROM engineering_project_partner_assignments a JOIN engineering_projects p ON p.id=a.project_id JOIN users u ON u.id=a.partner_user_id ORDER BY a.created_at DESC").all();
     return json({assignments:rows.results||[]});
   }
-  const assignmentMatch=path.match(/^\\/api\\/admin\\/engineering-projects\\/([A-Za-z0-9_-]+)\\/assignments(?:\\/([A-Za-z0-9_-]+))?$/);
+  const assignmentMatch=path.match(/^\/api\/admin\/engineering-projects\/([A-Za-z0-9_-]+)\/assignments(?:\/([A-Za-z0-9_-]+))?$/);
   if(assignmentMatch){
     if(!user.is_owner)return json({error:"forbidden"},403);
     const projectId=assignmentMatch[1],partnerId=assignmentMatch[2];
