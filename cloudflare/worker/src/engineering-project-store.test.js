@@ -167,7 +167,7 @@ describe('full engineering D1 snapshots',()=>{
     expect(listed.find(item=>item.id===created.id).accessLevel).toBe('view');
     expect((await call(db,'/api/engineering-projects/'+created.id,partner)).status).toBe(200);
     expect((await call(db,'/api/engineering-projects/'+created.id,outsider)).status).toBe(404);
-    expect((await call(db,'/api/engineering-projects/'+created.id,'partner-a','PUT',{name:'Denied edit',document,expectedRevision:1})).status).toBe(403);
+    expect((await call(db,'/api/engineering-projects/'+created.id,partner,'PUT',{name:'Denied edit',document,expectedRevision:1})).status).toBe(403);
     const upgraded=await call(db,'/api/admin/engineering-projects/'+created.id+'/assignments',admin,'POST',{partnerUserId:'partner-a',accessLevel:'edit'});
     expect(upgraded.status).toBe(200);
     const edited=await call(db,'/api/engineering-projects/'+created.id,partner,'PUT',{name:'Partner edit',document,expectedRevision:1});
