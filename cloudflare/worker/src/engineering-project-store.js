@@ -211,10 +211,10 @@ export async function handleEngineeringProjectRoute(request,env,user,path) {
     let encoded;try{encoded=await encodeDocument(valid.document);}catch(e){return json({error:e.message==="payload_too_large"?"payload_too_large":"invalid_document"},e.message==="payload_too_large"?413:400);}
     const snapshotId=await saveSnapshot(env,{projectId:id,userId:current.user_id,revision:expected+1,parentRevision:expected,name:valid.name,equipmentType:valid.equipmentType,encoded,create:false});
     if(!snapshotId){
-      const latest=await env.DB.prepare("SELECT revision FROM engineering_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
+      const latest=await env.DB.prepare("SELECT revision FROM engineering_projects WHERE id=? AND user_id=?").bind(id,current.user_id).first();
       return json({error:"revision_conflict",currentRevision:Number(latest?.revision||expected)},409);
     }
-    const row=await env.DB.prepare("SELECT id,name,equipment_type,schema_version,revision,created_at,updated_at FROM engineering_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
+    const row=await env.DB.prepare("SELECT id,name,equipment_type,schema_version,revision,created_at,updated_at FROM engineering_projects WHERE id=?").bind(id).first();
     return json({...projectSummary({...row,access_level:access.accessLevel}),snapshotId});
   }
   if(request.method==="DELETE"){
