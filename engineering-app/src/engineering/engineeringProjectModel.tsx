@@ -743,7 +743,10 @@ export function synchronizeEngineeringMechanismAssemblies(project: EngineeringPr
     }
     if (project.mechanismDefinition?.kind === "elevator-traction") {
       const tractionDerived = deriveEngineeringProject(project);
-      const tractionParts = new Map(tractionDerived.parts.map(part => [part.id, part]));
+      const tractionParts = new Map([
+        ...tractionDerived.parts,
+        ...(tractionDerived.elevatorCadModel?.parts || []),
+      ].map(part => [part.id, part]));
       const corePartIds = [
         "shaft-main", "car-main", "counterweight-main", "traction-machine-main",
         "traction-sheave-drive", "traction-sheave-car", "traction-sheave-counterweight",
