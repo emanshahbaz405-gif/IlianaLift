@@ -2,7 +2,7 @@
 import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
 import { buildDoorMechanismAssembly, buildHydraulicJackAssembly, buildEscalatorChainAssembly, sampleDoorMechanismSweep, simulateDoorMechanismMotion, simulateHydraulicJackMotion } from "../src/engineering/mechanismAssemblyIntegration";
 import { simulateAssemblyMotion } from "../src/engineering/cadKernel";
-import { createEngineeringProject, updateEngineeringParameters, updateEngineeringMechanism, updateEngineeringJoints, updateEngineeringPart, serializeEngineeringProject, parseEngineeringProjectModel, deriveEngineeringProject } from "../src/engineering/engineeringProjectModel";
+import { createEngineeringProject, updateEngineeringParameters, updateElevatorParametersAndLegacyDesign, updateEngineeringMechanism, updateEngineeringJoints, updateEngineeringPart, serializeEngineeringProject, parseEngineeringProjectModel, deriveEngineeringProject } from "../src/engineering/engineeringProjectModel";
 import { solveEscalatorChainPose, type EscalatorTrackDefinition } from "../src/engineering/mechanismKinematics";
 
 const part = (id: string, kind: string, values: Partial<EngineeringPart> = {}): EngineeringPart => ({
@@ -219,4 +219,50 @@ describe("independent mechanism assemblies and motion evidence", () => {
     const looped = buildEscalatorChainAssembly(solveEscalatorChainPose(escalator, first.pathLengthMm));
     expect(looped.parts.map(item => [item.x,item.y,item.z])).toEqual(firstAssembly.parts.map(item => [item.x,item.y,item.z]));
   });
+
+  it("persists the elevator traction rope, sheave and moving-car reference assembly from the central model", () => {
+    const initial = updateElevatorParametersAndLegacyDesign(
+      createEngineeringProject("elevator", "Traction assembly integration"),
+      { tractionRopeCount: 4, tractionRopeDiameterMm: 10, tractionSuspensionRatio: 1,
+        tractionSheaveDiameterMm: 400, tractionSheaveGrooveCount: 4 },
+    );
+    const definition = {
+      kind: "elevator-traction" as const, reeving: "1:1" as const,
+      sheavePitchRadiusMm: 200, ropeCount: 4,
+      carSuspensionPoints: [
+        { x: 250, y: 250, z: 0 }, { x: 750, y: 250, z: 0 },
+        { x: 250, y: 750, z: 0 }, { x: 750, y: 750, z: 0 },
+      ],
+      counterweightSuspensionPoints: [
+        { x: 1500, y: 250, z: 0 }, { x: 1600, y: 250, z: 0 },
+        { x: 1500, y: 750, z: 0 }, { x: 1600, y: 750, z: 0 },
+      ],
+      initialCarZMm: 9000, initialCounterweightZMm: 9000,
+      carTravelMinZMm: 500, carTravelMaxZMm: 17500,
+      counterweightTravelMinZMm: 500, counterweightTravelMaxZMm: 17500,
+      shaftPitFloorZMm: -1400, shaftOverheadCeilingZMm: 22200,
+      carHeightMm: 2200, requiredPitClearanceMm: 500, requiredOverheadClearanceMm: 1800,
+    };
+    const project = updateEngineeringMechanism(initial, definition, 0.5);
+    const record = project.mechanismAssemblyRecords?.find(item => item.id === "elevator-traction::main");
+    expect(record).toBeDefined();
+    expect(record?.evidenceState).toBe("centerline-only");
+    expect(record?.motionStatus).toBe("review");
+    expect(record?.sourceRevision).toBe(project.revision);
+    expect(record?.partIds).toEqual(expect.arrayContaining([
+      "shaft-main", "car-main", "counterweight-main", "traction-machine-main",
+      "traction-sheave-drive", "traction-sheave-car", "traction-sheave-counterweight",
+    ]));
+    expect(record?.jointDefinitions?.filter(joint => joint.kind === "slider").map(joint => joint.childPartId).sort())
+      .toEqual(["car-main", "counterweight-main"]);
+    expect(record?.jointDefinitions?.filter(joint => joint.kind === "fixed")).toHaveLength(3);
+    expect(record?.blockedReason).toContain("نقشه سازنده");
+    const restored = parseEngineeringProjectModel(JSON.parse(serializeEngineeringProject(project)));
+    expect(restored.mechanismAssemblyRecords?.find(item => item.id === "elevator-traction::main")?.jointDefinitions)
+      .toEqual(record?.jointDefinitions);
+    const derived = deriveEngineeringProject(project);
+    expect(derived.mechanismPose && "carDisplacementMm" in derived.mechanismPose).toBe(true);
+    expect(derived.elevatorCadModel?.paths.filter(item => item.kind === "traction-rope")).toHaveLength(4);
+  });
+
 });
