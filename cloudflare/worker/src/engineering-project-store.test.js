@@ -2,12 +2,14 @@
 import { handleEngineeringProjectRoute } from './engineering-project-store.js';
 
 function fakeD1(){
-  const projects=new Map(),snapshots=new Map(),chunks=new Map();
+  const projects=new Map(),snapshots=new Map(),chunks=new Map(),assignments=new Map();
   const first=(sql,args)=>{
       if(sql.includes('FROM engineering_projects p JOIN users u ON u.id=p.user_id WHERE p.id=?')){const row=projects.get(args[0]);return row?{...row,owner_name:'Customer A',owner_email:'customer@example.test',owner_phone:'09120000000'}:null;}
 
       if(sql.includes('FROM engineering_projects WHERE id=? AND user_id=?')){const row=projects.get(args[0]);return row&&row.user_id===args[1]?{...row}:null;}
       if(sql.includes('FROM engineering_projects WHERE id=?')){const row=projects.get(args[0]);return row?{...row}:null;}
+      if(sql.includes('FROM engineering_project_partner_assignments WHERE project_id=? AND partner_user_id=?')){const row=assignments.get(args[0]+'|'+args[1]);return row?{...row}:null;}
+      if(sql.includes("FROM users u JOIN partner_applications pa"))return args[0]==='partner-a'?{id:'partner-a'}:null;
       if(sql.includes('FROM engineering_project_snapshots WHERE id=?')){const row=snapshots.get(args[0]);return row&&row.project_id===args[1]&&row.user_id===args[2]?{...row}:null;}
       if(sql.includes('FROM engineering_project_snapshots WHERE project_id=? AND user_id=? AND revision=?')){const row=[...snapshots.values()].find(x=>x.project_id===args[0]&&x.user_id===args[1]&&x.revision===args[2]);return row?{...row}:null;}
       return null;
@@ -15,7 +17,9 @@ function fakeD1(){
   const all=(sql,args)=>{
       if(sql.includes('FROM engineering_projects p JOIN users u'))return {results:[...projects.values()].map(row=>({...row,owner_name:'Customer A',owner_email:'customer@example.test',owner_phone:'09120000000'}))};
 
-      if(sql.includes('FROM engineering_projects WHERE user_id=?'))return {results:[...projects.values()].filter(x=>x.user_id===args[0]).map(x=>({...x}))};
+      if(sql.includes('UNION ALL SELECT p.id,p.name,p.equipment_type')){const [ownerId,partnerId]=args;const owned=[...projects.values()].filter(x=>x.user_id===ownerId).map(x=>({...x,access_level:'owner'}));const shared=[...assignments.values()].filter(x=>x.partner_user_id===partnerId).map(x=>({...projects.get(x.project_id),access_level:x.access_level})).filter(x=>x.id&&x.user_id!==partnerId);return {results:[...owned,...shared]};}
+      if(sql.includes('FROM engineering_project_partner_assignments a JOIN engineering_projects'))return {results:[...assignments.values()].map(x=>({...x,project_name:projects.get(x.project_id)?.name,full_name:'Partner A',email:'partner@example.test'}))};
+      if(sql.includes('FROM engineering_projects WHERE user_id=?'))return {results:[...projects.values()].filter(x=>x.user_id===args[0]).map(x=>({...x,access_level:'owner'}))};
       if(sql.includes('FROM engineering_project_chunks WHERE snapshot_id=?'))return {results:[...(chunks.get(args[0])||[])].sort((a,b)=>a.chunk_index-b.chunk_index).map(x=>({...x}))};
       if(sql.includes('FROM engineering_project_snapshots WHERE project_id=? AND user_id=?'))return {results:[...snapshots.values()].filter(x=>x.project_id===args[0]&&x.user_id===args[1]).sort((a,b)=>b.revision-a.revision).map(x=>({...x}))};
       return {results:[]};
@@ -52,6 +56,8 @@ function fakeD1(){
     if(sql.startsWith('DELETE FROM engineering_project_snapshots')){
       const [id]=args,s=snapshots.get(id);if(s){snapshots.delete(id);chunks.delete(id);return {meta:{changes:1}};}return {meta:{changes:0}};
     }
+    if(sql.startsWith('INSERT INTO engineering_project_partner_assignments')){const [project_id,partner_user_id,assigned_by,access_level]=args;assignments.set(project_id+'|'+partner_user_id,{project_id,partner_user_id,assigned_by,access_level,created_at:'now'});return {meta:{changes:1}};}
+    if(sql.startsWith('DELETE FROM engineering_project_partner_assignments')){const [project_id,partner_user_id]=args;const key=project_id+'|'+partner_user_id;const found=assignments.delete(key);return {meta:{changes:found?1:0}};}
     if(sql.startsWith('DELETE FROM engineering_projects')){
       const [id,user_id]=args,row=projects.get(id);if(!row||row.user_id!==user_id)return {meta:{changes:0}};
       projects.delete(id);return {meta:{changes:1}};
@@ -59,7 +65,7 @@ function fakeD1(){
     return {meta:{changes:0}};
   }
   return {
-    projects,snapshots,chunks,
+    projects,snapshots,chunks,assignments,
     prepare(sql){let args=[];const item={sql,get args(){return args;},bind(...values){args=values;return this;},first:()=>first(sql,args),all:()=>all(sql,args),run:()=>execute(sql,args)};return item;},
     async batch(items){return Promise.all(items.map(item=>execute(item.sql,item.args)));}
   };
@@ -144,4 +150,34 @@ describe('full engineering D1 snapshots',()=>{
     expect(response.status).toBe(500);
     expect((await response.json()).error).toBe('snapshot_corrupt');
   });
+
+  it('grants approved partners only their assigned CAD projects and enforces view/edit permissions',async()=>{
+    const db=fakeD1(),document={schemaVersion:1,equipmentType:'elevator',project:makeModel()};
+    const created=await (await call(db,'/api/engineering-projects','customer-owner','POST',{name:'Shared CAD',document})).json();
+    const owner={id:'customer-owner',role:'customer',is_admin:false};
+    const partner={id:'partner-a',role:'partner',is_admin:false,partner_status:'approved'};
+    const outsider={id:'partner-b',role:'partner',is_admin:false,partner_status:'approved'};
+    const admin={id:'site-owner',role:'admin',is_admin:true,is_owner:true};
+    const assigned=await call(db,'/api/admin/engineering-projects/'+created.id+'/assignments',admin,'POST',{partnerUserId:'partner-a',accessLevel:'view'});
+    expect(assigned.status).toBe(200);
+    expect((await assigned.json()).accessLevel).toBe('view');
+    expect((await call(db,'/api/engineering-projects',partner)).status).toBe(200);
+    const listed=(await (await call(db,'/api/engineering-projects',partner)).json()).projects;
+    expect(listed.map(item=>item.id)).toContain(created.id);
+    expect(listed.find(item=>item.id===created.id).accessLevel).toBe('view');
+    expect((await call(db,'/api/engineering-projects/'+created.id,partner)).status).toBe(200);
+    expect((await call(db,'/api/engineering-projects/'+created.id,outsider)).status).toBe(404);
+    expect((await call(db,'/api/engineering-projects/'+created.id,'partner-a','PUT',{name:'Denied edit',document,expectedRevision:1})).status).toBe(403);
+    const upgraded=await call(db,'/api/admin/engineering-projects/'+created.id+'/assignments',admin,'POST',{partnerUserId:'partner-a',accessLevel:'edit'});
+    expect(upgraded.status).toBe(200);
+    const edited=await call(db,'/api/engineering-projects/'+created.id,partner,'PUT',{name:'Partner edit',document,expectedRevision:1});
+    expect(edited.status).toBe(200);
+    expect((await edited.json()).revision).toBe(2);
+    expect(db.projects.get(created.id).user_id).toBe('customer-owner');
+    expect((await call(db,'/api/engineering-projects/'+created.id,partner,'DELETE')).status).toBe(403);
+    expect((await call(db,'/api/engineering-projects/'+created.id,owner)).status).toBe(200);
+    expect((await call(db,'/api/admin/engineering-projects/'+created.id+'/assignments/partner-a',admin,'DELETE')).status).toBe(200);
+    expect((await call(db,'/api/engineering-projects/'+created.id,partner)).status).toBe(404);
+  });
+
 });
