@@ -215,7 +215,7 @@ export async function handleEngineeringProjectRoute(request,env,user,path) {
       return json({error:"revision_conflict",currentRevision:Number(latest?.revision||expected)},409);
     }
     const row=await env.DB.prepare("SELECT id,name,equipment_type,schema_version,revision,created_at,updated_at FROM engineering_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
-    return json({...projectSummary(row),snapshotId});
+    return json({...projectSummary({...row,access_level:access.accessLevel}),snapshotId});
   }
   if(request.method==="DELETE"){
     const access=await projectAccess(env,id,user);
