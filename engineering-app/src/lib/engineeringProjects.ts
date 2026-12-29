@@ -3,7 +3,7 @@ import type { EngineeringProjectModel } from '@/engineering/engineeringProjectMo
 
 export interface EngineeringProjectSummary {
   id:string; name:string; equipmentType:'elevator'|'escalator'; schemaVersion:number;
-  revision:number; createdAt:string; updatedAt:string; snapshotId?:string;
+  revision:number; createdAt:string; updatedAt:string; snapshotId?:string; accessLevel?:'owner'|'view'|'edit';
 }
 export interface EngineeringProjectSnapshot extends EngineeringProjectSummary {
   snapshot:{id:string;revision:number;parentRevision:number|null;createdAt:string;document:EngineeringProjectModel};
