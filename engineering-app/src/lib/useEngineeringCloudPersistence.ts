@@ -101,7 +101,7 @@ export function useEngineeringCloudPersistence(
   },[persist]);
   const load=useCallback(async(id:string)=>{
     const result=await loadEngineeringProject(id);
-    setProjectId(result.id);setServerRevision(result.revision);revision.current=result.revision;
+    setProjectId(result.id);setServerRevision(result.revision);revision.current=result.revision;setAccessLevel(result.accessLevel||'owner');
     skipNextAutosave.current=true;
     const key=draftKey(result.id);
     let staleLocalDraft=false,hasLocalDraft=false;
@@ -143,7 +143,7 @@ export function useEngineeringCloudPersistence(
     try{
       const result=await createEngineeringProject(`${model.name} - بازیابی‌شده`,model);
       skipNextAutosave.current=true;
-      setProjectId(result.id);setServerRevision(result.revision);revision.current=result.revision;
+      setProjectId(result.id);setServerRevision(result.revision);revision.current=result.revision;setAccessLevel('owner');
       setStatus('saved');setMessage('نسخه بازیابی‌شده به‌عنوان پروژه مستقل ذخیره شد.');
       try{localStorage.removeItem(draftKey(result.id));localStorage.removeItem(draftKey(model.id));}
       catch(error){setMessage(error instanceof Error?`پروژه ذخیره شد؛ پاک‌سازی پیش‌نویس محلی انجام نشد: ${error.message}`:'پروژه ذخیره شد؛ پاک‌سازی پیش‌نویس محلی انجام نشد.');}
