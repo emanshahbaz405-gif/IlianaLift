@@ -78,7 +78,15 @@ async function readSnapshot(env,project,snapshotId=project.head_snapshot_id) {
   let document;try{document=JSON.parse(decoder.decode(bytes));}catch{throw new Error("snapshot_corrupt");}
   return {id:snapshot.id,revision:Number(snapshot.revision),parentRevision:snapshot.parent_revision===null?null:Number(snapshot.parent_revision),createdAt:snapshot.created_at,document};
 }
-function projectSummary(row){return {id:row.id,name:row.name,equipmentType:row.equipment_type,schemaVersion:Number(row.schema_version),revision:Number(row.revision),createdAt:row.created_at,updatedAt:row.updated_at};}
+function projectSummary(row){return {id:row.id,name:row.name,equipmentType:row.equipment_type,schemaVersion:Number(row.schema_version),revision:Number(row.revision),createdAt:row.created_at,updatedAt:row.updated_at,accessLevel:row.access_level||"owner"};}
+async function projectAccess(env,id,user){
+  const project=await env.DB.prepare("SELECT id,user_id,name,equipment_type,schema_version,revision,head_snapshot_id,created_at,updated_at FROM engineering_projects WHERE id=?").bind(id).first();
+  if(!project)return null;
+  if(project.user_id===user.id)return {project,accessLevel:"owner"};
+  if(user.role!=="partner")return null;
+  const assignment=await env.DB.prepare("SELECT access_level FROM engineering_project_partner_assignments WHERE project_id=? AND partner_user_id=?").bind(id,user.id).first();
+  return assignment?{project,accessLevel:assignment.access_level}:null;
+}
 async function saveSnapshot(env,{projectId,userId,revision,parentRevision,name,equipmentType,encoded,create}) {
   const snapshotId=crypto.randomUUID();
   const statements=[];
@@ -120,8 +128,40 @@ export async function handleEngineeringProjectRoute(request,env,user,path) {
       return json({...projectSummary(row),owner:{userId:row.user_id,fullName:row.owner_name,email:row.owner_email,phone:row.owner_phone},snapshot});
     } catch { return json({error:"snapshot_corrupt"},500); }
   }
+  if(path==="/api/admin/engineering-project-assignments"){
+    if(!user.is_owner)return json({error:"forbidden"},403);
+    if(request.method!=="GET")return json({error:"method_not_allowed"},405);
+    const rows=await env.DB.prepare("SELECT a.project_id,a.partner_user_id,a.access_level,a.created_at,p.name AS project_name,u.full_name,u.email FROM engineering_project_partner_assignments a JOIN engineering_projects p ON p.id=a.project_id JOIN users u ON u.id=a.partner_user_id ORDER BY a.created_at DESC").all();
+    return json({assignments:rows.results||[]});
+  }
+  const assignmentMatch=path.match(/^\\/api\\/admin\\/engineering-projects\\/([A-Za-z0-9_-]+)\\/assignments(?:\\/([A-Za-z0-9_-]+))?$/);
+  if(assignmentMatch){
+    if(!user.is_owner)return json({error:"forbidden"},403);
+    const projectId=assignmentMatch[1],partnerId=assignmentMatch[2];
+    if(request.method==="POST"&&!partnerId){
+      const parsed=await readJson(request);if(parsed.error)return json({error:parsed.error},400);
+      const targetId=String(parsed.data?.partnerUserId||""),accessLevel=String(parsed.data?.accessLevel||"view");
+      if(!targetId||targetId===user.id||!["view","edit"].includes(accessLevel))return json({error:"invalid_input"},400);
+      const [project,partner]=await Promise.all([
+        env.DB.prepare("SELECT id FROM engineering_projects WHERE id=?").bind(projectId).first(),
+        env.DB.prepare("SELECT u.id FROM users u JOIN partner_applications pa ON pa.user_id=u.id WHERE u.id=? AND u.role='partner' AND pa.status='approved'").bind(targetId).first()
+      ]);
+      if(!project||!partner)return json({error:"project_or_approved_partner_not_found"},404);
+      await env.DB.prepare("INSERT INTO engineering_project_partner_assignments(project_id,partner_user_id,assigned_by,access_level) VALUES(?,?,?,?) ON CONFLICT(project_id,partner_user_id) DO UPDATE SET assigned_by=excluded.assigned_by,access_level=excluded.access_level").bind(projectId,targetId,user.id,accessLevel).run();
+      return json({ok:true,projectId,partnerUserId:targetId,accessLevel});
+    }
+    if(request.method==="DELETE"&&partnerId){
+      const result=await env.DB.prepare("DELETE FROM engineering_project_partner_assignments WHERE project_id=? AND partner_user_id=?").bind(projectId,partnerId).run();
+      return json({ok:true,removed:Number(result.meta.changes||0)});
+    }
+    return json({error:"method_not_allowed"},405);
+  }
   if(path==="/api/engineering-projects"&&request.method==="GET"){
-    const rows=await env.DB.prepare("SELECT id,name,equipment_type,schema_version,revision,created_at,updated_at FROM engineering_projects WHERE user_id=? ORDER BY updated_at DESC").bind(user.id).all();
+    if(user.role==="partner"){
+      const rows=await env.DB.prepare("SELECT id,name,equipment_type,schema_version,revision,created_at,updated_at,'owner' AS access_level FROM engineering_projects WHERE user_id=? UNION ALL SELECT p.id,p.name,p.equipment_type,p.schema_version,p.revision,p.created_at,p.updated_at,a.access_level FROM engineering_projects p JOIN engineering_project_partner_assignments a ON a.project_id=p.id WHERE a.partner_user_id=? AND p.user_id<>? ORDER BY updated_at DESC").bind(user.id,user.id,user.id).all();
+      return json({projects:(rows.results||[]).map(projectSummary)});
+    }
+    const rows=await env.DB.prepare("SELECT id,name,equipment_type,schema_version,revision,created_at,updated_at,'owner' AS access_level FROM engineering_projects WHERE user_id=? ORDER BY updated_at DESC").bind(user.id).all();
     return json({projects:(rows.results||[]).map(projectSummary)});
   }
   if(path==="/api/engineering-projects"&&request.method==="POST"){
@@ -129,14 +169,15 @@ export async function handleEngineeringProjectRoute(request,env,user,path) {
     const valid=validateDocument(parsed.data);if(!valid)return json({error:"invalid_engineering_document"},400);
     let encoded;try{encoded=await encodeDocument(valid.document);}catch(e){return json({error:e.message==="payload_too_large"?"payload_too_large":"invalid_document"},e.message==="payload_too_large"?413:400);}
     const id=crypto.randomUUID(),snapshotId=await saveSnapshot(env,{projectId:id,userId:user.id,revision:1,parentRevision:null,name:valid.name,equipmentType:valid.equipmentType,encoded,create:true});
-    const row=await env.DB.prepare("SELECT id,name,equipment_type,schema_version,revision,created_at,updated_at FROM engineering_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
+    const row=await env.DB.prepare("SELECT id,name,equipment_type,schema_version,revision,created_at,updated_at FROM engineering_projects WHERE id=?").bind(id).first();
     return json({...projectSummary(row),snapshotId},201);
   }
   const versionMatch=path.match(/^\/api\/engineering-projects\/([\w-]+)\/versions(?:\/(\d+))?$/);
   if(versionMatch&&request.method==="GET"){
     const id=versionMatch[1],revision=versionMatch[2];
-    const project=await env.DB.prepare("SELECT id,user_id,head_snapshot_id FROM engineering_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
-    if(!project)return json({error:"not_found"},404);
+    const access=await projectAccess(env,id,user);
+    if(!access)return json({error:"not_found"},404);
+    const project=access.project;
     if(!revision){
       const rows=await env.DB.prepare("SELECT id,revision,parent_revision,document_sha256,byte_length,chunk_count,created_at FROM engineering_project_snapshots WHERE project_id=? AND user_id=? ORDER BY revision DESC").bind(id,user.id).all();
       return json({versions:(rows.results||[]).map(row=>({id:row.id,revision:Number(row.revision),parentRevision:row.parent_revision===null?null:Number(row.parent_revision),sha256:row.document_sha256,byteLength:Number(row.byte_length),chunkCount:Number(row.chunk_count),createdAt:row.created_at}))});
@@ -150,9 +191,10 @@ export async function handleEngineeringProjectRoute(request,env,user,path) {
   if(!match)return null;
   const id=match[1];
   if(request.method==="GET"){
-    const row=await env.DB.prepare("SELECT id,name,equipment_type,schema_version,revision,head_snapshot_id,created_at,updated_at,user_id FROM engineering_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
-    if(!row)return json({error:"not_found"},404);
-    try{const snapshot=await readSnapshot(env,row);if(!snapshot)return json({error:"snapshot_missing"},500);return json({...projectSummary(row),snapshot});}
+    const access=await projectAccess(env,id,user);
+    if(!access)return json({error:"not_found"},404);
+    const row=access.project;
+    try{const snapshot=await readSnapshot(env,row);if(!snapshot)return json({error:"snapshot_missing"},500);return json({...projectSummary({...row,access_level:access.accessLevel}),snapshot});}
     catch{return json({error:"snapshot_corrupt"},500);}
   }
   if(request.method==="PUT"){
@@ -160,11 +202,14 @@ export async function handleEngineeringProjectRoute(request,env,user,path) {
     const valid=validateDocument(parsed.data);
     const expected=parsed.data?.expectedRevision;
     if(!valid||!Number.isInteger(expected)||expected<1)return json({error:"invalid_input"},400);
-    const current=await env.DB.prepare("SELECT id,revision,user_id FROM engineering_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
+    const access=await projectAccess(env,id,user);
+    if(!access)return json({error:"not_found"},404);
+    if(access.accessLevel==="view")return json({error:"forbidden"},403);
+    const current=await env.DB.prepare("SELECT id,revision,user_id FROM engineering_projects WHERE id=?").bind(id).first();
     if(!current)return json({error:"not_found"},404);
     if(Number(current.revision)!==expected)return json({error:"revision_conflict",currentRevision:Number(current.revision)},409);
     let encoded;try{encoded=await encodeDocument(valid.document);}catch(e){return json({error:e.message==="payload_too_large"?"payload_too_large":"invalid_document"},e.message==="payload_too_large"?413:400);}
-    const snapshotId=await saveSnapshot(env,{projectId:id,userId:user.id,revision:expected+1,parentRevision:expected,name:valid.name,equipmentType:valid.equipmentType,encoded,create:false});
+    const snapshotId=await saveSnapshot(env,{projectId:id,userId:current.user_id,revision:expected+1,parentRevision:expected,name:valid.name,equipmentType:valid.equipmentType,encoded,create:false});
     if(!snapshotId){
       const latest=await env.DB.prepare("SELECT revision FROM engineering_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
       return json({error:"revision_conflict",currentRevision:Number(latest?.revision||expected)},409);
@@ -173,6 +218,9 @@ export async function handleEngineeringProjectRoute(request,env,user,path) {
     return json({...projectSummary(row),snapshotId});
   }
   if(request.method==="DELETE"){
+    const access=await projectAccess(env,id,user);
+    if(!access)return json({error:"not_found"},404);
+    if(access.accessLevel!=="owner")return json({error:"forbidden"},403);
     const result=await env.DB.prepare("DELETE FROM engineering_projects WHERE id=? AND user_id=?").bind(id,user.id).run();
     return result.meta.changes?json({ok:true}):json({error:"not_found"},404);
   }
