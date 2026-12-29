@@ -2,7 +2,7 @@
 import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
 import { buildDoorMechanismAssembly, buildHydraulicJackAssembly, buildEscalatorChainAssembly, sampleDoorMechanismSweep, simulateDoorMechanismMotion, simulateHydraulicJackMotion } from "../src/engineering/mechanismAssemblyIntegration";
 import { simulateAssemblyMotion } from "../src/engineering/cadKernel";
-import { createEngineeringProject, updateEngineeringParameters, updateEngineeringMechanism, updateEngineeringPart, serializeEngineeringProject, parseEngineeringProjectModel, deriveEngineeringProject } from "../src/engineering/engineeringProjectModel";
+import { createEngineeringProject, updateEngineeringParameters, updateEngineeringMechanism, updateEngineeringJoints, updateEngineeringPart, serializeEngineeringProject, parseEngineeringProjectModel, deriveEngineeringProject } from "../src/engineering/engineeringProjectModel";
 import { solveEscalatorChainPose, type EscalatorTrackDefinition } from "../src/engineering/mechanismKinematics";
 
 const part = (id: string, kind: string, values: Partial<EngineeringPart> = {}): EngineeringPart => ({
@@ -172,6 +172,17 @@ describe("independent mechanism assemblies and motion evidence", () => {
     expect(configured?.jointDefinitions?.some(joint => joint.kind === "slider" && joint.motionDriven)).toBe(true);
     expect(configured?.jointDefinitions?.some(joint => joint.kind === "fixed")).toBe(true);
     expect(project.joints?.some(joint => joint.id.startsWith("door-mechanism::") && joint.kind === "slider")).toBe(false);
+  });
+
+  it("refreshes mechanism assembly provenance after user joint edits", () => {
+    let project = createEngineeringProject("elevator", "joint revision synchronization");
+    project = updateEngineeringParameters(project, { doorWidthMm: 900 });
+    expect(project.mechanismAssemblySourceRevision).toBe(project.revision);
+    const updated = updateEngineeringJoints(project, [...(project.joints || [])]);
+    expect(updated.revision).toBe(project.revision + 1);
+    expect(updated.mechanismAssemblySourceRevision).toBe(updated.revision);
+    expect(updated.mechanismAssemblyRecords?.every(record => record.sourceRevision === updated.revision)).toBe(true);
+    expect(updated.mechanismAssemblyRecords?.map(record => record.id)).toEqual(project.mechanismAssemblyRecords?.map(record => record.id));
   });
 
   it("persists escalator chain assemblies as centerline references while keeping sprocket contact blocked", () => {
