@@ -179,10 +179,10 @@ export async function handleEngineeringProjectRoute(request,env,user,path) {
     if(!access)return json({error:"not_found"},404);
     const project=access.project;
     if(!revision){
-      const rows=await env.DB.prepare("SELECT id,revision,parent_revision,document_sha256,byte_length,chunk_count,created_at FROM engineering_project_snapshots WHERE project_id=? AND user_id=? ORDER BY revision DESC").bind(id,user.id).all();
+      const rows=await env.DB.prepare("SELECT id,revision,parent_revision,document_sha256,byte_length,chunk_count,created_at FROM engineering_project_snapshots WHERE project_id=? AND user_id=? ORDER BY revision DESC").bind(id,project.user_id).all();
       return json({versions:(rows.results||[]).map(row=>({id:row.id,revision:Number(row.revision),parentRevision:row.parent_revision===null?null:Number(row.parent_revision),sha256:row.document_sha256,byteLength:Number(row.byte_length),chunkCount:Number(row.chunk_count),createdAt:row.created_at}))});
     }
-    const selected=await env.DB.prepare("SELECT id FROM engineering_project_snapshots WHERE project_id=? AND user_id=? AND revision=?").bind(id,user.id,Number(revision)).first();
+    const selected=await env.DB.prepare("SELECT id FROM engineering_project_snapshots WHERE project_id=? AND user_id=? AND revision=?").bind(id,project.user_id,Number(revision)).first();
     if(!selected)return json({error:"version_not_found"},404);
     try{const snapshot=await readSnapshot(env,project,selected.id);if(!snapshot)return json({error:"snapshot_missing"},500);return json({projectId:id,snapshot});}
     catch{return json({error:"snapshot_corrupt"},500);}
