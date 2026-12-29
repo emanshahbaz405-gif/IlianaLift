@@ -1182,3 +1182,79 @@ test("OCCT sweep-solid produces a closed positive-volume solid along an open pat
   expect(Number(result.volumeMm3)).toBeGreaterThan(0);
   expect(result.topology?.solid).toBe(1);
 });
+
+
+test("Sketch-to-solid profile validation covers winding, self-intersection, duplicate edges and near-touching holes", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/");
+  const cases = [
+    {
+      name: "reversed outer loop with contained circular hole",
+      sketch: { plane: "XY", entities: [
+        { id: "outer-reversed", kind: "polyline", closed: true, points: [
+          { x: -50, y: -50 }, { x: -50, y: 50 }, { x: 50, y: 50 }, { x: 50, y: -50 }
+        ] },
+        { id: "inner-hole", kind: "circle", closed: true, points: [{ x: 0, y: 0 }], radius: 10 }
+      ] },
+      valid: true
+    },
+    {
+      name: "self-intersecting bow-tie",
+      sketch: { plane: "XY", entities: [
+        { id: "bow-tie", kind: "polyline", closed: true, points: [
+          { x: 0, y: 0 }, { x: 20, y: 20 }, { x: 0, y: 20 }, { x: 20, y: 0 }
+        ] }
+      ] },
+      valid: false
+    },
+    {
+      name: "zero-length duplicate consecutive edge",
+      sketch: { plane: "XY", entities: [
+        { id: "zero-edge", kind: "polyline", closed: true, points: [
+          { x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 20 }, { x: 0, y: 20 }
+        ] }
+      ] },
+      valid: false
+    },
+    {
+      name: "hole tangent to outer boundary",
+      sketch: { plane: "XY", entities: [
+        { id: "outer", kind: "polyline", closed: true, points: [
+          { x: -50, y: -50 }, { x: 50, y: -50 }, { x: 50, y: 50 }, { x: -50, y: 50 }
+        ] },
+        { id: "tangent-hole", kind: "circle", closed: true, points: [{ x: 49, y: 0 }], radius: 1 }
+      ] },
+      valid: false
+    },
+    {
+      name: "duplicate closed profile identifiers",
+      sketch: { plane: "XY", entities: [
+        { id: "duplicate", kind: "polyline", closed: true, points: [
+          { x: -50, y: -50 }, { x: 50, y: -50 }, { x: 50, y: 50 }, { x: -50, y: 50 }
+        ] },
+        { id: "duplicate", kind: "circle", closed: true, points: [{ x: 0, y: 0 }], radius: 5 }
+      ] },
+      valid: false
+    }
+  ];
+  const results = await page.evaluate(async (inputs) => {
+    const run = (payload) => new Promise((resolve) => {
+      const worker = new Worker("/workers/occt-cad-worker.js", { type: "module" });
+      const timer = setTimeout(() => { worker.terminate(); resolve({ type: "timeout" }); }, 90_000);
+      worker.onmessage = event => { clearTimeout(timer); worker.terminate(); resolve(event.data); };
+      worker.onerror = event => { clearTimeout(timer); worker.terminate(); resolve({ type: "worker-error", message: event.message }); };
+      worker.postMessage(payload);
+    });
+    const output = [];
+    for (const item of inputs) {
+      const result = await run({ type: "build-sketch-solid", sketch: item.sketch, operation: "extrude", depthMm: 10 });
+      output.push({ name: item.name, expectedValid: item.valid, type: result.type, valid: result.valid, message: result.message, volumeMm3: result.volumeMm3 });
+    }
+    return output;
+  }, cases);
+  expect(results.find(item => item.name === cases[0].name)?.type).toBe("occt-solid-result");
+  expect(results.find(item => item.name === cases[0].name)?.valid).toBe(true);
+  for (const item of results.filter(result => !result.expectedValid)) {
+    expect(item.type, item.name + ": " + item.message).toBe("occt-solid-error");
+  }
+});
