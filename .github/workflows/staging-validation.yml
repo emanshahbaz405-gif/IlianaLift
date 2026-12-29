@@ -1,0 +1,63 @@
+name: IlianaLift staging validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ilianalift-staging-validation
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    name: Deploy isolated staging API and verify partner access
+    runs-on: ubuntu-latest
+    # This environment supplies the existing Cloudflare token only.
+    # All database and Worker targets in this job are explicitly staging.
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: 0793f72e7d231f5612fda3e61f0afe61
+      CLOUDFLARE_DATABASE_ID: 6465c92e-7969-4749-95d7-caafe25c73b8
+      STAGING_API_URL: https://ilianalift-api-staging.ilia-ghasemipor.workers.dev
+    steps:
+      - name: Check out the selected main commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+
+      - name: Verify staging credentials and targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test "$CLOUDFLARE_DATABASE_ID" = "6465c92e-7969-4749-95d7-caafe25c73b8"
+          grep -q '"name": "ilianalift-api-staging"' cloudflare/worker/wrangler.staging.jsonc
+          grep -q '"database_id": "6465c92e-7969-4749-95d7-caafe25c73b8"' cloudflare/worker/wrangler.staging.jsonc
+
+      - name: Verify staging D1 migration ledger
+        run: npx --yes wrangler@4 d1 migrations apply ilianalift-staging-full-20261229 --remote --config cloudflare/worker/wrangler.staging.jsonc
+
+      - name: Deploy only the staging API Worker
+        run: npx --yes wrangler@4 deploy --config cloudflare/worker/wrangler.staging.jsonc
+
+      - name: Exercise partner assignment and CAD access API
+        run: node scripts/staging/verify-engineering-partner-access.mjs
+
+      - name: Record staging-only validation result
+        if: always()
+        run: |
+          {
+            echo "## IlianaLift staging validation"
+            echo "- Worker: ilianalift-api-staging"
+            echo "- D1: ilianalift-staging-full-20261229"
+            echo "- Production Worker/D1: not targeted"
+            echo "- APK: not built"
+          } >> "$GITHUB_STEP_SUMMARY"

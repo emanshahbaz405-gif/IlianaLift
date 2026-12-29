@@ -1,0 +1,24 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "ilianalift-api-staging",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-10",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "APP_ORIGIN": "https://ilianalift-api-staging.ilia-ghasemipor.workers.dev",
+    "TURNSTILE_HOSTNAMES": "ilianalift-api-staging.ilia-ghasemipor.workers.dev",
+    "ADMIN_OWNER_USER_ID": "staging-owner-admin"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ilianalift-staging-full-20261229",
+      "database_id": "6465c92e-7969-4749-95d7-caafe25c73b8",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
