@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp, FolderKanban, Loader2, RefreshCw, UserRound } from 'lucide-react';
 import { getEngineeringProjectForAdmin, listAllEngineeringProjects, type AdminEngineeringProject, type AdminEngineeringProjectDetail } from '@/lib/adminEngineeringProjects';
+import { assignEngineeringProjectPartner, listEngineeringProjectAssignments, listPartnerApplications, removeEngineeringProjectPartner, type EngineeringProjectAssignment, type PartnerApplication } from '@/lib/partners';
 const AdminProjectModelViewer = lazy(() => import('@/components/dashboard/AdminProjectModelViewer').then(module => ({ default: module.AdminProjectModelViewer })));
 
 const dateLabel = (value: string) => {
@@ -15,12 +16,22 @@ export function AdminEngineeringProjects() {
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState('');
+  const [partners, setPartners] = useState<PartnerApplication[]>([]);
+  const [assignments, setAssignments] = useState<EngineeringProjectAssignment[]>([]);
+  const [assignmentTarget, setAssignmentTarget] = useState<Record<string, string>>({});
+  const [assignmentAccess, setAssignmentAccess] = useState<Record<string, 'view' | 'edit'>>({});
+  const [assignmentBusy, setAssignmentBusy] = useState('');
 
   const reload = async () => {
     setLoading(true);
     setError('');
     try {
-      setProjects(await listAllEngineeringProjects());
+      const [nextProjects, nextPartners, nextAssignments] = await Promise.all([
+        listAllEngineeringProjects(), listPartnerApplications(), listEngineeringProjectAssignments(),
+      ]);
+      setProjects(nextProjects);
+      setPartners(nextPartners);
+      setAssignments(nextAssignments);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'خطا در دریافت پروژه‌ها');
     } finally {
@@ -28,6 +39,33 @@ export function AdminEngineeringProjects() {
     }
   };
   useEffect(() => { void reload(); }, []);
+
+  const assignPartner = async (projectId: string) => {
+    const partnerUserId = assignmentTarget[projectId];
+    if (!partnerUserId) return;
+    setAssignmentBusy(projectId);
+    setError('');
+    try {
+      await assignEngineeringProjectPartner(projectId, partnerUserId, assignmentAccess[projectId] || 'view');
+      setAssignments(await listEngineeringProjectAssignments());
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'خطا در تخصیص پروژه CAD');
+    } finally {
+      setAssignmentBusy('');
+    }
+  };
+  const revokePartner = async (projectId: string, partnerUserId: string) => {
+    setAssignmentBusy(projectId);
+    setError('');
+    try {
+      await removeEngineeringProjectPartner(projectId, partnerUserId);
+      setAssignments(await listEngineeringProjectAssignments());
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'خطا در لغو دسترسی CAD');
+    } finally {
+      setAssignmentBusy('');
+    }
+  };
 
   const openProject = async (project: AdminEngineeringProject) => {
     setDetailLoading(true);
@@ -65,6 +103,26 @@ export function AdminEngineeringProjects() {
           </div>
           <div className="mt-3 flex items-center gap-2 text-sm text-slate-600"><UserRound className="h-4 w-4"/><span>{project.owner.fullName || 'مشتری'}</span></div>
           <p className="mt-1 text-xs text-slate-500" dir="ltr">{project.owner.email || project.owner.phone || project.owner.userId}</p>
+          <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <h4 className="text-sm font-semibold text-primary-950">دسترسی همکار به پروژه CAD</h4>
+            <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+              <select aria-label="همکار تأییدشده" value={assignmentTarget[project.id] || ''} onChange={event => setAssignmentTarget(current => ({ ...current, [project.id]: event.target.value }))} className="min-h-10 rounded-lg border border-slate-300 bg-white px-2 text-sm">
+                <option value="">انتخاب همکار تأییدشده</option>
+                {partners.filter(partner => partner.status === 'approved').map(partner => <option key={partner.user_id} value={partner.user_id}>{partner.full_name} · {partner.email}</option>)}
+              </select>
+              <select aria-label="سطح دسترسی CAD" value={assignmentAccess[project.id] || 'view'} onChange={event => setAssignmentAccess(current => ({ ...current, [project.id]: event.target.value as 'view' | 'edit' }))} className="min-h-10 rounded-lg border border-slate-300 bg-white px-2 text-sm">
+                <option value="view">فقط مشاهده</option><option value="edit">مشاهده و ویرایش</option>
+              </select>
+              <button type="button" disabled={!assignmentTarget[project.id] || assignmentBusy === project.id} onClick={() => void assignPartner(project.id)} className="min-h-10 rounded-lg bg-primary-900 px-3 text-sm font-medium text-white disabled:opacity-50">تخصیص</button>
+            </div>
+            <div className="mt-3 space-y-2">
+              {assignments.filter(item => item.project_id === project.id).map(item => <div key={item.partner_user_id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-white px-3 py-2 text-xs">
+                <span>{item.full_name} · {item.access_level === 'edit' ? 'مشاهده و ویرایش' : 'فقط مشاهده'}</span>
+                <button type="button" disabled={assignmentBusy === project.id} onClick={() => void revokePartner(project.id, item.partner_user_id)} className="text-error-700 underline">لغو دسترسی</button>
+              </div>)}
+              {!assignments.some(item => item.project_id === project.id) && <p className="text-xs text-slate-500">هنوز همکاری به این پروژه CAD تخصیص داده نشده است.</p>}
+            </div>
+          </div>
           <button type="button" onClick={() => void openProject(project)} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary-900 px-4 py-2 text-sm font-medium text-white hover:bg-primary-800">
             مشاهده جزئیات <ChevronDown className="h-4 w-4"/>
           </button>
