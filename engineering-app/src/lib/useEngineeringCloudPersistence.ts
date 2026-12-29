@@ -16,7 +16,8 @@ export function useEngineeringCloudPersistence(
   const [projectId,setProjectId]=useState<string|null>(null);
   const projectIdRef=useRef<string|null>(projectId);
   projectIdRef.current=projectId;
-  const [serverRevision,setServerRevision]=useState(0);\n  const [accessLevel,setAccessLevel]=useState<'owner'|'view'|'edit'>('owner');
+  const [serverRevision,setServerRevision]=useState(0);
+  const [accessLevel,setAccessLevel]=useState<'owner'|'view'|'edit'>('owner');
   const [projects,setProjects]=useState<EngineeringProjectSummary[]>([]);
   const [versions,setVersions]=useState<EngineeringProjectVersion[]>([]);
   const [status,setStatus]=useState<SaveState>('local');
