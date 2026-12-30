@@ -1251,7 +1251,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
         startAnchorId: path.startAnchorId ? path.startAnchorId + "--group-" + instance : undefined,
         endAnchorId: path.endAnchorId ? path.endAnchorId + "--group-" + instance : undefined,
         movingPulleyPartIds: path.movingPulleyPartIds?.map(id => id + "--group-" + instance),
-        movingPulleyContactZones: path.movingPulleyContactZones?.map(zone => ({ ...zone, bodyPartId: zone.bodyPartId + "--group-" + instance, center: shift(zone.center) })),
+        pulleyContactZones: path.pulleyContactZones?.map(zone => ({ ...zone, bodyPartId: zone.bodyPartId + "--group-" + instance, center: shift(zone.center) })),
       };
     }));
     for (let instance = 2; instance <= group.count; instance++) {
