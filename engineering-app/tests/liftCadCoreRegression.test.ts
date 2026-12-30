@@ -368,6 +368,14 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
       expect(rope.startAnchorRole).toBe("fixed-overhead");
       expect(rope.endAnchorRole).toBe("fixed-overhead");
       expect(rope.movingPulleyPartIds).toEqual(["traction-sheave-car", "traction-sheave-counterweight"]);
+      expect(rope.pulleyContactZones?.map(zone => zone.bodyPartId)).toEqual([
+        "traction-sheave-car", "traction-sheave-drive", "traction-sheave-counterweight",
+      ]);
+      expect(rope.pulleyContactZones?.every(zone =>
+        zone.arcStartSegmentIndex <= zone.arcEndSegmentIndex &&
+        zone.incomingTangentSegmentIndex < zone.arcStartSegmentIndex &&
+        zone.outgoingTangentSegmentIndex > zone.arcEndSegmentIndex
+      )).toBe(true);
       expect(model.parts.find(part => part.id === rope.startAnchorId)?.anchorRole).toBe("fixed-overhead");
       expect(model.parts.find(part => part.id === rope.endAnchorId)?.anchorRole).toBe("fixed-overhead");
     }
@@ -491,6 +499,20 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
     expect(validateCadAssembly(crossing).some(issue => issue.category === "rope-crossing")).toBe(true);
     const intendedContact = validateCadAssembly(model);
     expect(intendedContact.some(issue => issue.category === "rope-interference" && issue.otherPartId?.includes("sheave"))).toBe(false);
+    const tangentMidpoint = {
+      x: (rope!.points[0].x + rope!.points[1].x) / 2,
+      y: (rope!.points[0].y + rope!.points[1].y) / 2,
+      z: (rope!.points[0].z + rope!.points[1].z) / 2,
+    };
+    const unrelatedSheaveBody = {
+      id: "unrelated-sheave-body", kind: "traction-sheave" as const, name: "Unrelated sheave obstacle",
+      x: tangentMidpoint.x - 20, y: tangentMidpoint.y - 20, z: tangentMidpoint.z - 20,
+      width: 40, depth: 40, height: 40, material: "test", editable: false,
+    };
+    const withUnrelatedSheave = { ...model, parts: [...model.parts, unrelatedSheaveBody] };
+    expect(validateCadAssembly(withUnrelatedSheave).some(issue =>
+      issue.category === "rope-interference" && issue.otherPartId === "unrelated-sheave-body"
+    )).toBe(true);
   });
 
   it("omits counterweight geometry for hydraulic lifts and rejects unsupported manual instances", () => {
