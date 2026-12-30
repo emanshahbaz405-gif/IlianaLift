@@ -1,5 +1,6 @@
 /* global describe, expect, it */
 import { validateManufacturerEnvelopeMm } from "../src/engineering/manufacturerCadValidation";
+import { MANUFACTURER_REFERENCE_CATALOG } from "../src/engineering/manufacturerReferenceCatalog";
 
 describe("manufacturer CAD envelope validation", () => {
   it("compares imported STEP extents independent of model orientation", () => {
@@ -18,6 +19,19 @@ describe("manufacturer CAD envelope validation", () => {
     );
     expect(result.passed).toBe(false);
     expect(result.deviationsMm).toEqual([0, 0, 1]);
+  });
+
+  it("keeps MGV25M data aligned to the current manual and preserves rope-load direction limits", () => {
+    const machine = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "montanari-mgv25m-mgv25152803b700");
+    expect(machine?.sourceRevision).toBe("Rev11_04_2026");
+    expect(machine?.geometryStatus).toBe("reference-data-only");
+    const values = new Map(machine?.values.map(item => [item.label, item.value]));
+    expect(values.get("Static load · downward rope load direction")).toBe(3400);
+    expect(values.get("Static load · upward rope load direction")).toBe(1800);
+    expect(values.get("Static load · lateral rope load direction")).toBe(1000);
+    expect(values.get("210 mm sheave compatible rope diameter")).toBe(6.5);
+    expect(values.get("210 mm sheave rope count / pitch")).toContain("3–8 ropes / 12 mm");
+    expect(machine?.note).toContain("do not generate or approve a manufacturing solid");
   });
 
   it("rejects zero-size and invalid bounds instead of silently accepting them", () => {
