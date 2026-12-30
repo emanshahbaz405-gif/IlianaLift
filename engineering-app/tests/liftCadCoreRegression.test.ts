@@ -722,6 +722,9 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
       issue.severity === "error" && issue.message.includes("دبی طراحی مدار"),
     )).toBe(true);
     expect(validateHydraulicPipeRoute(route, verifiedPorts)).toEqual([]);
+    expect(validateHydraulicPipeRoute({ ...route, designFlowLMin: 25 }, verifiedPorts).some(issue =>
+      issue.severity === "error" && issue.message.includes("خارج از بازه دبی مجاز"),
+    )).toBe(true);
   });
 
   it("rejects sampled hydraulic hose bends below the documented minimum radius", () => {
