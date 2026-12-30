@@ -330,6 +330,13 @@ describe("independent mechanism assemblies and motion evidence", () => {
     expect(firstAssembly.assemblies[1].partIds).toHaveLength(first.linkCount);
     expect(firstAssembly.parts[0].x).not.toBe(movedAssembly.parts[0].x);
     expect(firstAssembly.parts.every(item => item.width === 0 && item.height === 0)).toBe(true);
+    expect(firstAssembly.parts.every(item =>
+      item.manufacturer === "Hangzhou Donghua Chain Group Co., Ltd." &&
+      item.manufacturerPartNumber === "C-13T-14.29" &&
+      item.manufacturerEvidence?.status === "unverified" &&
+      item.sourceReference?.includes("dhchain.us") &&
+      item.description?.includes("pitch point"),
+    )).toBe(true);
     expect(firstAssembly.sourceEvidenceState).toBe("centerline-only");
     const looped = buildEscalatorChainAssembly(solveEscalatorChainPose(escalator, first.pathLengthMm));
     expect(looped.parts.map(item => [item.x,item.y,item.z])).toEqual(firstAssembly.parts.map(item => [item.x,item.y,item.z]));
