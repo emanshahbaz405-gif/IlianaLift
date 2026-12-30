@@ -1,13 +1,13 @@
 import { resolveElevatorEntranceSides, validateElevatorEntranceConfiguration, type ElevatorDoorOpening, type ElevatorEntranceSide, type LiftDesignInput } from "./liftDesignEngine";
 import { MANUFACTURER_REFERENCE_CATALOG } from "./manufacturerReferenceCatalog";
 import { buildHydronicMini80x5Geometry, validateHydraulicPipeRoute, type HydraulicJackGeometry, type HydraulicPipeRoute, type HydraulicPortReference } from "./hydraulicJackGeometry";
-import { buildPulleyRopePath } from "./pulleyRopeGeometry";
+import { buildPulleyRopePathWithContacts } from "./pulleyRopeGeometry";
 import type { ElevatorTractionPose } from "./mechanismKinematics";
 import { buildDoorMechanismParts, buildCabinInteriorParts, type DoorCadEnvelope, type CabinCadEnvelope } from "./doorMechanismGeometry";
 
 export type CadPartKind = "shaft" | "car" | "door" | "guide-rail" | "counterweight" | "buffer" | "machine-room" | "traction-machine" | "traction-sheave" | "rope-anchor" | "hydraulic-cylinder" | "hydraulic-ram" | "hydraulic-head" | "hydraulic-footplate" | "hydraulic-power-unit" | "hydraulic-support" | "maintenance-access" | "machine-extraction-path" | "machine-access-door" | "machine-vertical-access" | "machine-maintenance-platform" | "machine-vertical-extraction-path" | "machine-hoist" | "landing-door" | "door-leaf" | "door-track" | "door-hanger" | "door-shoe" | "door-operator" | "cabin-floor" | "cabin-wall-panel" | "cabin-mirror" | "cabin-handrail" | "cabin-ceiling" | "cabin-light";
 export type CadPart = { id: string; kind: CadPartKind; name: string; x: number; y: number; z: number; width: number; depth: number; height: number; material: string; editable: boolean; anchorRole?: "car-moving" | "counterweight-moving" | "fixed-overhead"; attachmentPartId?: string; groupId?: string; groupIndex?: number; side?: ElevatorEntranceSide; doorOpening?: ElevatorDoorOpening; doorAssemblyId?: string; componentRole?: string; motionAxis?: "x" | "y"; motionDirection?: -1 | 1; motionRatio?: number; motionTravelMm?: number; motionFraction?: number; geometryStatus?: "layout-envelope-unverified" };
-export type CadPath = { id: string; kind: "traction-rope"; ropeIndex: number; diameterMm: number; points: Array<{ x: number; y: number; z: number }>; material: "rope-specification-unverified"; centerOffsetMm?: number; startAnchorId?: string; endAnchorId?: string; startAnchorRole?: "car-moving" | "fixed-overhead"; endAnchorRole?: "counterweight-moving" | "fixed-overhead"; movingPulleyPartIds?: string[]; movingPulleyContactZones?: Array<{ bodyPartId: string; center: Vec3; radiusMm: number; clearanceMm: number }> };
+export type CadPath = { id: string; kind: "traction-rope"; ropeIndex: number; diameterMm: number; points: Array<{ x: number; y: number; z: number }>; material: "rope-specification-unverified"; centerOffsetMm?: number; startAnchorId?: string; endAnchorId?: string; startAnchorRole?: "car-moving" | "fixed-overhead"; endAnchorRole?: "counterweight-moving" | "fixed-overhead"; movingPulleyPartIds?: string[]; pulleyContactZones?: Array<{ bodyPartId: string; center: Vec3; radiusMm: number; clearanceMm: number; incomingTangentSegmentIndex: number; arcStartSegmentIndex: number; arcEndSegmentIndex: number; outgoingTangentSegmentIndex: number }> };
 export type LiftCadModel = { schemaVersion: 1; units: "mm"; revision: number; parameters: LiftDesignInput; parts: CadPart[]; paths?: CadPath[]; ropeLayout?: { centerSpacingMm: number; minimumSurfaceGapMm: number; requiredFaceWidthMm: number; availableFaceWidthMm?: number; fitsSheaveFace?: boolean; spacingSource: "configured" | "provisional-diameter-derived" }; hydraulicJackGeometry?: HydraulicJackGeometry | null; hydraulicPipeRoutes?: HydraulicPipeRoute[]; hydraulicPortReferences?: HydraulicPortReference[]; bounds: { width: number; depth: number; height: number } };
 export type CadAssemblyIssue = { severity: "error" | "warning"; partId: string; otherPartId?: string; category?: "shaft-boundary" | "part-interference" | "rope-interference" | "rope-crossing" | "hydraulic-pipe-interference" | "door-mechanism-interference"; message: string };
 
@@ -580,15 +580,18 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
       const segmentBounds={minX:Math.min(start.x,end.x)-radius,maxX:Math.max(start.x,end.x)+radius,minY:Math.min(start.y,end.y)-radius,maxY:Math.max(start.y,end.y)+radius,minZ:Math.min(start.z,end.z)-radius,maxZ:Math.max(start.z,end.z)+radius};
       for(const part of solidParts){
         if(segmentBounds.maxX<part.x||segmentBounds.minX>part.x+part.width||segmentBounds.maxY<part.y||segmentBounds.minY>part.y+part.depth||segmentBounds.maxZ<part.z||segmentBounds.minZ>part.z+part.height)continue;
-        if(part.kind==="traction-sheave"||part.kind==="traction-machine")continue; // Sheave contact is intentional; the motor is only a coarse envelope containing the sheave, not a solid B-rep.
+        if(part.kind==="traction-machine")continue; // The machine remains a coarse envelope containing the sheave, not a solid B-rep.
         if(part.kind==="rope-anchor"&&((part.id===rope.startAnchorId&&segment===0)||(part.id===rope.endAnchorId&&segment===rope.points.length-2)))continue; // Termination contact is intentional at the anchor end face.
         const closest=segmentBoxClosest(start,end,part);
-        const movingContact=rope.movingPulleyContactZones?.find(zone=>zone.bodyPartId===part.id);
-        if(movingContact){
-          const contactRadius=movingContact.radiusMm+rope.diameterMm/2+movingContact.clearanceMm+EPSILON;
+        const pulleyContact=rope.pulleyContactZones?.find(zone=>zone.bodyPartId===part.id);
+        if(pulleyContact){
           const closestPoint={x:start.x+(end.x-start.x)*closest.t,y:start.y+(end.y-start.y)*closest.t,z:start.z+(end.z-start.z)*closest.t};
-          const closestPointToPulley=Math.hypot(closestPoint.x-movingContact.center.x,closestPoint.y-movingContact.center.y,closestPoint.z-movingContact.center.z);
-          if(closestPointToPulley<=contactRadius)continue; // The nearest body contact is confined to the moving-sheave wrap zone.
+          const radialDistance=Math.hypot(closestPoint.x-pulleyContact.center.x,closestPoint.y-pulleyContact.center.y,closestPoint.z-pulleyContact.center.z);
+          const onPitchCircle=Math.abs(radialDistance-pulleyContact.radiusMm)<=0.1+EPSILON;
+          const onExpectedWrapArc=segment>=pulleyContact.arcStartSegmentIndex&&segment<=pulleyContact.arcEndSegmentIndex&&onPitchCircle;
+          const atIncomingTangent=segment===pulleyContact.incomingTangentSegmentIndex&&closest.t>=1-1e-4&&onPitchCircle;
+          const atOutgoingTangent=segment===pulleyContact.outgoingTangentSegmentIndex&&closest.t<=1e-4&&onPitchCircle;
+          if(onExpectedWrapArc||atIncomingTangent||atOutgoingTangent)continue; // Only the source-defined wrap and its exact tangent endpoints are intentional.
         }
         if(closest.distanceSquared>radius*radius+EPSILON)continue;
         if((part.kind==="car"||part.kind==="counterweight")&&(closest.t<1e-4||closest.t>1-1e-4))continue; // Intended tangent/termination at envelope boundary.
