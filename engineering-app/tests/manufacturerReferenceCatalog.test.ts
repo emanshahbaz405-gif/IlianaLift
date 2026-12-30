@@ -16,6 +16,34 @@ describe("traceable manufacturer reference catalog", () => {
     }
   });
 
+  it("registers the official Donghua C-13T chain dimensions without claiming a sprocket profile", () => {
+    const chain = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "donghua-c-13t-14-29");
+    expect(chain).toMatchObject({
+      manufacturer: "Hangzhou Donghua Chain Group Co., Ltd.",
+      partNumber: "C-13T-14.29",
+      category: "step-chain",
+      geometryStatus: "reference-data-only",
+    });
+    expect(chain?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Chain pitch", value: 68.4, unit: "mm" }),
+      expect.objectContaining({ label: "Roller outside diameter maximum", value: 32, unit: "mm" }),
+      expect.objectContaining({ label: "Pin diameter", value: 14.29, unit: "mm" }),
+      expect.objectContaining({ label: "Links per step pitch", value: 6 }),
+      expect.objectContaining({ label: "Sprocket tooth profile", value: expect.stringContaining("Not published") }),
+    ]));
+    expect(chain?.note).toContain("not an allowable working load");
+  });
+
+  it("retains the current MGV25M manufacturer installation constraints", () => {
+    const machine = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "montanari-mgv25m-mgv25152803b700");
+    expect(machine?.sourceRevision).toBe("Rev11_04_2026");
+    expect(machine?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "M20 class 8.8 tightening torque", value: 410, unit: "N·m" }),
+      expect.objectContaining({ label: "Installation surface leveling tolerance", value: 0.1, unit: "mm" }),
+    ]));
+    expect(machine?.note).toContain("210 V / 120 rpm / 5.5 kW");
+  });
+
   it("retains T70/A drawing-level dimensions and explicit mapped tolerances", () => {
     const rail = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "celikray-t70-a");
     expect(rail?.sourceRevision).toBe("Rev01");
