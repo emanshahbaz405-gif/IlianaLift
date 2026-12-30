@@ -1215,12 +1215,12 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
     const minX = parts.reduce((value, part) => Math.min(value, part.x), 0), minY = parts.reduce((value, part) => Math.min(value, part.y), 0), minZ = parts.reduce((value, part) => Math.min(value, part.z), 0);
     const maxX = parts.reduce((value, part) => Math.max(value, part.x + part.width), baseCadModel.bounds.width), maxY = parts.reduce((value, part) => Math.max(value, part.y + part.depth), baseCadModel.bounds.depth), maxZ = parts.reduce((value, part) => Math.max(value, part.z + part.height), baseCadModel.bounds.height);
     const currentHydraulicKey = hydraulicConfigurationKey(parameters);
-    const hydraulicPortReferences = (project.hydraulicPortReferences || []).map(port => port.sourceConfigurationKey === currentHydraulicKey
+    const hydraulicPortReferences = parameters.drive === "hydraulic" ? (project.hydraulicPortReferences || []).map(port => port.sourceConfigurationKey === currentHydraulicKey
       ? { ...port, position: port.position ? { ...port.position } : null }
-      : { ...port, position: null, connector: null, status: "unresolved-manufacturer-detail" as const, evidence: "unverified" as const });
-    const hydraulicPipeRoutes = (project.hydraulicPipeRoutes || []).map(route => route.sourceConfigurationKey === currentHydraulicKey
+      : { ...port, position: null, connector: null, status: "unresolved-manufacturer-detail" as const, evidence: "unverified" as const }) : [];
+    const hydraulicPipeRoutes = parameters.drive === "hydraulic" ? (project.hydraulicPipeRoutes || []).map(route => route.sourceConfigurationKey === currentHydraulicKey
       ? { ...route, centerline: route.centerline.map(point => ({ ...point })) }
-      : { ...route, specificationEvidence: "unverified" as const, centerline: route.centerline.map(point => ({ ...point })) });
+      : { ...route, specificationEvidence: "unverified" as const, centerline: route.centerline.map(point => ({ ...point })) }) : [];
     const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[], paths: mechanismPaths, hydraulicPipeRoutes, hydraulicPortReferences, bounds: { width: maxX - minX, depth: maxY - minY, height: maxZ - minZ } };
     const clearanceAudit = auditLiftClearances(elevatorCadModel);
     const { renderCadPlan, renderCadElevation, renderCadIsometric } = requireLiftCadRenderers();
