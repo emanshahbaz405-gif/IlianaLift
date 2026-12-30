@@ -236,9 +236,10 @@ describe("independent mechanism assemblies and motion evidence", () => {
       hoseManufacturer: "Test Manufacturer", hosePartNumber: "TEST-HOSE-01",
       specificationReference: "TEST-HOSE-DATASHEET", specificationRevision: "TEST-REV-1",
       ratedWorkingPressureBar: 100,
-      designFlowLMin: 12, ratedFlowMinLMin: 5, ratedFlowMaxLMin: 20,
+      designFlowLMin: 12, ratedFlowMinLMin: 1, ratedFlowMaxLMin: 1000,
     }];
     project = updateHydraulicPipeRoutes(project, routes);
+    expect(project.hydraulicPipeRoutes?.[0]?.designFlowLMin).toBe(deriveEngineeringProject(project).calculation.hydraulicCalculation?.requiredFlowLMin);
     expect(project.mechanismAssemblySourceRevision).toBe(project.revision);
     const hoseFeature = project.featureHistory.find(feature => feature.id === "hydraulic-hose-sweep-pressure-line-1");
     expect(hoseFeature?.operation).toBe("sweep-solid");
