@@ -627,9 +627,9 @@ export const MANUFACTURER_REFERENCE_CATALOG: readonly ManufacturerReferenceCompo
       { label: "Minimum bend radius", value: 130, unit: "mm" },
       { label: "Temperature range", value: "-40 to +100", unit: "°C" },
       { label: "Applicable standards", value: "EN 853 2SN; ISO 1436 Type 2; SAE 100R2AT" },
-      { label: "Parker fitting series listed for 301SN", value: "43 / 47" }
+      { label: "Parker fitting series listed for 301SN", value: "43 / 47 (CAT 4400.1); 48 also listed in CAT 4400/UK — exact series depends on approved assembly table" }
     ],
-    note: "Parker catalogue identifies 301SN and the 43/47 fitting series. The family pairing is documented, but the exact crimp shell, hose-tail part number, swivel/end connection, sealing method and jack-side thread are not selected. Do not mate this Parker hose to a Gates coupling based only on equal DN.",
+    note: "Parker catalogue identifies 301SN; fitting-series mapping requires reconciliation: CAT 4400.1 lists 43/47, while CAT 4400/UK lists 48. Parker catalogue tables are not fully consistent across editions: CAT 4400.1 lists 43/47 for 301SN while CAT 4400/UK lists series 48. Treat all series as unselected until the exact hose/fitting SKU and current assembly table are matched. The exact crimp shell, hose-tail part number, swivel/end connection, sealing method and jack-side thread are not selected. Do not mate this Parker hose to a Gates coupling based only on equal DN.",
   },
   {
     id: "parker-301sn-dn12",
@@ -651,14 +651,14 @@ export const MANUFACTURER_REFERENCE_CATALOG: readonly ManufacturerReferenceCompo
       { label: "Minimum bend radius", value: 180, unit: "mm" },
       { label: "Temperature range", value: "-40 to +100", unit: "°C" },
       { label: "Applicable standards", value: "EN 853 2SN; ISO 1436 Type 2; SAE 100R2AT" },
-      { label: "Parker fitting series listed for 301SN", value: "43 / 47" }
+      { label: "Parker fitting series listed for 301SN", value: "43 / 47 (CAT 4400.1); 48 also listed in CAT 4400/UK — exact series depends on approved assembly table" }
     ],
-    note: "Parker catalogue identifies 301SN and the 43/47 fitting series. This is a separate hose-and-coupling system from Gates G2. Do not mix brands or crimp systems without written cross-compatibility approval. DN12 remains a sizing candidate only; the actual route and jack port are unresolved.",
+    note: "Parker catalogue identifies 301SN; fitting-series mapping requires reconciliation: CAT 4400.1 lists 43/47, while CAT 4400/UK lists 48. This is a separate hose-and-coupling system from Gates G2. Do not mix brands or crimp systems without written cross-compatibility approval. DN12 remains a sizing candidate only; the actual route and jack port are unresolved.",
   },
   {
     id: "parker-43-47-301sn-fitting-family",
     manufacturer: "Parker Hannifin",
-    designation: "43 / 47 Parkrimp fitting families for 301SN",
+    designation: "Parker Parkrimp fitting families for 301SN · series mapping requires exact catalogue/SKU check",
     category: "hydraulic-fitting",
     sourcePublisher: "Parker Hannifin",
     sourceUrl: "https://www.parker.com/content/dam/Parker-com/Literature/Polymer-Hose-Division-Europe/Catalogs/4400_Rubber-Hydraulic/Parker-Hydraulic-Hoses--Fittings-and-Equipment-Catalogue-CAT_4400_UK.pdf",
@@ -668,10 +668,10 @@ export const MANUFACTURER_REFERENCE_CATALOG: readonly ManufacturerReferenceCompo
     geometryStatus: "reference-data-only",
     values: [
       { label: "Compatible hose family", value: "Parker 301SN" },
-      { label: "Listed fitting series", value: "43 / 47" },
+      { label: "Listed fitting series", value: "43 / 47 (CAT 4400.1); 48 also listed in CAT 4400/UK — exact series depends on approved assembly table" },
       { label: "Supported hose nominal sizes", value: "Catalogued by dash size; exact end and crimp configuration must be selected from current Parker tables" },
       { label: "Jack-side connection", value: "Unresolved; no thread/seal/port dimensions transferred from the power unit" },
-      { label: "Assembly validation", value: "Use Parker hose + Parker-approved 43/47 fitting assembly and Parker crimp specifications" }
+      { label: "Assembly validation", value: "Use Parker hose + exact Parker-approved fitting series/SKU and Parker crimp specifications; do not assume one series across catalog editions" }
     ],
     note: "This record represents a documented Parker hose/fitting family pairing, not an individual fitting SKU. Do not use a generic DIN 24-degree or BSP end unless its interface is independently confirmed against the actual jack port. A fitting from this family must not be used on Gates G2 unless Gates/Parker approve the exact mixed-brand assembly.",
   },
