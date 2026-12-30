@@ -181,7 +181,7 @@ export function validateHydraulicPipeRoute(route: HydraulicPipeRoute, ports: Rea
       (!route.hoseManufacturer?.trim() || !route.hosePartNumber?.trim() || !route.specificationReference?.trim() || !route.specificationRevision?.trim())) {
     issues.push({ severity: "error", routeId: route.id, message: "تأیید مسیر به نام سازنده، شماره قطعه شلنگ، مرجع دیتاشیت/نقشه و شماره بازنگری نیاز دارد." });
   }
-  if (![route.innerDiameterMm, route.outerDiameterMm, route.minimumBendRadiusMm, route.workingPressureBar, route.ratedWorkingPressureBar].every(v => Number.isFinite(v) && v > 0)) {
+  if (![route.innerDiameterMm, route.outerDiameterMm, route.minimumBendRadiusMm, route.workingPressureBar, route.ratedWorkingPressureBar].every(v => typeof v === "number" && Number.isFinite(v) && v > 0)) {
     issues.push({ severity: "error", routeId: route.id, message: "قطر داخلی/خارجی، شعاع خم، فشار کاری و فشار کاری نامی شلنگ باید از دیتاشیت معتبر باشند." });
   }
   if (Number.isFinite(route.ratedWorkingPressureBar) && route.ratedWorkingPressureBar! > 0 && route.workingPressureBar > route.ratedWorkingPressureBar!) {
