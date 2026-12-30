@@ -387,19 +387,46 @@ self.addEventListener("message",async({data})=>{
     const path=data.path||[];if(path.length<2)throw Error("مسیر Sweep حداقل دو نقطه لازم دارد.");
     if(Array.isArray(data.sectionProfile2D)&&data.sectionProfile2D.length>=3){
       const sectionProfile=data.sectionProfile2D,wires=[];
-      for(let i=0;i<path.length;i++){
-        const previous=path[Math.max(0,i-1)],next=path[Math.min(path.length-1,i+1)];
-        const dx=Number(next.x)-Number(previous.x),dz=Number(next.z)-Number(previous.z),length=Math.hypot(dx,dz);
-        if(length<=1e-8)throw Error("مسیر Sweep دارای مماس صفر است.");
-        const frameSign=Number(data.sectionFrameSign||1);
-        const normalX=(-dz/length)*frameSign,normalZ=(dx/length)*frameSign;
+      const dot3=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+      const cross3=(a,b)=>({x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x});
+      const length3=a=>Math.hypot(a.x,a.y,a.z);
+      const normalize3=a=>{const length=length3(a);if(length<=1e-8)throw Error("مسیر Sweep دارای مماس سه‌بعدی صفر است.");return {x:a.x/length,y:a.y/length,z:a.z/length};};
+      const rotate3=(point,axis,angle)=>{
+        const cosine=Math.cos(angle),sine=Math.sin(angle),axisDot=dot3(axis,point),cross=cross3(axis,point);
+        return {x:point.x*cosine+cross.x*sine+axis.x*axisDot*(1-cosine),y:point.y*cosine+cross.y*sine+axis.y*axisDot*(1-cosine),z:point.z*cosine+cross.z*sine+axis.z*axisDot*(1-cosine)};
+      };
+      const pathPoints=path.map(point=>({x:Number(point.x),y:Number(point.y),z:Number(point.z)}));
+      if(pathPoints.some(point=>![point.x,point.y,point.z].every(Number.isFinite)))throw Error("مسیر Sweep شامل مختصات غیرمعتبر است.");
+      for(let i=1;i<pathPoints.length;i++)if(length3({x:pathPoints[i].x-pathPoints[i-1].x,y:pathPoints[i].y-pathPoints[i-1].y,z:pathPoints[i].z-pathPoints[i-1].z})<=1e-8)throw Error("مسیر Sweep دارای قطعهٔ با طول صفر است.");
+      if(sectionProfile.some(point=>![Number(point.x),Number(point.y)].every(Number.isFinite)))throw Error("پروفیل مقطع Sweep شامل مختصات غیرمعتبر است.");
+      const frameSign=Number(data.sectionFrameSign||1)<0?-1:1;
+      let previousTangent=null,previousU=null;
+      for(let i=0;i<pathPoints.length;i++){
+        const previous=pathPoints[Math.max(0,i-1)],next=pathPoints[Math.min(pathPoints.length-1,i+1)];
+        const tangent=normalize3({x:next.x-previous.x,y:next.y-previous.y,z:next.z-previous.z});
+        let frameU;
+        if(previousTangent&&previousU){
+          const axis=cross3(previousTangent,tangent),sine=length3(axis),cosine=Math.max(-1,Math.min(1,dot3(previousTangent,tangent)));
+          const transported=sine>1e-8?rotate3(previousU,{x:axis.x/sine,y:axis.y/sine,z:axis.z/sine},Math.atan2(sine,cosine)):previousU;
+          const projection=dot3(transported,tangent);
+          const projected={x:transported.x-tangent.x*projection,y:transported.y-tangent.y*projection,z:transported.z-tangent.z*projection};
+          if(length3(projected)>1e-8)frameU=normalize3(projected);
+        }
+        if(!frameU){
+          const reference=Math.abs(tangent.z)<0.9?{x:0,y:0,z:1}:{x:1,y:0,z:0};
+          frameU=normalize3(cross3(reference,tangent));
+        }
+        const frameV0=normalize3(cross3(tangent,frameU));
+        const frameV={x:frameV0.x*frameSign,y:frameV0.y*frameSign,z:frameV0.z*frameSign};
+        const origin=pathPoints[i];
         const vertices=sectionProfile.map(point=>v({
-          x:Number(path[i].x)+normalX*Number(point.y),
-          y:Number(path[i].y)+Number(point.x),
-          z:Number(path[i].z)+normalZ*Number(point.y)
+          x:origin.x+frameU.x*Number(point.x)+frameV.x*Number(point.y),
+          y:origin.y+frameU.y*Number(point.x)+frameV.y*Number(point.y),
+          z:origin.z+frameU.z*Number(point.x)+frameV.z*Number(point.y)
         }));
         const edges=vertices.map((vertex,index)=>keep(kernel.makeLineEdge(vertex,vertices[(index+1)%vertices.length])));
         wires.push(keep(kernel.makeWire(edges)));
+        previousTangent=tangent;previousU=frameU;
       }
       shape=keep(kernel.loft(wires,true,Boolean(data.ruled)));
     }else{
