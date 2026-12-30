@@ -732,17 +732,17 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
       centerline, specificationEvidence: "manufacturer-datasheet" as const, sourceConfigurationKey,
     });
     model.hydraulicPortReferences = [
-      port("cross-a-start", { x: 5000, y: 5000, z: 25000 }),
-      port("cross-a-end", { x: 5100, y: 5100, z: 25000 }),
-      port("cross-b-start", { x: 5000, y: 5100, z: 25000 }),
-      port("cross-b-end", { x: 5100, y: 5000, z: 25000 }),
+      port("cross-a-start", { x: 5000, y: 5000, z: 50000 }),
+      port("cross-a-end", { x: 5100, y: 5100, z: 50000 }),
+      port("cross-b-start", { x: 5000, y: 5100, z: 50000 }),
+      port("cross-b-end", { x: 5100, y: 5000, z: 50000 }),
     ];
     model.hydraulicPipeRoutes = [
       route("crossing-route-a", "cross-a-start", "cross-a-end", [
-        { x: 5000, y: 5000, z: 25000 }, { x: 5100, y: 5100, z: 25000 },
+        { x: 5000, y: 5000, z: 50000 }, { x: 5100, y: 5100, z: 50000 },
       ]),
       route("crossing-route-b", "cross-b-start", "cross-b-end", [
-        { x: 5000, y: 5100, z: 25000 }, { x: 5100, y: 5000, z: 25000 },
+        { x: 5000, y: 5100, z: 50000 }, { x: 5100, y: 5000, z: 50000 },
       ]),
     ];
     const crossingIssues = validateCadAssembly(model).filter(issue =>
@@ -751,16 +751,16 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
     expect(crossingIssues).toHaveLength(1);
 
     model.hydraulicPortReferences = [
-      port("shared-pressure-port", { x: 5000, y: 5000, z: 25000 }),
-      port("shared-route-a-end", { x: 5100, y: 5000, z: 25000 }),
-      port("shared-route-b-end", { x: 5000, y: 5100, z: 25000 }),
+      port("shared-pressure-port", { x: 5000, y: 5000, z: 50000 }),
+      port("shared-route-a-end", { x: 5100, y: 5000, z: 50000 }),
+      port("shared-route-b-end", { x: 5000, y: 5100, z: 50000 }),
     ];
     model.hydraulicPipeRoutes = [
       route("shared-route-a", "shared-pressure-port", "shared-route-a-end", [
-        { x: 5000, y: 5000, z: 25000 }, { x: 5100, y: 5000, z: 25000 },
+        { x: 5000, y: 5000, z: 50000 }, { x: 5100, y: 5000, z: 50000 },
       ]),
       route("shared-route-b", "shared-pressure-port", "shared-route-b-end", [
-        { x: 5000, y: 5000, z: 25000 }, { x: 5000, y: 5100, z: 25000 },
+        { x: 5000, y: 5000, z: 50000 }, { x: 5000, y: 5100, z: 50000 },
       ]),
     ];
     const sharedPortIssues = validateCadAssembly(model).filter(issue =>
