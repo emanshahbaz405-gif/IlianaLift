@@ -556,6 +556,22 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
         ] }] }],
       },
       {
+        name: "extrude",
+        expectedInitialVolume: 1000,
+        expectedEditedVolume: 1200,
+        volumeTolerance: 0.1,
+        sketches: [{
+          id: "extrude-profile", name: "Extrude profile", plane: "XY",
+          entities: [{ id: "extrude-rectangle", kind: "polyline", closed: true, points: [
+            { x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 },
+          ] }], constraints: [],
+        }],
+        operationParameters: { operation: "extrude", depthMm: 10 },
+        edit: sketches => [{ ...sketches[0], entities: [{ ...sketches[0].entities[0], points: [
+          { x: 0, y: 0 }, { x: 12, y: 0 }, { x: 12, y: 10 }, { x: 0, y: 10 },
+        ] }] }],
+      },
+      {
         name: "loft",
         expectedInitialVolume: Math.PI * 10 / 3 * (25 + 50 + 100),
         expectedEditedVolume: Math.PI * 10 / 3 * (25 + 55 + 121),
@@ -610,13 +626,13 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
         additionalParts: [snapshot],
         featureHistory: [{
           id: "replay-feature-" + item.name,
-          operation: item.name === "revolve" ? "build-sketch-solid" : item.name + "-solid",
+          operation: ["revolve", "extrude"].includes(item.name) ? "build-sketch-solid" : item.name + "-solid",
           label: item.name + " replay", outputPartId: outputId, inputPartIds: [],
           sourceSketchIds: sketchIds,
           sourceSketchRevisions: Object.fromEntries(sketchIds.map(id => [id, project.sketches.find(sketch => sketch.id === id).revision])),
           parameters: {
-            workerType: item.name === "revolve" ? "build-sketch-solid" : item.name + "-solid",
-            sourceSketchId: item.name === "sweep" ? "sweep-profile-sketch" : item.name === "revolve" ? "revolve-profile" : undefined,
+            workerType: ["revolve", "extrude"].includes(item.name) ? "build-sketch-solid" : item.name + "-solid",
+            sourceSketchId: item.name === "sweep" ? "sweep-profile-sketch" : item.name === "revolve" ? "revolve-profile" : item.name === "extrude" ? "extrude-profile" : undefined,
             operationParameters: item.operationParameters,
             partSnapshot: snapshot,
           },
@@ -1262,6 +1278,14 @@ test("Feature Graph replays Boolean, Fillet, Shell and Pattern through real OCCT
       },
       completed: rebuilt.completed, failed: rebuilt.failed, rolledBack: rebuilt.rolledBack,
       shellVolume: shell?.occtMesh?.volumeMm3,
+      shellTopologyEvolutionCount: shell?.occtMesh?.topologyEvolution?.length || 0,
+      shellPersistentFaceCount: shell?.occtMesh?.topologyIdentity?.persistentNames?.faces?.length || 0,
+      shellLineageCount: shell?.occtMesh?.topologyIdentity?.persistentNames?.lineage?.length || 0,
+      shellLineageMappings: [...new Set((shell?.occtMesh?.topologyIdentity?.persistentNames?.lineage || []).map(link => link.mapping))],
+      shellFaceIdsUnique: (() => {
+        const ids = (shell?.occtMesh?.topologyIdentity?.persistentNames?.faces || []).map(face => face.id);
+        return ids.length === new Set(ids).size;
+      })(),
       patternVolume: pattern?.occtMesh?.volumeMm3,
       patternHasBrep: Boolean(pattern?.occtMesh?.brep),
       patternFaceCount: pattern?.occtMesh?.topologyIdentity?.faceHashes?.length || 0,
@@ -1291,6 +1315,11 @@ test("Feature Graph replays Boolean, Fillet, Shell and Pattern through real OCCT
   expect(result.success.failed).toEqual([]);
   expect(result.success.completed).toEqual(["chain-boolean", "chain-fillet", "chain-shell", "chain-pattern"]);
   expect(Number(result.success.shellVolume)).toBeGreaterThan(0);
+  expect(result.success.shellTopologyEvolutionCount).toBeGreaterThan(0);
+  expect(result.success.shellPersistentFaceCount).toBeGreaterThan(0);
+  expect(result.success.shellLineageCount).toBeGreaterThan(0);
+  expect(result.success.shellLineageMappings).toContain("occt-history");
+  expect(result.success.shellFaceIdsUnique).toBe(true);
   expect(closeTo(result.success.patternVolume, Number(result.success.shellVolume) * 2, 0.1)).toBe(true);
   expect(result.success.patternHasBrep).toBe(true);
   expect(result.success.patternFaceCount).toBeGreaterThan(0);
