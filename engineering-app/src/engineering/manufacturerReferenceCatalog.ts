@@ -555,8 +555,7 @@ export const MANUFACTURER_REFERENCE_CATALOG: readonly ManufacturerReferenceCompo
       { label: "Standard listed", value: "EN 12385-5 · ISO 4344" }
     ],
     note: "Part code, 10 mm diameter, 63.8 kN minimum breaking force and 40.7 kg/100 m mass are listed on the supplier's product PDF. The rope is branded Ropetex; Mennens is the publishing supplier. Confirm exact rope lay, end terminations, sheave compatibility, current stock configuration and the latest document before project selection. Not a verified native CAD geometry.",
-  },,
-
+  },
   {
     id: "gates-g2-6g2-dn10",
     manufacturer: "Gates Corporation",
