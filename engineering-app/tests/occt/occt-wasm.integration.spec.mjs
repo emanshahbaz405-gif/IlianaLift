@@ -541,6 +541,9 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
     const cases = [
       {
         name: "revolve",
+        expectedInitialVolume: Math.PI * 120,
+        expectedEditedVolume: Math.PI * 160,
+        volumeTolerance: 0.1,
         sketches: [{
           id: "revolve-profile", name: "Revolve profile", plane: "XY",
           entities: [{ id: "revolve-rectangle", kind: "polyline", closed: true, points: [
@@ -554,6 +557,9 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
       },
       {
         name: "loft",
+        expectedInitialVolume: Math.PI * 10 / 3 * (25 + 50 + 100),
+        expectedEditedVolume: Math.PI * 10 / 3 * (25 + 55 + 121),
+        volumeTolerance: 0.5,
         sketches: [circle("loft-section-a", 5, 0), circle("loft-section-b", 10, 10)],
         operationParameters: { sectionSketchIds: ["loft-section-a", "loft-section-b"], ruled: false },
         edit: sketches => sketches.map(sketch => sketch.id === "loft-section-b"
@@ -561,6 +567,9 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
       },
       {
         name: "sweep",
+        expectedInitialVolume: 800,
+        expectedEditedVolume: 960,
+        volumeTolerance: 0.1,
         sketches: [
           {
             id: "sweep-profile-sketch", name: "Sweep profile", plane: "YZ",
@@ -623,6 +632,9 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
       const committed = model.updateEngineeringFeatureOutputs(edited, second.parts, second.completed);
       results.push({
         name: item.name,
+        expectedInitialVolume: item.expectedInitialVolume,
+        expectedEditedVolume: item.expectedEditedVolume,
+        volumeTolerance: item.volumeTolerance,
         first: { rolledBack: first.rolledBack, completed: first.completed, failed: first.failed, volume: firstPart?.occtMesh?.volumeMm3 },
         staleCount,
         second: { rolledBack: second.rolledBack, completed: second.completed, failed: second.failed, volume: secondPart?.occtMesh?.volumeMm3 },
@@ -634,11 +646,14 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   for (const item of sketchDrivenOperationReplays) {
     expect(item.first.rolledBack, item.name + " initial replay: " + JSON.stringify(item.first.failed)).toBe(false);
     expect(item.first.completed).toContain("replay-feature-" + item.name);
-    expect(Number(item.first.volume)).toBeGreaterThan(0);
+    expect(closeTo(item.first.volume, item.expectedInitialVolume, item.volumeTolerance),
+      item.name + " initial volume mismatch: " + item.first.volume).toBe(true);
     expect(item.staleCount, item.name + " source edit must invalidate sketch revision").toBeGreaterThan(0);
     expect(item.second.rolledBack, item.name + " edited replay: " + JSON.stringify(item.second.failed)).toBe(false);
     expect(item.second.completed).toContain("replay-feature-" + item.name);
-    expect(Number(item.second.volume)).toBeGreaterThan(0);
+    expect(closeTo(item.second.volume, item.expectedEditedVolume, item.volumeTolerance),
+      item.name + " edited volume mismatch: " + item.second.volume).toBe(true);
+    expect(Math.abs(Number(item.second.volume) - Number(item.first.volume))).toBeGreaterThan(1);
     expect(item.staleAfterReplay).toBe(0);
   }
 
@@ -1179,6 +1194,108 @@ test("Feature Graph replays a dependent chain through the real OCCT worker execu
   expect(result.topologyIdentityFaces).toBeGreaterThan(0);
 });
 
+
+
+test("Feature Graph replays Boolean, Fillet, Shell and Pattern through real OCCT and rolls back a failed chain", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.goto("/");
+  const result = await page.evaluate(async () => {
+    const runWorker = payload => new Promise((resolve, reject) => {
+      const worker = new Worker("/workers/occt-cad-worker.js", { type: "module" });
+      const timer = setTimeout(() => { worker.terminate(); reject(new Error("OCCT seed worker timeout")); }, 90_000);
+      worker.onmessage = event => { clearTimeout(timer); worker.terminate(); resolve(event.data); };
+      worker.onerror = event => { clearTimeout(timer); worker.terminate(); reject(new Error(event.message || "OCCT seed worker error")); };
+      worker.postMessage(payload);
+    });
+    const model = await import("/src/engineering/engineeringProjectModel.tsx");
+    const graph = await import("/src/engineering/cadFeatureGraph.ts");
+    const executorModule = await import("/src/engineering/occtFeatureExecutor.ts");
+    const toPart = (id, name, solid) => ({
+      id, kind: "occt-test-solid", name,
+      x: 0, y: 0, z: 0, width: 10, depth: 10, height: 10,
+      material: "test fixture", editable: true,
+      occtMesh: {
+        positions: Array.from(solid.positions), normals: Array.from(solid.normals),
+        indices: Array.from(solid.indices), brep: solid.brep, volumeMm3: Number(solid.volumeMm3),
+        topologyIdentity: solid.topologyIdentity, topologyEvolution: solid.topologyEvolution,
+      },
+    });
+    const snapshot = (id, name) => ({
+      id, kind: "cad-solid", name,
+      x: 0, y: 0, z: 0, width: 10, depth: 10, height: 10,
+      material: "test fixture", editable: true,
+    });
+    const record = (id, workerType, inputPartIds, outputPartId, operationParameters, order) => ({
+      id, operation: workerType, label: id, inputPartIds, outputPartId,
+      parameters: { workerType, operationParameters, partSnapshot: snapshot(outputPartId, outputPartId) },
+      createdAt: "2026-12-30T00:00:0" + order + ".000Z", status: "active",
+    });
+    const firstSeed = await runWorker({ type: "primitive-solid", primitive: "box", parameters: { width: 10, depth: 10, height: 10 } });
+    const secondSeed = await runWorker({ type: "primitive-solid", primitive: "box", parameters: { width: 6, depth: 6, height: 6 } });
+    if (firstSeed?.type !== "occt-primitive-result" || firstSeed.valid !== true || !firstSeed.brep ||
+        secondSeed?.type !== "occt-primitive-result" || secondSeed.valid !== true || !secondSeed.brep) {
+      throw new Error("Could not create valid OCCT Boolean seed solids.");
+    }
+    let project = model.createEngineeringProject("elevator", "OCCT Boolean-Fillet-Shell-Pattern replay");
+    project = {
+      ...project,
+      additionalParts: [toPart("seed-large", "Large seed", firstSeed), toPart("seed-small", "Small seed", secondSeed)],
+      featureHistory: [
+        record("chain-boolean", "boolean-op", ["seed-large", "seed-small"], "chain-boolean-output", { operation: "common" }, 1),
+        record("chain-fillet", "edge-modifier", ["chain-boolean-output"], "chain-fillet-output", { operation: "fillet", edgeIndices: [0], value: 0.25 }, 2),
+        record("chain-shell", "shell-solid", ["chain-fillet-output"], "chain-shell-output", { faceIndex: 0, thickness: 0.25 }, 3),
+        record("chain-pattern", "pattern-solid", ["chain-shell-output"], "chain-pattern-output", { operation: "linear", axis: "x", count: 2, spacing: 20 }, 4),
+      ],
+    };
+    const preflight = graph.buildEngineeringFeatureGraph(project);
+    const rebuilt = await graph.recomputeEngineeringFeatureGraph(project, executorModule.createOcctFeatureExecutor(project));
+    const find = id => rebuilt.parts.find(part => part.id === id);
+    const shell = find("chain-shell-output"), pattern = find("chain-pattern-output");
+    const success = {
+      preflight: {
+        cycles: preflight.cycles, missingInputs: preflight.missingInputs,
+        missingDependencies: preflight.missingDependencies, duplicateOutputs: preflight.duplicateOutputs,
+      },
+      completed: rebuilt.completed, failed: rebuilt.failed, rolledBack: rebuilt.rolledBack,
+      shellVolume: shell?.occtMesh?.volumeMm3,
+      patternVolume: pattern?.occtMesh?.volumeMm3,
+      patternHasBrep: Boolean(pattern?.occtMesh?.brep),
+      patternFaceCount: pattern?.occtMesh?.topologyIdentity?.faceHashes?.length || 0,
+    };
+
+    const rollbackSeed = await runWorker({ type: "primitive-solid", primitive: "box", parameters: { width: 10, depth: 10, height: 10 } });
+    const rollbackProject = {
+      ...model.createEngineeringProject("elevator", "OCCT rollback fixture"),
+      additionalParts: [toPart("rollback-seed", "Rollback seed", rollbackSeed)],
+      featureHistory: [
+        record("rollback-transform", "transform-solid", ["rollback-seed"], "rollback-transform-output", { operation: "translate", x: 5, y: 0, z: 0 }, 1),
+        record("rollback-invalid-fillet", "edge-modifier", ["rollback-transform-output"], "rollback-failed-output", { operation: "fillet", edgeIndices: [999999], value: 0.5 }, 2),
+      ],
+    };
+    const rollback = await graph.recomputeEngineeringFeatureGraph(rollbackProject, executorModule.createOcctFeatureExecutor(rollbackProject));
+    return {
+      success,
+      rollback: {
+        rolledBack: rollback.rolledBack, completed: rollback.completed, failed: rollback.failed,
+        partIds: rollback.parts.map(part => part.id),
+      },
+    };
+  });
+
+  expect(result.success.preflight).toEqual({ cycles: [], missingInputs: [], missingDependencies: [], duplicateOutputs: [] });
+  expect(result.success.rolledBack, JSON.stringify(result.success.failed)).toBe(false);
+  expect(result.success.failed).toEqual([]);
+  expect(result.success.completed).toEqual(["chain-boolean", "chain-fillet", "chain-shell", "chain-pattern"]);
+  expect(Number(result.success.shellVolume)).toBeGreaterThan(0);
+  expect(closeTo(result.success.patternVolume, Number(result.success.shellVolume) * 2, 0.1)).toBe(true);
+  expect(result.success.patternHasBrep).toBe(true);
+  expect(result.success.patternFaceCount).toBeGreaterThan(0);
+
+  expect(result.rollback.rolledBack).toBe(true);
+  expect(result.rollback.completed).toEqual([]);
+  expect(result.rollback.failed[0]?.featureId).toBe("rollback-invalid-fillet");
+  expect(result.rollback.partIds).toEqual(["rollback-seed"]);
+});
 
 test("escalator guide rails rebuild as two continuous closed OCCT T-section sweep solids", async ({ page }) => {
   test.setTimeout(300_000);
