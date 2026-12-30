@@ -528,6 +528,119 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
       result.staleAfterReplay === 0,
   );
 
+  const sketchDrivenOperationReplays = await page.evaluate(async () => {
+    const model = await import("/src/engineering/engineeringProjectModel.tsx");
+    const graph = await import("/src/engineering/cadFeatureGraph.ts");
+    const executorModule = await import("/src/engineering/occtFeatureExecutor.ts");
+    const circle = (id, radius, offsetMm) => ({
+      id, name: id, plane: "XY", offsetMm,
+      entities: [{ id: id + "-entity", kind: "circle", points: [{ x: 0, y: 0 }], radius, closed: true }],
+      constraints: [],
+    });
+    const cases = [
+      {
+        name: "revolve",
+        sketches: [{
+          id: "revolve-profile", name: "Revolve profile", plane: "XY",
+          entities: [{ id: "revolve-rectangle", kind: "polyline", closed: true, points: [
+            { x: 2, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 10 }, { x: 2, y: 10 },
+          ] }], constraints: [],
+        }],
+        operationParameters: { operation: "revolve", revolveAngleDeg: 360 },
+        edit: sketches => [{ ...sketches[0], entities: [{ ...sketches[0].entities[0], points: [
+          { x: 3, y: 0 }, { x: 5, y: 0 }, { x: 5, y: 10 }, { x: 3, y: 10 },
+        ] }] }],
+      },
+      {
+        name: "loft",
+        sketches: [circle("loft-section-a", 5, 0), circle("loft-section-b", 10, 10)],
+        operationParameters: { sectionSketchIds: ["loft-section-a", "loft-section-b"], ruled: false },
+        edit: sketches => sketches.map(sketch => sketch.id === "loft-section-b"
+          ? { ...sketch, entities: [{ ...sketch.entities[0], radius: 11 }] } : sketch),
+      },
+      {
+        name: "sweep",
+        sketches: [
+          {
+            id: "sweep-profile-sketch", name: "Sweep profile", plane: "YZ",
+            entities: [{ id: "sweep-profile", kind: "polyline", closed: true, points: [
+              { x: -2, y: -2 }, { x: 2, y: -2 }, { x: 2, y: 2 }, { x: -2, y: 2 },
+            ] }], constraints: [],
+          },
+          {
+            id: "sweep-path-sketch", name: "Sweep path", plane: "XY",
+            entities: [{ id: "sweep-path", kind: "polyline", closed: false, points: [
+              { x: 0, y: 0 }, { x: 50, y: 0 },
+            ] }], constraints: [],
+          },
+        ],
+        operationParameters: {
+          profile: { id: "sweep-profile" }, profileEntityId: "sweep-profile",
+          pathSketchId: "sweep-path-sketch", pathEntityId: "sweep-path",
+        },
+        edit: sketches => sketches.map(sketch => sketch.id === "sweep-path-sketch"
+          ? { ...sketch, entities: [{ ...sketch.entities[0], points: [{ x: 0, y: 0 }, { x: 60, y: 0 }] }] } : sketch),
+      },
+    ];
+    const results = [];
+    for (const item of cases) {
+      let project = model.updateEngineeringSketches(
+        model.createEngineeringProject("elevator", "OCCT " + item.name + " Feature replay"),
+        item.sketches,
+      );
+      const sketchIds = item.sketches.map(sketch => sketch.id);
+      const outputId = "replay-output-" + item.name;
+      const snapshot = {
+        id: outputId, kind: "cad-solid", name: item.name + " replay output",
+        x: 0, y: 0, z: 0, width: 10, depth: 10, height: 10,
+        material: "test fixture", editable: true,
+      };
+      project = {
+        ...project,
+        additionalParts: [snapshot],
+        featureHistory: [{
+          id: "replay-feature-" + item.name,
+          operation: item.name === "revolve" ? "build-sketch-solid" : item.name + "-solid",
+          label: item.name + " replay", outputPartId: outputId, inputPartIds: [],
+          sourceSketchIds: sketchIds,
+          sourceSketchRevisions: Object.fromEntries(sketchIds.map(id => [id, project.sketches.find(sketch => sketch.id === id).revision])),
+          parameters: {
+            workerType: item.name === "revolve" ? "build-sketch-solid" : item.name + "-solid",
+            sourceSketchId: item.name === "sweep" ? "sweep-profile-sketch" : undefined,
+            operationParameters: item.operationParameters,
+            partSnapshot: snapshot,
+          },
+          createdAt: "2026-12-30T00:00:00.000Z", status: "active",
+        }],
+      };
+      const first = await graph.recomputeEngineeringFeatureGraph(project, executorModule.createOcctFeatureExecutor(project));
+      const firstPart = first.parts.find(part => part.id === outputId);
+      const edited = model.updateEngineeringSketches(project, item.edit(project.sketches));
+      const staleCount = graph.buildEngineeringFeatureGraph(edited).staleSketches.length;
+      const second = await graph.recomputeEngineeringFeatureGraph(edited, executorModule.createOcctFeatureExecutor(edited));
+      const secondPart = second.parts.find(part => part.id === outputId);
+      const committed = model.updateEngineeringFeatureOutputs(edited, second.parts, second.completed);
+      results.push({
+        name: item.name,
+        first: { rolledBack: first.rolledBack, completed: first.completed, failed: first.failed, volume: firstPart?.occtMesh?.volumeMm3 },
+        staleCount,
+        second: { rolledBack: second.rolledBack, completed: second.completed, failed: second.failed, volume: secondPart?.occtMesh?.volumeMm3 },
+        staleAfterReplay: graph.buildEngineeringFeatureGraph(committed).staleSketches.length,
+      });
+    }
+    return results;
+  });
+  for (const item of sketchDrivenOperationReplays) {
+    expect(item.first.rolledBack, item.name + " initial replay: " + JSON.stringify(item.first.failed)).toBe(false);
+    expect(item.first.completed).toContain("replay-feature-" + item.name);
+    expect(Number(item.first.volume)).toBeGreaterThan(0);
+    expect(item.staleCount, item.name + " source edit must invalidate sketch revision").toBeGreaterThan(0);
+    expect(item.second.rolledBack, item.name + " edited replay: " + JSON.stringify(item.second.failed)).toBe(false);
+    expect(item.second.completed).toContain("replay-feature-" + item.name);
+    expect(Number(item.second.volume)).toBeGreaterThan(0);
+    expect(item.staleAfterReplay).toBe(0);
+  }
+
   const roundTrip = await execute(
     "brep-serialize-import-roundtrip",
     { type: "import-brep", text: "BREP generated by pinned OCCT 5.27.0 box fixture" },
