@@ -1524,3 +1524,48 @@ test("Sketch-to-solid profile validation covers winding, self-intersection, dupl
     expect(item.type, item.name + ": " + item.message).toBe("occt-solid-error");
   }
 });
+
+
+test("real OCCT sweep supports vertical and non-planar 3D hose centerlines", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/");
+  const sectionProfile2D = Array.from({ length: 32 }, (_, index) => {
+    const angle = (Math.PI * 2 * index) / 32;
+    return { x: 6 * Math.cos(angle), y: 6 * Math.sin(angle) };
+  });
+  const path = [
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: 0, z: 80 },
+    { x: 35, y: 0, z: 130 },
+    { x: 60, y: 40, z: 180 },
+    { x: 60, y: 90, z: 240 },
+  ];
+  const result = await page.evaluate(async ({ sectionProfile2D, path }) => new Promise(resolve => {
+    const worker = new Worker("/workers/occt-cad-worker.js", { type: "module" });
+    let settled = false;
+    const finish = value => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      worker.terminate();
+      resolve(value);
+    };
+    const timer = setTimeout(() => finish({ type: "test-timeout" }), 90_000);
+    worker.onmessage = event => finish(event.data);
+    worker.onerror = event => finish({ type: "worker-error", message: event.message || "unknown worker error" });
+    worker.postMessage({
+      type: "sweep-solid",
+      profile: { id: "hydraulic-hose-section" },
+      path,
+      sectionProfile2D,
+      ruled: false,
+    });
+  }), { sectionProfile2D, path });
+
+  expect(result.type, result.message || result.error || "3D hose sweep did not return a solid").toBe("occt-solid-result");
+  expect(result.valid).toBe(true);
+  expect(Number(result.topology?.solid)).toBeGreaterThan(0);
+  expect(Number(result.volumeMm3)).toBeGreaterThan(0);
+  expect(typeof result.brep).toBe("string");
+  expect(result.brep.length).toBeGreaterThan(100);
+});
