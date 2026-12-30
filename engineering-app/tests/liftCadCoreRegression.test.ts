@@ -689,6 +689,7 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
     const route = {
       id: "pressure-line-1", service: "pressure" as const, fromPortId: "mini80x5-pressure-inlet", toPortId: "power-unit-pressure-outlet",
       innerDiameterMm: 12, outerDiameterMm: 18, minimumBendRadiusMm: 80, workingPressureBar: 50, ratedWorkingPressureBar: 100,
+      designFlowLMin: 12, ratedFlowMinLMin: 5, ratedFlowMaxLMin: 20,
       centerline: [{x:0,y:0,z:0},{x:100,y:0,z:0}], specificationEvidence: "manufacturer-datasheet" as const,
       hoseManufacturer: "Test Manufacturer", hosePartNumber: "TEST-HOSE-01",
       specificationReference: "TEST-HOSE-DATASHEET", specificationRevision: "TEST-REV-1",
@@ -717,6 +718,9 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
     const verifiedPorts = new Map<string, HydraulicPortReference>([
       [hypotheticallyVerifiedJackPort.id, hypotheticallyVerifiedJackPort], [powerUnitPort.id, powerUnitPort],
     ]);
+    expect(validateHydraulicPipeRoute({ ...route, designFlowLMin: undefined }, verifiedPorts).some(issue =>
+      issue.severity === "error" && issue.message.includes("دبی طراحی مدار"),
+    )).toBe(true);
     expect(validateHydraulicPipeRoute(route, verifiedPorts)).toEqual([]);
   });
 
