@@ -60,6 +60,11 @@ export type HydraulicPipeRoute = {
   specificationRevision?: string;
   specificationUrl?: string;
   ratedWorkingPressureBar?: number;
+  /** Required flow calculated from the central hydraulic model for this circuit. */
+  designFlowLMin?: number;
+  /** Manufacturer-published allowable flow range for this exact hose part and revision. */
+  ratedFlowMinLMin?: number;
+  ratedFlowMaxLMin?: number;
   sourceConfigurationKey?: string;
   revision?: number;
 };
@@ -189,6 +194,12 @@ export function validateHydraulicPipeRoute(route: HydraulicPipeRoute, ports: Rea
     issues.push({ severity: "error", routeId: route.id, message: "فشار کاری محاسبه‌شده از فشار کاری نامی شلنگ انتخاب‌شده بیشتر است." });
   }
   if (route.outerDiameterMm <= route.innerDiameterMm) issues.push({ severity: "error", routeId: route.id, message: "قطر خارجی باید از قطر داخلی بزرگ‌تر باشد." });
+  if (![route.designFlowLMin, route.ratedFlowMinLMin, route.ratedFlowMaxLMin].every(v => typeof v === "number" && Number.isFinite(v) && v > 0)) {
+    issues.push({ severity: "error", routeId: route.id, message: "دبی طراحی مدار و بازه دبی مجاز شیلنگ باید با مرجع سازنده برای همین شماره قطعه و بازنگری ثبت شوند." });
+  } else {
+    if (route.ratedFlowMinLMin! > route.ratedFlowMaxLMin!) issues.push({ severity: "error", routeId: route.id, message: "حداقل دبی مجاز شیلنگ از حداکثر دبی مجاز آن بیشتر است." });
+    if (route.designFlowLMin! < route.ratedFlowMinLMin! || route.designFlowLMin! > route.ratedFlowMaxLMin!) issues.push({ severity: "error", routeId: route.id, message: "دبی طراحی مدار خارج از بازه دبی مجاز اعلام‌شده برای شیلنگ است." });
+  }
   if (route.centerline.length < 2 || route.centerline.some(p => ![p.x,p.y,p.z].every(Number.isFinite))) issues.push({ severity: "error", routeId: route.id, message: "مسیر باید حداقل دو نقطه سه‌بعدی معتبر داشته باشد." });
   if (route.centerline.length >= 3 && Number.isFinite(route.minimumBendRadiusMm) && route.minimumBendRadiusMm > 0) {
     const distance = (a: HydraulicVec3, b: HydraulicVec3) => Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
