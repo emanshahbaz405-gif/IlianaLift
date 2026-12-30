@@ -703,11 +703,13 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
     const geometry = buildHydronicMini80x5Geometry(hydraulicInput)!;
     const jackPort: HydraulicPortReference = {
       ...geometry.ports[0], position: { x: 0, y: 0, z: 0 }, connector: "test-verified-connector",
-      status: "verified-manufacturer-detail", evidence: "manufacturer-datasheet", sourceConfigurationKey,
+      status: "verified-manufacturer-detail", evidence: "manufacturer-datasheet",
+      sourceDocument: "TEST-JACK-PORT-DATASHEET", sourceRevision: "TEST-REV-1", sourceConfigurationKey,
     };
     const powerUnitPort: HydraulicPortReference = {
       id: "power-unit-pressure-outlet", position: { x: 100, y: 0, z: 0 }, connector: "test-verified-connector",
-      status: "verified-manufacturer-detail", evidence: "manufacturer-datasheet", sourceConfigurationKey,
+      status: "verified-manufacturer-detail", evidence: "manufacturer-datasheet",
+      sourceDocument: "TEST-POWER-UNIT-DATASHEET", sourceRevision: "TEST-REV-1", sourceConfigurationKey,
     };
     const ports = new Map<string, HydraulicPortReference>([[jackPort.id, jackPort], [powerUnitPort.id, powerUnitPort]]);
     const route = {
@@ -715,7 +717,10 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
       fromPortId: jackPort.id, toPortId: powerUnitPort.id,
       innerDiameterMm: 10, outerDiameterMm: 14, minimumBendRadiusMm: 80, workingPressureBar: 50,
       centerline: [{ x: 0, y: 0, z: 0 }, { x: 50, y: 50, z: 0 }, { x: 100, y: 0, z: 0 }],
-      specificationEvidence: "manufacturer-datasheet" as const, sourceConfigurationKey,
+      specificationEvidence: "manufacturer-datasheet" as const,
+      hoseManufacturer: "Test Manufacturer", hosePartNumber: "TEST-HOSE-01",
+      specificationReference: "TEST-HOSE-DATASHEET", specificationRevision: "TEST-REV-1",
+      ratedWorkingPressureBar: 100, sourceConfigurationKey,
     };
     expect(validateHydraulicPipeRoute(route, ports).some(issue => issue.message.includes("شعاع خم نمونه‌برداری‌شده"))).toBe(true);
     expect(validateHydraulicPipeRoute({ ...route, minimumBendRadiusMm: 40 }, ports).some(issue =>
