@@ -62,6 +62,28 @@ describe("traceable manufacturer reference catalog", () => {
     ]));
   });
 
+  it("registers the published Hydronic 691900G06 rupture-valve envelope and preserves unspecified details", () => {
+    const valve = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "hydronic-691900g06-jack-rupture-valve");
+    expect(valve).toMatchObject({
+      manufacturer: "Hydronic Lift S.r.l.",
+      partNumber: "691900G06",
+      geometryStatus: "published-envelope-only",
+      sourceRevision: "Rev.A",
+      sourceDate: "2012-01",
+    });
+    expect(valve?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Body width", value: 50, unit: "mm" }),
+      expect.objectContaining({ label: "Body depth", value: 50, unit: "mm" }),
+      expect.objectContaining({ label: "Body height", value: 100, unit: "mm" }),
+      expect.objectContaining({ label: "Mounting-hole center spacing", value: 35.5, unit: "mm" }),
+      expect.objectContaining({ label: "Lower connection thread", value: "M30×2" }),
+      expect.objectContaining({ label: "Flow range", value: "8–23", unit: "L/min" }),
+      expect.objectContaining({ label: "Working pressure", value: "up to 50", unit: "bar" }),
+    ]));
+    expect(valve?.note).toContain("Mounting-hole diameter");
+    expect(valve?.note).toContain("not a manufacturing B-rep");
+  });
+
   it("registers Hydronic EV10 valve schematic without inventing pressure or port geometry", () => {
     const valve = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "hydronic-ev10-3-4");
     expect(valve).toMatchObject({
