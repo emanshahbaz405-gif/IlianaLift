@@ -236,6 +236,7 @@ describe("independent mechanism assemblies and motion evidence", () => {
       hoseManufacturer: "Test Manufacturer", hosePartNumber: "TEST-HOSE-01",
       specificationReference: "TEST-HOSE-DATASHEET", specificationRevision: "TEST-REV-1",
       ratedWorkingPressureBar: 100,
+      designFlowLMin: 12, ratedFlowMinLMin: 5, ratedFlowMaxLMin: 20,
     }];
     project = updateHydraulicPipeRoutes(project, routes);
     expect(project.mechanismAssemblySourceRevision).toBe(project.revision);
