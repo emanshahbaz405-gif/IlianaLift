@@ -107,3 +107,52 @@ The manual provides a dimensioned MGV25M arrangement (Figure 4) and installation
 - MGV25M machine ratings and Figure 4 envelope: manufacturer-linked in the central calculation output and CAD layout when its catalog ID is selected; sheave configuration remains a separate required selection.
 - Traction rope/sheave groove contact: not approved until the exact MGV25M sheave variant, rope construction and native groove profile are matched.
 - No production release, conformity approval, or construction-ready claim is made by this report.
+
+
+## 5. Independent cross-checks added — 2026-12-30 follow-up
+
+### C-13T chain dimensions: independent catalogue agreement
+
+The Donghua manufacturer listing and PTI escalator-chain catalogue agree on the C-13T dimensional row, including 68.40 mm pitch, 32.0 mm maximum roller OD, 20.6 mm inner-plate width, 14.29 mm pin, 40.85 mm bush length and 410.4 mm step distance (six pitches). A separate SKF chain catalogue also reproduces the C-13T dimensional row. This is a useful independent cross-check of the published envelope, but it does not supply the missing side-plate manufacturing contour, fit tolerances, material/heat-treatment specification or the mating sprocket tooth drawing.
+
+Sources:
+- Donghua/TraceParts manufacturer listing: https://www.traceparts.com/en/product/hangzhou-donghua-chain-group-coltd-escalator-step-chains?CatalogPath=TRACEPARTS%3ATP01005001002002&Product=50-21092015-088647
+- PTI escalator step-chain catalogue: https://pti.eu/pdf/chains/Conveyor%20Chains/Escalatorstep.pdf
+- SKF chain catalogue, C-13T table: https://www.balisacr.com/wp-content/uploads/2019/07/Cata%CC%81logo-Cadenas.pdf
+
+### C-13T sprocket: no production profile approved
+
+A publicly accessible text of JB/T 8545-1997 describes sprocket tooth-groove geometry, axial tooth width and a rule tying tooth count to the number of chain links between attachments for Y-type attachments. This is an older edition and is not sufficient to resolve the known ambiguities in the scanned JB/T 8545-2010 reference already held in this repository. It must not be used to fabricate a tooth profile or claim compliance with the 2010 edition. The mating sprocket remains blocked pending a controlled current standard copy and/or manufacturer-approved sprocket drawing for the selected chain and attachment type.
+
+Reference (historical edition only): https://www.bzxz.net/en/24960f755f8721c17.html
+
+### Hydraulic hose: viable product family identified, no hose assembly selected
+
+Gates G2 Wire Braid is a commercially documented EN 853 2SN / ISO 1436 2SN / SAE 100R2AT hose family. Gates lists compatible coupling families and states that hose assemblies must respect the lower working-pressure rating of hose or fitting. SAE J516 likewise states that the rated pressure of a hose assembly cannot exceed the lower rating of the hose and fitting. ISO 8434-1 covers 24-degree cone connectors for hydraulic tube/hose connections, but it does not identify the Hydronic MINI 80x5 jack port.
+
+Hydronic's published MINI 80x5 maximum static pressure is 5 MPa (50 bar), while its MHY4 power-unit catalogue gives a broad 8–35 L/min pump-flow range. These figures are not enough to select a final hose: the actual power-unit variant, operating flow, pressure transients, fluid/temperature, route length, bend radii, fitting family and exact jack-side port must be known. A DN12 / 2SN class hose may be investigated as a sizing candidate only after flow and route calculations; it is not approved or connected in CAD. Do not copy the MHY4 M30x2 or BSP power-unit connections to the jack.
+
+Sources:
+- Gates G2 EN 853 2SN: https://www.gates.com/gb/en/fluid-power/hydraulic-hose-and-couplings/wire-braid-hose-couplings-and-assemblies.p.4657-000000-000013.html
+- SAE J516 hose-fitting standard scope: https://saemobilus.sae.org/standards/j516_202111-hydraulic-hose-fittings
+- ISO 8434-1:2018 connector scope: https://committee.iso.org/cms/live/live/en/sites/isoorg/contents/data/standard/06/20/62079.html
+- Hydronic MINI catalogue: https://hydroniclift.it/wp-content/uploads/2023/03/10-HOME-LIFT-COMPONENTS.pdf
+
+### MGV25M traction sheave: current official product page and rope/groove compliance
+
+Montanari's current official MGV25M product page continues to list the MGV25M family and its 210/240/320 mm pulley options, but it does not provide a complete native groove cross-section for every pulley variant. EN 81-50:2020 includes distinct traction-sheave groove categories (V-groove and U-undercut) and different equivalent-bend factors; therefore the groove type and angle are engineering-critical inputs, not cosmetic CAD details. A generic groove must not be inferred from rope diameter or pulley diameter.
+
+The exact sheave diameter, face width, rope diameter, rope count, rope pitch, groove type/angle/undercut, rope construction and order-specific drawing must be selected as one compatible configuration. The 210 V / 120 rpm / 5.5 kW catalog row previously recorded remains a reference variant only until the actual nameplate/order sheet is verified. Machine envelope geometry is not proof of rope-groove contact or traction performance.
+
+Sources:
+- Montanari official MGV25M page: https://www.montanarigiulio.com/en/product/gearless-en/rope/mgv25m/
+- EN 81-50:2020, traction-sheave groove evaluation: https://www.normsplash.com/Samples/DIN/186564982/DIN-EN-81-50-2020-en-2.pdf
+
+### Release status after cross-check
+
+- Confirmed as manufacturer-linked reference: C-13T dimensional envelope and six pitches per step.
+- Still unverified: C-13T plate contour/clearances, complete loop link count, sprocket tooth form and B-rep roller-tooth contact.
+- Still blocked: Hydronic MINI 80x5 jack-side port, final hose DN/ends/route and fitting compatibility.
+- Reference only: MGV25M machine envelope and published sheave/rope option matrix.
+- Still unverified: selected MGV25M electrical variant, exact sheave/groove drawing, rope construction and actual traction/contact calculations.
+- No production approval, safety certification, manufacturing drawing release or commissioning claim is made by this cross-check.
