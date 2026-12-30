@@ -213,6 +213,42 @@ describe("traceable manufacturer reference catalog", () => {
     expect([eight, ten].every(item => item?.sourceRevision === null && item.geometryStatus === "reference-data-only")).toBe(true);
   });
 
+
+  it("registers multi-supplier EN 853 2SN hose candidates and keeps coupling families separate", () => {
+    const gates10 = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "gates-g2-6g2-dn10");
+    const gates12 = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "gates-g2-8g2-dn12");
+    const parker10 = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "parker-301sn-dn10");
+    const parker12 = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "parker-301sn-dn12");
+    const parkerFittings = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "parker-43-47-301sn-fitting-family");
+    expect(gates10?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Maximum working pressure", value: 33, unit: "MPa" }),
+      expect.objectContaining({ label: "Minimum bend radius", value: 65, unit: "mm" }),
+    ]));
+    expect(gates12?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Maximum working pressure", value: 27.5, unit: "MPa" }),
+      expect.objectContaining({ label: "Minimum bend radius", value: 90, unit: "mm" }),
+    ]));
+    expect(parker10?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Parker fitting series listed for 301SN", value: "43 / 47" }),
+    ]));
+    expect(parker12?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Maximum working pressure", value: 27.5, unit: "MPa" }),
+    ]));
+    expect(parkerFittings?.category).toBe("hydraulic-fitting");
+    expect(parkerFittings?.note).toContain("not an individual fitting SKU");
+    expect([gates10, gates12, parker10, parker12, parkerFittings].every(item => item?.geometryStatus === "reference-data-only")).toBe(true);
+  });
+
+  it("keeps Dongbo C-13T as a non-interchangeability cross-check, not a merged selected chain", () => {
+    const crossCheck = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "dongbo-c13t-dimensional-crosscheck");
+    expect(crossCheck?.category).toBe("step-chain");
+    expect(crossCheck?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Published chain pitch", value: 68.4, unit: "mm" }),
+      expect.objectContaining({ label: "Published roller diameter", value: 32, unit: "mm" }),
+    ]));
+    expect(crossCheck?.note).toContain("not a declaration");
+  });
+
   it("does not mark catalogue-only references as manufacturer-verified or native CAD imports", () => {
     expect(MANUFACTURER_REFERENCE_CATALOG.every(item => item.sourceStatus === "catalogue-reference-needs-current-revision-review")).toBe(true);
     expect(MANUFACTURER_REFERENCE_CATALOG.every(item => item.geometryStatus !== "native-cad-import")).toBe(true);
