@@ -666,8 +666,10 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
   it("blocks hydraulic pipe routing until real documented port IDs and hose dimensions are supplied", () => {
     const route = {
       id: "pressure-line-1", service: "pressure" as const, fromPortId: "mini80x5-pressure-inlet", toPortId: "power-unit-pressure-outlet",
-      innerDiameterMm: 12, outerDiameterMm: 18, minimumBendRadiusMm: 80, workingPressureBar: 50,
+      innerDiameterMm: 12, outerDiameterMm: 18, minimumBendRadiusMm: 80, workingPressureBar: 50, ratedWorkingPressureBar: 100,
       centerline: [{x:0,y:0,z:0},{x:100,y:0,z:0}], specificationEvidence: "manufacturer-datasheet" as const,
+      hoseManufacturer: "Test Manufacturer", hosePartNumber: "TEST-HOSE-01",
+      specificationReference: "TEST-HOSE-DATASHEET", specificationRevision: "TEST-REV-1",
       sourceConfigurationKey: hydraulicConfigurationKey(hydraulicInput),
     };
     const geometry = buildHydronicMini80x5Geometry(hydraulicInput)!;
@@ -675,6 +677,7 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
     const powerUnitPort: HydraulicPortReference = {
       id: "power-unit-pressure-outlet", position: {x:100,y:0,z:0}, connector: "G1/2",
       status: "verified-manufacturer-detail", evidence: "approved-project-drawing",
+      sourceDocument: "TEST-POWER-UNIT-DRAWING", sourceRevision: "TEST-REV-1",
       sourceConfigurationKey: hydraulicConfigurationKey(hydraulicInput),
     };
     const unresolvedPorts = new Map<string, HydraulicPortReference>([
@@ -687,6 +690,7 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
     const hypotheticallyVerifiedJackPort: HydraulicPortReference = {
       ...jackPort, position: {x:0,y:0,z:0}, connector: "manufacturer-confirmed-port",
       status: "verified-manufacturer-detail", evidence: "manufacturer-datasheet",
+      sourceDocument: "TEST-JACK-PORT-DATASHEET", sourceRevision: "TEST-REV-1",
     };
     const verifiedPorts = new Map<string, HydraulicPortReference>([
       [hypotheticallyVerifiedJackPort.id, hypotheticallyVerifiedJackPort], [powerUnitPort.id, powerUnitPort],
@@ -724,12 +728,15 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
     const sourceConfigurationKey = hydraulicConfigurationKey(hydraulicInput);
     const port = (id: string, position: { x: number; y: number; z: number }): HydraulicPortReference => ({
       id, position, connector: "test-verified-connector",
-      status: "verified-manufacturer-detail", evidence: "manufacturer-datasheet", sourceConfigurationKey,
+      status: "verified-manufacturer-detail", evidence: "manufacturer-datasheet",
+      sourceDocument: "TEST-PORT-DRAWING", sourceRevision: "TEST-REV-1", sourceConfigurationKey,
     });
     const route = (id: string, fromPortId: string, toPortId: string, centerline: { x: number; y: number; z: number }[]) => ({
       id, service: "pressure" as const, fromPortId, toPortId,
-      innerDiameterMm: 10, outerDiameterMm: 14, minimumBendRadiusMm: 50, workingPressureBar: 50,
-      centerline, specificationEvidence: "manufacturer-datasheet" as const, sourceConfigurationKey,
+      innerDiameterMm: 10, outerDiameterMm: 14, minimumBendRadiusMm: 50, workingPressureBar: 50, ratedWorkingPressureBar: 100,
+      centerline, specificationEvidence: "manufacturer-datasheet" as const,
+      hoseManufacturer: "Test Manufacturer", hosePartNumber: "TEST-HOSE-01",
+      specificationReference: "TEST-HOSE-DATASHEET", specificationRevision: "TEST-REV-1", sourceConfigurationKey,
     });
     model.hydraulicPortReferences = [
       port("cross-a-start", { x: 5000, y: 5000, z: 50000 }),
@@ -780,14 +787,15 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
     });
     const sourceConfigurationKey = hydraulicConfigurationKey(hydraulicInput);
     model.hydraulicPortReferences = [
-      { id: "route-start", position: {x:0,y:150,z:150}, connector: "test", status: "verified-manufacturer-detail", evidence: "approved-project-drawing", sourceConfigurationKey },
-      { id: "route-end", position: {x:300,y:150,z:150}, connector: "test", status: "verified-manufacturer-detail", evidence: "approved-project-drawing", sourceConfigurationKey },
+      { id: "route-start", position: {x:0,y:150,z:150}, connector: "test", status: "verified-manufacturer-detail", evidence: "approved-project-drawing", sourceDocument: "TEST-ROUTE-PORT-DRAWING", sourceRevision: "TEST-REV-1", sourceConfigurationKey },
+      { id: "route-end", position: {x:300,y:150,z:150}, connector: "test", status: "verified-manufacturer-detail", evidence: "approved-project-drawing", sourceDocument: "TEST-ROUTE-PORT-DRAWING", sourceRevision: "TEST-REV-1", sourceConfigurationKey },
     ];
     model.hydraulicPipeRoutes = [{
       id: "test-pressure-route", service: "pressure", fromPortId: "route-start", toPortId: "route-end",
-      innerDiameterMm: 10, outerDiameterMm: 20, minimumBendRadiusMm: 60, workingPressureBar: 50,
+      innerDiameterMm: 10, outerDiameterMm: 20, minimumBendRadiusMm: 60, workingPressureBar: 50, ratedWorkingPressureBar: 100,
       centerline: [{x:0,y:150,z:150},{x:300,y:150,z:150}],
-      specificationEvidence: "manufacturer-datasheet", sourceConfigurationKey,
+      specificationEvidence: "manufacturer-datasheet", hoseManufacturer: "Test Manufacturer", hosePartNumber: "TEST-HOSE-01",
+      specificationReference: "TEST-HOSE-DATASHEET", specificationRevision: "TEST-REV-1", sourceConfigurationKey,
     }];
     expect(validateCadAssembly(model).some(issue =>
       issue.category === "hydraulic-pipe-interference" && issue.otherPartId === "hydraulic-hose-obstacle",
