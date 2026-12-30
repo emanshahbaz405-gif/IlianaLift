@@ -607,7 +607,7 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
           sourceSketchRevisions: Object.fromEntries(sketchIds.map(id => [id, project.sketches.find(sketch => sketch.id === id).revision])),
           parameters: {
             workerType: item.name === "revolve" ? "build-sketch-solid" : item.name + "-solid",
-            sourceSketchId: item.name === "sweep" ? "sweep-profile-sketch" : undefined,
+            sourceSketchId: item.name === "sweep" ? "sweep-profile-sketch" : item.name === "revolve" ? "revolve-profile" : undefined,
             operationParameters: item.operationParameters,
             partSnapshot: snapshot,
           },
