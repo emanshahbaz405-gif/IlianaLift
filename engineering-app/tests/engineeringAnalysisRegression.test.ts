@@ -222,6 +222,46 @@ describe("advanced engineering calculation regression", () => {
     expect(result.warnings.some(warning => warning.includes("کمانش میله پیستون هیدرولیک محاسبه نشد"))).toBe(false);
   });
 
+  it("uses Hydronic MINI 80x5 manufacturer A1 and J for hollow-ram buckling instead of a solid-rod assumption", () => {
+    let project = createEngineeringProject("elevator");
+    project = updateEngineeringParameters(project, {
+      system: "home", drive: "hydraulic", ratedPersons: 8, carMassKg: 900,
+      hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "plunger",
+      hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5", hydraulicCylinderCount: 1,
+      hydraulicCylinderBoreMm: 100, hydraulicRodDiameterMm: 80,
+      hydraulicRopingRatio: 1, hydraulicCylinderStrokeMm: 18000,
+      hydraulicCylinderPlacement: "center", hydraulicPumpEfficiency: 0.85,
+      hydraulicMaxPressureBar: 50, hydraulicCylinderUnsupportedLengthMm: 3000,
+      hydraulicCylinderEndConditionFactor: 1, hydraulicCylinderElasticModulusMPa: 210000,
+      hydraulicCylinderYieldStrengthMPa: 250,
+    });
+    const result = calculateAdvancedEngineering(project);
+    const forceN = 1500 * 9.80665;
+    const expectedCriticalLoadN = Math.PI ** 2 * 210000 * 832200 / (3000 ** 2);
+    expect(value(result, "بار بحرانی اویلر هر جک")).toBeCloseTo(expectedCriticalLoadN / 1000, 2);
+    expect(value(result, "تنش فشاری نظری هر جک")).toBeCloseTo(forceN / 955, 2);
+    expect(value(result, "نسبت بار بحرانی به نیروی جک")).toBeCloseTo(expectedCriticalLoadN / forceN, 3);
+    expect(result.assumptions.some(item => item.includes("خواص مقطع منتشرشده سازنده (A1 و J)"))).toBe(true);
+  });
+
+  it("blocks Hydronic catalog buckling properties when the entered ram diameter does not match the catalog", () => {
+    let project = createEngineeringProject("elevator");
+    project = updateEngineeringParameters(project, {
+      system: "home", drive: "hydraulic", ratedPersons: 8, carMassKg: 900,
+      hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "plunger",
+      hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5", hydraulicCylinderCount: 1,
+      hydraulicCylinderBoreMm: 100, hydraulicRodDiameterMm: 75,
+      hydraulicRopingRatio: 1, hydraulicCylinderStrokeMm: 18000,
+      hydraulicCylinderPlacement: "center", hydraulicPumpEfficiency: 0.85,
+      hydraulicMaxPressureBar: 50, hydraulicCylinderUnsupportedLengthMm: 3000,
+      hydraulicCylinderEndConditionFactor: 1, hydraulicCylinderElasticModulusMPa: 210000,
+      hydraulicCylinderYieldStrengthMPa: 250,
+    });
+    const result = calculateAdvancedEngineering(project);
+    expect(result.metrics.some(item => item.name === "بار بحرانی اویلر هر جک")).toBe(false);
+    expect(result.warnings.some(item => item.includes("قطر میله واردشده با قطر میله رکورد کاتالوگ"))).toBe(true);
+  });
+
   it("calculates an escalator truss beam screening check from supplied section and load data", () => {
     let project = createEngineeringProject("escalator");
     project = updateEngineeringAnalysisInputs(project, { trussSupportSpanMm: 6000, trussDesignLoadN: 50000, trussSectionModulusMm3: 500000, trussSecondMomentMm4: 100000000, trussElasticModulusMPa: 210000, trussYieldStrengthMPa: 250, trussAllowableDeflectionMm: 10 });
