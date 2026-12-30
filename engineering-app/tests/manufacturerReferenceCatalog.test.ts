@@ -229,7 +229,7 @@ describe("traceable manufacturer reference catalog", () => {
       expect.objectContaining({ label: "Minimum bend radius", value: 90, unit: "mm" }),
     ]));
     expect(parker10?.values).toEqual(expect.arrayContaining([
-      expect.objectContaining({ label: "Parker fitting series listed for 301SN", value: "43 / 47" }),
+      expect.objectContaining({ label: "Parker fitting series listed for 301SN", value: "43 / 47 (CAT 4400.1); 48 also listed in CAT 4400/UK — exact series depends on approved assembly table" }),
     ]));
     expect(parker12?.values).toEqual(expect.arrayContaining([
       expect.objectContaining({ label: "Maximum working pressure", value: 27.5, unit: "MPa" }),
