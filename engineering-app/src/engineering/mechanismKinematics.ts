@@ -134,6 +134,7 @@ export type EscalatorChainManufacturerProfile = {
   plateHeightMm: number;
   plateThicknessMm: number;
   stepDistanceMm: number;
+  linksPerStepPitch: number;
   minimumBreakingLoadKN: number;
   averageBreakingLoadKN: number;
   massPerStepKg: number;
@@ -161,6 +162,7 @@ export const ESCALATOR_CHAIN_MANUFACTURER_PROFILES: readonly EscalatorChainManuf
     plateHeightMm: 38.5,
     plateThicknessMm: 4.8,
     stepDistanceMm: 410.4,
+    linksPerStepPitch: 6,
     minimumBreakingLoadKN: 127.4,
     averageBreakingLoadKN: 140,
     massPerStepKg: 2.3,
