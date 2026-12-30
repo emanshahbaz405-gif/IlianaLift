@@ -694,6 +694,31 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
     expect(validateHydraulicPipeRoute(route, verifiedPorts)).toEqual([]);
   });
 
+  it("rejects sampled hydraulic hose bends below the documented minimum radius", () => {
+    const sourceConfigurationKey = hydraulicConfigurationKey(hydraulicInput);
+    const geometry = buildHydronicMini80x5Geometry(hydraulicInput)!;
+    const jackPort: HydraulicPortReference = {
+      ...geometry.ports[0], position: { x: 0, y: 0, z: 0 }, connector: "test-verified-connector",
+      status: "verified-manufacturer-detail", evidence: "manufacturer-datasheet", sourceConfigurationKey,
+    };
+    const powerUnitPort: HydraulicPortReference = {
+      id: "power-unit-pressure-outlet", position: { x: 100, y: 0, z: 0 }, connector: "test-verified-connector",
+      status: "verified-manufacturer-detail", evidence: "manufacturer-datasheet", sourceConfigurationKey,
+    };
+    const ports = new Map<string, HydraulicPortReference>([[jackPort.id, jackPort], [powerUnitPort.id, powerUnitPort]]);
+    const route = {
+      id: "sampled-bend-route", service: "pressure" as const,
+      fromPortId: jackPort.id, toPortId: powerUnitPort.id,
+      innerDiameterMm: 10, outerDiameterMm: 14, minimumBendRadiusMm: 80, workingPressureBar: 50,
+      centerline: [{ x: 0, y: 0, z: 0 }, { x: 50, y: 50, z: 0 }, { x: 100, y: 0, z: 0 }],
+      specificationEvidence: "manufacturer-datasheet" as const, sourceConfigurationKey,
+    };
+    expect(validateHydraulicPipeRoute(route, ports).some(issue => issue.message.includes("شعاع خم نمونه‌برداری‌شده"))).toBe(true);
+    expect(validateHydraulicPipeRoute({ ...route, minimumBendRadiusMm: 40 }, ports).some(issue =>
+      issue.message.includes("شعاع خم نمونه‌برداری‌شده"),
+    )).toBe(false);
+  });
+
   it("detects hydraulic hose centerline interference with CAD equipment envelopes", () => {
     const model = buildLiftCadModel(hydraulicInput);
     model.parts.push({
