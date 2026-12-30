@@ -1562,7 +1562,7 @@ test("real OCCT sweep supports vertical and non-planar 3D hose centerlines", asy
     });
   }), { sectionProfile2D, path });
 
-  expect(result.type, result.message || result.error || "3D hose sweep did not return a solid").toBe("occt-solid-result");
+  expect(result.type, result.message || result.error || "3D hose sweep did not return a solid").toBe("occt-sweep-result");
   expect(result.valid).toBe(true);
   expect(Number(result.topology?.solid)).toBeGreaterThan(0);
   expect(Number(result.volumeMm3)).toBeGreaterThan(0);
