@@ -465,7 +465,7 @@ export function updateHydraulicPortReferences(project: EngineeringProjectModel, 
     position: port.position ? { ...port.position } : null,
     sourceConfigurationKey,
   }));
-  return { ...project, hydraulicPortReferences: copied, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  return synchronizeEngineeringMechanismAssemblies({ ...project, hydraulicPortReferences: copied, revision: project.revision + 1, updatedAt: new Date().toISOString() });
 }
 
 /** Persists hydraulic hose routes; a later hardware/layout change makes their source key stale and blocks them. */
@@ -481,7 +481,7 @@ export function updateHydraulicPipeRoutes(project: EngineeringProjectModel, rout
     centerline: route.centerline.map(point => ({ ...point })),
     sourceConfigurationKey,
   }));
-  return { ...project, hydraulicPipeRoutes: copied, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  return synchronizeEngineeringMechanismAssemblies({ ...project, hydraulicPipeRoutes: copied, revision: project.revision + 1, updatedAt: new Date().toISOString() });
 }
 
 export function updateEngineeringJoints(project: EngineeringProjectModel, joints: CadJoint[]): EngineeringProjectModel {
