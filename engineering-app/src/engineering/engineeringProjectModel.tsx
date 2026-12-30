@@ -492,11 +492,17 @@ export function updateHydraulicPipeRoutes(project: EngineeringProjectModel, rout
   for (const route of routes) {
     if (route.specificationEvidence !== "unverified" &&
         (!route.hoseManufacturer?.trim() || !route.hosePartNumber?.trim() || !route.specificationReference?.trim() ||
-         !route.specificationRevision?.trim() || !Number.isFinite(route.ratedWorkingPressureBar) || (route.ratedWorkingPressureBar ?? 0) <= 0)) {
-      throw new Error("A verified hydraulic hose route requires the manufacturer, part number, datasheet/drawing revision and rated working pressure.");
+         !route.specificationRevision?.trim() || !Number.isFinite(route.ratedWorkingPressureBar) || (route.ratedWorkingPressureBar ?? 0) <= 0 ||
+         !Number.isFinite(route.designFlowLMin) || (route.designFlowLMin ?? 0) <= 0 ||
+         !Number.isFinite(route.ratedFlowMinLMin) || (route.ratedFlowMinLMin ?? 0) <= 0 ||
+         !Number.isFinite(route.ratedFlowMaxLMin) || (route.ratedFlowMaxLMin ?? 0) <= 0)) {
+      throw new Error("A verified hydraulic hose route requires manufacturer evidence, working-pressure rating, design flow and the manufacturer-published allowable flow range.");
     }
     if (route.ratedWorkingPressureBar && route.workingPressureBar > route.ratedWorkingPressureBar) {
       throw new Error("Hydraulic hose working pressure exceeds the selected hose rating.");
+    }
+    if (route.specificationEvidence !== "unverified" && (route.designFlowLMin! < route.ratedFlowMinLMin! || route.designFlowLMin! > route.ratedFlowMaxLMin!)) {
+      throw new Error("Hydraulic design flow is outside the selected hose manufacturer flow range.");
     }
   }
   const previous = new Map((project.hydraulicPipeRoutes || []).map(route => [route.id, route]));
@@ -1375,7 +1381,10 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
       const evidenceComplete = route.specificationEvidence === "unverified" ||
         Boolean(route.hoseManufacturer?.trim() && route.hosePartNumber?.trim() && route.specificationReference?.trim() &&
           route.specificationRevision?.trim() && Number.isFinite(route.ratedWorkingPressureBar) &&
-          (route.ratedWorkingPressureBar ?? 0) >= route.workingPressureBar);
+          (route.ratedWorkingPressureBar ?? 0) >= route.workingPressureBar &&
+          Number.isFinite(route.designFlowLMin) && Number.isFinite(route.ratedFlowMinLMin) && Number.isFinite(route.ratedFlowMaxLMin) &&
+          (route.designFlowLMin ?? 0) >= (route.ratedFlowMinLMin ?? Number.POSITIVE_INFINITY) &&
+          (route.designFlowLMin ?? Number.POSITIVE_INFINITY) <= (route.ratedFlowMaxLMin ?? 0));
       return sourceMatches && evidenceComplete
         ? { ...route, centerline: route.centerline.map(point => ({ ...point })) }
         : { ...route, specificationEvidence: "unverified" as const, centerline: route.centerline.map(point => ({ ...point })) };
