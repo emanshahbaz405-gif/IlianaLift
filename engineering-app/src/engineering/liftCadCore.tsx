@@ -519,7 +519,7 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
     for (let segment = 0; segment < route.centerline.length - 1; segment++) {
       const start = route.centerline[segment], end = route.centerline[segment + 1];
       for (const part of solidParts) {
-        if (part.id.startsWith("hydraulic-hose-")) continue;
+        if (part.kind === "hydraulic-hose-envelope" || part.id === "hydraulic-hose-" + route.id) continue;
         const closest = segmentBoxClosest(start, end, part);
         if (closest.distanceSquared > radius * radius + EPSILON) continue;
         const fromPort = hydraulicPorts.get(route.fromPortId), toPort = hydraulicPorts.get(route.toPortId);
