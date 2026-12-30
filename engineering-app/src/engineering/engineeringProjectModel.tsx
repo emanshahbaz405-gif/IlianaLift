@@ -530,9 +530,9 @@ function synchronizeHydraulicHoseSweepFeatures(project: EngineeringProjectModel)
   const isHydraulicElevator = project.equipmentType === "elevator" && (project.parameters as LiftDesignInput).drive === "hydraulic";
   if (!isHydraulicElevator && !priorFeatures.length && !priorSketchIds.size) return project;
 
-  const parameters = resolveProjectParameterValues(project) as LiftDesignInput;
-  const currentConfigurationKey = hydraulicConfigurationKey(parameters);
-  const generatedJackPorts = buildHydronicMini80x5Geometry(parameters)?.ports || [];
+  const parameters = isHydraulicElevator ? resolveProjectParameterValues(project) as LiftDesignInput : null;
+  const currentConfigurationKey = parameters ? hydraulicConfigurationKey(parameters) : "";
+  const generatedJackPorts = parameters ? buildHydronicMini80x5Geometry(parameters)?.ports || [] : [];
   const ports = new Map<string, HydraulicPortReference>();
   for (const port of [...generatedJackPorts, ...(project.hydraulicPortReferences || [])]) ports.set(port.id, port);
   const generatedSketches: CadSketch[] = [];
