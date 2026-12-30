@@ -499,12 +499,19 @@ export function updateHydraulicPipeRoutes(project: EngineeringProjectModel, rout
       throw new Error("Hydraulic hose working pressure exceeds the selected hose rating.");
     }
   }
-  const copied = routes.map(route => ({
-    ...route,
-    centerline: route.centerline.map(point => ({ ...point })),
-    sourceConfigurationKey,
-  }));
-  return synchronizeEngineeringMechanismAssemblies({ ...project, hydraulicPipeRoutes: copied, revision: project.revision + 1, updatedAt: new Date().toISOString() });
+  const previous = new Map((project.hydraulicPipeRoutes || []).map(route => [route.id, route]));
+  const copied = routes.map(route => {
+    const prior = previous.get(route.id);
+    const priorComparable = prior ? { ...prior, revision: undefined, sourceConfigurationKey: undefined } : undefined;
+    const nextComparable = { ...route, revision: undefined, sourceConfigurationKey: undefined };
+    const unchanged = priorComparable ? JSON.stringify(priorComparable) === JSON.stringify(nextComparable) : false;
+    const revision = prior
+      ? (unchanged && prior.sourceConfigurationKey === sourceConfigurationKey ? Math.max(1, Number(prior.revision) || 1) : Math.max(1, Number(prior.revision) || 1) + 1)
+      : 1;
+    return { ...route, revision, centerline: route.centerline.map(point => ({ ...point })), sourceConfigurationKey };
+  });
+  const nextProject = { ...project, hydraulicPipeRoutes: copied, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  return synchronizeEngineeringMechanismAssemblies(synchronizeHydraulicHoseSweepFeatures(nextProject));
 }
 
 export function updateEngineeringJoints(project: EngineeringProjectModel, joints: CadJoint[]): EngineeringProjectModel {
