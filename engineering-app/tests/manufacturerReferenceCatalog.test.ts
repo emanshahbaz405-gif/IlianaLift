@@ -62,6 +62,24 @@ describe("traceable manufacturer reference catalog", () => {
     ]));
   });
 
+  it("registers Hydronic EV10 valve schematic without inventing pressure or port geometry", () => {
+    const valve = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "hydronic-ev10-3-4");
+    expect(valve).toMatchObject({
+      manufacturer: "Hydronic Lift S.r.l.",
+      designation: "EV10 double-speed hydraulic control valve · 3/4 inch",
+      category: "hydraulic-valve",
+      geometryStatus: "reference-data-only",
+      sourceRevision: "M-00-029",
+      sourceDate: "2013-07",
+    });
+    expect(valve?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Nominal valve size", value: "3/4 in" }),
+      expect.objectContaining({ label: "Working pressure range", value: "Not published in this document" }),
+      expect.objectContaining({ label: "Port coordinate status", value: "Not dimensioned for 3D routing" }),
+    ]));
+    expect(valve?.values.some(value => value.label === "Working pressure" && typeof value.value === "number")).toBe(false);
+  });
+
   it("registers Hydronic homelift power-unit ranges without inventing a model or CAD envelope", () => {
     const unit = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "hydronic-home-power-units");
     expect(unit).toMatchObject({
