@@ -78,6 +78,13 @@ export function hydraulicConfigurationKey(input: LiftDesignInput): string {
     powerUnitXmm: input.hydraulicPowerUnitXmm ?? null,
     powerUnitYmm: input.hydraulicPowerUnitYmm ?? null,
     pipeInnerDiameterMm: input.hydraulicPipeInnerDiameterMm ?? null,
+    maximumPressureBar: input.hydraulicMaxPressureBar ?? null,
+    pumpEfficiency: input.hydraulicPumpEfficiency ?? null,
+    motorRpm: input.hydraulicMotorRpm ?? null,
+    ratedPersons: input.ratedPersons ?? null,
+    ratedLoadKg: input.ratedLoadKg ?? null,
+    carMassKg: input.carMassKg ?? null,
+    speedMs: input.speedMs ?? null,
     shaftWidthMm: input.shaftWidthMm,
     shaftDepthMm: input.shaftDepthMm,
     pitMm: input.pitMm,
@@ -159,5 +166,27 @@ export function validateHydraulicPipeRoute(route: HydraulicPipeRoute, ports: Rea
   if (![route.innerDiameterMm, route.outerDiameterMm, route.minimumBendRadiusMm, route.workingPressureBar].every(v => Number.isFinite(v) && v > 0)) issues.push({ severity: "error", routeId: route.id, message: "قطر داخلی/خارجی، شعاع خم و فشار کاری باید از دیتاشیت سازنده معتبر باشند." });
   if (route.outerDiameterMm <= route.innerDiameterMm) issues.push({ severity: "error", routeId: route.id, message: "قطر خارجی باید از قطر داخلی بزرگ‌تر باشد." });
   if (route.centerline.length < 2 || route.centerline.some(p => ![p.x,p.y,p.z].every(Number.isFinite))) issues.push({ severity: "error", routeId: route.id, message: "مسیر باید حداقل دو نقطه سه‌بعدی معتبر داشته باشد." });
+  if (route.centerline.length >= 3 && Number.isFinite(route.minimumBendRadiusMm) && route.minimumBendRadiusMm > 0) {
+    const distance = (a: HydraulicVec3, b: HydraulicVec3) => Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+    const crossMagnitude = (a: HydraulicVec3, b: HydraulicVec3) => Math.hypot(
+      a.y*b.z-a.z*b.y, a.z*b.x-a.x*b.z, a.x*b.y-a.y*b.x,
+    );
+    for (let index = 1; index < route.centerline.length - 1; index++) {
+      const a = route.centerline[index - 1], b = route.centerline[index], c = route.centerline[index + 1];
+      const ab = distance(a,b), bc = distance(b,c), ac = distance(a,c);
+      const twiceTriangleArea = crossMagnitude(
+        { x: b.x-a.x, y: b.y-a.y, z: b.z-a.z },
+        { x: c.x-a.x, y: c.y-a.y, z: c.z-a.z },
+      );
+      if (twiceTriangleArea <= 1e-8) continue; // Collinear samples represent a straight section.
+      const sampledRadius = (ab * bc * ac) / (2 * twiceTriangleArea);
+      if (Number.isFinite(sampledRadius) && sampledRadius + 1e-6 < route.minimumBendRadiusMm) {
+        issues.push({
+          severity: "error", routeId: route.id,
+          message: `شعاع خم نمونه‌برداری‌شدهٔ مسیر در نقطهٔ ${index} برابر ${sampledRadius.toFixed(2)} mm است و از حداقل مجاز سازنده (${route.minimumBendRadiusMm} mm) کمتر است.`,
+        });
+      }
+    }
+  }
   return issues;
 }
