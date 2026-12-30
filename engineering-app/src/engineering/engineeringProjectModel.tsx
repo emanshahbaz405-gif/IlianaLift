@@ -488,8 +488,11 @@ export function updateHydraulicPipeRoutes(project: EngineeringProjectModel, rout
   }
   const ids = routes.map(route => String(route.id || "").trim());
   if (ids.some(id => !id) || new Set(ids).size !== ids.length) throw new Error("Hydraulic route IDs must be unique and non-empty.");
-  const sourceConfigurationKey = hydraulicConfigurationKey(resolveProjectParameterValues(project) as LiftDesignInput);
-  for (const route of routes) {
+  const currentParameters = resolveProjectParameterValues(project) as LiftDesignInput;
+  const sourceConfigurationKey = hydraulicConfigurationKey(currentParameters);
+  const calculatedDesignFlowLMin = liftDesignEngine(currentParameters).hydraulicCalculation?.requiredFlowLMin ?? undefined;
+  const normalizedRoutes = routes.map(route => ({ ...route, designFlowLMin: calculatedDesignFlowLMin }));
+  for (const route of normalizedRoutes) {
     if (route.specificationEvidence !== "unverified" &&
         (!route.hoseManufacturer?.trim() || !route.hosePartNumber?.trim() || !route.specificationReference?.trim() ||
          !route.specificationRevision?.trim() || !Number.isFinite(route.ratedWorkingPressureBar) || (route.ratedWorkingPressureBar ?? 0) <= 0 ||
@@ -506,7 +509,7 @@ export function updateHydraulicPipeRoutes(project: EngineeringProjectModel, rout
     }
   }
   const previous = new Map((project.hydraulicPipeRoutes || []).map(route => [route.id, route]));
-  const copied = routes.map(route => {
+  const copied = normalizedRoutes.map(route => {
     const prior = previous.get(route.id);
     const priorComparable = prior ? { ...prior, revision: undefined, sourceConfigurationKey: undefined } : undefined;
     const nextComparable = { ...route, revision: undefined, sourceConfigurationKey: undefined };
