@@ -194,6 +194,12 @@ describe("independent mechanism assemblies and motion evidence", () => {
     }];
     project = updateHydraulicPipeRoutes(project, routes);
     expect(project.mechanismAssemblySourceRevision).toBe(project.revision);
+    const hoseFeature = project.featureHistory.find(feature => feature.id === "hydraulic-hose-sweep-pressure-line-1");
+    expect(hoseFeature?.operation).toBe("sweep-solid");
+    expect(hoseFeature?.status).toBe("active");
+    expect(hoseFeature?.outputPartId).toBe("hydraulic-hose-pressure-line-1");
+    expect((project.sketches || []).some(sketch => sketch.id === "hydraulic-hose-profile-pressure-line-1")).toBe(true);
+    expect(project.additionalParts.find(part => part.id === "hydraulic-hose-pressure-line-1")?.geometryStatus).toBe("stale");
 
     const restored = parseEngineeringProjectModel(JSON.parse(serializeEngineeringProject(project)));
     expect(restored.hydraulicPortReferences).toEqual(project.hydraulicPortReferences);
@@ -212,6 +218,8 @@ describe("independent mechanism assemblies and motion evidence", () => {
       port.status === "unresolved-manufacturer-detail" && port.position === null && port.connector === null && port.evidence === "unverified",
     )).toBe(true);
     expect(changedDerived.elevatorCadModel?.hydraulicPipeRoutes?.[0]?.specificationEvidence).toBe("unverified");
+    expect(changed.featureHistory.some(feature => feature.id === "hydraulic-hose-sweep-pressure-line-1")).toBe(false);
+    expect(changed.additionalParts.some(part => part.id === "hydraulic-hose-pressure-line-1")).toBe(false);
   });
 
   it("persists generated assembly membership and evidence state across project serialization", () => {
