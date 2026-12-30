@@ -158,6 +158,28 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(result.ratedLoadBasis).toBe("explicit-load");
   });
 
+  it("calculates 1:1 rope tension, sheave torque and speed independently from the 2:1 case", () => {
+    const result = liftDesignEngine({
+      ...base,
+      tractionRopeCount: 6,
+      tractionSheaveDiameterMm: 400,
+      tractionSuspensionRatio: 1,
+      tractionRopeMinimumBreakingLoadKN: 40,
+      tractionRopeDynamicFactor: 1.5,
+      tractionRopeTerminationEfficiency: 0.9,
+    });
+    expect(result.tractionCalculation).toMatchObject({
+      status: "calculated",
+      reevingFactor: 1,
+      maximumStaticTensionPerRopeKN: 2.4516625,
+      dynamicTensionPerRopeKN: 3.67749375,
+      requiredSheaveTorqueNm: 647.2389,
+    });
+    expect(result.tractionCalculation?.requiredSheaveSpeedRpm).toBeCloseTo(47.74648293, 7);
+    expect(result.tractionCalculation?.estimatedSheaveMechanicalPowerKw).toBeCloseTo(3.2361945, 7);
+    expect(result.tractionCalculation?.estimatedDriveInputPowerKw).toBeCloseTo(result.steadyStatePowerEstimateKw, 8);
+  });
+
   it("uses the worst full-load or empty-car traction imbalance", () => {
     const result = liftDesignEngine({ ...base, balanceFactor: 0.6 });
     expect(result.effectiveMovingMassKg).toBe(360);
