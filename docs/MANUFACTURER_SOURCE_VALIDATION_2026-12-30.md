@@ -168,3 +168,42 @@ Sources:
 - Schindler 9700 operation and maintenance manual, handrail drive chain arrangement: https://file.globalso.com/file_manage/1579/20240913/schindler-9700-operation-maintenance-manual-2012.pdf
 
 **Modeling decision:** do not change the C-13T step-chain loop to 19 links. Create a separate, not-yet-dimensioned handrail rotary/newel chain mechanism record only after its exact manufacturer/OEM part number or dimensioned drawing is identified.
+
+
+## 6. Multi-supplier hydraulic component candidates integrated into the engineering catalogue
+
+The engineering reference catalogue now contains separate, source-linked candidates from Gates and Parker, rather than assuming one supplier must provide the entire hydraulic assembly. The Engineering Catalog panel's elevator filter now displays these hydraulic hose and fitting references alongside the existing jack, valve and power-unit records.
+
+### Gates G2 candidates
+
+Manufacturer source: https://www.gates.com/gb/en/fluid-power/hydraulic-hose-and-couplings/wire-braid-hose-couplings-and-assemblies.p.4657-000000-000013.html
+
+- 6G2 / DN10: ID 9.5 mm, OD 18.8 mm, maximum working pressure 33 MPa, minimum bend radius 65 mm.
+- 8G2 / DN12: ID 12.7 mm, OD 21.8 mm, maximum working pressure 27.5 MPa, minimum bend radius 90 mm.
+- Manufacturer states EN 853 2SN / ISO 1436 2SN R2 / SAE 100R2AT compliance and lists its own validated coupling families (e.g. MegaCrimp / Type T, by size).
+
+### Parker candidates
+
+Manufacturer source: https://www.parker.com/content/dam/Parker-com/Literature/Polymer-Hose-Division-Europe/Catalogs/4400_Rubber-Hydraulic/Parker-Hydraulic-Hoses--Fittings-and-Equipment-Catalogue-CAT_4400_UK.pdf
+
+- 301SN-6 / DN10: ID 9.5 mm, OD 19 mm, maximum working pressure 33 MPa, minimum bend radius 130 mm.
+- 301SN-8 / DN12: ID 12.7 mm, OD 22.2 mm, maximum working pressure 27.5 MPa, minimum bend radius 180 mm.
+- Parker's catalogue lists 43/47 fitting series for the 301SN hose family. The reference record intentionally identifies a family pairing, not an individual hose-tail/crimp/end-connection SKU.
+
+### Selection and compatibility guardrails
+
+These are catalogue candidates, not an approved hose assembly. DN10 and DN12 have been registered to support comparison; neither has been selected for the MINI 80x5 system. Final sizing requires actual operating flow, fluid velocity, pressure peaks, duty/impulse requirements, fluid and temperature, route length, bend geometry and connection ends. The jack-side thread/seal/port remains unknown.
+
+Do not mix Gates hose with Parker fittings, or Parker hose with Gates couplings, merely because the nominal dash size matches. Each supplier's hose, insert/socket, crimp diameter and crimp procedure must remain a validated assembly. The power-unit M30x2/BSP connections are not the jack port and must not be copied across.
+
+### Independent C-13T cross-check
+
+A Dongbo C-13T supplier-catalogue row has been added as a separate cross-check: it agrees on 68.4 mm pitch and 32 mm roller diameter but lists 21 mm inner width and a different breaking-load presentation. This is not sufficient to declare interchangeability with Donghua C-13T-14.29. The two records remain separate.
+
+### Software changes in this integration
+
+- manufacturerReferenceCatalog.ts: added new hydraulic-hose and hydraulic-fitting categories and six supplier-reference records (Gates DN10/DN12, Parker 301SN DN10/DN12, Parker 43/47 fitting family, Dongbo C-13T cross-check).
+- EngineeringCatalogPanel.tsx: added hydraulic hose/fitting categories to the elevator catalog filter so these records appear in the in-app manufacturer reference list.
+- manufacturerReferenceCatalog.test.ts: added regression assertions for the new records and non-interchangeability guardrails.
+
+All new records remain reference-data-only; no hose solid, fitting solid, port mate, or routed hydraulic connection is fabricated. This is reference integration, not final component selection or a safety approval.
