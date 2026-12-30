@@ -675,7 +675,7 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
     const geometry = buildHydronicMini80x5Geometry(hydraulicInput)!;
     const jackPort = geometry.ports[0];
     const powerUnitPort: HydraulicPortReference = {
-      id: "power-unit-pressure-outlet", position: {x:100,y:0,z:0}, connector: "G1/2",
+      id: "power-unit-pressure-outlet", ownerPartId: "hydraulic-power-unit-main", position: {x:100,y:0,z:0}, connector: "G1/2",
       status: "verified-manufacturer-detail", evidence: "approved-project-drawing",
       sourceDocument: "TEST-POWER-UNIT-DRAWING", sourceRevision: "TEST-REV-1",
       sourceConfigurationKey: hydraulicConfigurationKey(hydraulicInput),
@@ -707,7 +707,7 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
       sourceDocument: "TEST-JACK-PORT-DATASHEET", sourceRevision: "TEST-REV-1", sourceConfigurationKey,
     };
     const powerUnitPort: HydraulicPortReference = {
-      id: "power-unit-pressure-outlet", position: { x: 100, y: 0, z: 0 }, connector: "test-verified-connector",
+      id: "power-unit-pressure-outlet", ownerPartId: "hydraulic-power-unit-main", position: { x: 100, y: 0, z: 0 }, connector: "test-verified-connector",
       status: "verified-manufacturer-detail", evidence: "manufacturer-datasheet",
       sourceDocument: "TEST-POWER-UNIT-DATASHEET", sourceRevision: "TEST-REV-1", sourceConfigurationKey,
     };
@@ -732,7 +732,7 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
     const model = buildLiftCadModel(hydraulicInput);
     const sourceConfigurationKey = hydraulicConfigurationKey(hydraulicInput);
     const port = (id: string, position: { x: number; y: number; z: number }): HydraulicPortReference => ({
-      id, position, connector: "test-verified-connector",
+      id, ownerPartId: "hydraulic-power-unit-main", position, connector: "test-verified-connector",
       status: "verified-manufacturer-detail", evidence: "manufacturer-datasheet",
       sourceDocument: "TEST-PORT-DRAWING", sourceRevision: "TEST-REV-1", sourceConfigurationKey,
     });
@@ -792,8 +792,8 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
     });
     const sourceConfigurationKey = hydraulicConfigurationKey(hydraulicInput);
     model.hydraulicPortReferences = [
-      { id: "route-start", position: {x:0,y:150,z:150}, connector: "test", status: "verified-manufacturer-detail", evidence: "approved-project-drawing", sourceDocument: "TEST-ROUTE-PORT-DRAWING", sourceRevision: "TEST-REV-1", sourceConfigurationKey },
-      { id: "route-end", position: {x:300,y:150,z:150}, connector: "test", status: "verified-manufacturer-detail", evidence: "approved-project-drawing", sourceDocument: "TEST-ROUTE-PORT-DRAWING", sourceRevision: "TEST-REV-1", sourceConfigurationKey },
+      { id: "route-start", ownerPartId: "hydraulic-mini80x5-cylinder-shell", position: {x:0,y:150,z:150}, connector: "test", status: "verified-manufacturer-detail", evidence: "approved-project-drawing", sourceDocument: "TEST-ROUTE-PORT-DRAWING", sourceRevision: "TEST-REV-1", sourceConfigurationKey },
+      { id: "route-end", ownerPartId: "hydraulic-power-unit-main", position: {x:300,y:150,z:150}, connector: "test", status: "verified-manufacturer-detail", evidence: "approved-project-drawing", sourceDocument: "TEST-ROUTE-PORT-DRAWING", sourceRevision: "TEST-REV-1", sourceConfigurationKey },
     ];
     model.hydraulicPipeRoutes = [{
       id: "test-pressure-route", service: "pressure", fromPortId: "route-start", toPortId: "route-end",
