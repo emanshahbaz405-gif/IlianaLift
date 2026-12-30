@@ -254,13 +254,18 @@ export function sampleDoorMechanismSweep(parts: EngineeringPart[], travelMm: num
     : "Sampled door-leaf envelope sweep only; frame, cabin and operator clearances require exact geometry and sourced motion law." };
 }
 
-/** Chain links are independent kinematic references, not fabricated solids or sprocket teeth. */
+/** Chain links are source-linked kinematic references; no unverified plate/bush fits or sprocket tooth solids are fabricated. */
 export function buildEscalatorChainAssembly(pose: EscalatorChainPose): MechanismMotionResult {
   const components: EngineeringPart[] = [
     ...pose.leftChainLinkPositions.map((point, index) => ({
       id: "escalator-chain-left-link-" + (index + 1), kind: "chain-link-reference", name: "Left chain link reference " + (index + 1),
       x: point.x, y: point.y, z: point.z, width: 0, depth: 0, height: 0,
       material: "centerline-reference-only-no-solid-profile", editable: false,
+      manufacturer: "Hangzhou Donghua Chain Group Co., Ltd.", manufacturerPartNumber: "C-13T-14.29",
+      manufacturerEvidence: { status: "unverified", sourceUrl: "https://www.dhchain.us/wp-content/files_mf/reduced-escalatorstepchains.pdf", documentTitle: "Donghua Escalator Step Chains · C-13T dimensional table", notes: "Pitch 68.4 mm; roller OD max 32 mm; pin Ø14.29 mm; inner plate width 20.6 mm; plate height max 38.5 mm; thickness 4.8 mm; six pitches per 410.4 mm step. This is a pitch-point reference, not a chain-link B-rep." },
+      sourceReference: "https://www.dhchain.us/wp-content/files_mf/reduced-escalatorstepchains.pdf",
+      description: "Donghua C-13T manufacturer-linked pitch point; dimensional reference only; native chain CAD and full plate/bush fit geometry not imported.",
+      featureOperation: "manufacturer-reference-chain-link-pitch-point",
       assemblyPath: ["escalator", "step-chain", "left", String(index + 1)],
       geometryStatus: "layout-envelope-unverified" as const,
     })),
@@ -268,6 +273,11 @@ export function buildEscalatorChainAssembly(pose: EscalatorChainPose): Mechanism
       id: "escalator-chain-right-link-" + (index + 1), kind: "chain-link-reference", name: "Right chain link reference " + (index + 1),
       x: point.x, y: point.y, z: point.z, width: 0, depth: 0, height: 0,
       material: "centerline-reference-only-no-solid-profile", editable: false,
+      manufacturer: "Hangzhou Donghua Chain Group Co., Ltd.", manufacturerPartNumber: "C-13T-14.29",
+      manufacturerEvidence: { status: "unverified", sourceUrl: "https://www.dhchain.us/wp-content/files_mf/reduced-escalatorstepchains.pdf", documentTitle: "Donghua Escalator Step Chains · C-13T dimensional table", notes: "Pitch 68.4 mm; roller OD max 32 mm; pin Ø14.29 mm; inner plate width 20.6 mm; plate height max 38.5 mm; thickness 4.8 mm; six pitches per 410.4 mm step. This is a pitch-point reference, not a chain-link B-rep." },
+      sourceReference: "https://www.dhchain.us/wp-content/files_mf/reduced-escalatorstepchains.pdf",
+      description: "Donghua C-13T manufacturer-linked pitch point; dimensional reference only; native chain CAD and full plate/bush fit geometry not imported.",
+      featureOperation: "manufacturer-reference-chain-link-pitch-point",
       assemblyPath: ["escalator", "step-chain", "right", String(index + 1)],
       geometryStatus: "layout-envelope-unverified" as const,
     })),
