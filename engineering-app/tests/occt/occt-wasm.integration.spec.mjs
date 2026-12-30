@@ -1231,10 +1231,14 @@ test("Feature Graph replays Boolean, Fillet, Shell and Pattern through real OCCT
       createdAt: "2026-12-30T00:00:0" + order + ".000Z", status: "active",
     });
     const firstSeed = await runWorker({ type: "primitive-solid", primitive: "box", parameters: { width: 10, depth: 10, height: 10 } });
-    const secondSeed = await runWorker({ type: "primitive-solid", primitive: "box", parameters: { width: 6, depth: 6, height: 6 } });
+    const rawSecondSeed = await runWorker({ type: "primitive-solid", primitive: "box", parameters: { width: 6, depth: 6, height: 6 } });
+    const secondSeed = rawSecondSeed?.brep ? await runWorker({
+      type: "transform-solid", operation: "translate",
+      parameters: { x: 6, y: 2, z: 2 }, brep: rawSecondSeed.brep,
+    }) : null;
     if (firstSeed?.type !== "occt-primitive-result" || firstSeed.valid !== true || !firstSeed.brep ||
-        secondSeed?.type !== "occt-primitive-result" || secondSeed.valid !== true || !secondSeed.brep) {
-      throw new Error("Could not create valid OCCT Boolean seed solids.");
+        secondSeed?.type !== "occt-transform-result" || secondSeed.valid !== true || !secondSeed.brep) {
+      throw new Error("Could not create valid, intersecting OCCT Boolean seed solids.");
     }
     let project = model.createEngineeringProject("elevator", "OCCT Boolean-Fillet-Shell-Pattern replay");
     project = {
