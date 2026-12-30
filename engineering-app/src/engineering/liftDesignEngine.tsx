@@ -413,7 +413,8 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   const hydraulicRuptureValveFlowCompatibility = hydraulicRangeCompatibility(hydraulicRequiredFlowLMin, hydraulicRuptureValveFlowRangeLMin);
   const hydraulicValvePressureLimitBar = hydraulicRangeMaximum(hydraulicValveCatalog, "Valve pressure range") ?? hydraulicRangeMaximum(hydraulicValveCatalog, "Working pressure");
   const hydraulicPowerUnitPressureLimitBar = hydraulicRangeMaximum(hydraulicPowerUnitCatalog, "Operating pressure");
-  const hydraulicPressureLimits = [input.hydraulicMaxPressureBar, hydraulicMaxStaticPressureBar, hydraulicValvePressureLimitBar, hydraulicPowerUnitPressureLimitBar]
+  const hydraulicRuptureValvePressureLimitBar = hydraulicRangeMaximum(hydraulicRuptureValveCatalog, "Working pressure");
+  const hydraulicPressureLimits = [input.hydraulicMaxPressureBar, hydraulicMaxStaticPressureBar, hydraulicValvePressureLimitBar, hydraulicPowerUnitPressureLimitBar, hydraulicRuptureValvePressureLimitBar]
     .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0);
   const hydraulicPressureLimit = hydraulicPressureLimits.length ? Math.min(...hydraulicPressureLimits) : null;
   const hydraulicPressureExceeded = hydraulicRequiredPressureBar !== null && hydraulicPressureLimit !== null && hydraulicRequiredPressureBar > hydraulicPressureLimit;
