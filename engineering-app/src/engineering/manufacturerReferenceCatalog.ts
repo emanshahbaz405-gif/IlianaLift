@@ -378,6 +378,8 @@ export const MANUFACTURER_REFERENCE_CATALOG: readonly ManufacturerReferenceCompo
       { label: "Ram diameter", value: 80, unit: "mm" },
       { label: "Ram wall thickness", value: 5, unit: "mm" },
       { label: "Ram effective area", value: 5027, unit: "mm²" },
+      { label: "Ram structural section area A1", value: 955, unit: "mm²" },
+      { label: "Ram second moment of area J", value: 832200, unit: "mm⁴" },
       { label: "Cylinder outer diameter", value: 100, unit: "mm" },
       { label: "Cylinder wall thickness", value: 5, unit: "mm" },
       { label: "Cylinder dimension A", value: 300, unit: "mm" },
