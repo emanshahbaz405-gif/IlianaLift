@@ -50,11 +50,26 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
   it("keeps traction reeving and machine ratings in the central calculation result without inventing missing specifications", () => {
     const empty = liftDesignEngine(base);
     expect(empty.tractionConfiguration).toMatchObject({ completeness: "unselected", status: "preliminary", ropeCount: null, sheaveDiameterMm: null });
+    expect(empty.tractionCalculation).toMatchObject({ status: "unselected", reevingFactor: null, maximumStaticTensionPerRopeKN: null, requiredSheaveTorqueNm: null });
     const configured = liftDesignEngine({ ...base, tractionRopeCount: 6, tractionRopeDiameterMm: 10, tractionSheaveDiameterMm: 400, tractionSheaveGrooveCount: 6, tractionSuspensionRatio: 2, tractionMachineRatedRpm: 150, tractionMachineRatedPowerKw: 7.5, tractionMachineRatedTorqueNm: 480, tractionRopeLinearMassKgPerM: 0.5, tractionRopeMinimumBreakingLoadKN: 40, tractionRopeDynamicFactor: 1.5, tractionRopeTerminationEfficiency: 0.9, tractionGrooveFrictionCoefficient: 0.1, tractionWrapAngleDeg: 180 });
     expect(configured.tractionConfiguration).toMatchObject({ completeness: "input-complete", ropeCount: 6, sheaveDiameterMm: 400, suspensionRatio: 2, machineRatedPowerKw: 7.5 });
+    expect(configured.tractionCalculation).toMatchObject({
+      status: "calculated",
+      reevingFactor: 2,
+      maximumStaticTensionPerRopeKN: 1.22583125,
+      dynamicTensionPerRopeKN: 1.838746875,
+      effectiveBreakingLoadPerRopeKN: 36,
+      requiredSheaveTorqueNm: 353.0394,
+    });
+    expect(configured.tractionCalculation?.screeningStrengthRatio).toBeCloseTo(36 / 1.838746875, 8);
+    expect(configured.tractionCalculation?.requiredSheaveSpeedRpm).toBeCloseTo(95.49296586, 7);
+    expect(configured.tractionCalculation?.estimatedSheaveMechanicalPowerKw).toBeCloseTo(3.530394, 6);
+    expect(configured.tractionCalculation?.estimatedDriveInputPowerKw).toBeCloseTo(configured.steadyStatePowerEstimateKw, 8);
+    expect(configured.tractionCalculation?.limitations.some(item => item.includes("not a standards acceptance"))).toBe(true);
     expect(liftDesignEngine({ ...base, tractionRopeCount: 3.5 }).valid).toBe(false);
     expect(liftDesignEngine({ ...base, tractionRopeCount: 8, tractionSheaveGrooveCount: 6 }).valid).toBe(false);
     expect(liftDesignEngine({ ...base, drive: "hydraulic" }).tractionConfiguration).toBeNull();
+    expect(liftDesignEngine({ ...base, drive: "hydraulic" }).tractionCalculation).toBeNull();
   });
 
   it("keeps hydraulic jack, cylinder and power unit selection in the central result without defaults", () => {
