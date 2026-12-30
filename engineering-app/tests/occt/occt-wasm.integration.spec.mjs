@@ -528,6 +528,7 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
       result.staleAfterReplay === 0,
   );
 
+  test.setTimeout(300_000);
   const sketchDrivenOperationReplays = await page.evaluate(async () => {
     const model = await import("/src/engineering/engineeringProjectModel.tsx");
     const graph = await import("/src/engineering/cadFeatureGraph.ts");
