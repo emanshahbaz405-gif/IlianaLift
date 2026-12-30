@@ -1247,7 +1247,7 @@ test("Feature Graph replays Boolean, Fillet, Shell and Pattern through real OCCT
       featureHistory: [
         record("chain-boolean", "boolean-op", ["seed-large", "seed-small"], "chain-boolean-output", { operation: "common" }, 1),
         record("chain-fillet", "edge-modifier", ["chain-boolean-output"], "chain-fillet-output", { operation: "fillet", edgeIndices: [0], value: 0.25 }, 2),
-        record("chain-shell", "shell-solid", ["chain-fillet-output"], "chain-shell-output", { faceIndex: 0, thickness: 0.05 }, 3),
+        record("chain-shell", "shell-solid", ["chain-fillet-output"], "chain-shell-output", { faceIndex: 1, thickness: 0.05 }, 3),
         record("chain-pattern", "pattern-solid", ["chain-shell-output"], "chain-pattern-output", { operation: "linear", axis: "x", count: 2, spacing: 20 }, 4),
       ],
     };
