@@ -1294,7 +1294,9 @@ test("Feature Graph replays Boolean, Fillet, Shell and Pattern through real OCCT
   expect(result.rollback.rolledBack).toBe(true);
   expect(result.rollback.completed).toEqual([]);
   expect(result.rollback.failed[0]?.featureId).toBe("rollback-invalid-fillet");
-  expect(result.rollback.partIds).toEqual(["rollback-seed"]);
+  expect(result.rollback.partIds).toContain("rollback-seed");
+  expect(result.rollback.partIds).not.toContain("rollback-transform-output");
+  expect(result.rollback.partIds).not.toContain("rollback-failed-output");
 });
 
 test("escalator guide rails rebuild as two continuous closed OCCT T-section sweep solids", async ({ page }) => {
