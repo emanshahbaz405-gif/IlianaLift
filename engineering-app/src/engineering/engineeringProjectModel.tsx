@@ -461,8 +461,10 @@ export function updateHydraulicPortReferences(project: EngineeringProjectModel, 
   if (ids.some(id => !id) || new Set(ids).size !== ids.length) throw new Error("Hydraulic port IDs must be unique and non-empty.");
   const sourceConfigurationKey = hydraulicConfigurationKey(resolveProjectParameterValues(project) as LiftDesignInput);
   for (const port of ports) {
-    if (port.status === "verified-manufacturer-detail" && (!port.sourceDocument?.trim() || !port.sourceRevision?.trim())) {
-      throw new Error("A verified hydraulic port requires its source drawing/datasheet and exact revision.");
+    if (port.status === "verified-manufacturer-detail" &&
+        (!port.ownerPartId?.trim() || !port.position || !port.connector?.trim() || port.evidence === "unverified" ||
+         !port.sourceDocument?.trim() || !port.sourceRevision?.trim())) {
+      throw new Error("A verified hydraulic port requires its owner part, coordinates, connector, source document and exact revision.");
     }
   }
   const copied = ports.map(port => ({
