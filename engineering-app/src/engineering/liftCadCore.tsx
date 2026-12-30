@@ -839,14 +839,19 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
         // Groove and rope planes are separated by an explicit center-to-center spacing.
         const carXLine=carCenterX, cwXLine=cwCenterX, ropeY=carCenterY+offset;
         let points:Array<{x:number;y:number;z:number}>;
-        let movingPulleyContactZones: CadPath["movingPulleyContactZones"] = [];
+        let pulleyContactZones: CadPath["pulleyContactZones"] = [];
         if(ratio===1){
-          points=buildPulleyRopePath(
+          const drivePulleyCenter={x:machineCenterX,y:ropeY,z:driveCenterZ};
+          const builtPath=buildPulleyRopePathWithContacts(
             {x:carXLine,y:ropeY,z:carAnchorZ},
             {x:cwXLine,y:ropeY,z:cwAnchorZ},
-            [{center:{x:machineCenterX,y:ropeY,z:driveCenterZ},radiusMm:radius}],
+            [{center:drivePulleyCenter,radiusMm:radius}],
             {startBranch:-1,endBranch:1,tangentModes:[],tangentBranches:[],wrapDirections:[-1],arcSegments:24},
           );
+          points=builtPath.points;
+          pulleyContactZones=builtPath.pulleyContactRanges.map(range=>({
+            ...range,bodyPartId:"traction-sheave-drive",center:drivePulleyCenter,radiusMm:radius,clearanceMm:0,
+          }));
         } else {
           // 2:1 topology: fixed overhead dead-end -> car moving pulley ->
           // fixed drive sheave -> counterweight moving pulley -> fixed dead-end.
@@ -856,18 +861,15 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
           const carPulleyCenter={x:carXLine,y:ropeY,z:carAnchorZ+radius+pulleyMountOffset};
           const drivePulleyCenter={x:machineCenterX,y:ropeY,z:driveCenterZ};
           const cwPulleyCenter={x:cwXLine,y:ropeY,z:cwAnchorZ+radius+pulleyMountOffset};
-          movingPulleyContactZones=[
-            {bodyPartId:"car-main",center:carPulleyCenter,radiusMm:radius,clearanceMm:movingRopeClearance},
-            {bodyPartId:"counterweight-main",center:cwPulleyCenter,radiusMm:radius,clearanceMm:movingRopeClearance},
+          const pulleys=[
+            {center:carPulleyCenter,radiusMm:radius},
+            {center:drivePulleyCenter,radiusMm:radius},
+            {center:cwPulleyCenter,radiusMm:radius},
           ];
-          points=buildPulleyRopePath(
+          const builtPath=buildPulleyRopePathWithContacts(
             {x:carXLine-radius,y:ropeY,z:ceilingZ},
             {x:cwXLine+radius,y:ropeY,z:ceilingZ},
-            [
-              {center:carPulleyCenter,radiusMm:radius},
-              {center:drivePulleyCenter,radiusMm:radius},
-              {center:cwPulleyCenter,radiusMm:radius},
-            ],
+            pulleys,
             {
               startBranch:1,endBranch:-1,
               tangentModes:["internal","internal"],
@@ -876,6 +878,13 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
               arcSegments:24,
             },
           );
+          points=builtPath.points;
+          const bodyPartIds=["traction-sheave-car","traction-sheave-drive","traction-sheave-counterweight"];
+          const centers=[carPulleyCenter,drivePulleyCenter,cwPulleyCenter];
+          pulleyContactZones=builtPath.pulleyContactRanges.map((range,index)=>({
+            ...range,bodyPartId:bodyPartIds[index],center:centers[index],radiusMm:radius,
+            clearanceMm:index===1?0:movingRopeClearance,
+          }));
         }
         const startAnchorId=`traction-rope-anchor-${index+1}-start`;
         const endAnchorId=`traction-rope-anchor-${index+1}-end`;
@@ -888,7 +897,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
           material:"rope-specification-unverified",centerOffsetMm:offset,startAnchorId,endAnchorId,
           startAnchorRole:startRole,endAnchorRole:endRole,
           movingPulleyPartIds:ratio===2?["traction-sheave-car","traction-sheave-counterweight"]:[],
-          movingPulleyContactZones,
+          pulleyContactZones,
         });
       }
     }
