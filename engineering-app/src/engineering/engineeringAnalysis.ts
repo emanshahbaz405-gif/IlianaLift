@@ -125,17 +125,32 @@ function evaluateSimpleBeamCheck(label:string,keys:{span:string;load:string;sect
  ];
 }
 
-function evaluateHydraulicCylinderBuckling(forcePerCylinderN:number,read:AnalysisInputReader,warnings:string[],assumptions:string[]):EngineeringMetric[]{
+function evaluateHydraulicCylinderBuckling(forcePerCylinderN:number,read:AnalysisInputReader,warnings:string[],assumptions:string[],cylinderCatalog?:typeof MANUFACTURER_REFERENCE_CATALOG[number]):EngineeringMetric[]{
  const rodDiameter=read("hydraulicRodDiameterMm",0,500),unsupportedLength=read("hydraulicCylinderUnsupportedLengthMm",0,50000),endFactor=read("hydraulicCylinderEndConditionFactor",.5,2),elasticModulus=read("hydraulicCylinderElasticModulusMPa",1,500000),yieldStrength=read("hydraulicCylinderYieldStrengthMPa",0,3000);
  if(rodDiameter<=0||unsupportedLength<=0||yieldStrength<=0||forcePerCylinderN<=0){
   warnings.push("کمانش میله پیستون هیدرولیک محاسبه نشد؛ قطر میله، طول آزاد بدون مهار، شرایط انتهایی و تنش تسلیم باید از نقشه و گواهی ماده ثبت شوند.");
   return [];
  }
- const area=Math.PI/4*rodDiameter**2,secondMoment=Math.PI/64*rodDiameter**4,effectiveLength=endFactor*unsupportedLength;
+ const catalogNumber=(label:string):number|undefined=>{
+  const value=cylinderCatalog?.values.find(item=>item.label===label)?.value;
+  return typeof value==="number"&&Number.isFinite(value)&&value>0?value:undefined;
+ };
+ const catalogRamDiameter=catalogNumber("Ram diameter");
+ if(catalogRamDiameter!==undefined&&Math.abs(catalogRamDiameter-rodDiameter)>0.1){
+  warnings.push("قطر میله واردشده با قطر میله رکورد کاتالوگ جک یکسان نیست؛ خواص مقطع کاتالوگی برای کمانش قابل استفاده نیستند.");
+  return [];
+ }
+ const catalogSectionArea=catalogNumber("Ram structural section area A1");
+ const catalogSecondMoment=catalogNumber("Ram second moment of area J");
+ const area=catalogSectionArea??Math.PI/4*rodDiameter**2;
+ const secondMoment=catalogSecondMoment??Math.PI/64*rodDiameter**4;
+ const effectiveLength=endFactor*unsupportedLength;
  const criticalLoad=Math.PI**2*elasticModulus*secondMoment/(effectiveLength**2),compressiveStress=forcePerCylinderN/area,bucklingRatio=criticalLoad/forcePerCylinderN,yieldUtilization=compressiveStress/yieldStrength;
  if(bucklingRatio<=1)warnings.push("بار بحرانی اویلر جک هیدرولیک از نیروی فشاری محاسبه‌شده بیشتر نیست؛ طراحی جک باید بازنگری شود.");
  if(yieldUtilization>1)warnings.push("تنش فشاری نظری جک هیدرولیک از تنش تسلیم ورودی بیشتر است.");
- assumptions.push("کمانش میله پیستون با مدل ستون اویلر ایده‌آل و مقطع دایره‌ای توپر محاسبه شده است؛ رزوه، خروج از مرکز، راهنمایی، تماس آب‌بند، خستگی و عیوب ساخت لحاظ نشده‌اند. برای میله توخالی باید مدل مقطع حلقوی جداگانه استفاده شود.");
+ assumptions.push(catalogSectionArea!==undefined&&catalogSecondMoment!==undefined
+  ?"کمانش جک با خواص مقطع منتشرشده سازنده (A1 و J) و مدل ستون اویلر ایده‌آل محاسبه شده است؛ رزوه، خروج از مرکز، راهنمایی، تماس آب‌بند، خستگی و عیوب ساخت لحاظ نشده‌اند."
+  :"کمانش جک با فرض مقطع دایره‌ای توپر و مدل ستون اویلر ایده‌آل محاسبه شده است؛ برای میله توخالی باید خواص مقطع حلقوی یا داده سازنده ثبت شود؛ رزوه، خروج از مرکز، راهنمایی، تماس آب‌بند، خستگی و عیوب ساخت لحاظ نشده‌اند.");
  return [metric("بار بحرانی اویلر هر جک",criticalLoad/1000,"kN",2),metric("تنش فشاری نظری هر جک",compressiveStress,"MPa",2),metric("نسبت بار بحرانی به نیروی جک",bucklingRatio,"—",3),metric("نسبت تنش به تسلیم جک",yieldUtilization,"—",3)];
 }
 
@@ -276,7 +291,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
       key==="hydraulicCylinderEndConditionFactor"?p.hydraulicCylinderEndConditionFactor:
       key==="hydraulicCylinderElasticModulusMPa"?p.hydraulicCylinderElasticModulusMPa:p.hydraulicCylinderYieldStrengthMPa,min,max,integer);
     const bucklingReader:AnalysisInputReader=(key,min,max,integer=false)=>rodRead(key,min,max,integer)??0;
-    const cylinderBucklingMetrics=evaluateHydraulicCylinderBuckling(forcePerCylinderN,bucklingReader,warnings,assumptions);
+    const cylinderBucklingMetrics=evaluateHydraulicCylinderBuckling(forcePerCylinderN,bucklingReader,warnings,assumptions,cylinderCatalog);
     if(p.hydraulicPipeInnerDiameterMm&&p.hydraulicPipeInnerDiameterMm>0){
      const pipeArea=Math.PI*Math.pow(p.hydraulicPipeInnerDiameterMm/2000,2),flowVelocity=flowM3s/pipeArea;
      hydraulicMetrics.push(metric("سرعت جریان نظری در لوله",flowVelocity,"m/s",2,"بدون معیار پذیرش؛ افت فشار و الزامات سازنده باید جداگانه بررسی شوند."));
