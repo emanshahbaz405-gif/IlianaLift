@@ -72,6 +72,28 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(liftDesignEngine({ ...base, drive: "hydraulic" }).tractionCalculation).toBeNull();
   });
 
+  it("resolves selected Montanari MGV25M ratings from the official manufacturer record while leaving the sheave unselected", () => {
+    const result = liftDesignEngine({ ...base, tractionMachineCatalogId: "montanari-mgv25m-mgv25152803b700" });
+    expect(result.tractionConfiguration).toMatchObject({
+      machineCatalogId: "montanari-mgv25m-mgv25152803b700",
+      machineManufacturer: "Montanari Giulio & C. S.r.l.",
+      machineSourceRevision: "Rev11_04_2026",
+      machineRatedRpm: 120,
+      machineRatedPowerKw: 5.5,
+      machineRatedTorqueNm: 385,
+      sheaveDiameterMm: null,
+      completeness: "partial",
+    });
+    expect(result.warnings.some(item => item.includes("قطر و پیکربندی فلکه"))).toBe(true);
+    const explicit = liftDesignEngine({
+      ...base,
+      tractionMachineCatalogId: "montanari-mgv25m-mgv25152803b700",
+      tractionMachineRatedRpm: 100,
+    });
+    expect(explicit.tractionConfiguration?.machineRatedRpm).toBe(100);
+    expect(liftDesignEngine({ ...base, tractionMachineCatalogId: "unknown-machine" }).valid).toBe(false);
+  });
+
   it("keeps hydraulic jack, cylinder and power unit selection in the central result without defaults", () => {
     const empty = liftDesignEngine({ ...base, drive: "hydraulic" });
     expect(empty.hydraulicConfiguration).toMatchObject({ completeness: "unselected", status: "preliminary", cylinderCount: null, boreMm: null, powerUnitCatalogId: null });
