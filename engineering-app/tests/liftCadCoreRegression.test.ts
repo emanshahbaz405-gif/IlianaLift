@@ -35,6 +35,33 @@ describe("lift CAD core regression cases migrated from Floot snapshot", () => {
 
 
 
+  it("binds the selected MGV25M traction-machine envelope to the manufacturer Figure 4 drawing", () => {
+    const model = buildLiftCadModel({
+      ...input,
+      tractionMachineCatalogId: "montanari-mgv25m-mgv25152803b700",
+      tractionSheaveDiameterMm: 240,
+      tractionSheaveFaceWidthMm: 106,
+    });
+    const machine = model.parts.find(part => part.id === "traction-machine-main");
+    expect(machine).toMatchObject({
+      kind: "traction-machine",
+      width: 568,
+      depth: 303,
+      height: 345,
+      manufacturerReferenceId: "montanari-mgv25m-mgv25152803b700",
+      sourceRevision: "Rev11_04_2026",
+      material: "manufacturer-published-envelope-not-native-brep",
+      geometryStatus: "layout-envelope-unverified",
+    });
+    const wideSheave = buildLiftCadModel({
+      ...input,
+      tractionMachineCatalogId: "montanari-mgv25m-mgv25152803b700",
+      tractionSheaveDiameterMm: 320,
+      tractionSheaveFaceWidthMm: 115,
+    }).parts.find(part => part.id === "traction-machine-main");
+    expect(wideSheave).toMatchObject({ width: 568, depth: 370, height: 345 });
+  });
+
   it("derives door layout envelopes and keeps motion disabled until supplier kinematics are verified", () => {
     const closed = buildLiftCadModel({ ...input, doorOpening: "center", doorOpeningFraction: 0 });
     const opened = buildLiftCadModel({ ...input, doorOpening: "center", doorOpeningFraction: 1 });
