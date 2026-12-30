@@ -383,12 +383,17 @@ export function updateEngineeringParameters<T extends EngineeringProjectModel>(
 ): T {
   const parameters = { ...project.parameters, ...patch } as EngineeringParameters;
   const invalidated = JSON.stringify(parameters) !== JSON.stringify(project.parameters) ? invalidateFeatureGeometry(project) : {};
-  return synchronizeEngineeringMechanismAssemblies({
+  const nextProject = {
     ...project, ...invalidated,
     parameters,
     revision: project.revision + 1,
     updatedAt: new Date().toISOString(),
-  }) as T;
+  };
+  const hydraulicConfigurationChanged = project.equipmentType === "elevator" &&
+    hydraulicConfigurationKey(resolveProjectParameterValues(project) as LiftDesignInput) !==
+    hydraulicConfigurationKey(resolveProjectParameterValues(nextProject) as LiftDesignInput);
+  const withHydraulicHoses = hydraulicConfigurationChanged ? synchronizeHydraulicHoseSweepFeatures(nextProject) : nextProject;
+  return synchronizeEngineeringMechanismAssemblies(withHydraulicHoses) as T;
 }
 
 export function updateEngineeringConstraints(project: EngineeringProjectModel, constraints: CadConstraint[]): EngineeringProjectModel {
@@ -472,7 +477,8 @@ export function updateHydraulicPortReferences(project: EngineeringProjectModel, 
     position: port.position ? { ...port.position } : null,
     sourceConfigurationKey,
   }));
-  return synchronizeEngineeringMechanismAssemblies({ ...project, hydraulicPortReferences: copied, revision: project.revision + 1, updatedAt: new Date().toISOString() });
+  const nextProject = { ...project, hydraulicPortReferences: copied, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+  return synchronizeEngineeringMechanismAssemblies(synchronizeHydraulicHoseSweepFeatures(nextProject));
 }
 
 /** Persists hydraulic hose routes; a later hardware/layout change makes their source key stale and blocks them. */
