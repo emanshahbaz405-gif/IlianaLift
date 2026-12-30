@@ -85,6 +85,11 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
       completeness: "partial",
     });
     expect(result.warnings.some(item => item.includes("قطر و پیکربندی فلکه"))).toBe(true);
+    const selected210 = liftDesignEngine({ ...base, tractionMachineCatalogId: "montanari-mgv25m-mgv25152803b700", tractionSheaveDiameterMm: 210 });
+    expect(selected210.driveEnvelope).toMatchObject({ machineWidthMm: 568, machineDepthMm: 303, machineHeightMm: 345 });
+    const selected320 = liftDesignEngine({ ...base, tractionMachineCatalogId: "montanari-mgv25m-mgv25152803b700", tractionSheaveDiameterMm: 320 });
+    expect(selected320.driveEnvelope).toMatchObject({ machineWidthMm: 568, machineDepthMm: 370, machineHeightMm: 345 });
+    expect(liftDesignEngine({ ...base, tractionMachineCatalogId: "montanari-mgv25m-mgv25152803b700", tractionSheaveDiameterMm: 250 }).valid).toBe(false);
     const explicit = liftDesignEngine({
       ...base,
       tractionMachineCatalogId: "montanari-mgv25m-mgv25152803b700",
