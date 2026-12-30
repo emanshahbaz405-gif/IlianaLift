@@ -17,6 +17,7 @@ export type HydraulicPortReference = {
   connector: string | null;
   status: "verified-manufacturer-detail" | "unresolved-manufacturer-detail";
   evidence: "manufacturer-datasheet" | "approved-project-drawing" | "unverified";
+  sourceConfigurationKey?: string;
 };
 export type HydraulicJackPort = HydraulicPortReference & {
   role: "pressure-inlet";
@@ -48,10 +49,41 @@ export type HydraulicPipeRoute = {
   workingPressureBar: number;
   centerline: HydraulicVec3[];
   specificationEvidence: "manufacturer-datasheet" | "approved-project-drawing" | "unverified";
+  sourceConfigurationKey?: string;
 };
 export type HydraulicPipeRouteIssue = { severity: "error" | "warning"; routeId: string; message: string };
 
 const positive = (v: number | undefined, fallback: number) => Number.isFinite(v) && (v ?? 0) > 0 ? v as number : fallback;
+
+/** Stable key for the hydraulic hardware/layout inputs that determine port locations and hose applicability. */
+export function hydraulicConfigurationKey(input: LiftDesignInput): string {
+  return JSON.stringify({
+    drive: input.drive,
+    jackType: input.hydraulicJackType ?? null,
+    construction: input.hydraulicCylinderConstruction ?? null,
+    cylinderCatalogId: input.hydraulicCylinderCatalogId ?? null,
+    cylinderCount: input.hydraulicCylinderCount ?? null,
+    boreMm: input.hydraulicCylinderBoreMm ?? null,
+    rodDiameterMm: input.hydraulicRodDiameterMm ?? null,
+    strokeMm: input.hydraulicCylinderStrokeMm ?? null,
+    ropingRatio: input.hydraulicRopingRatio ?? null,
+    placement: input.hydraulicCylinderPlacement ?? null,
+    pairAxis: input.hydraulicCylinderPairAxis ?? null,
+    cylinderXmm: input.hydraulicCylinderXmm ?? null,
+    cylinderYmm: input.hydraulicCylinderYmm ?? null,
+    cylinderSpacingMm: input.hydraulicCylinderSpacingMm ?? null,
+    powerUnitCatalogId: input.hydraulicPowerUnitCatalogId ?? null,
+    valveCatalogId: input.hydraulicValveCatalogId ?? null,
+    ruptureValveCatalogId: input.hydraulicRuptureValveCatalogId ?? null,
+    powerUnitXmm: input.hydraulicPowerUnitXmm ?? null,
+    powerUnitYmm: input.hydraulicPowerUnitYmm ?? null,
+    pipeInnerDiameterMm: input.hydraulicPipeInnerDiameterMm ?? null,
+    shaftWidthMm: input.shaftWidthMm,
+    shaftDepthMm: input.shaftDepthMm,
+    pitMm: input.pitMm,
+    travelMm: input.travelMm,
+  });
+}
 
 /** Reconstructs the selected Hydronic jack from the shared manufacturer catalog; no dimensions are duplicated here. */
 export function buildHydronicMini80x5Geometry(input: LiftDesignInput): HydraulicJackGeometry | null {
@@ -93,7 +125,7 @@ export function buildHydronicMini80x5Geometry(input: LiftDesignInput): Hydraulic
     manufacturer: "Hydronic Lift", designation: "MINI 80x5", sourceDocument: "HL 10.01", sourceRevision: "Rev.08", sourceDate: "2023-03",
     geometryStatus: "drawing-reconstructed-partial", strokeMm: stroke, overallLengthMm: stroke + overallLengthAllowance,
     maxStaticPressureMPa, dampingStrokeMm, features,
-    ports: [{ id: "mini80x5-pressure-inlet", role: "pressure-inlet", position: null, connector: null, status: "unresolved-manufacturer-detail", evidence: "unverified", reason: "جدول سازنده برای مدل 80x5 مقدار d3 اتصال را خالی گذاشته و مختصات/رزوه پورت در نقشه به‌صورت قابل‌استفاده برای CAD تعیین نشده است؛ اتصال لوله تا دریافت نقشه تکمیلی یا تأیید کتبی سازنده قفل است." }],
+    ports: [{ id: "mini80x5-pressure-inlet", role: "pressure-inlet", position: null, connector: null, status: "unresolved-manufacturer-detail", evidence: "unverified", sourceConfigurationKey: hydraulicConfigurationKey(input), reason: "جدول سازنده برای مدل 80x5 مقدار d3 اتصال را خالی گذاشته و مختصات/رزوه پورت در نقشه به‌صورت قابل‌استفاده برای CAD تعیین نشده است؛ اتصال لوله تا دریافت نقشه تکمیلی یا تأیید کتبی سازنده قفل است." }],
     limitations: ["هندسه از نقشه اندازه‌گذاری‌شده بازسازی شده و فایل native STEP/IGES نیست.", "ابعاد اتصال پایین و پورت مدل 80x5 نامشخص است؛ d3 مدل‌های 80x7.5 و 80x12 به این مدل تعمیم داده نشده‌اند.", "آب‌بندها، جزئیات داخلی، تلرانس‌ها و توپولوژی B-rep بازسازی نشده‌اند.", "قطعه برای ساخت یا تأیید انطباق قابل استفاده نیست."],
   };
 }
@@ -114,6 +146,13 @@ export function validateHydraulicPipeRoute(route: HydraulicPipeRoute, ports: Rea
       const first = route.centerline[0], last = route.centerline[route.centerline.length - 1];
       const distance = (a: HydraulicVec3, b: HydraulicVec3) => Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
       if (distance(first, from.position) > 1 || distance(last, to.position) > 1) issues.push({ severity: "error", routeId: route.id, message: "ابتدا و انتهای خط مرکزی لوله باید حداکثر با خطای ۱ میلی‌متر به مختصات پورت‌ها منطبق باشند." });
+    }
+  }
+  if (!route.sourceConfigurationKey) issues.push({ severity: "error", routeId: route.id, message: "مسیر شیلنگ به پیکربندی فعلی جک و پاور یونیت متصل نشده است؛ مسیر قدیمی قابل تأیید نیست." });
+  for (const port of [from, to]) {
+    if (port && (!route.sourceConfigurationKey || port.sourceConfigurationKey !== route.sourceConfigurationKey)) {
+      issues.push({ severity: "error", routeId: route.id, message: "پورت مبدأ یا مقصد متعلق به پیکربندی فعلی هیدرولیک نیست؛ مختصات و اتصال باید دوباره تأیید شوند." });
+      break;
     }
   }
   if (route.specificationEvidence === "unverified") issues.push({ severity: "error", routeId: route.id, message: "مشخصات شلنگ و فشار کاری باید به دیتاشیت سازنده یا نقشه مصوب مستند باشند." });
