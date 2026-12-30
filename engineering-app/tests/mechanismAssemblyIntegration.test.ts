@@ -4,7 +4,7 @@ import { buildDoorMechanismAssembly, buildHydraulicJackAssembly, buildEscalatorC
 import { simulateAssemblyMotion } from "../src/engineering/cadKernel";
 import { createEngineeringProject, updateEngineeringParameters, updateElevatorParametersAndLegacyDesign, updateEngineeringMechanism, updateEngineeringJoints, updateEngineeringPart, updateHydraulicPipeRoutes, updateHydraulicPortReferences, serializeEngineeringProject, parseEngineeringProjectModel, deriveEngineeringProject } from "../src/engineering/engineeringProjectModel";
 import { solveEscalatorChainPose, type EscalatorTrackDefinition } from "../src/engineering/mechanismKinematics";
-import type { HydraulicPipeRoute, HydraulicPortReference } from "../src/engineering/hydraulicJackGeometry";
+import { validateHydraulicPipeRoute, type HydraulicPipeRoute, type HydraulicPortReference } from "../src/engineering/hydraulicJackGeometry";
 
 const part = (id: string, kind: string, values: Partial<EngineeringPart> = {}): EngineeringPart => ({
   id, kind, name: id, x: 0, y: 0, z: 0, width: 100, depth: 40, height: 2000,
@@ -153,6 +153,51 @@ describe("independent mechanism assemblies and motion evidence", () => {
     expect(reverse.every(frame => frame.status.solved)).toBe(true);
     expect(reverse[6].parts.find(item => item.id === leafA.id)?.x).toBeCloseTo(0, 2);
     expect(reverse[6].parts.find(item => item.id === leafB.id)?.x).toBeCloseTo(400, 2);
+  });
+
+  it("keeps unresolved manufacturer ports blocked from hydraulic hose routing", () => {
+    const configurationKey = "hydraulic-config-current";
+    const ports: HydraulicPortReference[] = [
+      {
+        id: "mini80x5-pressure-inlet",
+        ownerPartId: "hydraulic-mini80x5-cylinder-shell",
+        position: null,
+        connector: null,
+        status: "unresolved-manufacturer-detail",
+        evidence: "unverified",
+        sourceConfigurationKey: configurationKey,
+      },
+      {
+        id: "power-unit-pressure-outlet",
+        ownerPartId: "hydraulic-power-unit-main",
+        position: null,
+        connector: null,
+        status: "unresolved-manufacturer-detail",
+        evidence: "unverified",
+        sourceConfigurationKey: configurationKey,
+      },
+    ];
+    const route: HydraulicPipeRoute = {
+      id: "blocked-pressure-route",
+      service: "pressure",
+      fromPortId: "mini80x5-pressure-inlet",
+      toPortId: "power-unit-pressure-outlet",
+      innerDiameterMm: 12,
+      outerDiameterMm: 18,
+      minimumBendRadiusMm: 120,
+      workingPressureBar: 80,
+      ratedWorkingPressureBar: 100,
+      centerline: [{ x: 0, y: 0, z: 0 }, { x: 500, y: 0, z: 0 }],
+      specificationEvidence: "manufacturer-datasheet",
+      hoseManufacturer: "Test Manufacturer",
+      hosePartNumber: "TEST-HOSE-UNAPPROVED",
+      specificationReference: "TEST-DATASHEET",
+      specificationRevision: "TEST-REV-1",
+      sourceConfigurationKey: configurationKey,
+    };
+    const issues = validateHydraulicPipeRoute(route, new Map(ports.map(port => [port.id, port])));
+    expect(ports.every(port => port.position === null && port.connector === null)).toBe(true);
+    expect(issues.some(issue => issue.severity === "error" && /پورت هیدرولیک/.test(issue.message))).toBe(true);
   });
 
   it("persists source-bound hydraulic ports and hose routes and invalidates them after a hardware configuration change", () => {
