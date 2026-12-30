@@ -719,6 +719,58 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
     )).toBe(false);
   });
 
+  it("detects crossing hydraulic hoses and exempts only their shared-port connection zone", () => {
+    const model = buildLiftCadModel(hydraulicInput);
+    const sourceConfigurationKey = hydraulicConfigurationKey(hydraulicInput);
+    const port = (id: string, position: { x: number; y: number; z: number }): HydraulicPortReference => ({
+      id, position, connector: "test-verified-connector",
+      status: "verified-manufacturer-detail", evidence: "manufacturer-datasheet", sourceConfigurationKey,
+    });
+    const route = (id: string, fromPortId: string, toPortId: string, centerline: { x: number; y: number; z: number }[]) => ({
+      id, service: "pressure" as const, fromPortId, toPortId,
+      innerDiameterMm: 10, outerDiameterMm: 14, minimumBendRadiusMm: 50, workingPressureBar: 50,
+      centerline, specificationEvidence: "manufacturer-datasheet" as const, sourceConfigurationKey,
+    });
+    model.hydraulicPortReferences = [
+      port("cross-a-start", { x: 5000, y: 5000, z: 25000 }),
+      port("cross-a-end", { x: 5100, y: 5100, z: 25000 }),
+      port("cross-b-start", { x: 5000, y: 5100, z: 25000 }),
+      port("cross-b-end", { x: 5100, y: 5000, z: 25000 }),
+    ];
+    model.hydraulicPipeRoutes = [
+      route("crossing-route-a", "cross-a-start", "cross-a-end", [
+        { x: 5000, y: 5000, z: 25000 }, { x: 5100, y: 5100, z: 25000 },
+      ]),
+      route("crossing-route-b", "cross-b-start", "cross-b-end", [
+        { x: 5000, y: 5100, z: 25000 }, { x: 5100, y: 5000, z: 25000 },
+      ]),
+    ];
+    const crossingIssues = validateCadAssembly(model).filter(issue =>
+      issue.category === "hydraulic-pipe-interference" && issue.partId === "crossing-route-a" && issue.otherPartId === "crossing-route-b",
+    );
+    expect(crossingIssues).toHaveLength(1);
+
+    model.hydraulicPortReferences = [
+      port("shared-pressure-port", { x: 5000, y: 5000, z: 25000 }),
+      port("shared-route-a-end", { x: 5100, y: 5000, z: 25000 }),
+      port("shared-route-b-end", { x: 5000, y: 5100, z: 25000 }),
+    ];
+    model.hydraulicPipeRoutes = [
+      route("shared-route-a", "shared-pressure-port", "shared-route-a-end", [
+        { x: 5000, y: 5000, z: 25000 }, { x: 5100, y: 5000, z: 25000 },
+      ]),
+      route("shared-route-b", "shared-pressure-port", "shared-route-b-end", [
+        { x: 5000, y: 5000, z: 25000 }, { x: 5000, y: 5100, z: 25000 },
+      ]),
+    ];
+    const sharedPortIssues = validateCadAssembly(model).filter(issue =>
+      issue.category === "hydraulic-pipe-interference" &&
+      ((issue.partId === "shared-route-a" && issue.otherPartId === "shared-route-b") ||
+       (issue.partId === "shared-route-b" && issue.otherPartId === "shared-route-a")),
+    );
+    expect(sharedPortIssues).toHaveLength(0);
+  });
+
   it("detects hydraulic hose centerline interference with CAD equipment envelopes", () => {
     const model = buildLiftCadModel(hydraulicInput);
     model.parts.push({
