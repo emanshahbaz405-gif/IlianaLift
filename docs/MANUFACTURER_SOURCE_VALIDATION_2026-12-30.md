@@ -63,7 +63,7 @@ The catalog drawings/table support a manufacturer-linked parametric reference fo
 
 The JB/T 8545—2010 scanned standard is already transcribed in docs/JB-T8545-2010_ESCALATOR_CHAIN_SPROCKET_REFERENCE.md. Its pitch-circle relation is usable, but the scanned tooth-form r_e limits are internally contradictory in their min/max labels. Do not synthesize a manufacturing tooth profile from those equations. The current solver's tooth pitch points and phase checks are not B-rep teeth or verified flank contact.
 
-**Decision:** C-13T manufacturer data is now also registered in the shared manufacturer reference catalog, and the kinematic profile explicitly records six links per step pitch. Chain link count for a complete loop must continue to be derived from its measured/approved loop path. No arbitrary tooth count or production tooth contour is approved. A complete B-rep link and sprocket pair still requires the native C-13T chain drawing/CAD and the mating sprocket drawing or written tooth-profile approval.
+**Decision:** C-13T manufacturer data is now also registered in the shared manufacturer reference catalog, the kinematic profile explicitly records six links per step pitch, and each left/right link pitch reference carries Donghua source metadata. These references intentionally remain zero-volume kinematic points, not fabricated link solids. Chain link count for a complete loop must continue to be derived from its measured/approved loop path. No arbitrary tooth count or production tooth contour is approved. A complete B-rep link and sprocket pair still requires the native C-13T chain drawing/CAD and the mating sprocket drawing or written tooth-profile approval.
 
 ### Important 19-link distinction
 Public manufacturer listings found for 17/19-link assemblies describe escalator handrail rotary/newel chains, not the C-13T step chain. The C-13T row instead specifies six pitches per step. Do not transfer a 19-link count from a handrail/newel rotary chain to the main step-chain loop. The exact 19-link component needs its own part number/drawing before it can be modeled as a separate mechanism.
@@ -92,7 +92,7 @@ The same MGV25M manual publishes several pulley/rope combinations:
 - Ø240 mm, F106, 6.5 mm rope: 6–8 at 12 mm pitch, or 8–10 at 9.5 mm pitch.
 - Ø320 mm variants use 8 mm rope with F80/F115 and the pitch/count combinations listed in Table 14 of the manual.
 
-The model must select one compatible sheave diameter, face width, rope diameter, groove count and groove pitch from the same table. The existence of a 210 mm reference option does not prove that the IlianaLift project uses that sheave.
+The model must select one compatible sheave diameter, face width, rope diameter, groove count and groove pitch from the same table. The existence of a 210 mm reference option does not prove that the IlianaLift project uses that sheave. The central lift engine accepts the MGV25M catalog ID and resolves the published rated speed/power/torque when no explicit values override them. The CAD envelope now uses the Figure 4 manufacturer dimensions A=568 mm, B=303 mm for the 210/240 mm sheave variants or B=370 mm for the 320 mm variant, and overall vertical dimension 345 mm. The generated machine component carries the source ID/revision but remains a layout envelope, not a native B-rep.
 
 ### CAD/contact approval
 The manual provides a dimensioned MGV25M arrangement (Figure 4) and installation constraints, but no native STEP model or full groove cross-section/rope-groove profile. It is valid manufacturer reference data for the machine family and its published configuration options; it is not a complete imported manufacturing B-rep. The central lift engine now accepts a manufacturer machine catalog ID and resolves the published rated speed, power and torque while preserving explicit user inputs. It keeps sheave geometry unselected until one exact compatible Table 14 configuration is selected.
@@ -104,6 +104,6 @@ The manual provides a dimensioned MGV25M arrangement (Figure 4) and installation
 - Hydraulic 80x5 jack port: unresolved; hose route blocked.
 - C-13T chain dimensions: manufacturer-linked reference recorded; full link solids and matching sprocket tooth solids remain unapproved.
 - Escalator sprocket tooth/flank contact: unverified; pitch-circle/phase checks are analytical only.
-- MGV25M machine ratings: manufacturer-linked in the central calculation output when its catalog ID is selected; sheave configuration remains a separate required selection.
+- MGV25M machine ratings and Figure 4 envelope: manufacturer-linked in the central calculation output and CAD layout when its catalog ID is selected; sheave configuration remains a separate required selection.
 - Traction rope/sheave groove contact: not approved until the exact MGV25M sheave variant, rope construction and native groove profile are matched.
 - No production release, conformity approval, or construction-ready claim is made by this report.
