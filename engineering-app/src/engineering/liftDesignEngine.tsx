@@ -543,7 +543,7 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   const machineDepth = positive(input.tractionMachineDepthMm, 700);
   const machineHeight = positive(input.tractionMachineHeightMm, 500);
   const tractionValues = [input.tractionRopeCount,input.tractionRopeDiameterMm,input.tractionSheaveDiameterMm,input.tractionSheaveGrooveCount,input.tractionSuspensionRatio,tractionMachineRatedRpm,tractionMachineRatedPowerKw,tractionMachineRatedTorqueNm,input.tractionRopeLinearMassKgPerM,input.tractionRopeMinimumBreakingLoadKN,input.tractionRopeDynamicFactor,input.tractionRopeTerminationEfficiency,input.tractionGrooveFrictionCoefficient,input.tractionWrapAngleDeg];
-  const selectedTractionValues = tractionValues.filter(value => value !== undefined).length + (tractionMachineCatalog ? 1 : 0);
+  const selectedTractionValues = tractionValues.filter(value => value !== undefined).length;
   const tractionConfiguration = input.drive === "hydraulic" ? null : {
     machineCatalogId: tractionMachineCatalog?.id ?? null,
     machineManufacturer: tractionMachineCatalog?.manufacturer ?? null,
