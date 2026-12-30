@@ -61,6 +61,7 @@ export type HydraulicPipeRoute = {
   specificationUrl?: string;
   ratedWorkingPressureBar?: number;
   sourceConfigurationKey?: string;
+  revision?: number;
 };
 export type HydraulicPipeRouteIssue = { severity: "error" | "warning"; routeId: string; message: string };
 
@@ -143,7 +144,7 @@ export function buildHydronicMini80x5Geometry(input: LiftDesignInput): Hydraulic
     manufacturer: "Hydronic Lift", designation: "MINI 80x5", sourceDocument: "HL 10.01", sourceRevision: "Rev.08", sourceDate: "2023-03",
     geometryStatus: "drawing-reconstructed-partial", strokeMm: stroke, overallLengthMm: stroke + overallLengthAllowance,
     maxStaticPressureMPa, dampingStrokeMm, features,
-    ports: [{ id: "mini80x5-pressure-inlet", role: "pressure-inlet", position: null, connector: null, status: "unresolved-manufacturer-detail", evidence: "unverified", sourceConfigurationKey: hydraulicConfigurationKey(input), reason: "جدول سازنده برای مدل 80x5 مقدار d3 اتصال را خالی گذاشته و مختصات/رزوه پورت در نقشه به‌صورت قابل‌استفاده برای CAD تعیین نشده است؛ اتصال لوله تا دریافت نقشه تکمیلی یا تأیید کتبی سازنده قفل است." }],
+    ports: [{ id: "mini80x5-pressure-inlet", role: "pressure-inlet", ownerPartId: "hydraulic-mini80x5-cylinder-shell", position: null, connector: null, status: "unresolved-manufacturer-detail", evidence: "unverified", sourceConfigurationKey: hydraulicConfigurationKey(input), reason: "جدول سازنده برای مدل 80x5 مقدار d3 اتصال را خالی گذاشته و مختصات/رزوه پورت در نقشه به‌صورت قابل‌استفاده برای CAD تعیین نشده است؛ اتصال لوله تا دریافت نقشه تکمیلی یا تأیید کتبی سازنده قفل است." }],
     limitations: ["هندسه از نقشه اندازه‌گذاری‌شده بازسازی شده و فایل native STEP/IGES نیست.", "ابعاد اتصال پایین و پورت مدل 80x5 نامشخص است؛ d3 مدل‌های 80x7.5 و 80x12 به این مدل تعمیم داده نشده‌اند.", "آب‌بندها، جزئیات داخلی، تلرانس‌ها و توپولوژی B-rep بازسازی نشده‌اند.", "قطعه برای ساخت یا تأیید انطباق قابل استفاده نیست."],
   };
 }
@@ -156,8 +157,8 @@ export function validateHydraulicPipeRoute(route: HydraulicPipeRoute, ports: Rea
     issues.push({ severity: "error", routeId: route.id, message: "مبدأ یا مقصد مسیر به پورت مستند و شناخته‌شده متصل نیست." });
   } else {
     for (const port of [from, to]) {
-      if (port.status !== "verified-manufacturer-detail" || !port.position || !port.connector || port.evidence === "unverified") {
-        issues.push({ severity: "error", routeId: route.id, message: "پورت هیدرولیک تا ثبت مختصات و مشخصات اتصال تأییدشده از سازنده یا نقشه مصوب قابل استفاده نیست." });
+      if (port.status !== "verified-manufacturer-detail" || !port.position || !port.connector || !port.ownerPartId || port.evidence === "unverified") {
+        issues.push({ severity: "error", routeId: route.id, message: "پورت هیدرولیک تا ثبت قطعهٔ مالک، مختصات و مشخصات اتصال تأییدشده از سازنده یا نقشه مصوب قابل استفاده نیست." });
       }
       if (!port.sourceDocument?.trim() || !port.sourceRevision?.trim()) {
         issues.push({ severity: "error", routeId: route.id, message: "پورت تأییدشده باید شماره/نام سند مرجع و بازنگری دقیق نقشه یا دیتاشیت را داشته باشد." });
