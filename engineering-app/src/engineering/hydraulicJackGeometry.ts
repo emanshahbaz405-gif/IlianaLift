@@ -17,6 +17,11 @@ export type HydraulicPortReference = {
   connector: string | null;
   status: "verified-manufacturer-detail" | "unresolved-manufacturer-detail";
   evidence: "manufacturer-datasheet" | "approved-project-drawing" | "unverified";
+  sourceDocument?: string;
+  sourceRevision?: string;
+  drawingNumber?: string;
+  pageNumber?: number;
+  sourceUrl?: string;
   sourceConfigurationKey?: string;
 };
 export type HydraulicJackPort = HydraulicPortReference & {
@@ -49,6 +54,12 @@ export type HydraulicPipeRoute = {
   workingPressureBar: number;
   centerline: HydraulicVec3[];
   specificationEvidence: "manufacturer-datasheet" | "approved-project-drawing" | "unverified";
+  hoseManufacturer?: string;
+  hosePartNumber?: string;
+  specificationReference?: string;
+  specificationRevision?: string;
+  specificationUrl?: string;
+  ratedWorkingPressureBar?: number;
   sourceConfigurationKey?: string;
 };
 export type HydraulicPipeRouteIssue = { severity: "error" | "warning"; routeId: string; message: string };
@@ -148,6 +159,9 @@ export function validateHydraulicPipeRoute(route: HydraulicPipeRoute, ports: Rea
       if (port.status !== "verified-manufacturer-detail" || !port.position || !port.connector || port.evidence === "unverified") {
         issues.push({ severity: "error", routeId: route.id, message: "پورت هیدرولیک تا ثبت مختصات و مشخصات اتصال تأییدشده از سازنده یا نقشه مصوب قابل استفاده نیست." });
       }
+      if (!port.sourceDocument?.trim() || !port.sourceRevision?.trim()) {
+        issues.push({ severity: "error", routeId: route.id, message: "پورت تأییدشده باید شماره/نام سند مرجع و بازنگری دقیق نقشه یا دیتاشیت را داشته باشد." });
+      }
     }
     if (from.position && to.position && route.centerline.length >= 2) {
       const first = route.centerline[0], last = route.centerline[route.centerline.length - 1];
@@ -163,7 +177,16 @@ export function validateHydraulicPipeRoute(route: HydraulicPipeRoute, ports: Rea
     }
   }
   if (route.specificationEvidence === "unverified") issues.push({ severity: "error", routeId: route.id, message: "مشخصات شلنگ و فشار کاری باید به دیتاشیت سازنده یا نقشه مصوب مستند باشند." });
-  if (![route.innerDiameterMm, route.outerDiameterMm, route.minimumBendRadiusMm, route.workingPressureBar].every(v => Number.isFinite(v) && v > 0)) issues.push({ severity: "error", routeId: route.id, message: "قطر داخلی/خارجی، شعاع خم و فشار کاری باید از دیتاشیت سازنده معتبر باشند." });
+  if (route.specificationEvidence !== "unverified" &&
+      (!route.hoseManufacturer?.trim() || !route.hosePartNumber?.trim() || !route.specificationReference?.trim() || !route.specificationRevision?.trim())) {
+    issues.push({ severity: "error", routeId: route.id, message: "تأیید مسیر به نام سازنده، شماره قطعه شلنگ، مرجع دیتاشیت/نقشه و شماره بازنگری نیاز دارد." });
+  }
+  if (![route.innerDiameterMm, route.outerDiameterMm, route.minimumBendRadiusMm, route.workingPressureBar, route.ratedWorkingPressureBar].every(v => Number.isFinite(v) && v > 0)) {
+    issues.push({ severity: "error", routeId: route.id, message: "قطر داخلی/خارجی، شعاع خم، فشار کاری و فشار کاری نامی شلنگ باید از دیتاشیت معتبر باشند." });
+  }
+  if (Number.isFinite(route.ratedWorkingPressureBar) && route.ratedWorkingPressureBar! > 0 && route.workingPressureBar > route.ratedWorkingPressureBar!) {
+    issues.push({ severity: "error", routeId: route.id, message: "فشار کاری محاسبه‌شده از فشار کاری نامی شلنگ انتخاب‌شده بیشتر است." });
+  }
   if (route.outerDiameterMm <= route.innerDiameterMm) issues.push({ severity: "error", routeId: route.id, message: "قطر خارجی باید از قطر داخلی بزرگ‌تر باشد." });
   if (route.centerline.length < 2 || route.centerline.some(p => ![p.x,p.y,p.z].every(Number.isFinite))) issues.push({ severity: "error", routeId: route.id, message: "مسیر باید حداقل دو نقطه سه‌بعدی معتبر داشته باشد." });
   if (route.centerline.length >= 3 && Number.isFinite(route.minimumBendRadiusMm) && route.minimumBendRadiusMm > 0) {
