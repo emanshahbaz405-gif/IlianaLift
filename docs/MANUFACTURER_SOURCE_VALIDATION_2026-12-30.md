@@ -207,3 +207,62 @@ A Dongbo C-13T supplier-catalogue row has been added as a separate cross-check: 
 - manufacturerReferenceCatalog.test.ts: added regression assertions for the new records and non-interchangeability guardrails.
 
 All new records remain reference-data-only; no hose solid, fitting solid, port mate, or routed hydraulic connection is fabricated. This is reference integration, not final component selection or a safety approval.
+
+## 7. Priority follow-up — Hydronic jack port, hose assembly and C-13T sprocket (2026-12-30)
+
+This section records the next engineering blockers and newly checked supplier evidence. No missing mating dimension is inferred.
+
+### 7.1 Hydronic MINI 80x5 jack-side pressure port
+
+**Source re-check:** Hydronic HL 10.01 Rev.08 (2023-03), printed page 1:
+https://hydroniclift.it/wp-content/uploads/2023/03/10-HOME-LIFT-COMPONENTS.pdf
+
+- The 80x5 table row publishes D=100 mm, bc=113 mm and d2=110 mm, but the JUNCTION d3 field is blank for 80x5. d3=110 mm is printed only for 80x7.5 and 80x12.
+- The lower junction/connection is illustrated, but the drawing does not dimension a usable pressure-port thread, seal form, bore, port axis/coordinates, connector projection or wrench clearance.
+- The M30 callout is at the upper ram attachment and is not the hydraulic pressure port.
+- The M30x2 male / BSP 1/2 male / BSP 3/4 male callouts on HL 10.02 belong to the MHY4 power-unit valve assembly. They are not evidence of the MINI jack port interface.
+
+**CAD/interface state:** `jackPressurePort.status=UNRESOLVED`; thread, sealing method, bore, coordinates, orientation and fitting SKU remain null/unset. Hose routing and connected fitting geometry remain blocked. Do not copy MHY4 connector options onto the jack.
+
+**Required evidence to close:** current order-specific Hydronic 80x5 jack drawing or written manufacturer confirmation identifying the port thread/standard, sealing face or seat, passage diameter, port centre/orientation, and approved mating fitting. Hydronic technical assistance lists hydronic@hydroniclift.it and +39 0332 773134.
+
+### 7.2 Hydraulic hose and fitting candidates — comparison only
+
+Current candidate records remain in the manufacturer reference catalogue; none is a selected assembly.
+
+| Supplier system | Hose | Published ID / OD | Max working pressure | Min bend radius | Documented coupling family |
+|---|---|---:|---:|---:|---|
+| Gates | G2 6G2 DN10 | 9.5 / 18.8 mm | 33 MPa | 65 mm | Gates-approved MegaCrimp / Type T family options, exact size/end must be checked |
+| Gates | G2 8G2 DN12 | 12.7 / 21.8 mm | 27.5 MPa | 90 mm | Gates-approved MegaCrimp / Type T family options, exact size/end must be checked |
+| Parker | 301SN-6 DN10 | 9.5 / 19.0 mm | 33 MPa | 130 mm | Parker 43 / 47 family |
+| Parker | 301SN-8 DN12 | 12.7 / 22.2 mm | 27.5 MPa | 180 mm | Parker 43 / 47 family |
+
+Sources:
+- Gates G2 product/coupling family: https://www.gates.com/gb/en/fluid-power/hydraulic-hose-and-couplings/wire-braid-hose-couplings-and-assemblies.p.4657-000000-000013.html
+- Gates hydraulic catalogue: https://www.gates.com/content/dam/gates/home/knowledge-center/resource-library/catalogs/hydraulic-hose-and-couplings-catalogue-en.pdf
+- Parker CAT 4400 UK: https://www.parker.com/content/dam/Parker-com/Literature/Polymer-Hose-Division-Europe/Catalogs/4400_Rubber-Hydraulic/Parker-Hydraulic-Hoses--Fittings-and-Equipment-Catalogue-CAT_4400_UK.pdf
+
+**Selection state:** `hoseAssembly.status=REFERENCE_ONLY`; DN10 and DN12 are comparison candidates, not selected. The jack port is still unresolved, and the actual pump operating point within the published MHY4 8–35 L/min range is not identified. The jack's 5 MPa value is a maximum static-pressure figure, not a complete transient/design-pressure specification. Fluid, operating temperature, duty/impulse class, pressure peaks, route length, bend geometry, exact hose end, hose-tail, ferrule/socket, crimp dimensions and complete assembly pressure rating still require verification. Do not cross-mate Gates hose with Parker fittings or vice versa without explicit written cross-compatibility approval for the exact assembly. Final assembly rating must not exceed the lowest-rated component.
+
+### 7.3 C-13T escalator sprocket — independent source check
+
+Additional sources checked:
+- PTI escalator step-chain catalogue, C-13T row: https://pti.eu/pdf/chains/Conveyor%20Chains/Escalatorstep.pdf
+- TLDrive short-pitch escalator step-chain supplier page: https://teliandrive.com/products/escalator-step-chains-short-pitch/
+- Historical JB/T 8545-1997 public text: https://www.bzxz.net/en/24960f755f8721c17.html
+
+The independent chain sources continue to corroborate C-13T chain pitch 68.4 mm, max roller OD 32 mm and step interval 410.4 mm (six pitches). They do not provide a matching C-13T sprocket drawing or complete tooth/flank geometry.
+
+The publicly readable JB/T 8545-1997 text describes sprocket pitch-circle diameter as d=p/sin(180°/z), defines tooth-groove and axial tooth-width parameters, and states for Y-type attachments that sprocket tooth count is an integer multiple of the number of chain links between attachments. This is a historical 1997 edition, not proof of the current JB/T 8545-2010 requirements or of the attachment type fitted to this C-13T chain. It does not identify a project-specific tooth count. The 2010 scanned reference already documented in this repository has unresolved/contradictory tooth-form transcription details.
+
+**CAD state:** `stepSprocket.status=UNRESOLVED`; tooth count, pitch diameter, root/tip diameters, groove radii/angle, axial tooth width, hub/bore/keyway, offset and attachment-specific indexing remain unset. Analytical pitch-circle equations are not a manufacturing tooth profile and do not establish roller/flank contact.
+
+**Required evidence to close:** a dimensioned sprocket drawing or controlled CAD from the escalator OEM/chain supplier explicitly matched to C-13T-14.29 and the actual attachment type; alternatively, a controlled current standard copy plus manufacturer confirmation of all chain-to-sprocket interface dimensions. Do not choose an arbitrary tooth count or infer it from the 68.4 mm chain pitch alone.
+
+### 7.4 Explicit release gates
+
+- Hydronic 80x5 port: `UNRESOLVED` — no connector or hose route.
+- Gates/Parker hoses and fittings: `REFERENCE_ONLY` — no final DN, SKU, crimp or assembly approval.
+- C-13T sprocket: `UNRESOLVED` — no tooth count or production B-rep.
+- Chain C-13T dimensions and six pitches per step remain manufacturer-linked reference data; they do not resolve sprocket geometry.
+- No manufacturing drawing, safety/conformity approval, production release or commissioning claim is made by this follow-up.
