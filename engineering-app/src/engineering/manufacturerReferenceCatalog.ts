@@ -404,6 +404,7 @@ export const MANUFACTURER_REFERENCE_CATALOG: readonly ManufacturerReferenceCompo
       { label: "Static load · lateral rope load direction", value: 1000, unit: "kg" },
       { label: "Machine mass", value: 180, unit: "kg" },
       { label: "Duty cycle", value: "240 starts/hour · 40% ED" },
+      { label: "Integrated traction sheave diameter", value: 210, unit: "mm" },
       { label: "210 mm sheave face width F", value: 106, unit: "mm" },
       { label: "210 mm sheave compatible rope diameter", value: 6.5, unit: "mm" },
       { label: "210 mm sheave rope count / pitch", value: "3–8 ropes / 12 mm; 9–10 ropes / 9.5 mm" },
