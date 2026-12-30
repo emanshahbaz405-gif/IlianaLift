@@ -233,6 +233,19 @@ export type LiftDesignResult = {
   tractionConfiguration: null | { ropeCount: number | null; ropeDiameterMm: number | null; sheaveDiameterMm: number | null; sheaveGrooveCount: number | null; suspensionRatio: 1 | 2 | null; machineRatedRpm: number | null; machineRatedPowerKw: number | null; machineRatedTorqueNm: number | null; ropeLinearMassKgPerM: number | null; ropeMinimumBreakingLoadKN: number | null; ropeDynamicFactor: number | null; ropeTerminationEfficiency: number | null; grooveFrictionCoefficient: number | null; wrapAngleDeg: number | null; completeness: "unselected" | "partial" | "input-complete"; status: "preliminary" };
   hydraulicConfiguration: null | { jackType: LiftDesignInput["hydraulicJackType"] | null; cylinderConstruction: LiftDesignInput["hydraulicCylinderConstruction"] | null; cylinderCatalogId: string | null; cylinderCount: number | null; boreMm: number | null; rodDiameterMm: number | null; strokeMm: number | null; ropingRatio: 1 | 2 | null; placement: LiftDesignInput["hydraulicCylinderPlacement"] | null; powerUnitCatalogId: string | null; valveCatalogId: string | null; ruptureValveCatalogId: string | null; pumpEfficiency: number | null; maxPressureBar: number | null; completeness: "unselected" | "partial" | "input-complete"; status: "preliminary" };
   hydraulicCalculation: null | { construction: LiftDesignInput["hydraulicCylinderConstruction"] | null; ropingRatio: 1 | 2 | null; cylinderCount: number | null; effectiveAreaPerCylinderMm2: number | null; totalEffectiveAreaMm2: number | null; annularReturnAreaPerCylinderMm2: number | null; requiredCarForceN: number; requiredJackForcePerCylinderN: number | null; requiredPressureBar: number | null; carSpeedMs: number; cylinderSpeedMs: number | null; requiredFlowLMin: number | null; pumpEfficiency: number | null; estimatedMotorPowerKw: number | null; requiredCylinderStrokeMm: number | null; pressureLimitBar: number | null; status: "unselected" | "partial" | "calculated" | "pressure-limit-exceeded"; basis: "catalogue-effective-area" | "input-dimensions" | "incomplete" };
+  tractionCalculation: null | {
+    status: "unselected" | "partial" | "calculated";
+    reevingFactor: 1 | 2 | null;
+    maximumStaticTensionPerRopeKN: number | null;
+    dynamicTensionPerRopeKN: number | null;
+    effectiveBreakingLoadPerRopeKN: number | null;
+    screeningStrengthRatio: number | null;
+    requiredSheaveTorqueNm: number | null;
+    requiredSheaveSpeedRpm: number | null;
+    estimatedSheaveMechanicalPowerKw: number | null;
+    estimatedDriveInputPowerKw: number | null;
+    limitations: string[];
+  };
   driveEnvelope: null | { arrangement: "mr" | "mrl"; machineRoomWidthMm: number; machineRoomDepthMm: number; machineRoomHeightMm: number; machineWidthMm: number; machineDepthMm: number; machineHeightMm: number; machineXmm: number; machineYmm: number };
   assumptions: typeof LIFT_CALCULATION_ASSUMPTIONS;
   valid: boolean;
@@ -406,6 +419,50 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
 
   const effectiveMovingMassKg = input.drive === "hydraulic" ? input.carMassKg + ratedLoadKg : ratedLoadKg * Math.max(input.balanceFactor, 1 - input.balanceFactor);
   const steadyStatePowerEstimateKw = input.drive === "hydraulic" && hydraulicEstimatedMotorPowerKw !== null ? hydraulicEstimatedMotorPowerKw : input.efficiency > 0 ? Math.abs(effectiveMovingMassKg * 9.80665 * input.speedMs / input.efficiency) / 1000 : 0;
+  const tractionRatio = input.drive === "traction" ? input.tractionSuspensionRatio ?? null : null;
+  const tractionRopeCount = input.drive === "traction" ? input.tractionRopeCount ?? null : null;
+  const tractionSheaveRadiusM = input.drive === "traction" && input.tractionSheaveDiameterMm
+    ? input.tractionSheaveDiameterMm / 2000 : null;
+  const maximumStaticTensionPerRopeKN = tractionRopeCount && tractionRatio
+    ? (input.carMassKg + ratedLoadKg) * 9.80665 / (tractionRopeCount * tractionRatio * 1000) : null;
+  const dynamicTensionPerRopeKN = maximumStaticTensionPerRopeKN !== null && input.tractionRopeDynamicFactor !== undefined
+    ? maximumStaticTensionPerRopeKN * input.tractionRopeDynamicFactor : null;
+  const effectiveBreakingLoadPerRopeKN = input.tractionRopeMinimumBreakingLoadKN !== undefined && input.tractionRopeTerminationEfficiency !== undefined
+    ? input.tractionRopeMinimumBreakingLoadKN * input.tractionRopeTerminationEfficiency : null;
+  const screeningStrengthRatio = dynamicTensionPerRopeKN !== null && dynamicTensionPerRopeKN > 0 && effectiveBreakingLoadPerRopeKN !== null
+    ? effectiveBreakingLoadPerRopeKN / dynamicTensionPerRopeKN : null;
+  const requiredSheaveTorqueNm = tractionRatio && tractionSheaveRadiusM !== null
+    ? effectiveMovingMassKg * 9.80665 * tractionSheaveRadiusM / tractionRatio : null;
+  const requiredSheaveSpeedRpm = tractionRatio && tractionSheaveRadiusM !== null
+    ? input.speedMs * tractionRatio / tractionSheaveRadiusM * 60 / (2 * Math.PI) : null;
+  const sheaveAngularSpeedRadS = requiredSheaveSpeedRpm !== null ? requiredSheaveSpeedRpm * 2 * Math.PI / 60 : null;
+  const estimatedSheaveMechanicalPowerKw = requiredSheaveTorqueNm !== null && sheaveAngularSpeedRadS !== null
+    ? requiredSheaveTorqueNm * sheaveAngularSpeedRadS / 1000 : null;
+  const estimatedDriveInputPowerKw = estimatedSheaveMechanicalPowerKw !== null && input.efficiency > 0
+    ? estimatedSheaveMechanicalPowerKw / input.efficiency : null;
+  const tractionCalculation = input.drive !== "traction" ? null : {
+    status: tractionRatio === null && tractionRopeCount === null && tractionSheaveRadiusM === null
+      ? "unselected" as const
+      : tractionRatio !== null && tractionRopeCount !== null && tractionSheaveRadiusM !== null &&
+        input.tractionRopeMinimumBreakingLoadKN !== undefined && input.tractionRopeDynamicFactor !== undefined &&
+        input.tractionRopeTerminationEfficiency !== undefined
+        ? "calculated" as const : "partial" as const,
+    reevingFactor: tractionRatio,
+    maximumStaticTensionPerRopeKN,
+    dynamicTensionPerRopeKN,
+    effectiveBreakingLoadPerRopeKN,
+    screeningStrengthRatio,
+    requiredSheaveTorqueNm,
+    requiredSheaveSpeedRpm,
+    estimatedSheaveMechanicalPowerKw,
+    estimatedDriveInputPowerKw,
+    limitations: [
+      "Rope self-weight is excluded because the actual suspended rope length and termination layout are not yet source-verified.",
+      "Tension is a static load-sharing screen; acceleration, unequal rope sharing, bending fatigue, groove traction, wrap/slip and certified safety-factor requirements are not evaluated.",
+      "The strength ratio is a comparison of entered minimum breaking load × entered termination efficiency to the entered dynamic-factor load; it is not a standards acceptance result.",
+      "Sheave torque and speed are calculated at the sheave; motor/gearbox matching requires the actual transmission ratio and manufacturer efficiency map.",
+    ],
+  };
 
   if (widthClearanceMm <= 0 || depthClearanceMm <= 0) warnings.push("The entered car envelope does not fit inside the entered shaft envelope.");
   if (input.doorWidthMm >= input.carWidthMm) warnings.push("Door width is equal to or greater than car width; review the entrance geometry.");
@@ -466,5 +523,5 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     machineXmm: input.tractionMachineXmm ?? (driveArrangement === "mr" ? (roomWidth-machineWidth)/2 : input.shaftWidthMm-machineWidth-100),
     machineYmm: input.tractionMachineYmm ?? (driveArrangement === "mr" ? (roomDepth-machineDepth)/2 : 100),
   };
-  return { calculationModelVersion: "preliminary-2", tractionConfiguration, hydraulicConfiguration, hydraulicCalculation, assumptions: LIFT_CALCULATION_ASSUMPTIONS, valid: errors.length === 0, errors, warnings, driveArrangement, driveEnvelope, ratedLoadKg, ratedLoadBasis: ratedLoad.basis, effectiveMovingMassKg, carAreaM2, shaftAreaM2, widthClearanceMm, depthClearanceMm, averageFloorRiseMm, idealTravelSeconds, counterweightMassEstimateKg, steadyStatePowerEstimateKw };
+  return { calculationModelVersion: "preliminary-2", tractionConfiguration, tractionCalculation, hydraulicConfiguration, hydraulicCalculation, assumptions: LIFT_CALCULATION_ASSUMPTIONS, valid: errors.length === 0, errors, warnings, driveArrangement, driveEnvelope, ratedLoadKg, ratedLoadBasis: ratedLoad.basis, effectiveMovingMassKg, carAreaM2, shaftAreaM2, widthClearanceMm, depthClearanceMm, averageFloorRiseMm, idealTravelSeconds, counterweightMassEstimateKg, steadyStatePowerEstimateKw };
 }
