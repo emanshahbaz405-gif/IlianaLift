@@ -171,11 +171,13 @@ describe("independent mechanism assemblies and motion evidence", () => {
         id: "mini80x5-pressure-inlet", ownerPartId: "hydraulic-mini80x5-cylinder-shell",
         position: { x: 900, y: 950, z: 500 }, connector: "test-drawing-connector",
         status: "verified-manufacturer-detail", evidence: "approved-project-drawing",
+        sourceDocument: "TEST-JACK-PORT-DRAWING", sourceRevision: "TEST-REV-1",
       },
       {
         id: "power-unit-pressure-outlet", ownerPartId: "hydraulic-power-unit-main",
         position: { x: 2000, y: 100, z: 500 }, connector: "test-drawing-connector",
         status: "verified-manufacturer-detail", evidence: "approved-project-drawing",
+        sourceDocument: "TEST-POWER-UNIT-PORT-DRAWING", sourceRevision: "TEST-REV-1",
       },
     ];
     project = updateHydraulicPortReferences(project, ports);
@@ -186,6 +188,9 @@ describe("independent mechanism assemblies and motion evidence", () => {
       workingPressureBar: 80,
       centerline: [{ x: 900, y: 950, z: 500 }, { x: 2000, y: 100, z: 500 }],
       specificationEvidence: "manufacturer-datasheet",
+      hoseManufacturer: "Test Manufacturer", hosePartNumber: "TEST-HOSE-01",
+      specificationReference: "TEST-HOSE-DATASHEET", specificationRevision: "TEST-REV-1",
+      ratedWorkingPressureBar: 100,
     }];
     project = updateHydraulicPipeRoutes(project, routes);
     expect(project.mechanismAssemblySourceRevision).toBe(project.revision);
