@@ -512,6 +512,7 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   };
 
   if (input.drive === "traction" && tractionMachineCatalog && input.tractionSheaveDiameterMm === undefined) warnings.push("سازنده و مدل محرکه به مرجع رسمی متصل شده‌اند، اما قطر و پیکربندی فلکهٔ مجاز هنوز انتخاب نشده است؛ از جدول شیار/طناب همان مدل انتخاب شود.");
+  if (input.drive === "traction" && tractionMachineCatalog?.id === "montanari-mgv25m-mgv25152803b700" && input.tractionSheaveDiameterMm !== undefined && ![210, 240, 320].includes(input.tractionSheaveDiameterMm)) errors.push("قطر فلکه انتخابی در گزینه‌های منتشرشده برای MGV25M (210، 240 یا 320 میلی‌متر) وجود ندارد.");
   if (widthClearanceMm <= 0 || depthClearanceMm <= 0) warnings.push("The entered car envelope does not fit inside the entered shaft envelope.");
   if (input.doorWidthMm >= input.carWidthMm) warnings.push("Door width is equal to or greater than car width; review the entrance geometry.");
   if (input.travelMm / 1000 / input.speedMs < 2) warnings.push("Ideal travel time is very short; acceleration, leveling and door times are not included.");
@@ -539,9 +540,16 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   const positive = (value: number | undefined, fallback: number) => value !== undefined && Number.isFinite(value) && value > 0 ? value : fallback;
   const roomWidth = positive(input.machineRoomWidthMm, input.shaftWidthMm);
   const roomDepth = positive(input.machineRoomDepthMm, input.shaftDepthMm);
-  const machineWidth = positive(input.tractionMachineWidthMm, 600);
-  const machineDepth = positive(input.tractionMachineDepthMm, 700);
-  const machineHeight = positive(input.tractionMachineHeightMm, 500);
+  const catalogMachineWidth = tractionMachineCatalogNumber("Machine dimension A");
+  const catalogMachineDepth = input.tractionSheaveDiameterMm === 320
+    ? tractionMachineCatalogNumber("Machine dimension B · 320 mm sheave")
+    : input.tractionSheaveDiameterMm === 210 || input.tractionSheaveDiameterMm === 240
+      ? tractionMachineCatalogNumber("Machine dimension B · 210/240 mm sheave")
+      : undefined;
+  const catalogMachineHeight = tractionMachineCatalogNumber("Figure 4 overall vertical dimension");
+  const machineWidth = positive(input.tractionMachineWidthMm, catalogMachineWidth ?? 600);
+  const machineDepth = positive(input.tractionMachineDepthMm, catalogMachineDepth ?? 700);
+  const machineHeight = positive(input.tractionMachineHeightMm, catalogMachineHeight ?? 500);
   const tractionValues = [input.tractionRopeCount,input.tractionRopeDiameterMm,input.tractionSheaveDiameterMm,input.tractionSheaveGrooveCount,input.tractionSuspensionRatio,tractionMachineRatedRpm,tractionMachineRatedPowerKw,tractionMachineRatedTorqueNm,input.tractionRopeLinearMassKgPerM,input.tractionRopeMinimumBreakingLoadKN,input.tractionRopeDynamicFactor,input.tractionRopeTerminationEfficiency,input.tractionGrooveFrictionCoefficient,input.tractionWrapAngleDeg];
   const selectedTractionValues = tractionValues.filter(value => value !== undefined).length;
   const tractionConfiguration = input.drive === "hydraulic" ? null : {
