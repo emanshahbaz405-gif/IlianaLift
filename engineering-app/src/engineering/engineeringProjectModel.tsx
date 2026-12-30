@@ -460,6 +460,11 @@ export function updateHydraulicPortReferences(project: EngineeringProjectModel, 
   const ids = ports.map(port => String(port.id || "").trim());
   if (ids.some(id => !id) || new Set(ids).size !== ids.length) throw new Error("Hydraulic port IDs must be unique and non-empty.");
   const sourceConfigurationKey = hydraulicConfigurationKey(resolveProjectParameterValues(project) as LiftDesignInput);
+  for (const port of ports) {
+    if (port.status === "verified-manufacturer-detail" && (!port.sourceDocument?.trim() || !port.sourceRevision?.trim())) {
+      throw new Error("A verified hydraulic port requires its source drawing/datasheet and exact revision.");
+    }
+  }
   const copied = ports.map(port => ({
     ...port,
     position: port.position ? { ...port.position } : null,
@@ -476,6 +481,16 @@ export function updateHydraulicPipeRoutes(project: EngineeringProjectModel, rout
   const ids = routes.map(route => String(route.id || "").trim());
   if (ids.some(id => !id) || new Set(ids).size !== ids.length) throw new Error("Hydraulic route IDs must be unique and non-empty.");
   const sourceConfigurationKey = hydraulicConfigurationKey(resolveProjectParameterValues(project) as LiftDesignInput);
+  for (const route of routes) {
+    if (route.specificationEvidence !== "unverified" &&
+        (!route.hoseManufacturer?.trim() || !route.hosePartNumber?.trim() || !route.specificationReference?.trim() ||
+         !route.specificationRevision?.trim() || !Number.isFinite(route.ratedWorkingPressureBar) || (route.ratedWorkingPressureBar ?? 0) <= 0)) {
+      throw new Error("A verified hydraulic hose route requires the manufacturer, part number, datasheet/drawing revision and rated working pressure.");
+    }
+    if (route.ratedWorkingPressureBar && route.workingPressureBar > route.ratedWorkingPressureBar) {
+      throw new Error("Hydraulic hose working pressure exceeds the selected hose rating.");
+    }
+  }
   const copied = routes.map(route => ({
     ...route,
     centerline: route.centerline.map(point => ({ ...point })),
@@ -1215,12 +1230,23 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
     const minX = parts.reduce((value, part) => Math.min(value, part.x), 0), minY = parts.reduce((value, part) => Math.min(value, part.y), 0), minZ = parts.reduce((value, part) => Math.min(value, part.z), 0);
     const maxX = parts.reduce((value, part) => Math.max(value, part.x + part.width), baseCadModel.bounds.width), maxY = parts.reduce((value, part) => Math.max(value, part.y + part.depth), baseCadModel.bounds.depth), maxZ = parts.reduce((value, part) => Math.max(value, part.z + part.height), baseCadModel.bounds.height);
     const currentHydraulicKey = hydraulicConfigurationKey(parameters);
-    const hydraulicPortReferences = parameters.drive === "hydraulic" ? (project.hydraulicPortReferences || []).map(port => port.sourceConfigurationKey === currentHydraulicKey
-      ? { ...port, position: port.position ? { ...port.position } : null }
-      : { ...port, position: null, connector: null, status: "unresolved-manufacturer-detail" as const, evidence: "unverified" as const }) : [];
-    const hydraulicPipeRoutes = parameters.drive === "hydraulic" ? (project.hydraulicPipeRoutes || []).map(route => route.sourceConfigurationKey === currentHydraulicKey
-      ? { ...route, centerline: route.centerline.map(point => ({ ...point })) }
-      : { ...route, specificationEvidence: "unverified" as const, centerline: route.centerline.map(point => ({ ...point })) }) : [];
+    const hydraulicPortReferences = parameters.drive === "hydraulic" ? (project.hydraulicPortReferences || []).map(port => {
+      const sourceMatches = port.sourceConfigurationKey === currentHydraulicKey;
+      const evidenceComplete = port.status !== "verified-manufacturer-detail" || Boolean(port.sourceDocument?.trim() && port.sourceRevision?.trim());
+      return sourceMatches && evidenceComplete
+        ? { ...port, position: port.position ? { ...port.position } : null }
+        : { ...port, position: null, connector: null, status: "unresolved-manufacturer-detail" as const, evidence: "unverified" as const };
+    }) : [];
+    const hydraulicPipeRoutes = parameters.drive === "hydraulic" ? (project.hydraulicPipeRoutes || []).map(route => {
+      const sourceMatches = route.sourceConfigurationKey === currentHydraulicKey;
+      const evidenceComplete = route.specificationEvidence === "unverified" ||
+        Boolean(route.hoseManufacturer?.trim() && route.hosePartNumber?.trim() && route.specificationReference?.trim() &&
+          route.specificationRevision?.trim() && Number.isFinite(route.ratedWorkingPressureBar) &&
+          (route.ratedWorkingPressureBar ?? 0) >= route.workingPressureBar);
+      return sourceMatches && evidenceComplete
+        ? { ...route, centerline: route.centerline.map(point => ({ ...point })) }
+        : { ...route, specificationEvidence: "unverified" as const, centerline: route.centerline.map(point => ({ ...point })) };
+    }) : [];
     const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[], paths: mechanismPaths, hydraulicPipeRoutes, hydraulicPortReferences, bounds: { width: maxX - minX, depth: maxY - minY, height: maxZ - minZ } };
     const clearanceAudit = auditLiftClearances(elevatorCadModel);
     const { renderCadPlan, renderCadElevation, renderCadIsometric } = requireLiftCadRenderers();
