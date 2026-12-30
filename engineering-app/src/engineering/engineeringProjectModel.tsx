@@ -15,7 +15,7 @@ import type { ManufacturerEvidence } from "./manufacturerEvidence";
 import { reconcilePersistentTopologyNames, type TopologyIdentity, type TopologyEvolutionRecord } from "./persistentTopology";
 import { evaluateToleranceStack, type EngineeringToleranceStack } from "./toleranceStack";
 import { solveElevatorTractionPose, solveEscalatorChainPose, sampleElevatorTractionSweep, ESCALATOR_CHAIN_MANUFACTURER_PROFILES, type ElevatorTractionDefinition, type ElevatorTractionPose, type EscalatorTrackDefinition, type EscalatorChainPose, type EscalatorChainManufacturerProfile } from "./mechanismKinematics";
-import { buildHydronicMini80x5Geometry, hydraulicConfigurationKey, type HydraulicJackGeometry, type HydraulicPipeRoute, type HydraulicPortReference } from "./hydraulicJackGeometry";
+import { buildHydronicMini80x5Geometry, hydraulicConfigurationKey, validateHydraulicPipeRoute, type HydraulicJackGeometry, type HydraulicPipeRoute, type HydraulicPortReference } from "./hydraulicJackGeometry";
 import { buildDoorMechanismAssembly, buildHydraulicJackAssembly, buildEscalatorChainAssembly, type MechanismAssembly } from "./mechanismAssemblyIntegration";
 
 export type EngineeringEquipmentType = "elevator" | "escalator";
@@ -508,6 +508,124 @@ export function updateEngineeringJoints(project: EngineeringProjectModel, joints
     revision: project.revision + 1,
     updatedAt: new Date().toISOString(),
   });
+}
+
+function synchronizeHydraulicHoseSweepFeatures(project: EngineeringProjectModel): EngineeringProjectModel {
+  const priorFeatures = (project.featureHistory || []).filter(feature => Boolean(feature.parameters?.sourceHydraulicRouteId));
+  const priorOutputIds = new Set(priorFeatures.map(feature => feature.outputPartId).filter((id): id is string => Boolean(id)));
+  const priorSketchIds = new Set((project.sketches || []).filter(sketch => sketch.id.startsWith("hydraulic-hose-profile-")).map(sketch => sketch.id));
+  const isHydraulicElevator = project.equipmentType === "elevator" && (project.parameters as LiftDesignInput).drive === "hydraulic";
+  if (!isHydraulicElevator && !priorFeatures.length && !priorSketchIds.size) return project;
+
+  const parameters = resolveProjectParameterValues(project) as LiftDesignInput;
+  const currentConfigurationKey = hydraulicConfigurationKey(parameters);
+  const generatedJackPorts = buildHydronicMini80x5Geometry(parameters)?.ports || [];
+  const ports = new Map<string, HydraulicPortReference>();
+  for (const port of [...generatedJackPorts, ...(project.hydraulicPortReferences || [])]) ports.set(port.id, port);
+  const generatedSketches: CadSketch[] = [];
+  const generatedFeatures: EngineeringFeatureRecord[] = [];
+  const generatedParts: EngineeringPart[] = [];
+  const now = new Date().toISOString();
+
+  if (isHydraulicElevator) {
+    for (const route of project.hydraulicPipeRoutes || []) {
+      if (route.sourceConfigurationKey !== currentConfigurationKey) continue;
+      if (validateHydraulicPipeRoute(route, ports).some(issue => issue.severity === "error")) continue;
+      const radius = route.outerDiameterMm / 2;
+      const profileSketchId = "hydraulic-hose-profile-" + route.id;
+      const profileEntityId = "hydraulic-hose-section-" + route.id;
+      const outputPartId = "hydraulic-hose-" + route.id;
+      const featureId = "hydraulic-hose-sweep-" + route.id;
+      const sectionProfile2D = Array.from({ length: 32 }, (_, index) => {
+        const angle = (Math.PI * 2 * index) / 32;
+        return { x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
+      });
+      generatedSketches.push({
+        id: profileSketchId,
+        name: "Hydraulic hose " + route.id + " · circular outer-envelope section",
+        plane: "XY",
+        offsetMm: 0,
+        entities: [{ id: profileEntityId, kind: "circle", points: [{ x: 0, y: 0 }], radius, closed: true }],
+        constraints: [],
+      });
+      const xs = route.centerline.map(point => point.x), ys = route.centerline.map(point => point.y), zs = route.centerline.map(point => point.z);
+      const snapshot: EngineeringPart = {
+        id: outputPartId,
+        kind: "hydraulic-hose-envelope",
+        name: "Hydraulic hose · " + route.id,
+        x: Math.min(...xs) - radius,
+        y: Math.min(...ys) - radius,
+        z: Math.min(...zs) - radius,
+        width: Math.max(...xs) - Math.min(...xs) + 2 * radius,
+        depth: Math.max(...ys) - Math.min(...ys) + 2 * radius,
+        height: Math.max(...zs) - Math.min(...zs) + 2 * radius,
+        material: route.hoseManufacturer + " " + route.hosePartNumber + " · outer-envelope B-Rep",
+        manufacturer: route.hoseManufacturer,
+        manufacturerPartNumber: route.hosePartNumber,
+        sourceReference: route.specificationReference + " " + route.specificationRevision,
+        description: "OCCT solid outer envelope swept along the verified 3D hose centerline. The fluid bore is not modeled in this collision solid.",
+        editable: false,
+        assemblyPath: ["elevator", "hydraulic", "hose-routes", route.id],
+        featureOperation: "sweep-solid",
+        geometryStatus: "stale",
+      };
+      const priorFeature = priorFeatures.find(feature => feature.id === featureId);
+      generatedFeatures.push({
+        id: featureId,
+        operation: "sweep-solid",
+        label: "Hydraulic hose " + route.id + " · 3D OCCT sweep",
+        outputPartId,
+        inputPartIds: [],
+        sourceSketchIds: [profileSketchId],
+        sourceSketchRevisions: {},
+        parameters: {
+          recordVersion: 1,
+          workerType: "sweep-solid",
+          sourceSketchId: profileSketchId,
+          sourceHydraulicRouteId: route.id,
+          sourceHydraulicRouteRevision: Math.max(1, Number(route.revision) || 1),
+          sourceConfigurationKey: route.sourceConfigurationKey,
+          operationParameters: {
+            profile: { id: profileEntityId },
+            profileEntityId,
+            sourceSketchId: profileSketchId,
+            path: route.centerline.map(point => ({ ...point })),
+            sectionProfile2D,
+            sectionFrameSign: 1,
+            ruled: false,
+            sourceHydraulicRouteId: route.id,
+            sourceHydraulicRouteRevision: Math.max(1, Number(route.revision) || 1),
+            sourceConfigurationKey: route.sourceConfigurationKey,
+          },
+          partSnapshot: snapshot,
+        },
+        createdAt: priorFeature?.createdAt || now,
+        status: "active",
+      });
+      generatedParts.push(snapshot);
+    }
+  }
+
+  if (!priorFeatures.length && !priorSketchIds.size && !generatedFeatures.length) return project;
+  const retainedSketches = (project.sketches || []).filter(sketch => !priorSketchIds.has(sketch.id));
+  const retainedFeatures = (project.featureHistory || []).filter(feature => !priorFeatures.some(prior => prior.id === feature.id));
+  const retainedParts = project.additionalParts.map(part => priorOutputIds.has(part.id)
+    ? { ...part, occtMesh: undefined, geometryStatus: "stale" as const, geometryProvenance: undefined }
+    : part).filter(part => !priorOutputIds.has(part.id));
+  const baseProject = { ...project, featureHistory: retainedFeatures, additionalParts: retainedParts };
+  const withSketches = updateEngineeringSketches(baseProject, [...retainedSketches, ...generatedSketches]);
+  const featuresWithCurrentRevisions = generatedFeatures.map(feature => ({
+    ...feature,
+    sourceSketchRevisions: Object.fromEntries((feature.sourceSketchIds || []).map(id => [
+      id,
+      Math.max(1, Number(withSketches.sketches?.find(sketch => sketch.id === id)?.revision) || 1),
+    ])),
+  }));
+  return {
+    ...withSketches,
+    featureHistory: [...(withSketches.featureHistory || []), ...featuresWithCurrentRevisions],
+    additionalParts: [...withSketches.additionalParts, ...generatedParts],
+  };
 }
 
 function synchronizeEscalatorGuideRailSweepFeatures(
