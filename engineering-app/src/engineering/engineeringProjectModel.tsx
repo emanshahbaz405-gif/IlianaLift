@@ -15,7 +15,7 @@ import type { ManufacturerEvidence } from "./manufacturerEvidence";
 import { reconcilePersistentTopologyNames, type TopologyIdentity, type TopologyEvolutionRecord } from "./persistentTopology";
 import { evaluateToleranceStack, type EngineeringToleranceStack } from "./toleranceStack";
 import { solveElevatorTractionPose, solveEscalatorChainPose, sampleElevatorTractionSweep, ESCALATOR_CHAIN_MANUFACTURER_PROFILES, type ElevatorTractionDefinition, type ElevatorTractionPose, type EscalatorTrackDefinition, type EscalatorChainPose, type EscalatorChainManufacturerProfile } from "./mechanismKinematics";
-import { buildHydronicMini80x5Geometry, type HydraulicJackGeometry } from "./hydraulicJackGeometry";
+import { buildHydronicMini80x5Geometry, hydraulicConfigurationKey, type HydraulicJackGeometry, type HydraulicPipeRoute, type HydraulicPortReference } from "./hydraulicJackGeometry";
 import { buildDoorMechanismAssembly, buildHydraulicJackAssembly, buildEscalatorChainAssembly, type MechanismAssembly } from "./mechanismAssemblyIntegration";
 
 export type EngineeringEquipmentType = "elevator" | "escalator";
@@ -165,6 +165,9 @@ export type EngineeringProjectModel = {
   mechanismAssemblyRecords?: Array<MechanismAssembly & { motionStatus: "ready" | "blocked" | "review"; blockedReason?: string; sourceRevision: number }>;
   mechanismAssemblySourceRevision?: number;
   mechanismAssemblyBlockedReasons?: string[];
+  /** Source-bound hydraulic ports and hose routes are persisted with the central project. */
+  hydraulicPipeRoutes?: HydraulicPipeRoute[];
+  hydraulicPortReferences?: HydraulicPortReference[];
   toleranceStacks?: EngineeringToleranceStack[];
   featureHistory?: EngineeringFeatureRecord[];
   analysisInputs?: Record<string, number>;
@@ -244,7 +247,7 @@ export function createEngineeringProject(
     schemaVersion: 2, id: makeId(), name, equipmentType, revision: 1, units: "mm",
     parameters: { ...defaults, ...(parameters || {}) } as EngineeringParameters,
     equipmentGroup: { count: 1, clearSpacingMm: 0, axis: "x" },
-    partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [], joints: [], assemblyMotionSettings: { ...DEFAULT_CAD_MOTION_SETTINGS }, assemblyToleranceSettings: { ...DEFAULT_CAD_ASSEMBLY_TOLERANCES }, toleranceStacks: [], featureHistory: [], designReviews, mechanismAssemblyRecords: [], mechanismAssemblyBlockedReasons: [],
+    partOverrides: {}, additionalParts: [], constraints: [], assemblies: [], sketches: [], joints: [], assemblyMotionSettings: { ...DEFAULT_CAD_MOTION_SETTINGS }, assemblyToleranceSettings: { ...DEFAULT_CAD_ASSEMBLY_TOLERANCES }, toleranceStacks: [], featureHistory: [], designReviews, mechanismAssemblyRecords: [], mechanismAssemblyBlockedReasons: [], hydraulicPipeRoutes: [], hydraulicPortReferences: [],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -447,6 +450,38 @@ export function updateEngineeringSketches(project: EngineeringProjectModel, sket
     return { ...feature, parameters: snapshot ? { ...stored, partSnapshot: { ...snapshot, occtMesh: undefined, geometryStatus: "stale" as const, geometryProvenance: undefined } } : stored };
   });
   return { ...project, sketches: versioned, additionalParts, featureHistory, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+}
+
+/** Persists source-backed hydraulic port references against the current jack/power-unit configuration. */
+export function updateHydraulicPortReferences(project: EngineeringProjectModel, ports: HydraulicPortReference[]): EngineeringProjectModel {
+  if (project.equipmentType !== "elevator" || (project.parameters as LiftDesignInput).drive !== "hydraulic") {
+    throw new Error("Hydraulic ports can only be edited in a hydraulic elevator project.");
+  }
+  const ids = ports.map(port => String(port.id || "").trim());
+  if (ids.some(id => !id) || new Set(ids).size !== ids.length) throw new Error("Hydraulic port IDs must be unique and non-empty.");
+  const sourceConfigurationKey = hydraulicConfigurationKey(resolveProjectParameterValues(project) as LiftDesignInput);
+  const copied = ports.map(port => ({
+    ...port,
+    position: port.position ? { ...port.position } : null,
+    sourceConfigurationKey,
+  }));
+  return { ...project, hydraulicPortReferences: copied, revision: project.revision + 1, updatedAt: new Date().toISOString() };
+}
+
+/** Persists hydraulic hose routes; a later hardware/layout change makes their source key stale and blocks them. */
+export function updateHydraulicPipeRoutes(project: EngineeringProjectModel, routes: HydraulicPipeRoute[]): EngineeringProjectModel {
+  if (project.equipmentType !== "elevator" || (project.parameters as LiftDesignInput).drive !== "hydraulic") {
+    throw new Error("Hydraulic pipe routes can only be edited in a hydraulic elevator project.");
+  }
+  const ids = routes.map(route => String(route.id || "").trim());
+  if (ids.some(id => !id) || new Set(ids).size !== ids.length) throw new Error("Hydraulic route IDs must be unique and non-empty.");
+  const sourceConfigurationKey = hydraulicConfigurationKey(resolveProjectParameterValues(project) as LiftDesignInput);
+  const copied = routes.map(route => ({
+    ...route,
+    centerline: route.centerline.map(point => ({ ...point })),
+    sourceConfigurationKey,
+  }));
+  return { ...project, hydraulicPipeRoutes: copied, revision: project.revision + 1, updatedAt: new Date().toISOString() };
 }
 
 export function updateEngineeringJoints(project: EngineeringProjectModel, joints: CadJoint[]): EngineeringProjectModel {
@@ -1179,7 +1214,14 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
         };
     const minX = parts.reduce((value, part) => Math.min(value, part.x), 0), minY = parts.reduce((value, part) => Math.min(value, part.y), 0), minZ = parts.reduce((value, part) => Math.min(value, part.z), 0);
     const maxX = parts.reduce((value, part) => Math.max(value, part.x + part.width), baseCadModel.bounds.width), maxY = parts.reduce((value, part) => Math.max(value, part.y + part.depth), baseCadModel.bounds.depth), maxZ = parts.reduce((value, part) => Math.max(value, part.z + part.height), baseCadModel.bounds.height);
-    const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[], paths: mechanismPaths, bounds: { width: maxX - minX, depth: maxY - minY, height: maxZ - minZ } };
+    const currentHydraulicKey = hydraulicConfigurationKey(parameters);
+    const hydraulicPortReferences = (project.hydraulicPortReferences || []).map(port => port.sourceConfigurationKey === currentHydraulicKey
+      ? { ...port, position: port.position ? { ...port.position } : null }
+      : { ...port, position: null, connector: null, status: "unresolved-manufacturer-detail" as const, evidence: "unverified" as const });
+    const hydraulicPipeRoutes = (project.hydraulicPipeRoutes || []).map(route => route.sourceConfigurationKey === currentHydraulicKey
+      ? { ...route, centerline: route.centerline.map(point => ({ ...point })) }
+      : { ...route, specificationEvidence: "unverified" as const, centerline: route.centerline.map(point => ({ ...point })) });
+    const elevatorCadModel: LiftCadModel = { ...baseCadModel, parts: parts as CadPart[], paths: mechanismPaths, hydraulicPipeRoutes, hydraulicPortReferences, bounds: { width: maxX - minX, depth: maxY - minY, height: maxZ - minZ } };
     const clearanceAudit = auditLiftClearances(elevatorCadModel);
     const { renderCadPlan, renderCadElevation, renderCadIsometric } = requireLiftCadRenderers();
     return {
@@ -1336,5 +1378,5 @@ export function parseEngineeringProjectModel(value: unknown, expectedType?: Engi
   const migratedLegacyParameters = project.equipmentType === "elevator" && project.legacyDesign && project.legacyDesign.category !== "escalator"
     ? legacySpecsToLiftParameters(project.legacyDesign.category, project.legacyDesign.specs)
     : {};
-  return { ...project, parameters: { ...project.parameters, ...migratedLegacyParameters } as EngineeringParameters, equipmentGroup: project.equipmentGroup || { count: 1, clearSpacingMm: 0, axis: "x" }, legacyDesign: undefined, constraints: Array.isArray(project.constraints) ? project.constraints : [], assemblies: Array.isArray(project.assemblies) ? project.assemblies : [], sketches: Array.isArray(project.sketches) ? project.sketches : [], joints: Array.isArray(project.joints) ? project.joints : [], featureHistory: Array.isArray(project.featureHistory) ? project.featureHistory : [], mechanismAssemblyRecords: Array.isArray(project.mechanismAssemblyRecords) ? project.mechanismAssemblyRecords : [], mechanismAssemblyBlockedReasons: Array.isArray(project.mechanismAssemblyBlockedReasons) ? project.mechanismAssemblyBlockedReasons : [] } as EngineeringProjectModel;
+  return { ...project, parameters: { ...project.parameters, ...migratedLegacyParameters } as EngineeringParameters, equipmentGroup: project.equipmentGroup || { count: 1, clearSpacingMm: 0, axis: "x" }, legacyDesign: undefined, constraints: Array.isArray(project.constraints) ? project.constraints : [], assemblies: Array.isArray(project.assemblies) ? project.assemblies : [], sketches: Array.isArray(project.sketches) ? project.sketches : [], joints: Array.isArray(project.joints) ? project.joints : [], featureHistory: Array.isArray(project.featureHistory) ? project.featureHistory : [], mechanismAssemblyRecords: Array.isArray(project.mechanismAssemblyRecords) ? project.mechanismAssemblyRecords : [], mechanismAssemblyBlockedReasons: Array.isArray(project.mechanismAssemblyBlockedReasons) ? project.mechanismAssemblyBlockedReasons : [], hydraulicPipeRoutes: Array.isArray(project.hydraulicPipeRoutes) ? project.hydraulicPipeRoutes : [], hydraulicPortReferences: Array.isArray(project.hydraulicPortReferences) ? project.hydraulicPortReferences : [] } as EngineeringProjectModel;
 }
