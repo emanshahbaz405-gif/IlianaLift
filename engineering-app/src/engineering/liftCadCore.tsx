@@ -845,7 +845,7 @@ export function buildLiftCadModel(input: LiftDesignInput, revision = 1, motionPo
         // Groove and rope planes are separated by an explicit center-to-center spacing.
         const carXLine=carCenterX, cwXLine=cwCenterX, ropeY=carCenterY+offset;
         let points:Array<{x:number;y:number;z:number}>;
-        let pulleyContactZones: CadPath["pulleyContactZones"] = [];
+        let pulleyContactZones: NonNullable<CadPath["pulleyContactZones"]>;
         if(ratio===1){
           const drivePulleyCenter={x:machineCenterX,y:ropeY,z:driveCenterZ};
           const builtPath=buildPulleyRopePathWithContacts(
