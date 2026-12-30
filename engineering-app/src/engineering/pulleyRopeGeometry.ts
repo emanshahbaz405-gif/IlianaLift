@@ -107,7 +107,72 @@ function sampleArc(
   });
 }
 
-/** Builds an open, ordered rope centerline with mathematically tangent pulley contacts. */
+export type PulleyRopeContactRange = {
+  pulleyIndex: number;
+  incomingTangentSegmentIndex: number;
+  arcStartSegmentIndex: number;
+  arcEndSegmentIndex: number;
+  outgoingTangentSegmentIndex: number;
+};
+
+export type PulleyRopePathResult = {
+  points: Vector3Mm[];
+  pulleyContactRanges: PulleyRopeContactRange[];
+};
+
+/** Builds an open rope centerline and the exact segment ranges that are intended to wrap each pulley. */
+export function buildPulleyRopePathWithContacts(
+  startAnchor: Vector3Mm,
+  endAnchor: Vector3Mm,
+  pulleys: PulleyCircle2D[],
+  options: {
+    startBranch: PulleyTangentBranch;
+    endBranch: PulleyTangentBranch;
+    tangentModes: PulleyTangentMode[];
+    tangentBranches: PulleyTangentBranch[];
+    wrapDirections: PulleyWrapDirection[];
+    arcSegments?: number;
+  },
+): PulleyRopePathResult {
+  if (pulleys.length < 1) throw new Error("A rope route requires at least one pulley.");
+  if (options.tangentModes.length !== pulleys.length - 1 || options.tangentBranches.length !== pulleys.length - 1 || options.wrapDirections.length !== pulleys.length) {
+    throw new Error("Rope route tangent and wrap definitions do not match its pulley count.");
+  }
+  const segments = options.arcSegments ?? 16;
+  if (!Number.isInteger(segments) || segments < 2 || segments > 256) throw new Error("Pulley arc segment count must be between 2 and 256.");
+  const startContact = solvePointTangent(startAnchor, pulleys[0], options.startBranch);
+  const endContact = solvePointTangent(endAnchor, pulleys[pulleys.length - 1], options.endBranch);
+  const between = pulleys.slice(0, -1).map((pulley, index) =>
+    solvePulleyCommonTangent(pulley, pulleys[index + 1], options.tangentModes[index], options.tangentBranches[index]));
+  const route: Vector3Mm[] = [{ ...startAnchor }];
+  const contactRanges: PulleyRopeContactRange[] = [];
+  const append = (point: Vector3Mm) => {
+    const previous = route[route.length - 1];
+    if (Math.hypot(point.x - previous.x, point.y - previous.y, point.z - previous.z) > 1e-8) route.push(point);
+  };
+  append(startContact);
+  for (let index = 0; index < pulleys.length; index++) {
+    const incoming = index === 0 ? startContact : between[index - 1].secondPoint;
+    const outgoing = index === pulleys.length - 1 ? endContact : between[index].firstPoint;
+    const incomingTangentSegmentIndex = route.length - 2;
+    const arcStartSegmentIndex = route.length - 1;
+    const arc = sampleArc(pulleys[index].center, pulleys[index].radiusMm, incoming, outgoing, options.wrapDirections[index], segments);
+    for (let arcIndex = 1; arcIndex < arc.length; arcIndex++) append(arc[arcIndex]);
+    const arcEndSegmentIndex = route.length - 2;
+    contactRanges.push({
+      pulleyIndex: index,
+      incomingTangentSegmentIndex,
+      arcStartSegmentIndex,
+      arcEndSegmentIndex,
+      outgoingTangentSegmentIndex: arcEndSegmentIndex + 1,
+    });
+    if (index < between.length) append(between[index].secondPoint);
+  }
+  append(endAnchor);
+  return { points: route, pulleyContactRanges: contactRanges };
+}
+
+/** Backward-compatible centerline-only wrapper. */
 export function buildPulleyRopePath(
   startAnchor: Vector3Mm,
   endAnchor: Vector3Mm,
@@ -121,29 +186,5 @@ export function buildPulleyRopePath(
     arcSegments?: number;
   },
 ): Vector3Mm[] {
-  if (pulleys.length < 1) throw new Error("A rope route requires at least one pulley.");
-  if (options.tangentModes.length !== pulleys.length - 1 || options.tangentBranches.length !== pulleys.length - 1 || options.wrapDirections.length !== pulleys.length) {
-    throw new Error("Rope route tangent and wrap definitions do not match its pulley count.");
-  }
-  const segments = options.arcSegments ?? 16;
-  if (!Number.isInteger(segments) || segments < 2 || segments > 256) throw new Error("Pulley arc segment count must be between 2 and 256.");
-  const startContact = solvePointTangent(startAnchor, pulleys[0], options.startBranch);
-  const endContact = solvePointTangent(endAnchor, pulleys[pulleys.length - 1], options.endBranch);
-  const between = pulleys.slice(0, -1).map((pulley, index) =>
-    solvePulleyCommonTangent(pulley, pulleys[index + 1], options.tangentModes[index], options.tangentBranches[index]));
-  const route: Vector3Mm[] = [{ ...startAnchor }];
-  const append = (point: Vector3Mm) => {
-    const previous = route[route.length - 1];
-    if (Math.hypot(point.x - previous.x, point.y - previous.y, point.z - previous.z) > 1e-8) route.push(point);
-  };
-  append(startContact);
-  for (let index = 0; index < pulleys.length; index++) {
-    const incoming = index === 0 ? startContact : between[index - 1].secondPoint;
-    const outgoing = index === pulleys.length - 1 ? endContact : between[index].firstPoint;
-    const arc = sampleArc(pulleys[index].center, pulleys[index].radiusMm, incoming, outgoing, options.wrapDirections[index], segments);
-    for (let arcIndex = 1; arcIndex < arc.length; arcIndex++) append(arc[arcIndex]);
-    if (index < between.length) append(between[index].secondPoint);
-  }
-  append(endAnchor);
-  return route;
+  return buildPulleyRopePathWithContacts(startAnchor, endAnchor, pulleys, options).points;
 }
