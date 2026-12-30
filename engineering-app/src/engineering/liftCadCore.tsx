@@ -585,12 +585,18 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
         const closest=segmentBoxClosest(start,end,part);
         const pulleyContact=rope.pulleyContactZones?.find(zone=>zone.bodyPartId===part.id);
         if(pulleyContact){
-          const closestPoint={x:start.x+(end.x-start.x)*closest.t,y:start.y+(end.y-start.y)*closest.t,z:start.z+(end.z-start.z)*closest.t};
-          const radialDistance=Math.hypot(closestPoint.x-pulleyContact.center.x,closestPoint.y-pulleyContact.center.y,closestPoint.z-pulleyContact.center.z);
-          const onPitchCircle=Math.abs(radialDistance-pulleyContact.radiusMm)<=0.1+EPSILON;
-          const onExpectedWrapArc=segment>=pulleyContact.arcStartSegmentIndex&&segment<=pulleyContact.arcEndSegmentIndex&&onPitchCircle;
-          const atIncomingTangent=segment===pulleyContact.incomingTangentSegmentIndex&&closest.t>=1-1e-4&&onPitchCircle;
-          const atOutgoingTangent=segment===pulleyContact.outgoingTangentSegmentIndex&&closest.t<=1e-4&&onPitchCircle;
+          const segmentDx=end.x-start.x,segmentDz=end.z-start.z;
+          const segmentLengthSquared=segmentDx*segmentDx+segmentDz*segmentDz;
+          const centerProjection=segmentLengthSquared>EPSILON
+            ? Math.max(0,Math.min(1,((pulleyContact.center.x-start.x)*segmentDx+(pulleyContact.center.z-start.z)*segmentDz)/segmentLengthSquared))
+            : 0;
+          const tangentClosestX=start.x+segmentDx*centerProjection;
+          const tangentClosestZ=start.z+segmentDz*centerProjection;
+          const tangentRadialDistance=Math.hypot(tangentClosestX-pulleyContact.center.x,tangentClosestZ-pulleyContact.center.z);
+          const tangentOnPitchCircle=Math.abs(tangentRadialDistance-pulleyContact.radiusMm)<=0.1+EPSILON;
+          const onExpectedWrapArc=segment>=pulleyContact.arcStartSegmentIndex&&segment<=pulleyContact.arcEndSegmentIndex;
+          const atIncomingTangent=segment===pulleyContact.incomingTangentSegmentIndex&&centerProjection>=1-1e-4&&tangentOnPitchCircle;
+          const atOutgoingTangent=segment===pulleyContact.outgoingTangentSegmentIndex&&centerProjection<=1e-4&&tangentOnPitchCircle;
           if(onExpectedWrapArc||atIncomingTangent||atOutgoingTangent)continue; // Only the source-defined wrap and its exact tangent endpoints are intentional.
         }
         if(closest.distanceSquared>radius*radius+EPSILON)continue;
