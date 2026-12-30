@@ -156,3 +156,15 @@ Sources:
 - Reference only: MGV25M machine envelope and published sheave/rope option matrix.
 - Still unverified: selected MGV25M electrical variant, exact sheave/groove drawing, rope construction and actual traction/contact calculations.
 - No production approval, safety certification, manufacturing drawing release or commissioning claim is made by this cross-check.
+
+
+### Follow-up: 19-link reference is most consistent with a handrail rotary/newel chain
+
+A manufacturer parts listing from Pengfei explicitly offers escalator handrail rotary/newel chains in 17/19-link versions (and a separate listing offers 17/19/21 links). A Schindler 9700 maintenance manual independently distinguishes the main handrail drive chain, secondary handrail drive chains, and the step-driving main shaft/step chain arrangement. This supports treating a 19-link rotary chain as a separate handrail/newel mechanism rather than assigning 19 links to the C-13T step chain. It does not identify the user's exact rotary-chain part number, bearing pitch circle, roller geometry or mating wheel; those remain reference-only until matched to a specific drawing or sample.
+
+Sources:
+- Pengfei handrail rotary/newel chain, 17/19 links: https://www.pfelevatorparts.com/archives/2884/
+- Pengfei rotary/newel chain, 17/19/21 links: https://www.pfelevatorparts.com/archives/1611/
+- Schindler 9700 operation and maintenance manual, handrail drive chain arrangement: https://file.globalso.com/file_manage/1579/20240913/schindler-9700-operation-maintenance-manual-2012.pdf
+
+**Modeling decision:** do not change the C-13T step-chain loop to 19 links. Create a separate, not-yet-dimensioned handrail rotary/newel chain mechanism record only after its exact manufacturer/OEM part number or dimensioned drawing is identified.
