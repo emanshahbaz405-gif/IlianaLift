@@ -258,7 +258,7 @@ describe("advanced engineering calculation regression", () => {
       hydraulicCylinderYieldStrengthMPa: 250,
     });
     const result = calculateAdvancedEngineering(project);
-    expect(result.metrics.some(item => item.name === "بار بحرانی اویلر هر جک")).toBe(false);
+    expect(result.metrics.some(item => item.label === "بار بحرانی اویلر هر جک")).toBe(false);
     expect(result.warnings.some(item => item.includes("قطر میله واردشده با قطر میله رکورد کاتالوگ"))).toBe(true);
   });
 
