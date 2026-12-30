@@ -134,7 +134,7 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     const result = liftDesignEngine({
       ...base, drive: "hydraulic", hydraulicPowerUnitCatalogId: "blain-pu60",
     });
-    expect(result.warnings.some(item => item.includes("Blain PU60") && item.includes("تعارض ابعاد"))).toBe(true);
+    expect(result.warnings.some(item => item.includes("Blain PU60") && item.includes("اختلاف ابعاد"))).toBe(true);
   });
 
   it("calculates plunger hydraulic force, effective area, pressure, cylinder speed, flow and motor power for 1:1", () => {
