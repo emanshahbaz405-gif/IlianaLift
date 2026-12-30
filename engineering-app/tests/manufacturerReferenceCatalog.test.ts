@@ -107,6 +107,8 @@ describe("traceable manufacturer reference catalog", () => {
     expect(jack?.values).toEqual(expect.arrayContaining([
       expect.objectContaining({ label: "Ram diameter", value: 80, unit: "mm" }),
       expect.objectContaining({ label: "Ram effective area", value: 5027, unit: "mm²" }),
+      expect.objectContaining({ label: "Ram structural section area A1", value: 955, unit: "mm²" }),
+      expect.objectContaining({ label: "Ram second moment of area J", value: 832200, unit: "mm⁴" }),
       expect.objectContaining({ label: "Cylinder outer diameter", value: 100, unit: "mm" }),
       expect.objectContaining({ label: "Cylinder dimension A", value: 300, unit: "mm" }),
     ]));
