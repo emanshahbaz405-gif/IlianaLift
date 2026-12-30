@@ -94,23 +94,35 @@ describe("traceable manufacturer reference catalog", () => {
     ]));
   });
 
-  it("registers exact Montanari MGV25M machine code, ratings, sheave and envelope dimensions from Rev.5", () => {
+  it("registers current Montanari MGV25M Rev11 data and direction-dependent static load limits", () => {
     const machine = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "montanari-mgv25m-mgv25152803b700");
     expect(machine).toMatchObject({
       manufacturer: "Montanari Giulio & C. S.r.l.",
       partNumber: "MGV25152803B700",
-      sourceRevision: "Rev.5_03_2021",
+      sourceRevision: "Rev11_04_2026",
+      sourceDate: "2026-04-16",
       category: "traction-machine",
       geometryStatus: "reference-data-only",
     });
     expect(machine?.values).toEqual(expect.arrayContaining([
-      expect.objectContaining({ label: "Rated power", value: 5.5, unit: "kW" }),
-      expect.objectContaining({ label: "Rated speed", value: 120, unit: "rpm" }),
+      expect.objectContaining({ label: "Reference rated power", value: 5.5, unit: "kW" }),
+      expect.objectContaining({ label: "Reference rated speed", value: 120, unit: "rpm" }),
+      expect.objectContaining({ label: "Reference supply voltage", value: 210, unit: "V" }),
       expect.objectContaining({ label: "Rated torque", value: 385, unit: "N·m" }),
+      expect.objectContaining({ label: "Maximum torque", value: 665, unit: "N·m" }),
+      expect.objectContaining({ label: "Static load · downward rope load direction", value: 3400, unit: "kg" }),
+      expect.objectContaining({ label: "Static load · upward rope load direction", value: 1800, unit: "kg" }),
+      expect.objectContaining({ label: "Static load · lateral rope load direction", value: 1000, unit: "kg" }),
       expect.objectContaining({ label: "Integrated traction sheave diameter", value: 210, unit: "mm" }),
+      expect.objectContaining({ label: "210 mm sheave face width F", value: 106, unit: "mm" }),
+      expect.objectContaining({ label: "210 mm sheave compatible rope diameter", value: 6.5, unit: "mm" }),
+      expect.objectContaining({ label: "210 mm sheave rope count / pitch", value: "3–8 ropes / 12 mm; 9–10 ropes / 9.5 mm" }),
       expect.objectContaining({ label: "Machine dimension A", value: 568, unit: "mm" }),
-      expect.objectContaining({ label: "Machine dimension B", value: 301, unit: "mm" }),
+      expect.objectContaining({ label: "Machine dimension B · 210/240 mm sheave", value: 303, unit: "mm" }),
+      expect.objectContaining({ label: "Brake force", value: "2 × 410 N·m" }),
     ]));
+    expect(machine?.note).toContain("direction-dependent");
+    expect(machine?.note).toContain("do not generate or approve a manufacturing solid");
   });
 
   it("registers exact Ropetex TYCLIFT 8SC part codes and source-backed rope properties", () => {
