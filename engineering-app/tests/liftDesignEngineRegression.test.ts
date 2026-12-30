@@ -91,6 +91,52 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(liftDesignEngine({ ...base, drive: "hydraulic", hydraulicCylinderBoreMm: 100, hydraulicRodDiameterMm: 110 }).valid).toBe(false);
   });
 
+  it("screens Hydronic MHY4 pump flow, motor power and 691900G06 rupture-valve flow against published ranges", () => {
+    const result = liftDesignEngine({
+      ...base, drive: "hydraulic", speedMs: 0.08,
+      hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "plunger",
+      hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5", hydraulicCylinderCount: 1,
+      hydraulicRopingRatio: 1, hydraulicCylinderPlacement: "center",
+      hydraulicPumpEfficiency: 0.85, hydraulicMaxPressureBar: 50,
+      hydraulicPowerUnitCatalogId: "hydronic-mhy4-ev10-3-4",
+      hydraulicValveCatalogId: "hydronic-ev10-3-4",
+      hydraulicRuptureValveCatalogId: "hydronic-691900g06-jack-rupture-valve",
+    });
+    const calc = result.hydraulicCalculation!;
+    expect(calc.requiredFlowLMin).toBeCloseTo(24.1296, 3);
+    expect(calc.powerUnitFlowRangeLMin).toEqual({ minimum: 8, maximum: 35 });
+    expect(calc.powerUnitMotorPowerRangeKw).toEqual({ minimum: 1.1, maximum: 3 });
+    expect(calc.powerUnitFlowCompatibility).toBe("within-range");
+    expect(calc.powerUnitMotorPowerCompatibility).toBe("within-range");
+    expect(calc.ruptureValveFlowRangeLMin).toEqual({ minimum: 8, maximum: 23 });
+    expect(calc.ruptureValveFlowCompatibility).toBe("above-range");
+    expect(result.warnings.some(item => item.includes("حداکثر دبی منتشرشده شیر ترکیدگی"))).toBe(true);
+    expect(result.warnings.some(item => item.includes("فشار کاری و مختصات سه‌بعدی پورت"))).toBe(true);
+  });
+
+  it("flags required hydraulic flow and motor power outside the selected power-unit catalogue ranges", () => {
+    const common = {
+      ...base, drive: "hydraulic" as const, hydraulicJackType: "direct-acting" as const,
+      hydraulicCylinderConstruction: "plunger" as const, hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5",
+      hydraulicCylinderCount: 1, hydraulicRopingRatio: 1 as const, hydraulicCylinderPlacement: "center" as const,
+      hydraulicPumpEfficiency: 0.85, hydraulicMaxPressureBar: 50,
+      hydraulicPowerUnitCatalogId: "hydronic-mhy4-ev10-3-4",
+    };
+    const low = liftDesignEngine({ ...common, speedMs: 0.02 }).hydraulicCalculation!;
+    expect(low.powerUnitFlowCompatibility).toBe("below-range");
+    expect(low.powerUnitMotorPowerCompatibility).toBe("below-range");
+    const high = liftDesignEngine({ ...common, speedMs: 0.12 }).hydraulicCalculation!;
+    expect(high.powerUnitFlowCompatibility).toBe("above-range");
+    expect(high.powerUnitMotorPowerCompatibility).toBe("within-range");
+  });
+
+  it("keeps the previously disputed Blain PU60 explicitly unapproved", () => {
+    const result = liftDesignEngine({
+      ...base, drive: "hydraulic", hydraulicPowerUnitCatalogId: "blain-pu60",
+    });
+    expect(result.warnings.some(item => item.includes("Blain PU60") && item.includes("تعارض ابعاد"))).toBe(true);
+  });
+
   it("calculates plunger hydraulic force, effective area, pressure, cylinder speed, flow and motor power for 1:1", () => {
     const result = liftDesignEngine({
       ...base, drive: "hydraulic", hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "plunger",
