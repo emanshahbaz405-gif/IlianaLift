@@ -27,6 +27,38 @@ function segmentBoxClosest(a:Vec3,b:Vec3,box:CadPart):{distanceSquared:number;t:
   const t=(lo+hi)/2,candidates=[{t:0,d:pointBoxDistanceSquared(a,box)},{t:1,d:pointBoxDistanceSquared(b,box)},{t,d:pointBoxDistanceSquared(at(t),box)}],best=candidates.reduce((x,y)=>y.d<x.d?y:x);
   return {distanceSquared:best.d,t:best.t};
 }
+function trimPolyline(points: Vec3[], trimFromStartMm: number, trimFromEndMm: number): Vec3[] {
+  if (points.length < 2) return [];
+  const lengths = points.slice(0, -1).map((point, index) => Math.hypot(
+    points[index + 1].x - point.x, points[index + 1].y - point.y, points[index + 1].z - point.z,
+  ));
+  const total = lengths.reduce((sum, length) => sum + length, 0);
+  const startDistance = Math.max(0, trimFromStartMm);
+  const endDistance = Math.max(startDistance, total - Math.max(0, trimFromEndMm));
+  if (endDistance - startDistance <= EPSILON) return [];
+  const pointAt = (distance: number): Vec3 => {
+    let remaining = Math.max(0, Math.min(total, distance));
+    for (let index = 0; index < lengths.length; index++) {
+      const length = lengths[index];
+      if (remaining <= length + EPSILON || index === lengths.length - 1) {
+        const t = length <= EPSILON ? 0 : Math.max(0, Math.min(1, remaining / length));
+        const a = points[index], b = points[index + 1];
+        return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t };
+      }
+      remaining -= length;
+    }
+    return { ...points[points.length - 1] };
+  };
+  const result = [pointAt(startDistance)];
+  let cumulative = 0;
+  for (let index = 1; index < points.length - 1; index++) {
+    cumulative += lengths[index - 1];
+    if (cumulative > startDistance + EPSILON && cumulative < endDistance - EPSILON) result.push({ ...points[index] });
+  }
+  result.push(pointAt(endDistance));
+  return result;
+}
+
 function segmentDistanceSquared(p1:Vec3,q1:Vec3,p2:Vec3,q2:Vec3):number {
   const d1={x:q1.x-p1.x,y:q1.y-p1.y,z:q1.z-p1.z},d2={x:q2.x-p2.x,y:q2.y-p2.y,z:q2.z-p2.z},r={x:p1.x-p2.x,y:p1.y-p2.y,z:p1.z-p2.z},dot=(a:Vec3,b:Vec3)=>a.x*b.x+a.y*b.y+a.z*b.z;
   const aa=dot(d1,d1),ee=dot(d2,d2),ff=dot(d2,r);let u=0,v=0;
@@ -495,6 +527,47 @@ export function validateCadAssembly(model: LiftCadModel): CadAssemblyIssue[] {
         if (intentionalStartConnection || intentionalEndConnection) continue;
         issues.push({ severity: "error", partId: route.id, otherPartId: part.id, category: "hydraulic-pipe-interference", message: `مسیر شیلنگ هیدرولیک «${route.id}» با پاکت «${part.name}» تداخل حجمی دارد؛ مسیر، فاصله ایمن و محل اتصال باید بازبینی شود.` });
         break;
+      }
+    }
+  }
+  const hydraulicRoutes = (model.hydraulicPipeRoutes ?? []).filter(route =>
+    route.centerline.length >= 2 && Number.isFinite(route.outerDiameterMm) && route.outerDiameterMm > 0,
+  );
+  for (let firstIndex = 0; firstIndex < hydraulicRoutes.length; firstIndex++) {
+    for (let secondIndex = firstIndex + 1; secondIndex < hydraulicRoutes.length; secondIndex++) {
+      const firstRoute = hydraulicRoutes[firstIndex], secondRoute = hydraulicRoutes[secondIndex];
+      const sharedPorts = [...new Set([firstRoute.fromPortId, firstRoute.toPortId])]
+        .filter(portId => portId === secondRoute.fromPortId || portId === secondRoute.toPortId);
+      const connectionZoneMm = Math.max(firstRoute.outerDiameterMm, secondRoute.outerDiameterMm);
+      const firstPoints = trimPolyline(
+        firstRoute.centerline,
+        sharedPorts.includes(firstRoute.fromPortId) ? connectionZoneMm : 0,
+        sharedPorts.includes(firstRoute.toPortId) ? connectionZoneMm : 0,
+      );
+      const secondPoints = trimPolyline(
+        secondRoute.centerline,
+        sharedPorts.includes(secondRoute.fromPortId) ? connectionZoneMm : 0,
+        sharedPorts.includes(secondRoute.toPortId) ? connectionZoneMm : 0,
+      );
+      if (firstPoints.length < 2 || secondPoints.length < 2) continue;
+      const combinedRadius = firstRoute.outerDiameterMm / 2 + secondRoute.outerDiameterMm / 2;
+      let collided = false;
+      for (let firstSegment = 0; firstSegment < firstPoints.length - 1 && !collided; firstSegment++) {
+        for (let secondSegment = 0; secondSegment < secondPoints.length - 1; secondSegment++) {
+          const distanceSquared = segmentDistanceSquared(
+            firstPoints[firstSegment], firstPoints[firstSegment + 1],
+            secondPoints[secondSegment], secondPoints[secondSegment + 1],
+          );
+          if (distanceSquared <= combinedRadius * combinedRadius + EPSILON) {
+            issues.push({
+              severity: "error", partId: firstRoute.id, otherPartId: secondRoute.id,
+              category: "hydraulic-pipe-interference",
+              message: `مسیرهای شیلنگ «${firstRoute.id}» و «${secondRoute.id}» خارج از محدودهٔ اتصال مشترک پورت‌ها با یکدیگر تداخل دارند.`,
+            });
+            collided = true;
+            break;
+          }
+        }
       }
     }
   }
