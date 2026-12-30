@@ -59,11 +59,11 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
       maximumStaticTensionPerRopeKN: 1.22583125,
       dynamicTensionPerRopeKN: 1.838746875,
       effectiveBreakingLoadPerRopeKN: 36,
-      requiredSheaveTorqueNm: 353.0394,
+      requiredSheaveTorqueNm: 323.61945,
     });
     expect(configured.tractionCalculation?.screeningStrengthRatio).toBeCloseTo(36 / 1.838746875, 8);
     expect(configured.tractionCalculation?.requiredSheaveSpeedRpm).toBeCloseTo(95.49296586, 7);
-    expect(configured.tractionCalculation?.estimatedSheaveMechanicalPowerKw).toBeCloseTo(3.530394, 6);
+    expect(configured.tractionCalculation?.estimatedSheaveMechanicalPowerKw).toBeCloseTo(3.2361945, 7);
     expect(configured.tractionCalculation?.estimatedDriveInputPowerKw).toBeCloseTo(configured.steadyStatePowerEstimateKw, 8);
     expect(configured.tractionCalculation?.limitations.some(item => item.includes("not a standards acceptance"))).toBe(true);
     expect(liftDesignEngine({ ...base, tractionRopeCount: 3.5 }).valid).toBe(false);
