@@ -4,7 +4,7 @@ export type ManufacturerReferenceComponent = {
   id: string;
   manufacturer: string;
   designation: string;
-  category: "guide-rail" | "step-chain" | "hydraulic-valve" | "hydraulic-power-unit" | "hydraulic-cylinder" | "traction-machine" | "traction-rope";
+  category: "guide-rail" | "step-chain" | "hydraulic-valve" | "hydraulic-power-unit" | "hydraulic-cylinder" | "hydraulic-hose" | "hydraulic-fitting" | "traction-machine" | "traction-rope";
   partNumber?: string | null;
   datasheetUrl?: string | null;
   sourcePublisher?: string;
@@ -555,5 +555,146 @@ export const MANUFACTURER_REFERENCE_CATALOG: readonly ManufacturerReferenceCompo
       { label: "Standard listed", value: "EN 12385-5 · ISO 4344" }
     ],
     note: "Part code, 10 mm diameter, 63.8 kN minimum breaking force and 40.7 kg/100 m mass are listed on the supplier's product PDF. The rope is branded Ropetex; Mennens is the publishing supplier. Confirm exact rope lay, end terminations, sheave compatibility, current stock configuration and the latest document before project selection. Not a verified native CAD geometry.",
+  },,
+
+  {
+    id: "gates-g2-6g2-dn10",
+    manufacturer: "Gates Corporation",
+    designation: "G2 6G2 · DN10 · EN 853 2SN",
+    category: "hydraulic-hose",
+    partNumber: "6G2",
+    sourcePublisher: "Gates Corporation",
+    sourceUrl: "https://www.gates.com/gb/en/fluid-power/hydraulic-hose-and-couplings/wire-braid-hose-couplings-and-assemblies.p.4657-000000-000013.html",
+    secondarySourceUrl: "https://www.gates.com/content/dam/documents-library/catalogs/gates-hydraulic-catalogue-in-en.pdf",
+    sourceDocument: "Gates G2 Wire Braid Hose product page and hydraulic catalogue · EN 853 2SN / ISO 1436 2SN R2 / SAE 100R2AT",
+    sourceRevision: null,
+    sourceStatus: "catalogue-reference-needs-current-revision-review",
+    geometryStatus: "reference-data-only",
+    values: [
+      { label: "Nominal size", value: "DN10 / -6 / 3/8 in" },
+      { label: "Inside diameter", value: 9.5, unit: "mm" },
+      { label: "Outside diameter", value: 18.8, unit: "mm" },
+      { label: "Maximum working pressure", value: 33, unit: "MPa" },
+      { label: "Minimum bend radius", value: 65, unit: "mm" },
+      { label: "Temperature range", value: "-40 to +100", unit: "°C" },
+      { label: "Reinforcement", value: "Two high-tensile steel wire braids" },
+      { label: "Compatible fitting family", value: "Gates MegaCrimp / Type T / other explicitly validated Gates coupling families; size and end style must match" }
+    ],
+    note: "Manufacturer-published hose family reference only. DN10 is not selected for the project until actual flow, velocity, pressure transients, route length and fitting end connections are calculated. Coupling family compatibility does not identify the jack-side thread or seal. Do not create a connected hose route from this record alone.",
+  },
+  {
+    id: "gates-g2-8g2-dn12",
+    manufacturer: "Gates Corporation",
+    designation: "G2 8G2 · DN12 · EN 853 2SN",
+    category: "hydraulic-hose",
+    partNumber: "8G2",
+    sourcePublisher: "Gates Corporation",
+    sourceUrl: "https://www.gates.com/gb/en/fluid-power/hydraulic-hose-and-couplings/wire-braid-hose-couplings-and-assemblies.p.4657-000000-000013.html",
+    secondarySourceUrl: "https://www.gates.com/content/dam/gates/home/knowledge-center/resource-library/catalogs/hydraulic-hose-and-couplings-catalogue-en.pdf",
+    sourceDocument: "Gates G2 Wire Braid Hose product page and catalogue · EN 853 2SN / ISO 1436 2SN R2 / SAE 100R2AT",
+    sourceRevision: null,
+    sourceStatus: "catalogue-reference-needs-current-revision-review",
+    geometryStatus: "reference-data-only",
+    values: [
+      { label: "Nominal size", value: "DN12 / -8 / 1/2 in" },
+      { label: "Inside diameter", value: 12.7, unit: "mm" },
+      { label: "Outside diameter", value: 21.8, unit: "mm" },
+      { label: "Maximum working pressure", value: 27.5, unit: "MPa" },
+      { label: "Minimum bend radius", value: 90, unit: "mm" },
+      { label: "Temperature range", value: "-40 to +100", unit: "°C" },
+      { label: "Reinforcement", value: "Two high-tensile steel wire braids" },
+      { label: "Compatible fitting family", value: "Gates MegaCrimp / Type T / other explicitly validated Gates coupling families; size and end style must match" }
+    ],
+    note: "Manufacturer-published hose family reference only. DN12 is a candidate for hydraulic sizing comparison, not a selected or approved hose. Verify the actual flow/velocity, pressure peaks, fluid and temperature, routing and fitting series before selection. No jack port interface is implied.",
+  },
+  {
+    id: "parker-301sn-dn10",
+    manufacturer: "Parker Hannifin",
+    designation: "Parkrimp 301SN · DN10 · EN 853 2SN",
+    category: "hydraulic-hose",
+    partNumber: "301SN-6",
+    sourcePublisher: "Parker Hannifin",
+    sourceUrl: "https://www.parker.com/content/dam/Parker-com/Literature/Polymer-Hose-Division-Europe/Catalogs/4400_Rubber-Hydraulic/Parker-Hydraulic-Hoses--Fittings-and-Equipment-Catalogue-CAT_4400_UK.pdf",
+    secondarySourceUrl: "https://test.parker.com/content/dam/Parker-com/Literature/Polymer-Hose-Division-Europe/Catalogs/4400-1_Stainless-Steel/Parker-Hydraulic-Hose-Fittings-in-Stainless-Steel-Catalogue-CAT_4400.1_UK.pdf",
+    sourceDocument: "Parker CAT 4400 UK · Parkrimp 301SN medium-pressure hose and fitting series index",
+    sourceRevision: null,
+    sourceStatus: "catalogue-reference-needs-current-revision-review",
+    geometryStatus: "reference-data-only",
+    values: [
+      { label: "Nominal size", value: "DN10 / -6 / 3/8 in" },
+      { label: "Inside diameter", value: 9.5, unit: "mm" },
+      { label: "Outside diameter", value: 19, unit: "mm" },
+      { label: "Maximum working pressure", value: 33, unit: "MPa" },
+      { label: "Minimum bend radius", value: 130, unit: "mm" },
+      { label: "Temperature range", value: "-40 to +100", unit: "°C" },
+      { label: "Applicable standards", value: "EN 853 2SN; ISO 1436 Type 2; SAE 100R2AT" },
+      { label: "Parker fitting series listed for 301SN", value: "43 / 47" }
+    ],
+    note: "Parker catalogue identifies 301SN and the 43/47 fitting series. The family pairing is documented, but the exact crimp shell, hose-tail part number, swivel/end connection, sealing method and jack-side thread are not selected. Do not mate this Parker hose to a Gates coupling based only on equal DN.",
+  },
+  {
+    id: "parker-301sn-dn12",
+    manufacturer: "Parker Hannifin",
+    designation: "Parkrimp 301SN · DN12 · EN 853 2SN",
+    category: "hydraulic-hose",
+    partNumber: "301SN-8",
+    sourcePublisher: "Parker Hannifin",
+    sourceUrl: "https://www.parker.com/content/dam/Parker-com/Literature/Polymer-Hose-Division-Europe/Catalogs/4400_Rubber-Hydraulic/Parker-Hydraulic-Hoses--Fittings-and-Equipment-Catalogue-CAT_4400_UK.pdf",
+    sourceDocument: "Parker CAT 4400 UK · Parkrimp 301SN medium-pressure hose and fitting series index",
+    sourceRevision: null,
+    sourceStatus: "catalogue-reference-needs-current-revision-review",
+    geometryStatus: "reference-data-only",
+    values: [
+      { label: "Nominal size", value: "DN12 / -8 / 1/2 in" },
+      { label: "Inside diameter", value: 12.7, unit: "mm" },
+      { label: "Outside diameter", value: 22.2, unit: "mm" },
+      { label: "Maximum working pressure", value: 27.5, unit: "MPa" },
+      { label: "Minimum bend radius", value: 180, unit: "mm" },
+      { label: "Temperature range", value: "-40 to +100", unit: "°C" },
+      { label: "Applicable standards", value: "EN 853 2SN; ISO 1436 Type 2; SAE 100R2AT" },
+      { label: "Parker fitting series listed for 301SN", value: "43 / 47" }
+    ],
+    note: "Parker catalogue identifies 301SN and the 43/47 fitting series. This is a separate hose-and-coupling system from Gates G2. Do not mix brands or crimp systems without written cross-compatibility approval. DN12 remains a sizing candidate only; the actual route and jack port are unresolved.",
+  },
+  {
+    id: "parker-43-47-301sn-fitting-family",
+    manufacturer: "Parker Hannifin",
+    designation: "43 / 47 Parkrimp fitting families for 301SN",
+    category: "hydraulic-fitting",
+    sourcePublisher: "Parker Hannifin",
+    sourceUrl: "https://www.parker.com/content/dam/Parker-com/Literature/Polymer-Hose-Division-Europe/Catalogs/4400_Rubber-Hydraulic/Parker-Hydraulic-Hoses--Fittings-and-Equipment-Catalogue-CAT_4400_UK.pdf",
+    sourceDocument: "Parker CAT 4400 UK · 301SN hose fitting-series compatibility table",
+    sourceRevision: null,
+    sourceStatus: "catalogue-reference-needs-current-revision-review",
+    geometryStatus: "reference-data-only",
+    values: [
+      { label: "Compatible hose family", value: "Parker 301SN" },
+      { label: "Listed fitting series", value: "43 / 47" },
+      { label: "Supported hose nominal sizes", value: "Catalogued by dash size; exact end and crimp configuration must be selected from current Parker tables" },
+      { label: "Jack-side connection", value: "Unresolved; no thread/seal/port dimensions transferred from the power unit" },
+      { label: "Assembly validation", value: "Use Parker hose + Parker-approved 43/47 fitting assembly and Parker crimp specifications" }
+    ],
+    note: "This record represents a documented Parker hose/fitting family pairing, not an individual fitting SKU. Do not use a generic DIN 24-degree or BSP end unless its interface is independently confirmed against the actual jack port. A fitting from this family must not be used on Gates G2 unless Gates/Parker approve the exact mixed-brand assembly.",
+  },
+  {
+    id: "dongbo-c13t-dimensional-crosscheck",
+    manufacturer: "Dongbo Chain",
+    designation: "C-13T dimensional cross-check · supplier catalogue",
+    category: "step-chain",
+    partNumber: "DBC C-13T",
+    sourcePublisher: "MEG Group catalogue distributor",
+    sourceUrl: "https://meggroup.com.au/wp-content/uploads/sites/2/2023/07/Dongbo-Chain-DBC-General-Catalogue.pdf",
+    sourceDocument: "Dongbo Chain general catalogue · escalator chain specifications table",
+    sourceRevision: null,
+    sourceStatus: "catalogue-reference-needs-current-revision-review",
+    geometryStatus: "reference-data-only",
+    values: [
+      { label: "Published chain pitch", value: 68.4, unit: "mm" },
+      { label: "Published roller diameter", value: 32, unit: "mm" },
+      { label: "Published inner width", value: 21, unit: "mm" },
+      { label: "Published breaking load", value: 13000, unit: "kgf" },
+      { label: "Compared with Donghua C-13T", value: "Pitch and roller diameter agree; inner width and breaking-load units/specification are not identical or fully equivalent" }
+    ],
+    note: "Independent supplier catalogue corroboration only. This is not a declaration that Dongbo DBC C-13T is interchangeable with Donghua C-13T-14.29. The catalogue does not provide the complete pin/bush/plate dimensions or a mating sprocket tooth drawing in this row. Do not merge this record into the selected Donghua part or infer allowable working load from breaking load.",
   },
 ];
