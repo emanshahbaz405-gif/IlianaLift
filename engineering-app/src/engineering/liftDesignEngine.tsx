@@ -232,7 +232,7 @@ export type LiftDesignResult = {
   driveArrangement: "mr" | "mrl" | "hydraulic";
   tractionConfiguration: null | { ropeCount: number | null; ropeDiameterMm: number | null; sheaveDiameterMm: number | null; sheaveGrooveCount: number | null; suspensionRatio: 1 | 2 | null; machineRatedRpm: number | null; machineRatedPowerKw: number | null; machineRatedTorqueNm: number | null; ropeLinearMassKgPerM: number | null; ropeMinimumBreakingLoadKN: number | null; ropeDynamicFactor: number | null; ropeTerminationEfficiency: number | null; grooveFrictionCoefficient: number | null; wrapAngleDeg: number | null; completeness: "unselected" | "partial" | "input-complete"; status: "preliminary" };
   hydraulicConfiguration: null | { jackType: LiftDesignInput["hydraulicJackType"] | null; cylinderConstruction: LiftDesignInput["hydraulicCylinderConstruction"] | null; cylinderCatalogId: string | null; cylinderCount: number | null; boreMm: number | null; rodDiameterMm: number | null; strokeMm: number | null; ropingRatio: 1 | 2 | null; placement: LiftDesignInput["hydraulicCylinderPlacement"] | null; powerUnitCatalogId: string | null; valveCatalogId: string | null; ruptureValveCatalogId: string | null; pumpEfficiency: number | null; maxPressureBar: number | null; completeness: "unselected" | "partial" | "input-complete"; status: "preliminary" };
-  hydraulicCalculation: null | { construction: LiftDesignInput["hydraulicCylinderConstruction"] | null; ropingRatio: 1 | 2 | null; cylinderCount: number | null; effectiveAreaPerCylinderMm2: number | null; totalEffectiveAreaMm2: number | null; annularReturnAreaPerCylinderMm2: number | null; requiredCarForceN: number; requiredJackForcePerCylinderN: number | null; requiredPressureBar: number | null; carSpeedMs: number; cylinderSpeedMs: number | null; requiredFlowLMin: number | null; pumpEfficiency: number | null; estimatedMotorPowerKw: number | null; requiredCylinderStrokeMm: number | null; pressureLimitBar: number | null; status: "unselected" | "partial" | "calculated" | "pressure-limit-exceeded"; basis: "catalogue-effective-area" | "input-dimensions" | "incomplete" };
+  hydraulicCalculation: null | { construction: LiftDesignInput["hydraulicCylinderConstruction"] | null; ropingRatio: 1 | 2 | null; cylinderCount: number | null; effectiveAreaPerCylinderMm2: number | null; totalEffectiveAreaMm2: number | null; annularReturnAreaPerCylinderMm2: number | null; requiredCarForceN: number; requiredJackForcePerCylinderN: number | null; requiredPressureBar: number | null; carSpeedMs: number; cylinderSpeedMs: number | null; requiredFlowLMin: number | null; pumpEfficiency: number | null; estimatedMotorPowerKw: number | null; requiredCylinderStrokeMm: number | null; pressureLimitBar: number | null; powerUnitFlowRangeLMin: { minimum: number | null; maximum: number | null } | null; powerUnitMotorPowerRangeKw: { minimum: number | null; maximum: number | null } | null; ruptureValveFlowRangeLMin: { minimum: number | null; maximum: number | null } | null; powerUnitFlowCompatibility: "not-calculated" | "unavailable" | "within-range" | "below-range" | "above-range"; powerUnitMotorPowerCompatibility: "not-calculated" | "unavailable" | "within-range" | "below-range" | "above-range"; ruptureValveFlowCompatibility: "not-calculated" | "unavailable" | "within-range" | "below-range" | "above-range"; status: "unselected" | "partial" | "calculated" | "pressure-limit-exceeded"; basis: "catalogue-effective-area" | "input-dimensions" | "incomplete" };
   tractionCalculation: null | {
     status: "unselected" | "partial" | "calculated";
     reevingFactor: 1 | 2 | null;
@@ -386,15 +386,31 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   const hydraulicMaxStaticPressureBar = hydraulicCatalogNumber("Maximum static pressure") !== undefined ? (hydraulicCatalogNumber("Maximum static pressure") as number) * 10 : null;
   const hydraulicValveCatalog = input.hydraulicValveCatalogId ? MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === input.hydraulicValveCatalogId) : undefined;
   const hydraulicPowerUnitCatalog = input.hydraulicPowerUnitCatalogId ? MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === input.hydraulicPowerUnitCatalogId) : undefined;
-  const hydraulicRangeMaximum = (catalog: typeof MANUFACTURER_REFERENCE_CATALOG[number] | undefined, label: string): number | undefined => {
+  const hydraulicRangeBounds = (catalog: typeof MANUFACTURER_REFERENCE_CATALOG[number] | undefined, label: string): { minimum: number | null; maximum: number | null } | null => {
     const value = catalog?.values.find(item => item.label === label)?.value;
-    if (typeof value === "number" && Number.isFinite(value) && value > 0) return value;
-    if (typeof value !== "string") return undefined;
+    if (typeof value === "number" && Number.isFinite(value) && value > 0) return { minimum: value, maximum: value };
+    if (typeof value !== "string") return null;
     const range = value.match(/([0-9]+(?:\.[0-9]+)?)\s*[–-]\s*([0-9]+(?:\.[0-9]+)?)/);
-    if (range) return Number(range[2]);
+    if (range) return { minimum: Number(range[1]), maximum: Number(range[2]) };
     const upper = value.match(/(?:up to|تا)\s*([0-9]+(?:\.[0-9]+)?)/i);
-    return upper ? Number(upper[1]) : undefined;
+    return upper ? { minimum: null, maximum: Number(upper[1]) } : null;
   };
+  const hydraulicRangeMaximum = (catalog: typeof MANUFACTURER_REFERENCE_CATALOG[number] | undefined, label: string): number | undefined =>
+    hydraulicRangeBounds(catalog, label)?.maximum ?? undefined;
+  const hydraulicRuptureValveCatalog = input.hydraulicRuptureValveCatalogId ? MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === input.hydraulicRuptureValveCatalogId) : undefined;
+  const hydraulicPowerUnitFlowRangeLMin = hydraulicRangeBounds(hydraulicPowerUnitCatalog, "Pump flow range");
+  const hydraulicPowerUnitMotorPowerRangeKw = hydraulicRangeBounds(hydraulicPowerUnitCatalog, "Motor power range");
+  const hydraulicRuptureValveFlowRangeLMin = hydraulicRangeBounds(hydraulicRuptureValveCatalog, "Flow range");
+  const hydraulicRangeCompatibility = (required: number | null, range: { minimum: number | null; maximum: number | null } | null): "not-calculated" | "unavailable" | "within-range" | "below-range" | "above-range" => {
+    if (required === null || !Number.isFinite(required)) return "not-calculated";
+    if (!range) return "unavailable";
+    if (range.minimum !== null && required < range.minimum) return "below-range";
+    if (range.maximum !== null && required > range.maximum) return "above-range";
+    return "within-range";
+  };
+  const hydraulicPowerUnitFlowCompatibility = hydraulicRangeCompatibility(hydraulicRequiredFlowLMin, hydraulicPowerUnitFlowRangeLMin);
+  const hydraulicPowerUnitMotorPowerCompatibility = hydraulicRangeCompatibility(hydraulicEstimatedMotorPowerKw, hydraulicPowerUnitMotorPowerRangeKw);
+  const hydraulicRuptureValveFlowCompatibility = hydraulicRangeCompatibility(hydraulicRequiredFlowLMin, hydraulicRuptureValveFlowRangeLMin);
   const hydraulicValvePressureLimitBar = hydraulicRangeMaximum(hydraulicValveCatalog, "Valve pressure range") ?? hydraulicRangeMaximum(hydraulicValveCatalog, "Working pressure");
   const hydraulicPowerUnitPressureLimitBar = hydraulicRangeMaximum(hydraulicPowerUnitCatalog, "Operating pressure");
   const hydraulicPressureLimits = [input.hydraulicMaxPressureBar, hydraulicMaxStaticPressureBar, hydraulicValvePressureLimitBar, hydraulicPowerUnitPressureLimitBar]
@@ -409,10 +425,25 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     carSpeedMs: input.speedMs, cylinderSpeedMs: hydraulicCylinderSpeedMs, requiredFlowLMin: hydraulicRequiredFlowLMin,
     pumpEfficiency: hydraulicPumpEfficiency, estimatedMotorPowerKw: hydraulicEstimatedMotorPowerKw,
     requiredCylinderStrokeMm: hydraulicRequiredCylinderStrokeMm, pressureLimitBar: hydraulicPressureLimit,
+    powerUnitFlowRangeLMin: hydraulicPowerUnitFlowRangeLMin,
+    powerUnitMotorPowerRangeKw: hydraulicPowerUnitMotorPowerRangeKw,
+    ruptureValveFlowRangeLMin: hydraulicRuptureValveFlowRangeLMin,
+    powerUnitFlowCompatibility: hydraulicPowerUnitFlowCompatibility,
+    powerUnitMotorPowerCompatibility: hydraulicPowerUnitMotorPowerCompatibility,
+    ruptureValveFlowCompatibility: hydraulicRuptureValveFlowCompatibility,
     status: hydraulicPressureExceeded ? "pressure-limit-exceeded" as const : hydraulicRequiredPressureBar !== null && hydraulicRequiredFlowLMin !== null
       ? hydraulicEstimatedMotorPowerKw !== null ? "calculated" as const : "partial" as const : hydraulicAreaPerCylinder !== null || hydraulicCount !== null || hydraulicRatio !== null ? "partial" as const : "unselected" as const,
     basis: hydraulicAreaFromCatalog !== undefined ? "catalogue-effective-area" as const : hydraulicAreaPerCylinder !== null ? "input-dimensions" as const : "incomplete" as const,
   };
+  if (input.drive === "hydraulic" && input.hydraulicPowerUnitCatalogId && hydraulicPowerUnitFlowCompatibility === "below-range") warnings.push("دبی محاسبه‌شده کمتر از حداقل دبی منتشرشده پاوریونیت انتخابی است؛ انتخاب پمپ/سرعت باید بازبینی شود.");
+  if (input.drive === "hydraulic" && input.hydraulicPowerUnitCatalogId && hydraulicPowerUnitFlowCompatibility === "above-range") warnings.push("دبی محاسبه‌شده از حداکثر دبی منتشرشده پاوریونیت انتخابی بیشتر است؛ این ترکیب در محدوده کاتالوگ قرار ندارد.");
+  if (input.drive === "hydraulic" && input.hydraulicPowerUnitCatalogId && hydraulicPowerUnitMotorPowerCompatibility === "below-range") warnings.push("توان موتور محاسبه‌شده کمتر از بازه توان منتشرشده پاوریونیت است؛ این مقایسه فقط غربالگری است و توان نامی سفارش باید تأیید شود.");
+  if (input.drive === "hydraulic" && input.hydraulicPowerUnitCatalogId && hydraulicPowerUnitMotorPowerCompatibility === "above-range") warnings.push("توان موتور محاسبه‌شده از حداکثر بازه منتشرشده پاوریونیت بیشتر است؛ این ترکیب در محدوده کاتالوگ قرار ندارد.");
+  if (input.drive === "hydraulic" && input.hydraulicRuptureValveCatalogId && hydraulicRuptureValveFlowCompatibility === "above-range") warnings.push("دبی محاسبه‌شده از حداکثر دبی منتشرشده شیر ترکیدگی انتخابی بیشتر است؛ شیر مناسب باید از نظر دبی و اتصال دوباره انتخاب شود.");
+  if (input.drive === "hydraulic" && input.hydraulicPowerUnitCatalogId === "blain-pu60") warnings.push("Blain PU60 به‌دلیل اختلاف ابعاد در مراجع منتشرشده، فقط مرجع حل‌نشده است و نباید به‌عنوان پاوریونیت تأییدشده یا هندسه ساخت انتخاب شود.");
+  if (input.drive === "hydraulic" && input.hydraulicPowerUnitCatalogId === "hydronic-mhy4-ev10-3-4" && input.hydraulicValveCatalogId && input.hydraulicValveCatalogId !== "hydronic-ev10-3-4") warnings.push("پاوریونیت MHY4 در مرجع انتخابی با شیر EV10 یکپارچه است؛ انتخاب شیر جداگانه متفاوت نیازمند نقشه پیکربندی سفارش است.");
+  if (input.drive === "hydraulic" && hydraulicPowerUnitCatalog?.geometryStatus === "published-envelope-only") warnings.push("ابعاد پاوریونیت فقط پاکت بیرونی کاتالوگی است؛ محل دقیق پورت‌ها، اتصالات و اجزای داخلی برای CAD تأیید نشده‌اند.");
+  if (input.drive === "hydraulic" && hydraulicValveCatalog?.id === "hydronic-ev10-3-4") warnings.push("شیر EV10 مرجع شماتیک مدار دارد، اما فشار کاری و مختصات سه‌بعدی پورت‌های آن در سند موجود نیست.");
   if (input.drive === "hydraulic" && hydraulicPressureExceeded) errors.push("Calculated hydraulic operating pressure exceeds the configured or selected manufacturer's pressure limit.");
   if (input.drive === "hydraulic" && hydraulicCount !== null && hydraulicCount > 1) warnings.push("Equal load sharing between hydraulic cylinders is assumed; cylinder synchronization and unequal load distribution are not modelled.");
   if (input.drive === "hydraulic" && hydraulicAreaPerCylinder !== null && hydraulicRequiredFlowLMin !== null && hydraulicPumpEfficiency === null) warnings.push("Hydraulic motor power is not calculated because hydraulic pump efficiency has not been specified.");
