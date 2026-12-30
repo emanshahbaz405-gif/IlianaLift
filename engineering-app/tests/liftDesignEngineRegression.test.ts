@@ -130,6 +130,17 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(high.powerUnitMotorPowerCompatibility).toBe("within-range");
   });
 
+  it("includes the selected Hydronic jack rupture valve's published 50 bar limit in the central pressure ceiling", () => {
+    const result = liftDesignEngine({
+      ...base, drive: "hydraulic", hydraulicCylinderConstruction: "piston",
+      hydraulicCylinderCount: 1, hydraulicCylinderBoreMm: 100, hydraulicRodDiameterMm: 60,
+      hydraulicRopingRatio: 1, hydraulicCylinderPlacement: "center",
+      hydraulicPumpEfficiency: 0.85, hydraulicMaxPressureBar: 80,
+      hydraulicRuptureValveCatalogId: "hydronic-691900g06-jack-rupture-valve",
+    });
+    expect(result.hydraulicCalculation?.pressureLimitBar).toBe(50);
+  });
+
   it("keeps the previously disputed Blain PU60 explicitly unapproved", () => {
     const result = liftDesignEngine({
       ...base, drive: "hydraulic", hydraulicPowerUnitCatalogId: "blain-pu60",
