@@ -2,8 +2,9 @@
 import type { EngineeringPart } from "../src/engineering/engineeringProjectModel";
 import { buildDoorMechanismAssembly, buildHydraulicJackAssembly, buildEscalatorChainAssembly, sampleDoorMechanismSweep, simulateDoorMechanismMotion, simulateHydraulicJackMotion } from "../src/engineering/mechanismAssemblyIntegration";
 import { simulateAssemblyMotion } from "../src/engineering/cadKernel";
-import { createEngineeringProject, updateEngineeringParameters, updateElevatorParametersAndLegacyDesign, updateEngineeringMechanism, updateEngineeringJoints, updateEngineeringPart, serializeEngineeringProject, parseEngineeringProjectModel, deriveEngineeringProject } from "../src/engineering/engineeringProjectModel";
+import { createEngineeringProject, updateEngineeringParameters, updateElevatorParametersAndLegacyDesign, updateEngineeringMechanism, updateEngineeringJoints, updateEngineeringPart, updateHydraulicPipeRoutes, updateHydraulicPortReferences, serializeEngineeringProject, parseEngineeringProjectModel, deriveEngineeringProject } from "../src/engineering/engineeringProjectModel";
 import { solveEscalatorChainPose, type EscalatorTrackDefinition } from "../src/engineering/mechanismKinematics";
+import type { HydraulicPipeRoute, HydraulicPortReference } from "../src/engineering/hydraulicJackGeometry";
 
 const part = (id: string, kind: string, values: Partial<EngineeringPart> = {}): EngineeringPart => ({
   id, kind, name: id, x: 0, y: 0, z: 0, width: 100, depth: 40, height: 2000,
@@ -152,6 +153,60 @@ describe("independent mechanism assemblies and motion evidence", () => {
     expect(reverse.every(frame => frame.status.solved)).toBe(true);
     expect(reverse[6].parts.find(item => item.id === leafA.id)?.x).toBeCloseTo(0, 2);
     expect(reverse[6].parts.find(item => item.id === leafB.id)?.x).toBeCloseTo(400, 2);
+  });
+
+  it("persists source-bound hydraulic ports and hose routes and invalidates them after a hardware configuration change", () => {
+    let project = updateEngineeringParameters(
+      createEngineeringProject("elevator", "Hydraulic route persistence"),
+      {
+        drive: "hydraulic", hydraulicJackType: "direct-acting", hydraulicCylinderConstruction: "plunger",
+        hydraulicCylinderCatalogId: "hydronic-mini-jack-80x5", hydraulicPowerUnitCatalogId: "hydronic-mhy4-ev10-3-4",
+        hydraulicCylinderCount: 1, hydraulicCylinderStrokeMm: 18000, hydraulicRopingRatio: 1,
+        hydraulicCylinderPlacement: "center", hydraulicCylinderXmm: 900, hydraulicCylinderYmm: 950,
+        hydraulicPowerUnitXmm: 2000, hydraulicPowerUnitYmm: 100,
+      },
+    );
+    const ports: HydraulicPortReference[] = [
+      {
+        id: "mini80x5-pressure-inlet", ownerPartId: "hydraulic-mini80x5-cylinder-shell",
+        position: { x: 900, y: 950, z: 500 }, connector: "test-drawing-connector",
+        status: "verified-manufacturer-detail", evidence: "approved-project-drawing",
+      },
+      {
+        id: "power-unit-pressure-outlet", ownerPartId: "hydraulic-power-unit-main",
+        position: { x: 2000, y: 100, z: 500 }, connector: "test-drawing-connector",
+        status: "verified-manufacturer-detail", evidence: "approved-project-drawing",
+      },
+    ];
+    project = updateHydraulicPortReferences(project, ports);
+    const routes: HydraulicPipeRoute[] = [{
+      id: "pressure-line-1", service: "pressure",
+      fromPortId: "mini80x5-pressure-inlet", toPortId: "power-unit-pressure-outlet",
+      innerDiameterMm: 10, outerDiameterMm: 14, minimumBendRadiusMm: 100,
+      workingPressureBar: 80,
+      centerline: [{ x: 900, y: 950, z: 500 }, { x: 2000, y: 100, z: 500 }],
+      specificationEvidence: "manufacturer-datasheet",
+    }];
+    project = updateHydraulicPipeRoutes(project, routes);
+    expect(project.mechanismAssemblySourceRevision).toBe(project.revision);
+
+    const restored = parseEngineeringProjectModel(JSON.parse(serializeEngineeringProject(project)));
+    expect(restored.hydraulicPortReferences).toEqual(project.hydraulicPortReferences);
+    expect(restored.hydraulicPipeRoutes).toEqual(project.hydraulicPipeRoutes);
+    const derived = deriveEngineeringProject(restored);
+    expect(derived.elevatorCadModel?.hydraulicPortReferences?.map(port => port.id)).toEqual([
+      "mini80x5-pressure-inlet", "power-unit-pressure-outlet",
+    ]);
+    expect(derived.elevatorCadModel?.hydraulicPipeRoutes?.[0]).toMatchObject({
+      id: "pressure-line-1", specificationEvidence: "manufacturer-datasheet",
+    });
+
+    const changed = updateEngineeringParameters(restored, { hydraulicCylinderStrokeMm: 19000 });
+    const changedDerived = deriveEngineeringProject(changed);
+    expect(changedDerived.elevatorCadModel?.hydraulicPortReferences?.every(port =>
+      port.status === "unresolved-manufacturer-detail" && port.position === null && port.connector === null && port.evidence === "unverified",
+    )).toBe(true);
+    expect(changedDerived.elevatorCadModel?.hydraulicPipeRoutes?.[0]?.specificationEvidence).toBe("unverified");
   });
 
   it("persists generated assembly membership and evidence state across project serialization", () => {
