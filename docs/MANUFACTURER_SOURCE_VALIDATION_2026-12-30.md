@@ -266,3 +266,41 @@ The publicly readable JB/T 8545-1997 text describes sprocket pitch-circle diamet
 - C-13T sprocket: `UNRESOLVED` — no tooth count or production B-rep.
 - Chain C-13T dimensions and six pitches per step remain manufacturer-linked reference data; they do not resolve sprocket geometry.
 - No manufacturing drawing, safety/conformity approval, production release or commissioning claim is made by this follow-up.
+
+## 8. Supplier follow-up research — interface evidence and catalogue discrepancies (2026-12-31)
+
+### Hydronic drawing request route
+Hydronic's official technical-assistance page confirms English/Italian support and publishes hydronic@hydroniclift.it and +39 0332 773134. Its contact page offers a direct email/contact form. No public supplemental 80x5 jack-port drawing was found in this search. The existing unresolved state remains unchanged; a request for the order-specific 80x5 drawing and a written port specification is the only reliable close-out path.
+Sources:
+- https://hydroniclift.it/en/services/
+- https://hydroniclift.it/en/contacts/
+- https://hydroniclift.it/wp-content/uploads/2023/03/10-HOME-LIFT-COMPONENTS.pdf
+
+### Parker 301SN fitting-series discrepancy — correction to the reference record
+A further source comparison found differing Parker catalogue tables:
+- Parker CAT 4400.1/UK stainless fittings catalogue table lists 301SN with fitting series 43/47.
+- Parker CAT 4400/UK catalogue table lists 301SN with fitting series 48.
+- A Parker CAT 4400/DE catalogue listing also identifies series 48 for 301SN.
+Sources:
+- https://test.parker.com/content/dam/Parker-com/Literature/Polymer-Hose-Division-Europe/Catalogs/4400-1_Stainless-Steel/Parker-Hydraulic-Hose-Fittings-in-Stainless-Steel-Catalogue-CAT_4400.1_UK.pdf
+- https://www.parker.com/content/dam/parker/lam/catalogs/pdf/4---conectores---mangueiras---v%C3%A1lvulas---instrumentos-para-flu%C3%ADdos/6---mangueiras-e-conex%C3%B5es/04_C4400_UK_Medium_Pressure_H.pdf
+- https://www.parker.com/parkerimages/euro_hpd/Catalogs/CAT_4400DE.pdf
+
+**Correction:** the prior single-series statement "43/47" is too broad. The catalogue records now retain the discrepancy and mark the exact Parker fitting series/SKU as unresolved pending a current Parker-approved hose/fitting assembly table and exact end configuration. This does not affect the Parker 301SN hose's published DN10/DN12 dimensions, but it blocks selection of the crimp shell and hose-tail. No mixed-brand assembly is approved.
+
+### Escalator sprocket supplier search
+The supplier search found further C-13T chain catalogue sources (TLDrive and EVER-POWER) and an independent chain reference at PTI, but no publicly downloadable, dimensioned C-13T-matched sprocket drawing or validated tooth/flank profile. These are chain data sources only; they are not sprocket evidence:
+- https://teliandrive.com/products/escalator-step-chains-short-pitch/
+- https://hzpt.com/product/escalator-step-chain/
+- https://pti.eu/pdf/chains/Conveyor%20Chains/Escalatorstep.pdf
+- Donghua C-13T manufacturer CAD listing: https://www.traceparts.com/en/product/hangzhou-donghua-chain-group-coltd-escalator-step-chains?CatalogPath=TRACEPARTS%3ATP01005001002002&Product=50-21092015-088647
+
+**Decision:** no sprocket geometry is released. Request from Donghua/TLDrive/EVER-POWER a matched sprocket drawing explicitly specifying C-13T-14.29 and the actual attachment type; ask for tooth count, pitch diameter, root/tip dimensions, groove profile, axial width, hub/bore/keyway and material/heat treatment. Until received, tooth count and B-rep remain `UNRESOLVED`.
+
+### Hydraulic assembly sourcing controls
+Gates official product pages explicitly recommend Gates coupling families for G2 and point to eCrimp for current crimp specifications. This supports Gates as a self-contained candidate assembly path, but no exact end fitting can be selected before the jack port is identified.
+Sources:
+- https://www.gates.com/gb/en/fluid-power/hydraulic-hose-and-couplings/wire-braid-hose-couplings-and-assemblies.p.4657-000000-000013.4657-2491.html
+- https://www.gates.com/us/en/knowledge-center/engineering-applications/ecrimp-database.html
+
+Parker 301SN also remains a viable catalogue hose candidate, but its series discrepancy above must be resolved at exact part-number level. No final hose assembly is approved.
