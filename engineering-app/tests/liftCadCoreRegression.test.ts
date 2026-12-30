@@ -1,5 +1,5 @@
 /* global describe, expect, it */
-import { buildHydronicMini80x5Geometry, validateHydraulicPipeRoute, type HydraulicPortReference } from "../src/engineering/hydraulicJackGeometry";
+import { buildHydronicMini80x5Geometry, hydraulicConfigurationKey, validateHydraulicPipeRoute, type HydraulicPortReference } from "../src/engineering/hydraulicJackGeometry";
 import {
   buildLiftCadModel,
   auditLiftClearances,
@@ -668,12 +668,14 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
       id: "pressure-line-1", service: "pressure" as const, fromPortId: "mini80x5-pressure-inlet", toPortId: "power-unit-pressure-outlet",
       innerDiameterMm: 12, outerDiameterMm: 18, minimumBendRadiusMm: 80, workingPressureBar: 50,
       centerline: [{x:0,y:0,z:0},{x:100,y:0,z:0}], specificationEvidence: "manufacturer-datasheet" as const,
+      sourceConfigurationKey: hydraulicConfigurationKey(hydraulicInput),
     };
     const geometry = buildHydronicMini80x5Geometry(hydraulicInput)!;
     const jackPort = geometry.ports[0];
     const powerUnitPort: HydraulicPortReference = {
       id: "power-unit-pressure-outlet", position: {x:100,y:0,z:0}, connector: "G1/2",
       status: "verified-manufacturer-detail", evidence: "approved-project-drawing",
+      sourceConfigurationKey: hydraulicConfigurationKey(hydraulicInput),
     };
     const unresolvedPorts = new Map<string, HydraulicPortReference>([
       [jackPort.id, jackPort], [powerUnitPort.id, powerUnitPort],
@@ -699,15 +701,16 @@ describe("Hydronic MINI 80x5 source-backed geometry and hydraulic port gating", 
       x: 100, y: 100, z: 100, width: 100, depth: 100, height: 100,
       material: "test", editable: false,
     });
+    const sourceConfigurationKey = hydraulicConfigurationKey(hydraulicInput);
     model.hydraulicPortReferences = [
-      { id: "route-start", position: {x:0,y:150,z:150}, connector: "test", status: "verified-manufacturer-detail", evidence: "approved-project-drawing" },
-      { id: "route-end", position: {x:300,y:150,z:150}, connector: "test", status: "verified-manufacturer-detail", evidence: "approved-project-drawing" },
+      { id: "route-start", position: {x:0,y:150,z:150}, connector: "test", status: "verified-manufacturer-detail", evidence: "approved-project-drawing", sourceConfigurationKey },
+      { id: "route-end", position: {x:300,y:150,z:150}, connector: "test", status: "verified-manufacturer-detail", evidence: "approved-project-drawing", sourceConfigurationKey },
     ];
     model.hydraulicPipeRoutes = [{
       id: "test-pressure-route", service: "pressure", fromPortId: "route-start", toPortId: "route-end",
       innerDiameterMm: 10, outerDiameterMm: 20, minimumBendRadiusMm: 60, workingPressureBar: 50,
       centerline: [{x:0,y:150,z:150},{x:300,y:150,z:150}],
-      specificationEvidence: "manufacturer-datasheet",
+      specificationEvidence: "manufacturer-datasheet", sourceConfigurationKey,
     }];
     expect(validateCadAssembly(model).some(issue =>
       issue.category === "hydraulic-pipe-interference" && issue.otherPartId === "hydraulic-hose-obstacle",
