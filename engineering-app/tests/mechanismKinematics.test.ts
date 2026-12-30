@@ -444,6 +444,9 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(source?.rollerDiameterMm).toBe(32);
     expect(source?.innerPlateWidthMm).toBe(20.6);
     expect(source?.pinDiameterMm).toBe(14.29);
+    expect(source?.stepDistanceMm).toBe(410.4);
+    expect(source?.linksPerStepPitch).toBe(6);
+    expect(source?.stepDistanceMm).toBe(source?.pitchMm * (source?.linksPerStepPitch ?? 0));
     expect(source?.sprocketToothProfileStatus).toBe("not-published-in-sourced-chain-datasheet");
     const configured = applyEscalatorChainManufacturerProfile(escalator, "donghua-c-13t-14-29");
     expect(configured.manufacturerProfileId).toBe("donghua-c-13t-14-29");
