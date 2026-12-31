@@ -322,3 +322,64 @@ Sources:
 - Dongbo General Catalogue: https://meggroup.com.au/wp-content/uploads/sites/2/2023/07/Dongbo-Chain-DBC-General-Catalogue.pdf
 - JB/T 8545—2010 public text: https://www.bzxz.net/bzxz/150442.html
 - Public formula cross-check: https://patents.justia.com/patent/7534182 and https://www.yeyulingfeng.com/wendang/91874657.html
+
+
+## 10. Independent 80×5 elevator-jack comparisons and previously supplied spare-parts file (2026-12-31)
+
+### KLEEMANN KZA 80×5 — side-port arrangement reference
+
+A public copy of the KLEEMANN Modernisation Catalogue was inspected at PDF page 85 (printed page 83), Simple KZA jacks. The KZA 80×5 table gives:
+- Ram Ø80 mm, wall 5 mm, pressure area 50.27 cm².
+- Cylinder OD 114.3 mm, wall 4 mm; head OD 138 mm.
+- Maximum permissible cylinder pressure 47.7 bar.
+- Piston plug screw thread M30.
+- The drawing labels the upper side inlet offset 504 mm, lower side connection offset 818 mm and evacuation outlet offset 68 mm.
+- The footnotes say the oil inlet may be at the upper part when the machine room is at the top; an evacuation outlet is added only when the only inlet is at the upper part.
+
+This is a valuable side-port layout comparison because the ram is also 80×5. It is not the Hydronic MINI jack: KLEEMANN's cylinder OD/wall are 114.3/4 mm, versus Hydronic's 100/5 mm. The KLEEMANN drawing does not provide usable fluid-port thread, bore, sealing form or connector projection. M30 is explicitly the piston plug screw thread, not the hydraulic port. Do not transfer the 504/818/68 offsets or M30 to Hydronic.
+
+Source: https://liftlift.ru/images/tovar/katalog_08.pdf#page=85 (public mirror of KLEEMANN Modernisation Catalogue).
+
+### GMV 1001 SL 80×5 — independent direct-lateral elevator jack
+
+GMV's official one-page drawing 03.031.EN Rev.02 (25-02-2020) includes an 80×5 variant:
+- Ram Ø80 mm × 5 mm.
+- Cylinder OD 101.6 mm, wall 3.6 mm.
+- Drawing values: Gc=142 mm, T=150 mm, Li=240 mm, B=130 mm, F=80 mm, P=150 mm, Ch=46 mm, M=M30.
+- Jack weight Qp0=36 kg and additional weight Qp1=21 kg/m.
+- Support plate: height 300 mm, mounting-hole spacing 250 mm, 4 × Ø22 holes, drawing dimensions 100/20/10 mm.
+- Fluid interfaces are identified as FIN up/down, FRR (fluid recovery fitting) and AIR (air bleeder).
+
+The GMV drawing does not dimension the fluid-port thread, bore, seal form or exact port centre coordinates. Its M30 callout is a separate drawing dimension and is not proven to be the fluid-inlet thread. Its cylinder envelope differs from Hydronic MINI 80×5 (101.6×3.6 versus 100×5 mm). It is a comparison-only reference, not a substitute or interface source for Hydronic.
+
+Official source: https://www.gmv.it/TECAREA/Oleo/CT/DOC-03/03_031-02-EN.pdf
+
+### Comparative disposition
+
+| Reference | Ram | Cylinder OD / wall | Port information | Use in IlianaLift |
+|---|---|---|---|---|
+| Hydronic MINI 80×5 | 80×5 | 100 / 5 mm | Lower junction shown; port thread/bore/seal/orientation unresolved | Selected reference |
+| KLEEMANN KZA 80×5 | 80×5 | 114.3 / 4 mm | Upper/lower side connection offsets and optional evacuation outlet; no port thread/bore | Comparative layout only |
+| GMV 1001 SL 80×5 | 80×5 | 101.6 / 3.6 mm | FIN up/down, FRR, AIR labels; port threads/centres not dimensioned | Comparative layout only |
+
+All three share the nominal 80×5 ram size, but their cylinder envelope and lower/side interface designs differ. A shared ram size does not establish interchangeable cylinders, port interfaces or mounting geometry. The two comparison records have been added to the manufacturer reference catalog with `reference-data-only` status and regression coverage.
+
+### Previously supplied `4-SPARE-PARTS-AND-COMPONENTS.pdf`
+
+Prior conversation records confirm this 29-page Hydronic file was processed on 2026-12-24 (29 text sections) and reviewed for the following pages:
+- p.8: cylindrical BSP hose fittings.
+- p.9: rupture-valve fittings; these are not the direct MINI 80×5 jack port.
+- p.15: M8 four-bolt connection belongs to FULL RANGE jacks, not MINI 80×5.
+- p.16: no verified page-specific engineering conclusion was preserved in the prior review notes; do not infer one.
+- The hose table begins at 50 L/min and therefore does not size a hose for the MHY4 published 8–35 L/min range.
+
+This file is not part of the four-PDF archive manifest for archive run 52057655503, and its original Telegram message ID/hash is not preserved in the accessible manifest. The prior page-extraction findings are retained as conversation-derived evidence, but the original 29-page binary could not be reopened from the current shared archive. This is a source-retrieval/provenance gap, not a reason to ask the user to upload it again.
+
+### Free manufacturer CAD libraries — valid as generic reference only
+
+- Conforti Oleodinamica: official configurable hydraulic-cylinder CAD and PDF downloads in DWG/DXF, STEP, IGES, Parasolid and ACIS; its catalogue is industrial ISO 6020/2 and ISO 6022 cylinders, not an elevator-jack interface. https://www.confortinet.com/en/modelsCAD.asp
+- AHP Merkle: official CAD configurator supports downloadable STEP/IGES/SAT/DXF/DWG and PDF; no login for configurator-generated models, while Partcommunity is a separate login-based route. https://www.ahp.de/en/cad-data/cad-configurator/
+- Hidroteknik: free STEP sample cylinder (63×75, 35 mm rod, 300 mm stroke) and power-unit sample; these are generic industrial samples, not MINI 80×5 elevator-jack models. https://www.hidroteknik.com.tr/en/3d-cad-models
+
+These free CAD generators are useful for generic component and format validation, but their generated cylinders must not be inserted as the Hydronic jack or treated as port-interface evidence.
+
