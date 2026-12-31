@@ -481,6 +481,36 @@ https://www.3dfindit.com/en/digitaltwin/ev-100-15-2-valve-assembly-with-accessor
 
 The shared validator `src/engineering/manufacturerCadValidation.ts` checks a supplied imported B-rep envelope against explicit millimetre dimensions/tolerances. Its unit tests validate the comparison logic only; they are not evidence that either supplier STEP has been imported.
 
+## Project source availability and re-use policy — 2026-12-31
+
+This register is the working index for manufacturer and OEM references already found in IlianaLift. Before asking the user for a source, search this register and the linked source documents. Existing project/archive resources must not be requested again.
+
+### Existing project archive files
+
+| Archive file | Recorded size | Use |
+|---|---:|---|
+| `YaranBook1.pdf` | 111 pages | Existing elevator/engineering reference |
+| `selecom book 3201and hydra plusp1.pdf` | 50 pages | Existing Selecom/Hydra catalogue |
+| `10-HOME-LIFT-COMPONENTS.pdf` | 29 pages | Hydronic MINI/home-lift catalogue |
+| `Dongbo-Chain-DBC-General-Catalogue.pdf` | 138 pages | Dongbo escalator chain and sprocket catalogue |
+
+The shared archive's `catalog-page-review-log.md` records OCR/page review; the JB/T 8545—2010 standard has also been extracted as a 14-page source record. A missing CAD binary or a missing manufacturer-specific interface drawing does not mean these source PDFs are absent.
+
+### Where each subject's source record lives
+
+- Hydronic MINI 80×5, HL 04.06/04.07 spare parts, MHY4 and hose candidates: `docs/HYDRAULIC_MANUFACTURER_GEOMETRY_AND_PIPE_ROUTING_2026-12-23.md` and `docs/FREE_HYDRAULIC_CAD_SOURCE_REVIEW_2026-12-24.md`.
+- C-13T chain, SKF/Bogaert/Dongbo/PTI cross-checks, JB/T 8545—2010 and Otis OEM sprocket references: `docs/JB-T8545-2010_ESCALATOR_CHAIN_SPROCKET_REFERENCE.md`.
+- Consolidated evidence and current engineering decisions: `docs/MANUFACTURER_SOURCE_VALIDATION_2026-12-30.md`.
+- Blain EV/KV/PU60 references and CAD acquisition history: the Blain sections earlier in this register.
+
+### Required source-request discipline
+
+1. Check this index, the named component document and the archive page-review log before asking for a file.
+2. If a source is already indexed, reuse its URL, archive identity and page references; never ask the user to resend it.
+3. Distinguish a missing native STEP/DXF, a missing dimensioned mating-part drawing, and a missing source PDF. These are different blockers.
+4. Only ask for a new file when the exact required evidence is not already in the project and cannot be obtained from a public manufacturer source.
+5. Keep all unverified dimensions/interfaces unresolved; source availability is not equivalent to engineering approval.
+
 ## Addendum — 2026-12-31 source cross-checks (reference-only)
 
 The following freely accessible manufacturer/OEM sources were reviewed and are registered in `manufacturerReferenceCatalog.ts`. None is a native CAD import, and none is approved as a manufacturing part in the IlianaLift library.
