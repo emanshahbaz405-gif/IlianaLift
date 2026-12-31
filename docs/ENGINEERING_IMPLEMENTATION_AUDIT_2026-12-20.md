@@ -1,3 +1,5 @@
+> **Historical snapshot notice (2026-12-31):** This audit records the implementation state as of 2026-12-20. For current integration status, source reconciliation and remaining blockers, use [CENTRAL_MODEL_SINGLE_SOURCE_AUDIT_2026-12-26.md](CENTRAL_MODEL_SINGLE_SOURCE_AUDIT_2026-12-26.md) and [MANUFACTURER_SOURCE_VALIDATION_2026-12-30.md](MANUFACTURER_SOURCE_VALIDATION_2026-12-30.md). Do not treat the original "pending implementation" statements below as current status without reading those addenda.
+
 # ممیزی فنی بخش مهندسی IlianaLift — 2026-12-20
 
 ## دامنه و روش
