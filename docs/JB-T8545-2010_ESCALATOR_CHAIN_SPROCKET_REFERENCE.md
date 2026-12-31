@@ -185,6 +185,39 @@ The original archive has been downloaded and retained; the RAR5 container has be
 - China's National Standard Information Public Service Platform identifies JB/T 8545-2010 as the current recommended industry standard and records that it replaces JB/T 8545-1997: https://std.samr.gov.cn/hb/search/stdHBDetailed?id=8B1827F1A424BB19E05397BE0A0AB44A
 
 
+## Project-held escalator chain and sprocket source index — do not request re-upload
+
+The following catalogues/drawings are already registered in the project archive, engineering notes or manufacturer-source register. Reuse these sources directly; do not ask the user to resend the Dongbo, Yaran, Selecom/Hydra or Home Lift catalogues already indexed.
+
+| Source | Project/archive status | Relevant content | Engineering boundary |
+|---|---|---|---|
+| Donghua reduced escalator step-chain catalogue | Public manufacturer PDF checked; C-13T row transcribed | C-13T-14.29 dimensions, 68.4 mm pitch, 32 mm roller, six pitches/step | Does not provide a complete matched sprocket tooth drawing |
+| Donghua C-13T TraceParts item | Manufacturer CAD listing recorded | C-13T-14.29 CAD selector | Native STEP download was locked/not imported; chain CAD listing is not sprocket CAD |
+| Dongbo DBC General Catalogue | User-supplied PDF already indexed in SharedProjectResources (message 87); distributor copy checked | Printed p.107 C-13T row; sprocket section pp.114–134 reviewed | Generic roller/conveyor sprockets are not identified as C-13T matched |
+| SKF PHC C-13T catalogue | Public catalogue checked; source registered | Independent C-13T row, L/Lc and Qmin cross-check | Separate supplier record; q basis kg/m; no mating sprocket drawing |
+| Bogaert GHRC-13T C-series catalogue | Public catalogue checked; source registered | Printed p.C78 dimensional row | Generic DIN sprocket pages are not a C-13T tooth profile |
+| PTI escalator step-chain catalogue | Public PDF checked; source registered | Independent C-13T row cross-check | Chain dimensions only; no matched sprocket tooth geometry |
+| JB/T 8545—2010 | 14-page scanned standard previously extracted/reviewed and transcribed in this document | ST68A reference, pitch-circle relation and tooth-form clauses | Conflicting public reproductions of r_e min/max labels remain unresolved; no production profile derived |
+| Otis OSC Parts Catalog Ch.5 | OEM parts catalogue checked; source registered | Printed pp.140–141: Otis step-chain sprocket part numbers, tooth counts and ODs | Otis-specific families; not confirmed as 68.4 mm / 32 mm C-13T |
+| Otis SPL 51-GAA26170D and 51-9703EE | OEM exploded drawings checked | Main-drive assembly arrangement and sprocket callouts | Exploded views, not dimensioned manufacturing drawings |
+| YaranBook1.pdf | SharedProjectResources manifest: 111 pages | Existing project reference catalogue; page OCR/review logged in archive | Use its indexed page notes before requesting any new copy |
+| selecom book 3201and hydra plusp1.pdf | SharedProjectResources manifest: 50 pages | Existing Selecom/Hydra reference | Use existing indexed page notes |
+| 10-HOME-LIFT-COMPONENTS.pdf | SharedProjectResources manifest: 29 pages | Existing Hydronic home-lift components source | Already reviewed for MINI 80×5 |
+| Dongbo-Chain-DBC-General-Catalogue.pdf | SharedProjectResources manifest: 138 pages | Existing DBC chain/sprocket catalogue | Already reviewed at escalator-chain and sprocket sections |
+
+### Source URLs for direct reuse
+
+- Donghua: https://www.dhchain.us/wp-content/files_mf/reduced-escalatorstepchains.pdf
+- TraceParts C-13T-14.29: https://www.traceparts.com/en/product/hangzhou-donghua-chain-group-coltd-escalator-step-chains?CatalogPath=TRACEPARTS%3ATP01005001002002&Product=50-21092015-088647
+- Dongbo full catalogue: https://meggroup.com.au/wp-content/uploads/sites/2/2023/07/Dongbo-Chain-DBC-General-Catalogue.pdf
+- SKF PHC C-13T: https://www.balisacr.com/wp-content/uploads/2019/07/Cata%CC%81logo-Cadenas.pdf
+- Bogaert C-series: https://www.bogaert-transmission.com/images/catalogi/bt/C-CONVEYOR%20CHAINS.pdf
+- PTI escalator chains: https://pti.eu/pdf/chains/Conveyor%20Chains/Escalatorstep.pdf
+- Otis OSC Parts Catalog Ch.5: https://otiswave.otis.com/Documents/CAT/OSC%20Parts%20Catalog%20Ch.%205%20Escalator%20Parts.pdf
+- JB/T 8545—2010 public text: https://www.bzxz.net/bzxz/150442.html
+
+**No-reupload rule:** absence of a native STEP or a matched sprocket drawing must be recorded as a missing engineering deliverable, not as a missing source catalogue. Do not ask for any of the four archived PDFs above again.
+
 ## Central model audit — sprocket count, geometry and contact status (2026-12-25)
 
 ### What the current model actually contains
