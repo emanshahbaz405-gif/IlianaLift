@@ -367,11 +367,11 @@ All three share the nominal 80×5 ram size, but their cylinder envelope and lowe
 ### Previously supplied `4-SPARE-PARTS-AND-COMPONENTS.pdf`
 
 Prior conversation records confirm this 29-page Hydronic file was processed on 2026-12-24 (29 text sections) and reviewed for the following pages:
-- p.8: cylindrical BSP hose fittings.
-- p.9: rupture-valve fittings; these are not the direct MINI 80×5 jack port.
-- p.15: M8 four-bolt connection belongs to FULL RANGE jacks, not MINI 80×5.
-- p.16: no verified page-specific engineering conclusion was preserved in the prior review notes; do not infer one.
-- The hose table begins at 50 L/min and therefore does not size a hose for the MHY4 published 8–35 L/min range.
+- p.8 / HL 04.06 Rev.D (04-10): hose selection table; 1, 1¼, 1½ and 2 inch hoses, cylindrical BSP standard fittings, test pressure 250 bar, burst pressure 400 bar and bend radii 150/420/500/630 mm. Its flow table starts at 50 L/min and extends to 500 L/min; it does not cover MHY4's 8–35 L/min range.
+- p.9 / HL 04.07-1/8 Rev.E (11-04): rupture-valve selection table. Codes 651900G02 and 651900G21/31 list reaction-flow ranges 50–285 and 150–485 L/min with 1½ inch fitting size. These are not the MINI rupture valve 691900G06 and do not define the MINI 80×5 jack port.
+- p.15 / HL 04.07-7/8 Rev.E (09-09): rupture valve mounting instructions specify four M8 screws and 25 Nm; FULL RANGE jacks mount on a welded cylinder block and TRA 200 uses the cylinder bottom plate with an 18 mm spacer. The page illustrations show FULL RANGE, telescopic and TRA 200 arrangements, not a dimensioned MINI 80×5 interface. The general M8 instruction must not be interpreted as proof of MINI mounting-hole geometry.
+- p.16 / HL 04.07-8/8 Rev.D (06-02): double-jack rupture-valve synchronization uses a copper pipe up to 10 m with adapter No.1; the note prohibits crushing/contraction. This is a double-jack synchronization detail, not the MINI single-jack lower pressure-port drawing.
+- A full-text search of the public 29-page PDF found no dimensioned MINI 80×5 port thread/bore/seal/centre-coordinate drawing.
 
 This file is not part of the four-PDF archive manifest for archive run 52057655503, and its original Telegram message ID/hash is not preserved in the accessible manifest. The prior page-extraction findings are retained as conversation-derived evidence, but the original 29-page binary could not be reopened from the current shared archive. This is a source-retrieval/provenance gap, not a reason to ask the user to upload it again.
 
