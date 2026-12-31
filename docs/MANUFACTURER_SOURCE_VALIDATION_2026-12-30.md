@@ -373,7 +373,7 @@ Prior conversation records confirm this 29-page Hydronic file was processed on 2
 - p.16 / HL 04.07-8/8 Rev.D (06-02): double-jack rupture-valve synchronization uses a copper pipe up to 10 m with adapter No.1; the note prohibits crushing/contraction. This is a double-jack synchronization detail, not the MINI single-jack lower pressure-port drawing.
 - A full-text search of the public 29-page PDF found no dimensioned MINI 80×5 port thread/bore/seal/centre-coordinate drawing.
 
-This file is not part of the four-PDF archive manifest for archive run 52057655503, and its original Telegram message ID/hash is not preserved in the accessible manifest. The prior page-extraction findings are retained as conversation-derived evidence, but the original 29-page binary could not be reopened from the current shared archive. This is a source-retrieval/provenance gap, not a reason to ask the user to upload it again.
+This file is not part of the four-PDF archive manifest for archive run 52057655503, and its original Telegram message ID/hash is not preserved in the accessible manifest. However, the same official 29-page Hydronic PDF is publicly accessible at the source URL below; its full text was reopened and re-reviewed online during this audit. The original upload identity/hash remains a provenance gap, but the technical pages no longer depend solely on old conversation notes and there is no need to ask the user to upload it again.
 
 ### Free manufacturer CAD libraries — valid as generic reference only
 
@@ -419,4 +419,31 @@ Sources:
 ### C-13T sprocket search outcome
 
 Searches for the exact combination C-13T / 68.4 mm pitch / 32 mm roller / 14.29 mm pin did not return an OEM-matched sprocket drawing or free native CAD file. Publicly available Otis sprocket records are for other escalator families and cannot be substituted. TraceParts lists the Donghua C-13T-14.29 chain CAD selector, but the available result does not provide an openly downloadable mating sprocket model. The selected C-13T sprocket remains `UNRESOLVED`.
+
+
+
+## 12. Bogaert escalator-chain cross-check and current hydraulic CAD route status (2026-12-31)
+
+### Bogaert Transmission — GHRC-13T
+
+The Bogaert C-series conveyor-chain catalogue includes a dedicated Escalator Step Chains section at printed page C78. It lists GHRC-13T with:
+- P=68.40 mm, roller Ø32.0 mm, inner width 20.6 mm, pin Ø14.29 mm.
+- L=44.9 mm, Lc=50.75 mm, bush diameters 23.5/28.5 mm, L1=40.85 mm.
+- Plate height 38.5 mm, thickness 4.8 mm, step distance 410.4 mm.
+- Qmin=127.4 kN, Q0=140 kN, q=2.30 kg/m.
+
+This independently corroborates the SKF PHC C-13T row's 44.9/50.75 mm pin lengths and the core dimensions, while keeping supplier designation GHRC-13T separate. Its q is kg/m, not kg/step. The same catalogue's generic sprocket tables are for DIN 8165/8167/8168 conveyor chains; the escalator section contains chain data, not a C-13T mating sprocket drawing.
+
+Source: https://www.bogaert-transmission.com/images/catalogi/bt/C-CONVEYOR%20CHAINS.pdf#page=79
+
+### Hydraulic hose-route implementation — code state updated since the 2026-12-23 baseline
+
+The 2026-12-23 note that the central CAD model had no hydraulic pipe-route schema is historical and is no longer the current implementation state:
+- `LiftCadModel` now persists `hydraulicPipeRoutes` and `hydraulicPortReferences`.
+- `engineeringProjectModel.tsx` validates source configuration keys and manufacturer evidence, working-pressure rating, design flow and manufacturer-published flow range; it persists route revisions and invalidates routes when the hydraulic configuration changes.
+- `liftCadCore.tsx` checks hose-envelope interference with equipment and other routes.
+- `synchronizeHydraulicHoseSweepFeatures` creates a circular section and a `sweep-solid` outer-envelope B-rep along a validated route. The fluid bore is not modelled in this collision solid.
+- The Hydronic jack builder and hydraulic assembly are connected to the central model; unresolved ports are deliberately retained as unresolved.
+
+**Current runtime status:** the schema, validation, collision checks and outer-envelope sweep implementation exist, but the default project has no approved hose route. The MINI 80×5 lower port still has no verified thread, seal, bore, centre coordinate or orientation. Consequently no source-backed route can be approved or used as a final hose assembly. This is now a missing-source-interface problem, not a missing route-schema implementation problem.
 
