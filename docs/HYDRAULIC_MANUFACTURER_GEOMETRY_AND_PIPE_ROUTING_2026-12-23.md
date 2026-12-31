@@ -57,6 +57,25 @@
 
 بنابراین بازسازی از روی نقشه باید با وضعیت **drawing-reconstructed / dimensions-partial** ثبت شود، نه native manufacturer CAD یا exact certified geometry.
 
+### فهرست منابع هیدرولیکِ موجود و بررسی‌شده در پروژه — 2026-12-31
+
+این منابع قبلاً در آرشیو/مستندات پروژه ثبت یا در دسترس عمومی بررسی شده‌اند؛ برای ادامه کار درخواست بارگذاری مجدد آن‌ها از کاربر نکنید.
+
+| منبع | محل/صفحه مرتبط | داده قابل استفاده | مرز استفاده |
+|---|---|---|---|
+| Hydronic HL 10.01 Rev.08 — MINI jacks | کاتالوگ رسمی [10-HOME-LIFT-COMPONENTS.pdf](https://hydroniclift.it/wp-content/uploads/2023/03/10-HOME-LIFT-COMPONENTS.pdf)، صفحه چاپی 1 | ابعاد MINI 80×5، رام/سیلندر، صفحه پایه، فشار استاتیک و نقشه کلی اتصال پایین | d3 برای 80×5 خالی است؛ رزوه، آب‌بندی، قطر مجرا، مختصات و جهت پورت منتشر نشده‌اند |
+| Hydronic HL 10.02 Rev.D — MHY4 power unit | همان کاتالوگ، صفحه پاوریونیت | بازه دبی 8–35 L/min، توان موتور و گزینه‌های اتصال خروجی پاوریونیت M30×2/BSP | اتصال پاوریونیت، پورت جک نیست؛ به MINI منتقل نشود |
+| Hydronic HL 04.06 Rev.D — hose selection | [4-SPARE-PARTS-AND-COMPONENTS.pdf](https://hydroniclift.it/wp-content/uploads/2023/04/4-SPARE-PARTS-AND-COMPONENTS.pdf)، صفحه HL 04.06 | خانواده شیلنگ، محدوده‌های فشار/ترکیدگی، شعاع خمش و fittingهای cylindrical BSP | جدول انتخاب از 50 L/min آغاز می‌شود؛ برای MHY4 با 8–35 L/min انتخاب مستقیم محسوب نمی‌شود |
+| Hydronic HL 04.07-1/8 و HL 04.07-7/8 | همان PDF، صفحات شماره‌گذاری‌شده HL 04.07 | کدهای rupture valve و روش نصب FULL RANGE/TRA200 | نقشه نصب rupture valve است، نه نقشه پورت فشار MINI 80×5 |
+| Hydronic HL 04.07-8/8 | همان PDF | اتصال همگام‌سازی جک دوبل با لوله مسی تا 10 m | رابط پایین MINI را تعریف نمی‌کند |
+| KLEEMANN KZA 80×5 | [کاتالوگ عمومی، PDF ص.85 / چاپی ص.83](https://liftlift.ru/images/tovar/katalog_08.pdf#page=85) | پاکت سیلندر و آرایش پورت جانبی برای مقایسه | سیلندر و رابط متفاوت؛ هیچ رزوه/مختصاتی به Hydronic منتقل نشود |
+| GMV 1001 SL 80×5 Rev.02 | [نقشه رسمی 03.031.EN](https://www.gmv.it/TECAREA/Oleo/CT/DOC-03/03_031-02-EN.pdf) | ابعاد کلی و برچسب‌های FIN/FRR/AIR | رزوه، آب‌بندی و مختصات دقیق پورت‌ها کامل dimension نشده‌اند |
+| Gates G2 / EN 853 2SN | [Gates G2](https://www.gates.com/gb/en/fluid-power/hydraulic-hose-and-couplings/wire-braid-hose-couplings-and-assemblies.p.4657-000000-000013.html) | گزینه‌های DN10/DN12 و couplingهای تأییدشده همان خانواده | کاندید مقایسه؛ assembly نهایی انتخاب نشده |
+| Parker 301SN | [Parker CAT 4400](https://www.parker.com/content/dam/Parker-com/Literature/Polymer-Hose-Division-Europe/Catalogs/4400_Rubber-Hydraulic/Parker-Hydraulic-Hoses--Fittings-and-Equipment-Catalogue-CAT_4400_UK.pdf) | گزینه‌های DN10/DN12 و سری fittingهای مربوط به همان خانواده | کاندید مستقل؛ با اتصالات Gates مخلوط نشود |
+| Conforti / AHP Merkle / Hidroteknik | بخش‌های 1 تا 3 همین سند | مسیرهای عمومی CAD برای سیلندرهای صنعتی | مدل آسانسوری Hydronic نیستند؛ STEP پیکربندی‌شده‌ای وارد پروژه نشده است |
+
+**قاعده ادامه کار:** این فهرست، منابع موجود را مشخص می‌کند. فقط مدرک دقیقِ مفقود برای MINI 80×5 عبارت است از نقشه/تأیید سازنده برای interface پورت پایین و اتصال شیلنگ منطبق با همان پورت. نبود این جزئیات به معنی نبود کاتالوگ‌های فوق نیست و نباید باعث درخواست دوباره فایل‌های موجود شود.
+
 ## منبع رسمی Blain PU60 و تعارض نسخه
 
 صفحه رسمی محصول: https://blain.de/products/hydraulic-elevator-power-units/  
