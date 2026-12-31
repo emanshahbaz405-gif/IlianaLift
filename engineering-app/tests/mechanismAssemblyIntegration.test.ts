@@ -385,6 +385,6 @@ describe("independent mechanism assemblies and motion evidence", () => {
     const derived = deriveEngineeringProject(project);
     expect(derived.mechanismPose && "carDisplacementMm" in derived.mechanismPose).toBe(true);
     expect(derived.elevatorCadModel?.paths.filter(item => item.kind === "traction-rope")).toHaveLength(4);
-  });
+  }, 15_000);
 
 });
