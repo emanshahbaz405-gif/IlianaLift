@@ -34,6 +34,26 @@ describe("traceable manufacturer reference catalog", () => {
     expect(chain?.note).toContain("not an allowable working load");
   });
 
+  it("stores KLEEMANN and GMV 80x5 elevator-jack references as comparison-only, not Hydronic interfaces", () => {
+    const kleemann = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "kleemann-kza-80x5-comparative-reference");
+    const gmv = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "gmv-1001sl-80x5-comparative-reference");
+    expect(kleemann).toMatchObject({ manufacturer: "KLEEMANN", geometryStatus: "reference-data-only" });
+    expect(kleemann?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Ram external diameter", value: 80, unit: "mm" }),
+      expect.objectContaining({ label: "Cylinder external diameter", value: 114.3, unit: "mm" }),
+      expect.objectContaining({ label: "Upper side inlet offset", value: 504, unit: "mm" }),
+    ]));
+    expect(kleemann?.note).toContain("M30 is the piston-plug screw thread, not a hydraulic port thread");
+    expect(gmv).toMatchObject({ manufacturer: "GMV", sourceRevision: "Rev.02 · 2020-02-25", geometryStatus: "reference-data-only" });
+    expect(gmv?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Ram diameter", value: 80, unit: "mm" }),
+      expect.objectContaining({ label: "Cylinder external diameter", value: 101.6, unit: "mm" }),
+      expect.objectContaining({ label: "Fluid interface labels", value: "FIN up/down; FRR fluid recovery fitting; AIR air bleeder" }),
+    ]));
+    expect(gmv?.note).toContain("does not dimension their port threads");
+    expect(gmv?.note).toContain("do not copy GMV interfaces into Hydronic");
+  });
+
   it("keeps the Dongbo C-13T supplier cross-check separate from Donghua C-13T-14.29", () => {
     const dbc = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "dongbo-c13t-dimensional-crosscheck");
     expect(dbc).toMatchObject({
