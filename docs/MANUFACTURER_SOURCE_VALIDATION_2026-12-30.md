@@ -383,3 +383,40 @@ This file is not part of the four-PDF archive manifest for archive run 520576555
 
 These free CAD generators are useful for generic component and format validation, but their generated cylinders must not be inserted as the Hydronic jack or treated as port-interface evidence.
 
+
+
+## 11. Independent SKF C-13T data and Otis OEM sprocket references (2026-12-31)
+
+### SKF Conveyor Chains — PHC C-13T
+
+A second manufacturer catalogue was found and reviewed: SKF Conveyor Chains, Escalator Step Series, printed page 59 (catalogue dated 2009-06-06). Its PHC C-13T row publishes:
+- P=68.40 mm, roller Ø32.0 mm, inner width 20.6 mm, pin Ø14.29 mm.
+- Bush d3=23.5 mm, d4=28.5 mm, L1=40.85 mm.
+- Pin L=44.9 mm and Lc=50.75 mm.
+- Plate h2=38.5 mm, thickness T=4.80 mm, step distance Le=410.4 mm.
+- Qmin=127 kN, Q0=140 kN, q=2.30 kg/m.
+
+Compared with Donghua's C-13T-14.29 record, most dimensions match, but SKF prints L/Lc 0.1 mm shorter and Qmin 0.4 kN lower. The q fields are not equivalent: SKF labels q as kg/m while Donghua labels q as kg/step. These supplier records remain separate; no averaging or silent normalization is allowed. The SKF page has a chain drawing, not a mating sprocket drawing. Its general advice that larger sprockets and odd tooth counts can improve chain operation/wear is guidance only, not a C-13T-specific tooth count.
+
+Source: https://cdn.skfmediahub.skf.com/api/public/0901d1968028f41e/pdf_preview_medium/0901d1968028f41e_pdf_preview_medium.pdf#page=61
+
+### Otis OEM step-chain sprockets — comparison, not C-13T match
+
+The Otis OSC Parts Catalog Ch.5 (printed pages 140–141) lists genuine step-chain sprocket parts:
+- GO195JV1: 16 teeth, reference OD 699 mm, overall width 48 mm; 506/506 SL.
+- GO195JC4: 16 teeth, reference OD 699 mm, inside diameter 350 mm, overall width 53 mm; 506/506 SL.
+- GO195BN1: 20 teeth, reference OD 866 mm; J/UB/UBSL.
+- 195EW1, 195DF1/2, 195BX1/2 and A195EW1/A195DF2: 20-tooth variants, reference OD 897 mm, for R/RB/RBC families.
+- 195FX1: 16-tooth tension-carriage sprocket, reference OD 724 mm.
+
+Otis SPL 51-GAA26170D pages 3 and 6 include exploded views of the sprocket assemblies and part callouts (GO195JC1/GO195JV1 and GO195JE1/GO195JD1). These are genuine OEM assembly illustrations, but not dimensioned manufacturing drawings. The Otis catalog does not identify a 68.4 mm pitch / 32 mm roller C-13T interface and does not provide the tooth-root/flank geometry, bore/keyway or hub dimensions required to reproduce a C-13T sprocket. The Otis values must not be used to assign a tooth count or diameter to the IlianaLift C-13T model.
+
+Sources:
+- Otis OSC Parts Catalog Ch.5: https://otiswave.otis.com/Documents/CAT/OSC%20Parts%20Catalog%20Ch.%205%20Escalator%20Parts.pdf#page=141
+- Otis SPL 51-GAA26170D: https://otiswave.otis.com/Documents/SPL/51-GAA26170D.pdf#page=3
+- Otis SPL 51-9703EE: https://otiswave.otis.com/Documents/SPL/51-9703EE.pdf#page=3
+
+### C-13T sprocket search outcome
+
+Searches for the exact combination C-13T / 68.4 mm pitch / 32 mm roller / 14.29 mm pin did not return an OEM-matched sprocket drawing or free native CAD file. Publicly available Otis sprocket records are for other escalator families and cannot be substituted. TraceParts lists the Donghua C-13T-14.29 chain CAD selector, but the available result does not provide an openly downloadable mating sprocket model. The selected C-13T sprocket remains `UNRESOLVED`.
+
