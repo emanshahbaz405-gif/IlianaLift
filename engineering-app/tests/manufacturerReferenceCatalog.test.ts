@@ -34,6 +34,22 @@ describe("traceable manufacturer reference catalog", () => {
     expect(chain?.note).toContain("not an allowable working load");
   });
 
+  it("keeps the Hydronic HL 04.06 large-flow hose table out of MHY4 hose selection", () => {
+    const hose = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "hydronic-hl0406-large-hose-selection-reference");
+    expect(hose).toMatchObject({
+      manufacturer: "Hydronic Lift S.r.l.",
+      sourceRevision: "Rev.D · 2010-04",
+      geometryStatus: "reference-data-only",
+    });
+    expect(hose?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Published table minimum pump flow", value: 50, unit: "L/min" }),
+      expect.objectContaining({ label: "Published table maximum pump flow", value: 500, unit: "L/min" }),
+      expect.objectContaining({ label: "Standard fitting thread form", value: "cylindrical BSP" }),
+    ]));
+    expect(hose?.note).toContain("does not size or approve a hose for the selected MHY4/MINI 80×5 system");
+    expect(hose?.note).toContain("Do not down-select or interpolate from this table");
+  });
+
   it("stores KLEEMANN and GMV 80x5 elevator-jack references as comparison-only, not Hydronic interfaces", () => {
     const kleemann = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "kleemann-kza-80x5-comparative-reference");
     const gmv = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "gmv-1001sl-80x5-comparative-reference");
