@@ -120,3 +120,23 @@
 - تغییر قطر، کورس، محل جک یا محل پاوریونیت، مسیر و گزارش تداخل را دوباره محاسبه کند.
 - تماس عمدی اتصال‌ها از برخورد واقعی تفکیک شود.
 - هر مسیر فاقد قطر خارجی، شعاع خم، فشار کاری یا منبع معتبر با وضعیت ناقص/مقدماتی نمایش داده شود.
+
+
+## Current implementation addendum — 2026-12-31
+
+The implementation notes above describe the 2026-12-23 baseline. The hydraulic route model has since been implemented; the following supersedes the earlier "route schema not defined" status:
+1. `LiftCadModel` includes `hydraulicPipeRoutes` and `hydraulicPortReferences`.
+2. `EngineeringProjectModel` persists hose routes with source configuration keys and revision tracking. Manufacturer-backed routes require supplier/part number, specification reference/revision, rated working pressure, design flow and the supplier's allowed flow range.
+3. `validateHydraulicPipeRoute` checks endpoint ports, source evidence, dimensions, minimum bend radius, pressure and flow range.
+4. `liftCadCore.tsx` checks route collisions with equipment and other hose routes.
+5. `synchronizeHydraulicHoseSweepFeatures` generates a circular-profile outer-envelope sweep solid for a valid route; the fluid bore is not included in the collision solid.
+
+The route implementation is present and the unit tests pass, but the selected MINI 80×5 system still has no verified lower-port thread, seal, bore, centre coordinate or orientation. The default route list is empty; no hose route is approved. The issue is therefore not missing schema or sweep code; it is missing verified endpoint and hose-assembly evidence.
+
+### Current source implications
+
+- Hydronic HL 04.06 hose table starts at 50 L/min and does not size MHY4's 8–35 L/min range.
+- KLEEMANN KZA 80×5 and GMV 1001 SL 80×5 are useful comparison drawings but have different cylinder envelope/port arrangements; no port geometry is transferred to Hydronic.
+- Conforti/AHP/Hidroteknik remain generic industrial CAD sources. No configured sample STEP has been imported as the Hydronic jack.
+- The route must remain absent/blocked until both endpoints and the exact hose assembly are source-backed.
+
