@@ -86,7 +86,7 @@ describe("traceable manufacturer reference catalog", () => {
       expect.objectContaining({ label: "Cylinder external diameter", value: 101.6, unit: "mm" }),
       expect.objectContaining({ label: "Fluid interface labels", value: "FIN up/down; FRR fluid recovery fitting; AIR air bleeder" }),
     ]));
-    expect(gmv?.note).toContain("does not dimension the fluid-port thread");
+    expect(gmv?.note).toContain("does not dimension their port threads");
     expect(gmv?.note).toContain("do not copy GMV interfaces into Hydronic");
   });
 
@@ -321,7 +321,7 @@ describe("traceable manufacturer reference catalog", () => {
       expect.objectContaining({ label: "Published chain pitch", value: 68.4, unit: "mm" }),
       expect.objectContaining({ label: "Published roller diameter", value: 32, unit: "mm" }),
     ]));
-    expect(crossCheck?.note).toContain("not a declaration");
+    expect(crossCheck?.note).toContain("Do not merge this record");
   });
 
   it("does not mark catalogue-only references as manufacturer-verified or native CAD imports", () => {
