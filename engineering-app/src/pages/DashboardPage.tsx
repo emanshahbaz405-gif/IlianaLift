@@ -73,7 +73,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
     return () => {
       active = false;
     };
-  }, [reloadKey, isOwner]);
+  }, [reloadKey, isOwner, lang]);
 
   useEffect(() => {
     if (!isOwner) { setPendingPriceCount(0); return; }
