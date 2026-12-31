@@ -2,6 +2,17 @@
 
 This report records manufacturer evidence checked against the engineering model. It deliberately separates published dimensions, reconstructed geometry, reference-only data and items that remain blocked. A catalogue table is not an approval to manufacture or commission an elevator/escalator.
 
+## Project-held source inventory — checked before requesting any new files
+
+This is the consolidated index of sources already in the project archive or already checked from public manufacturer/OEM sources. Reuse these records; do not ask the user to re-upload existing catalogues.
+
+- **Hydraulic:** Hydronic HL 10.01 MINI catalogue (29-page `10-HOME-LIFT-COMPONENTS.pdf`, archive manifest); Hydronic HL 04.06/04.07 spare-parts catalogue at https://hydroniclift.it/wp-content/uploads/2023/04/4-SPARE-PARTS-AND-COMPONENTS.pdf; KLEEMANN KZA 80×5; GMV 1001 SL 80×5; Gates G2 and Parker 301SN hose catalogues; Conforti/AHP Merkle/Hidroteknik CAD discovery records. See `HYDRAULIC_MANUFACTURER_GEOMETRY_AND_PIPE_ROUTING_2026-12-23.md` and `FREE_HYDRAULIC_CAD_SOURCE_REVIEW_2026-12-24.md`.
+- **Escalator chain/sprocket:** Donghua C-13T manufacturer catalogue and TraceParts listing; Dongbo 138-page general catalogue (archive manifest and message 87); SKF PHC C-13T; Bogaert GHRC-13T; PTI escalator chain catalogue; JB/T 8545—2010 (14-page extracted/reviewed record); Otis OSC Parts Catalog Ch.5 and Otis SPL 51-GAA26170D/51-9703EE. See `JB-T8545-2010_ESCALATOR_CHAIN_SPROCKET_REFERENCE.md`.
+- **Other archived project catalogues:** `YaranBook1.pdf` (111 pages), `selecom book 3201and hydra plusp1.pdf` (50 pages), and `10-HOME-LIFT-COMPONENTS.pdf` (29 pages). Their page-review/OCR status is recorded in the shared archive's `catalog-page-review-log.md`.
+- **Blain:** EV/KV/PU60 technical catalogues, spare-parts manual and CAD drawing acquisition history are already documented in `MANUFACTURER_CAD_IMPORT_REGISTER.md`.
+
+**Important distinction:** a catalogue already present but lacking a native STEP, exact port interface, or dimensioned mating sprocket drawing is still an available source. Record only the specific missing engineering artifact; never describe the whole catalogue as missing and never ask the user to resend an already indexed source.
+
 ## 1. Hydronic MINI 80x5 jack — port remains unresolved
 
 ### Primary source checked
