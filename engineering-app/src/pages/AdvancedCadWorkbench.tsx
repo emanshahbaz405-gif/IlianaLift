@@ -89,11 +89,11 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator",initialCat
    setLegacyProjectLoadState("error");
   });
   return()=>{active=false;};
- },[legacyProjectId,cloud.load,history.setProject]);
+ },[legacyProjectId,loadCloudProject,setHistoryProject]);
  useEffect(()=>{
   if(!legacyProjectId||legacyProjectLoadState!=="ready"||project.legacySourceProjectId!==legacyProjectId||cloud.projectId||cloud.status!=="local")return;
   void cloud.saveNow();
- },[legacyProjectId,legacyProjectLoadState,project.legacySourceProjectId,cloud.projectId,cloud.status,cloud.saveNow]);
+ },[legacyProjectId,legacyProjectLoadState,project.legacySourceProjectId,cloud.projectId,cloud.status,saveCloudProjectNow]);
  const derived=useMemo(()=>deriveEngineeringProject(project),[project]);
  const parts=derived.parts;
  const viewportParts=motionPreviewParts||parts;
