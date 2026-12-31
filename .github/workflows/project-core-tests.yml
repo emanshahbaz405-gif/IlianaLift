@@ -31,6 +31,13 @@ jobs:
           cache-dependency-path: engineering-app/package-lock.json
       - name: Regenerate patched dependency lockfile
         run: npm --prefix engineering-app install --package-lock-only --ignore-scripts --no-audit --no-fund --no-progress
+      - name: Export regenerated lockfile for repository synchronization
+        uses: actions/upload-artifact@v4
+        with:
+          name: ilianalift-regenerated-package-lock
+          path: engineering-app/package-lock.json
+          if-no-files-found: error
+          retention-days: 1
       - name: Install locked app dependencies
         run: npm ci --prefix engineering-app
       - name: Verify Capacitor CLI and plist compatibility
