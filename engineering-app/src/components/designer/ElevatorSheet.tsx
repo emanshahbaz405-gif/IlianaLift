@@ -32,7 +32,7 @@ function dimV(x: number, y1: number, y2: number, text: string) {
   return `<g stroke="#1b3350" stroke-width=".25" fill="none"><line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}"/><line x1="${x - 1.6}" y1="${y1}" x2="${x + 1.6}" y2="${y1}"/><line x1="${x - 1.6}" y1="${y2}" x2="${x + 1.6}" y2="${y2}"/></g><text x="${x + 1.2}" y="${(y1 + y2) / 2}" font-size="3" fill="#1b3350" transform="rotate(-90 ${x + 1.2} ${(y1 + y2) / 2})" text-anchor="middle">${esc(text)}</text>`;
 }
 
-export function buildSheetSvg({ category, specs, name, fa }: SheetOptions): string {
+function buildSheetSvg({ category, specs, name, fa }: SheetOptions): string {
   const estimates = computeEstimates(category, specs);
   const est = (id: Parameters<typeof getEstimate>[1]) => Math.round(getEstimate(estimates, id));
   const L = (en: string, faText: string) => (fa ? `${faText} / ${en}` : en);
