@@ -92,7 +92,7 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator",initialCat
  },[legacyProjectId,loadCloudProject,setHistoryProject]);
  useEffect(()=>{
   if(!legacyProjectId||legacyProjectLoadState!=="ready"||project.legacySourceProjectId!==legacyProjectId||cloudProjectId||cloudStatus!=="local")return;
-  void cloud.saveNow();
+  void saveCloudProjectNow();
  },[legacyProjectId,legacyProjectLoadState,project.legacySourceProjectId,cloudProjectId,cloudStatus,saveCloudProjectNow]);
  const derived=useMemo(()=>deriveEngineeringProject(project),[project]);
  const parts=derived.parts;
