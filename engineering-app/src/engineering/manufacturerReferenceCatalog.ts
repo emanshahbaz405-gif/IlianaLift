@@ -681,7 +681,7 @@ export const MANUFACTURER_REFERENCE_CATALOG: readonly ManufacturerReferenceCompo
     designation: "C-13T dimensional cross-check · supplier catalogue",
     category: "step-chain",
     partNumber: "DBC C-13T",
-    sourcePublisher: "MEG Group catalogue distributor",
+    sourcePublisher: "Dongbo Chain · catalogue copy hosted by MEG Group",
     sourceUrl: "https://meggroup.com.au/wp-content/uploads/sites/2/2023/07/Dongbo-Chain-DBC-General-Catalogue.pdf",
     sourceDocument: "Dongbo Chain general catalogue · escalator chain specifications table",
     sourceRevision: null,
@@ -692,8 +692,8 @@ export const MANUFACTURER_REFERENCE_CATALOG: readonly ManufacturerReferenceCompo
       { label: "Published roller diameter", value: 32, unit: "mm" },
       { label: "Published inner width", value: 21, unit: "mm" },
       { label: "Published breaking load", value: 13000, unit: "kgf" },
-      { label: "Compared with Donghua C-13T", value: "Pitch and roller diameter agree; inner width and breaking-load units/specification are not identical or fully equivalent" }
+      { label: "Compared with Donghua C-13T", value: "Pitch and roller diameter agree; inner width is 21.0 vs 20.6 mm (0.4 mm difference). 13,000 kgf converts to approximately 127.49 kN, numerically close to Donghua Qmin 127.4 kN (about 0.07% difference), but the DBC row does not identify the result as Qmin or state an equivalent test basis." }
     ],
-    note: "Independent supplier catalogue corroboration only. This is not a declaration that Dongbo DBC C-13T is interchangeable with Donghua C-13T-14.29. The catalogue does not provide the complete pin/bush/plate dimensions or a mating sprocket tooth drawing in this row. Do not merge this record into the selected Donghua part or infer allowable working load from breaking load.",
+    note: "Independent supplier-catalogue cross-check only. The DBC C-13T row is on printed page 107 of the distributor-hosted Dongbo General Catalogue. It publishes P=68.4 mm, roller Ø32 mm, inner width 21 mm and breaking load 13,000 kgf. The unit-normalized breaking-load figure is approximately 127.49 kN, close to Donghua's 127.4 kN minimum value, but the DBC table does not state that its breaking-load field uses the same minimum-strength test basis. Inner width differs by 0.4 mm. The catalogue's sprocket section covers standard roller, double-pitch and standard conveyor chains; it does not publish a C-13T escalator-step-chain sprocket drawing. Do not merge this record into the selected Donghua part, assume interchangeability, or infer allowable working load from breaking load.",
   },
 ];
