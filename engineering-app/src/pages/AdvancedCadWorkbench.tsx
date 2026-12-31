@@ -62,6 +62,8 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator",initialCat
  const [selectedCloudVersion,setSelectedCloudVersion]=useState("");
  const restoreCloudProject=useCallback((model:typeof project)=>setProject(model),[setProject]);
  const cloud=useEngineeringCloudPersistence(project,restoreCloudProject);
+ const { load: loadCloudProject, saveNow: saveCloudProjectNow } = cloud;
+ const { setProject: setHistoryProject } = history;
  const [legacyProjectLoadState,setLegacyProjectLoadState]=useState<"loading"|"ready"|"error">(legacyProjectId?"loading":"ready");
  const [legacyProjectLoadError,setLegacyProjectLoadError]=useState("");
  useEffect(()=>{
@@ -74,11 +76,11 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator",initialCat
    const existing=await findEngineeringProjectForLegacySource(legacy.id);
    if(!active)return;
    if(existing){
-    await cloud.load(existing.id);
+    await loadCloudProject(existing.id);
     if(active)setLegacyProjectLoadState("ready");
     return;
    }
-   history.setProject(legacyProjectToEngineeringModel(legacy));
+   setHistoryProject(legacyProjectToEngineeringModel(legacy));
    setActiveWorkspaceTab("design");
    setLegacyProjectLoadState("ready");
   })().catch(error=>{
