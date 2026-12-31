@@ -304,3 +304,21 @@ Sources:
 - https://www.gates.com/us/en/knowledge-center/engineering-applications/ecrimp-database.html
 
 Parker 301SN also remains a viable catalogue hose candidate, but its series discrepancy above must be resolved at exact part-number level. No final hose assembly is approved.
+
+
+## 9. Dongbo catalogue cross-check and current source disposition (2026-12-31)
+
+The user's previously supplied `Dongbo-Chain-DBC-General-Catalogue (1).pdf` is registered in the shared archive (Telegram message 87). A complete public distributor-hosted copy was reviewed for the escalator and sprocket sections. The C-13T row is on printed page 107 and publishes P=68.4 mm, roller Ø32 mm, inner width 21 mm and breaking load 13,000 kgf. The sprocket contents begin at printed page 116 for standard roller chain, page 128 for double-pitch chain and page 132 for standard conveyor chain. The inspected pages 114–134 contain those generic sprocket families, not a C-13T escalator step-chain sprocket drawing.
+
+The DBC values are now represented by a separate `dongbo-c13t-dimensional-crosscheck` catalog record. Do not merge it with Donghua C-13T-14.29: the inner width differs (21.0 vs 20.6 mm). The DBC 13,000 kgf figure converts to approximately 127.49 kN, numerically close to Donghua Qmin 127.4 kN, but the DBC table does not identify its result as the same minimum-strength test basis. Neither value is an allowable working load.
+
+The standard's printed tooth-groove equations retain their source-specific notation hold. Public roller-chain reproductions differ in the max/min labels for the two r_e expressions; preserve the JB/T expressions verbatim under their two profile-case headings and do not silently swap or normalize them. No production tooth contour is generated.
+
+The 19-link item remains a separate handrail rotary/newel-chain reference and is not assigned to the C-13T step-chain loop. The C-13T manufacturer row states six pitches per step.
+
+**Current status:** C-13T chain data are reference-backed; sprocket tooth count/profile/B-rep and real flank contact remain `UNRESOLVED`. No APK, Production deployment or manufacturing release was performed.
+
+Sources:
+- Dongbo General Catalogue: https://meggroup.com.au/wp-content/uploads/sites/2/2023/07/Dongbo-Chain-DBC-General-Catalogue.pdf
+- JB/T 8545—2010 public text: https://www.bzxz.net/bzxz/150442.html
+- Public formula cross-check: https://patents.justia.com/patent/7534182 and https://www.yeyulingfeng.com/wendang/91874657.html
