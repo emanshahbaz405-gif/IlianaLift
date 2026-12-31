@@ -64,3 +64,31 @@ Engineering disposition:
 ## Status
 
 This review identifies three official open CAD sources and their safe engineering use. It does not claim that a vendor STEP archive has been imported. The next safe CAD task is to obtain a sample STEP through the official Conforti or AHP configurator (or Hidroteknik's direct ZIP), inspect it in OCCT, and keep it isolated as an import fixture rather than a Hydronic substitute.
+
+
+## 6. Elevator-jack comparisons discovered after the original review — 2026-12-31
+
+### KLEEMANN KZA 80×5
+
+Public copy of the KLEEMANN Modernisation Catalogue, Simple KZA Jacks, printed p.83 / PDF p.85:
+- Ram 80×5 mm; pressure area 50.27 cm².
+- Cylinder OD 114.3 mm, wall 4 mm; head OD 138 mm.
+- Max permissible cylinder pressure 47.7 bar.
+- Side-port arrangement: upper inlet offset 504 mm, lower connection 818 mm, evacuation outlet 68 mm.
+- M30 is the piston plug screw thread, not a fluid-port thread.
+
+This is a lift-jack comparison, not the Hydronic MINI 80×5 geometry (Hydronic cylinder OD/wall 100/5 mm). The KLEEMANN port offsets and M30 callout are not transferable.
+
+Source mirror: https://liftlift.ru/images/tovar/katalog_08.pdf#page=85
+
+### GMV 1001 SL 80×5
+
+Official GMV drawing 03.031.EN Rev.02 (2020-02-25) includes a direct-lateral 80×5 variant:
+- Ram Ø80 × 5 mm; cylinder OD 101.6 mm, wall 3.6 mm.
+- Drawing labels FIN up/down, FRR fluid recovery fitting and AIR air bleeder.
+- The drawing does not dimension fluid-port threads, bores, seals or exact centre coordinates; M30 is a separate drawing dimension, not a proven inlet thread.
+
+This is another elevator-jack comparison, not Hydronic MINI 80×5. Keep it separate and do not transfer the interfaces.
+
+Official drawing: https://www.gmv.it/TECAREA/Oleo/CT/DOC-03/03_031-02-EN.pdf
+
