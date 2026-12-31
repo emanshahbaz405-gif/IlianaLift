@@ -480,3 +480,30 @@ https://www.3dfindit.com/en/digitaltwin/ev-100-15-2-valve-assembly-with-accessor
 8. Keep the record in `pending-review` until a human engineering review signs off.
 
 The shared validator `src/engineering/manufacturerCadValidation.ts` checks a supplied imported B-rep envelope against explicit millimetre dimensions/tolerances. Its unit tests validate the comparison logic only; they are not evidence that either supplier STEP has been imported.
+
+## Addendum — 2026-12-31 source cross-checks (reference-only)
+
+The following freely accessible manufacturer/OEM sources were reviewed and are registered in `manufacturerReferenceCatalog.ts`. None is a native CAD import, and none is approved as a manufacturing part in the IlianaLift library.
+
+| Source | What it contributes | Status / boundary |
+|---|---|---|
+| SKF Conveyor Chains, printed p.59 | PHC C-13T chain row and schematic; L=44.9, Lc=50.75, Qmin=127 kN | Separate supplier reference; no mating sprocket drawing |
+| Bogaert C-series, printed p.C78 | GHRC-13T escalator-chain row; 44.9/50.75 mm pin lengths and Qmin=127.4 kN | Separate supplier reference; generic DIN sprocket pages do not match C-13T |
+| Otis OSC Parts Catalog Ch.5, pp.140–141 | Genuine step-chain sprocket part numbers, tooth counts and reference ODs for Otis escalator families | OEM comparison only; not identified as 68.4 mm / 32 mm C-13T |
+| Otis SPL 51-GAA26170D and 51-9703EE | Exploded main-drive assembly views and sprocket part callouts | Not dimensioned manufacturing drawings; no C-13T tooth profile |
+| KLEEMANN KZA 80×5, printed p.83 / PDF p.85 | Comparative elevator-jack cylinder envelope and side-port arrangement | Public mirror; different cylinder OD/wall and no transferable port thread |
+| GMV 1001 SL 80×5, drawing 03.031.EN Rev.02 | Official comparative elevator-jack drawing, FIN/FRR/AIR port labels and support dimensions | Not Hydronic; fluid-port threads and exact centres are not dimensioned |
+| Hydronic HL 04.06, Rev.D | Large-flow hose selection table and cylindrical BSP fitting family | Published flow table starts at 50 L/min; not applicable to MHY4 8–35 L/min |
+
+### Chain-source reconciliation
+
+Donghua C-13T-14.29, SKF PHC C-13T, Bogaert GHRC-13T and Dongbo DBC C-13T remain separate supplier records. SKF/Bogaert print L=44.9 mm and Lc=50.75 mm; Donghua prints 45.0 and 50.85 mm. SKF prints Qmin=127 kN; Bogaert 127.4 kN; Donghua 127.4 kN. Dongbo prints inner width 21 mm versus 20.6 mm in the other three rows. The q fields are not all the same basis (kg/m versus kg/step). No values are averaged or merged.
+
+### CAD acquisition status
+
+- TraceParts lists the Donghua C-13T-14.29 CAD selector, but no native STEP file has been downloaded/imported into the repository.
+- The Otis SPLs are exploded parts illustrations, not downloadable dimensioned STEP models.
+- KLEEMANN and GMV sources are PDF drawings/catalogues only in the sources reviewed; no STEP/DXF/IGES file has been imported.
+- Conforti, AHP Merkle and Hidroteknik provide generic industrial-cylinder CAD/configurator resources, not a Hydronic MINI 80×5 model. No configured sample STEP has been imported.
+- No approved C-13T sprocket STEP/DXF or dimensioned manufacturing drawing is present.
+
