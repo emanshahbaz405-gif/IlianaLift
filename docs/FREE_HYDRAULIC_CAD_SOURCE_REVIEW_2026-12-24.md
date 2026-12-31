@@ -52,6 +52,24 @@ Engineering disposition:
 - The same drawing does not provide usable pressure-port thread, port coordinates or an unambiguous outlet direction.
 - The M30 designation in the MINI drawing is the ram-top attachment thread, not the hydraulic pressure-port connection.
 
+## 4A. Project-held hydraulic source index — do not request re-upload
+
+The following sources are already present in the IlianaLift project records or have been checked from their public manufacturer/distributor copies. Continue from these records; do not ask the user to upload the same catalogues again.
+
+| Source already available | Relevant section/pages | Use in this project | Explicit limitation |
+|---|---|---|---|
+| Hydronic HL 10.01 Rev.08, MINI catalogue | Printed p.1; [official PDF](https://hydroniclift.it/wp-content/uploads/2023/03/10-HOME-LIFT-COMPONENTS.pdf) | MINI 80×5 ram/cylinder/base dimensions and overall drawing | 80×5 d3 blank; lower pressure-port thread/seal/bore/centre/orientation not published |
+| Hydronic HL 04.06 Rev.D, spare parts | [official PDF](https://hydroniclift.it/wp-content/uploads/2023/04/4-SPARE-PARTS-AND-COMPONENTS.pdf) | Hose pressure/burst/bend-radius reference and cylindrical BSP family | Flow table begins at 50 L/min; not a direct MHY4 8–35 L/min selection |
+| Hydronic HL 04.07 pages | Same spare-parts PDF | Rupture-valve codes and mounting variants; twin-jack synchronisation | Not a dimensioned MINI 80×5 lower-port interface |
+| Hydronic MHY4 power-unit data | HL 10.02 in official MINI catalogue | 8–35 L/min flow range and power-unit outlet options | Power-unit outlet must not be mistaken for jack port |
+| KLEEMANN KZA 80×5 | [PDF p.85](https://liftlift.ru/images/tovar/katalog_08.pdf#page=85) | Independent elevator-jack envelope/side-port comparison | Not Hydronic; no interface transfer |
+| GMV 1001 SL 80×5 Rev.02 | [official drawing](https://www.gmv.it/TECAREA/Oleo/CT/DOC-03/03_031-02-EN.pdf) | Independent 80×5 jack comparison and FIN/FRR/AIR labels | Not Hydronic; port thread/centres not dimensioned |
+| Gates G2 / 2SN | [manufacturer page](https://www.gates.com/gb/en/fluid-power/hydraulic-hose-and-couplings/wire-braid-hose-couplings-and-assemblies.p.4657-000000-000013.html) | DN10/DN12 hose-family candidates and matching Gates coupling families | No final hose assembly approved |
+| Parker 301SN / CAT 4400 | [manufacturer catalogue](https://www.parker.com/content/dam/Parker-com/Literature/Polymer-Hose-Division-Europe/Catalogs/4400_Rubber-Hydraulic/Parker-Hydraulic-Hoses--Fittings-and-Equipment-Catalogue-CAT_4400_UK.pdf) | Independent DN10/DN12 candidate family and Parker fitting series | Keep Parker hose/fittings as a separate validated assembly |
+| Conforti, AHP Merkle, Hidroteknik | Sections 1–3 above | Generic industrial-cylinder CAD discovery | Not elevator-jack equivalents; no configured STEP imported |
+
+The Hydronic official catalogue hub is also recorded at https://hydroniclift.it/cataloghi/. The spare-parts PDF is a project source, not a missing user upload. The only outstanding evidence is the exact Hydronic MINI 80×5 jack-side port interface and a compatible hose assembly/order configuration.
+
 ## 5. CAD integration rules
 
 1. Keep external models under a distinct manufacturer/configuration identity and mark them reference-only.
