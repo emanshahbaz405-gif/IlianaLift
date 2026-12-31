@@ -34,6 +34,19 @@ describe("traceable manufacturer reference catalog", () => {
     expect(chain?.note).toContain("not an allowable working load");
   });
 
+  it("retains Bogaert GHRC-13T as a separate escalator-chain reference without a sprocket profile", () => {
+    const bogaert = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "bogaert-ghrc-c13t-independent-chain-crosscheck");
+    expect(bogaert).toMatchObject({ manufacturer: "Bogaert Transmission", category: "step-chain", geometryStatus: "reference-data-only" });
+    expect(bogaert?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Published pin length L", value: 44.9, unit: "mm" }),
+      expect.objectContaining({ label: "Published pin length Lc", value: 50.75, unit: "mm" }),
+      expect.objectContaining({ label: "Published minimum ultimate tensile strength", value: 127.4, unit: "kN" }),
+      expect.objectContaining({ label: "Catalogue chain designation", value: "GHRC-13T" }),
+    ]));
+    expect(bogaert?.note).toContain("q is mass per metre, not weight per step");
+    expect(bogaert?.note).toContain("not a C-13T mating sprocket drawing");
+  });
+
   it("retains SKF C-13T and Otis sprocket data as separate comparison-only sources", () => {
     const skf = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "skf-phc-c13t-independent-chain-crosscheck");
     const otis = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "otis-step-chain-sprocket-comparative-reference");
