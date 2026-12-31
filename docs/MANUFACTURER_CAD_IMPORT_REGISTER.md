@@ -507,3 +507,15 @@ Donghua C-13T-14.29, SKF PHC C-13T, Bogaert GHRC-13T and Dongbo DBC C-13T remain
 - Conforti, AHP Merkle and Hidroteknik provide generic industrial-cylinder CAD/configurator resources, not a Hydronic MINI 80×5 model. No configured sample STEP has been imported.
 - No approved C-13T sprocket STEP/DXF or dimensioned manufacturing drawing is present.
 
+
+
+### Additional chain/sprocket references — 2026-12-31
+
+| Source | Reference | What was verified | Import decision |
+|---|---|---|---|
+| Bogaert Transmission, C-series printed p.C78 | GHRC-13T | Full escalator-chain table; P=68.4, roller32, b1=20.6, pin14.29, L44.9, Lc50.75, Qmin127.4, q2.30 kg/m | Reference-only chain row; generic DIN sprocket tables are not C-13T |
+| SKF Conveyor Chains, printed p.59 | PHC C-13T | Independent chain row; L44.9, Lc50.75, Qmin127 kN; q is kg/m | Reference-only chain row; no mating sprocket drawing |
+| Otis OSC Parts Catalog Ch.5, pp.140–141 | GO195JV1, GO195JC4, GO195BN1, 195EW1, 195DF1, 195FX1, etc. | OEM step-chain sprocket part numbers, selected tooth counts and reference ODs for Otis families | Reference-only OEM examples; no C-13T pitch/roller interface and no manufacturing tooth profile |
+
+The 19-link count is intentionally not attached to any chain record until the exact component identity is established. No 19-link count, Otis tooth count, or generic DIN sprocket dimension is used to parameterize the C-13T model.
+
