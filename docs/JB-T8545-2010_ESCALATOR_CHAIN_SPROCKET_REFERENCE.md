@@ -78,7 +78,7 @@ r_{i,\max}=0.505d_1+0.069\sqrt[3]{d_1},\quad
 
 These are limiting profiles, not a single manufacturer-specific tooth contour. A production tooth should be selected within the allowed envelope and validated against the actual roller, chain phase, clearances and contact pattern.
 
-**Equation interpretation hold (verified against page image, not OCR alone):** the printed page 8 image clearly shows the two r_e expressions under separate minimum- and maximum-tooth-form headings. For z=12 and d1=32 mm, they evaluate to 53.76 mm and 82.94 mm respectively, so the labels are mathematically inconsistent if interpreted as direct scalar lower/upper bounds. This is present in the source page image and is not merely an OCR transcription error. Related roller-chain references reproduce the same pair with the max/min assignment reversed. Preserve both equations as separate profile-case equations; do not normalize them into one interval or implement a production contour until the standard publisher/manufacturer clarifies the intended arc definitions in writing or supplies a dimensioned sprocket drawing.
+**Equation/source-notation hold (verified against the scanned page image, not OCR alone):** the JB/T 8545—2010 page 8 image places the two r_e expressions under separate minimum- and maximum-tooth-groove headings. For z=12 and d1=32 mm, the printed expressions evaluate to 53.76 mm and 82.944 mm. Public roller-chain reproductions differ in how the two expressions are labelled as r_e max/min: some reproduce the JB/T labels and others reverse the labels. The pair therefore must not be silently normalized or treated as an ordinary scalar interval. Preserve the JB/T expressions verbatim under their respective profile-case headings; no production tooth contour is to be generated until a controlled interpretation or a dimensioned sprocket drawing matched to the actual chain resolves the notation.
 
 ### Sprocket width and quality notes
 
@@ -218,3 +218,50 @@ No tooth count, center distance, sprocket outside/root diameter, tooth thickness
 For a clearly labeled *experimental-only* study, the next input set must come from the actual machine or its drawing: tooth count for each sprocket, shaft-center coordinates or center distance, bore/shaft dimensions, axial tooth width, sprocket phase reference, and measured or manufacturer-specified roller-pocket/flank dimensions. Once those are available, calculate the C-13T roller-center path, tooth-phase error, minimum running clearance and contact/interference envelope. A positive clearance check is not proof of load-bearing flank contact; contact location and normal direction must be solved from the actual tooth surface.
 
 Until those inputs or a dimensioned manufacturer drawing are available, retain the pitch-circle reference model and keep contact state explicitly unverified. No production CAD or APK change is justified by the current evidence.
+
+
+## 9. Dongbo General Catalogue — full escalator/sprocket section cross-check (2026-12-31)
+
+The user-supplied Dongbo catalogue is already indexed in the shared resource archive as `Dongbo-Chain-DBC-General-Catalogue (1).pdf`, Telegram message 87. The distributor-hosted full PDF was also checked at its relevant page ranges:
+- Escalator chain section: printed page 107. The C-13T row explicitly gives pitch 68.4 mm, roller diameter 32 mm, inner width 21 mm and breaking load 13,000 kgf. The preceding Type-C illustration is a generic chain construction view, not a C-13T sprocket drawing.
+- Sprocket section contents: printed page 116 begins standard roller-chain sprockets; page 128 begins double-pitch-chain sprockets; page 132 begins standard-conveyor-chain sprockets. The inspected sprocket section pages 114–134 do not identify a C-13T escalator-step-chain sprocket family or a C-13T-matched tooth profile.
+- The generic standard roller-chain and conveyor-chain sprocket tables must not be applied to the escalator C-13T chain merely because the same supplier publishes them.
+
+### DBC C-13T vs Donghua C-13T-14.29
+
+| Parameter | Dongbo DBC C-13T | Donghua C-13T-14.29 | Disposition |
+|---|---:|---:|---|
+| Pitch | 68.4 mm | 68.4 mm | Match |
+| Roller diameter | 32 mm | 32 mm | Match |
+| Inner width | 21.0 mm | 20.6 mm | 0.4 mm difference; keep separate |
+| Breaking strength | 13,000 kgf | Qmin 127.4 kN; Q0 140 kN | 13,000 kgf ≈127.49 kN, numerically close to Qmin, but test basis is not stated as equivalent |
+| Pin/bush/plate detail | Not given in this row | More detailed table values published | Do not fill DBC gaps from Donghua |
+
+The DBC record is now retained as a separate `reference-data-only` entry in `manufacturerReferenceCatalog.ts`. It is not a substitute or interchangeability declaration for the selected Donghua chain. The calculated kgf-to-kN conversion is a unit normalization only; it does not make the test methods equivalent, and neither breaking-strength value is an allowable working load.
+
+### 19-link component separation
+
+The 19-link reference remains a separate handrail rotary/newel-chain investigation. It is not the C-13T main step chain, whose manufacturer row specifies six chain pitches per step (410.4 mm). No 19-link count is assigned to the C-13T loop.
+
+### Code and test audit
+
+- `mechanismKinematics.ts` derives a pitch-circle radius and discrete pitch points from a configured tooth count. It does not construct tooth-flank or root geometry.
+- `applyEscalatorChainManufacturerProfile` intentionally clears unsourced roller width and tooth-pocket width when the Donghua profile is applied.
+- `mechanismAssemblyIntegration.ts` creates zero-volume chain-link pitch references, not plate/bush solids or a sprocket B-rep.
+- `engineeringProjectModel.tsx` now calls the escalator chain assembly builder and records sprocket-contact blocking reasons. The chain references move with the central mechanism but do not constitute a physical chain-link assembly.
+- Existing kinematics tests use generic fixtures (including 100 mm pitch, 12 teeth and a 58 mm test pocket); those are algorithm fixtures, not the project's selected machine dimensions or approved sprocket data.
+- The escalator envelope calculator remains a conceptual layout estimator and is separate from the C-13T chain/sprocket mechanism model.
+
+### Current disposition
+
+- Dongbo C-13T and Donghua C-13T-14.29: separate catalogue references with explicit differences.
+- Main C-13T chain loop count: derive only from an approved/measured closed-loop path; do not use 19 links.
+- Sprocket tooth count, tooth-root/flank profile, tooth width, hub/bore/keyway and exact shaft geometry: `UNRESOLVED`.
+- Contact state: no production flank contact or manufacturing B-rep approved.
+- No APK, Production deployment or manufacturing release was performed.
+
+Sources:
+- Dongbo General Catalogue (full PDF, distributor-hosted copy): https://meggroup.com.au/wp-content/uploads/sites/2/2023/07/Dongbo-Chain-DBC-General-Catalogue.pdf
+- JB/T 8545—2010 public text preview: https://www.bzxz.net/bzxz/150442.html
+- Example of a public roller-chain reproduction using the same r_e labels as the JB/T text: https://patents.justia.com/patent/7534182
+- Example of an engineering reference reproducing the reversed r_e max/min assignment: https://www.yeyulingfeng.com/wendang/91874657.html
