@@ -62,7 +62,7 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator",initialCat
  const [selectedCloudVersion,setSelectedCloudVersion]=useState("");
  const restoreCloudProject=useCallback((model:typeof project)=>setProject(model),[setProject]);
  const cloud=useEngineeringCloudPersistence(project,restoreCloudProject);
- const { load: loadCloudProject, saveNow: saveCloudProjectNow } = cloud;
+ const { load: loadCloudProject, saveNow: saveCloudProjectNow, projectId: cloudProjectId, status: cloudStatus } = cloud;
  const { setProject: setHistoryProject } = history;
  const [legacyProjectLoadState,setLegacyProjectLoadState]=useState<"loading"|"ready"|"error">(legacyProjectId?"loading":"ready");
  const [legacyProjectLoadError,setLegacyProjectLoadError]=useState("");
@@ -91,9 +91,9 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator",initialCat
   return()=>{active=false;};
  },[legacyProjectId,loadCloudProject,setHistoryProject]);
  useEffect(()=>{
-  if(!legacyProjectId||legacyProjectLoadState!=="ready"||project.legacySourceProjectId!==legacyProjectId||cloud.projectId||cloud.status!=="local")return;
+  if(!legacyProjectId||legacyProjectLoadState!=="ready"||project.legacySourceProjectId!==legacyProjectId||cloudProjectId||cloudStatus!=="local")return;
   void cloud.saveNow();
- },[legacyProjectId,legacyProjectLoadState,project.legacySourceProjectId,cloud.projectId,cloud.status,saveCloudProjectNow]);
+ },[legacyProjectId,legacyProjectLoadState,project.legacySourceProjectId,cloudProjectId,cloudStatus,saveCloudProjectNow]);
  const derived=useMemo(()=>deriveEngineeringProject(project),[project]);
  const parts=derived.parts;
  const viewportParts=motionPreviewParts||parts;
