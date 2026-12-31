@@ -34,6 +34,26 @@ describe("traceable manufacturer reference catalog", () => {
     expect(chain?.note).toContain("not an allowable working load");
   });
 
+  it("retains SKF C-13T and Otis sprocket data as separate comparison-only sources", () => {
+    const skf = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "skf-phc-c13t-independent-chain-crosscheck");
+    const otis = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "otis-step-chain-sprocket-comparative-reference");
+    expect(skf).toMatchObject({ manufacturer: "SKF", category: "step-chain", geometryStatus: "reference-data-only" });
+    expect(skf?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Published pin length L", value: 44.9, unit: "mm" }),
+      expect.objectContaining({ label: "Published pin length Lc", value: 50.75, unit: "mm" }),
+      expect.objectContaining({ label: "Published minimum ultimate tensile strength", value: 127, unit: "kN" }),
+    ]));
+    expect(skf?.note).toContain("do not average or silently normalize");
+    expect(skf?.note).toContain("mass per metre");
+    expect(otis).toMatchObject({ manufacturer: "Otis Elevator Company", category: "sprocket", geometryStatus: "reference-data-only" });
+    expect(otis?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "GO195JV1 teeth", value: 16, unit: "teeth" }),
+      expect.objectContaining({ label: "GO195BN1 teeth", value: 20, unit: "teeth" }),
+    ]));
+    expect(otis?.note).toContain("do not state a matching 68.4 mm pitch/32 mm roller interface");
+    expect(otis?.note).toContain("none of these tooth counts or diameters may be assigned to the IlianaLift C-13T sprocket");
+  });
+
   it("keeps the Hydronic HL 04.06 large-flow hose table out of MHY4 hose selection", () => {
     const hose = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "hydronic-hl0406-large-hose-selection-reference");
     expect(hose).toMatchObject({
