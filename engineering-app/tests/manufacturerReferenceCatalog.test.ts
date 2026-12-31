@@ -34,6 +34,25 @@ describe("traceable manufacturer reference catalog", () => {
     expect(chain?.note).toContain("not an allowable working load");
   });
 
+  it("keeps the Dongbo C-13T supplier cross-check separate from Donghua C-13T-14.29", () => {
+    const dbc = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "dongbo-c13t-dimensional-crosscheck");
+    expect(dbc).toMatchObject({
+      manufacturer: "Dongbo Chain",
+      partNumber: "DBC C-13T",
+      category: "step-chain",
+      geometryStatus: "reference-data-only",
+    });
+    expect(dbc?.values).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Published chain pitch", value: 68.4, unit: "mm" }),
+      expect.objectContaining({ label: "Published roller diameter", value: 32, unit: "mm" }),
+      expect.objectContaining({ label: "Published inner width", value: 21, unit: "mm" }),
+      expect.objectContaining({ label: "Published breaking load", value: 13000, unit: "kgf" }),
+    ]));
+    expect(dbc?.values.find(value => value.label === "Compared with Donghua C-13T")?.value).toContain("0.4 mm difference");
+    expect(dbc?.note).toContain("does not state that its breaking-load field uses the same minimum-strength test basis");
+    expect(dbc?.note).toContain("does not publish a C-13T escalator-step-chain sprocket drawing");
+  });
+
   it("retains the current MGV25M manufacturer installation constraints", () => {
     const machine = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === "montanari-mgv25m-mgv25152803b700");
     expect(machine?.sourceRevision).toBe("Rev11_04_2026");
