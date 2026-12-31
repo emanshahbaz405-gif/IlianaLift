@@ -4,7 +4,7 @@ export type ManufacturerReferenceComponent = {
   id: string;
   manufacturer: string;
   designation: string;
-  category: "guide-rail" | "step-chain" | "hydraulic-valve" | "hydraulic-power-unit" | "hydraulic-cylinder" | "hydraulic-hose" | "hydraulic-fitting" | "traction-machine" | "traction-rope";
+  category: "guide-rail" | "step-chain" | "sprocket" | "hydraulic-valve" | "hydraulic-power-unit" | "hydraulic-cylinder" | "hydraulic-hose" | "hydraulic-fitting" | "traction-machine" | "traction-rope";
   partNumber?: string | null;
   datasheetUrl?: string | null;
   sourcePublisher?: string;
@@ -674,6 +674,69 @@ export const MANUFACTURER_REFERENCE_CATALOG: readonly ManufacturerReferenceCompo
       { label: "Assembly validation", value: "Use Parker hose + exact Parker-approved fitting series/SKU and Parker crimp specifications; do not assume one series across catalog editions" }
     ],
     note: "This record represents a documented Parker hose/fitting family pairing, not an individual fitting SKU. Do not use a generic DIN 24-degree or BSP end unless its interface is independently confirmed against the actual jack port. A fitting from this family must not be used on Gates G2 unless Gates/Parker approve the exact mixed-brand assembly.",
+  },
+  {
+    id: "skf-phc-c13t-independent-chain-crosscheck",
+    manufacturer: "SKF",
+    designation: "PHC C-13T · independent escalator-chain catalogue cross-check",
+    category: "step-chain",
+    sourcePublisher: "SKF",
+    sourceUrl: "https://cdn.skfmediahub.skf.com/api/public/0901d1968028f41e/pdf_preview_medium/0901d1968028f41e_pdf_preview_medium.pdf#page=61",
+    sourceDocument: "SKF Conveyor Chains · Escalator step series · printed page 59",
+    sourceRevision: "Catalogue dated 2009-06-06",
+    sourceStatus: "catalogue-reference-needs-current-revision-review",
+    geometryStatus: "reference-data-only",
+    values: [
+      { label: "Published chain pitch", value: 68.4, unit: "mm" },
+      { label: "Published roller diameter", value: 32, unit: "mm" },
+      { label: "Published inner width", value: 20.6, unit: "mm" },
+      { label: "Published pin diameter", value: 14.29, unit: "mm" },
+      { label: "Published bush diameter d3", value: 23.5, unit: "mm" },
+      { label: "Published bush diameter d4", value: 28.5, unit: "mm" },
+      { label: "Published bush length L1", value: 40.85, unit: "mm" },
+      { label: "Published pin length L", value: 44.9, unit: "mm" },
+      { label: "Published pin length Lc", value: 50.75, unit: "mm" },
+      { label: "Published plate height", value: 38.5, unit: "mm" },
+      { label: "Published plate thickness", value: 4.8, unit: "mm" },
+      { label: "Published distance between steps", value: 410.4, unit: "mm" },
+      { label: "Published minimum ultimate tensile strength", value: 127, unit: "kN" },
+      { label: "Published average tensile strength", value: 140, unit: "kN" },
+      { label: "Published mass per metre", value: 2.3, unit: "kg/m" }
+    ],
+    note: "Independent SKF Conveyor Chains catalogue row for PHC C-13T, printed page 59. Most geometry agrees with Donghua C-13T-14.29, but SKF prints L=44.9 mm and Lc=50.75 mm versus Donghua 45.0 and 50.85 mm, and Qmin=127 kN versus Donghua 127.4 kN. Keep both supplier rows separate; do not average or silently normalize the 0.1 mm/0.4 kN differences. SKF's q is mass per metre, whereas Donghua's q is weight per step, so those values are not directly comparable. SKF also gives generic sprocket-selection guidance (larger sprocket preferred where feasible; odd tooth count can improve wear through hunting), not a C-13T-specific tooth count or mating sprocket drawing.",
+  },
+  {
+    id: "otis-step-chain-sprocket-comparative-reference",
+    manufacturer: "Otis Elevator Company",
+    designation: "Otis escalator step-chain sprocket families · comparison only",
+    category: "sprocket",
+    sourcePublisher: "Otis Elevator Company",
+    sourceUrl: "https://otiswave.otis.com/Documents/CAT/OSC%20Parts%20Catalog%20Ch.%205%20Escalator%20Parts.pdf#page=141",
+    secondarySourceUrl: "https://otiswave.otis.com/Documents/SPL/51-GAA26170D.pdf#page=3",
+    sourceDocument: "OSC Parts Catalog Ch.5 · printed pp.140–141; SPL 51-GAA26170D · pp.3 and 6",
+    sourceRevision: null,
+    sourceStatus: "catalogue-reference-needs-current-revision-review",
+    geometryStatus: "reference-data-only",
+    values: [
+      { label: "GO195JV1 teeth", value: 16, unit: "teeth" },
+      { label: "GO195JV1 reference outside diameter", value: 699, unit: "mm" },
+      { label: "GO195JV1 overall width", value: 48, unit: "mm" },
+      { label: "GO195JC4 teeth", value: 16, unit: "teeth" },
+      { label: "GO195JC4 reference outside diameter", value: 699, unit: "mm" },
+      { label: "GO195JC4 stated inside diameter", value: 350, unit: "mm" },
+      { label: "GO195JC4 overall width", value: 53, unit: "mm" },
+      { label: "GO195BN1 teeth", value: 20, unit: "teeth" },
+      { label: "GO195BN1 reference outside diameter", value: 866, unit: "mm" },
+      { label: "195EW1 teeth", value: 20, unit: "teeth" },
+      { label: "195EW1 reference outside diameter", value: 897, unit: "mm" },
+      { label: "195DF1 teeth", value: 20, unit: "teeth" },
+      { label: "195DF1 reference outside diameter", value: 897, unit: "mm" },
+      { label: "195FX1 teeth", value: 16, unit: "teeth" },
+      { label: "195FX1 reference outside diameter", value: 724, unit: "mm" },
+      { label: "A195DF2 teeth", value: 20, unit: "teeth" },
+      { label: "A195DF2 reference outside diameter", value: 897, unit: "mm" }
+    ],
+    note: "Otis OEM catalogue and spare-parts leaflets provide genuine step-chain sprocket part numbers and some tooth counts/envelope dimensions for specific Otis families (506/506SL, J/UB/UBSL, R/RB/RBC). The SPL exploded views show sprocket assemblies but are not dimensioned manufacturing drawings. The documents do not identify a Donghua/Hitachi C-13T chain, do not state a matching 68.4 mm pitch/32 mm roller interface, and do not provide tooth-root/flank profile, hub/bore/keyway detail for the selected C-13T. This is an OEM comparison only; none of these tooth counts or diameters may be assigned to the IlianaLift C-13T sprocket.",
   },
   {
     id: "hydronic-hl0406-large-hose-selection-reference",
