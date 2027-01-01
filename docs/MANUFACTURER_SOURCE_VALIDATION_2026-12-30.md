@@ -475,7 +475,7 @@ The current official Montanari manual was reopened directly from the manufacture
 
 For the 210 V / 120 rpm / 5.5 kW row, code MGV25152803B700, Table 6 lists:
 - Rated torque 385 N·m; maximum torque 665 N·m.
-- Rotor/motor inertia column I = 0.2 kg·m².
+- Machine inertia field I = 0.2 kg·m².
 - Duty rating 240 starts/hour, 40% ED (S5).
 - Static load limits are direction-dependent: 3,400 kg downward, 1,800 kg upward and 1,000 kg lateral (installation section / Fig. 11).
 - Machine mass 180 kg.
