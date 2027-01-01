@@ -13,6 +13,7 @@ import { createEngineeringProject, deriveEngineeringProject, updateEngineeringMe
 import { buildEngineeringFeatureGraph } from "../src/engineering/cadFeatureGraph";
 import { buildPulleyRopePath, solvePulleyCommonTangent } from "../src/engineering/pulleyRopeGeometry";
 import { detectMeshInterferences } from "../src/engineering/cadKernel";
+import { renderEscalatorChainReferenceDrawing } from "../src/engineering/escalatorChainReferenceDrawing";
 
 const elevator = (reeving: "1:1" | "2:1"): ElevatorTractionDefinition => ({
   kind: "elevator-traction",
@@ -531,6 +532,30 @@ describe("Central elevator and escalator mechanism kinematics", () => {
       changed.sketches?.find(sketch => sketch.id === "escalator-guide-rail-main-path-left")?.revision,
     );
     expect(buildEngineeringFeatureGraph(changed).staleSketches).toEqual([]);
+  });
+
+  it("derives a dimensioned C-13T chain reference drawing from the selected manufacturer profile only", () => {
+    const profile = ESCALATOR_CHAIN_MANUFACTURER_PROFILES.find(item => item.id === "donghua-c-13t-14-29");
+    expect(profile).toBeDefined();
+    const definition = applyEscalatorChainManufacturerProfile({
+      ...escalator,
+      closedPath: [
+        { x: 0, y: 0, z: 0 }, { x: 205.2, y: 0, z: 0 },
+        { x: 205.2, y: 0, z: 205.2 }, { x: 0, y: 0, z: 205.2 },
+        { x: 0, y: 0, z: 0 },
+      ],
+    }, "donghua-c-13t-14-29");
+    const drawing = renderEscalatorChainReferenceDrawing(profile!);
+    expect(drawing).toContain("6 × 68.40 = 410.40 mm");
+    expect(drawing).toContain("Roller outside diameter max.: 32 mm");
+    expect(drawing).toContain("Pin diameter: 14.29 mm");
+    expect(drawing).toContain("b1 = 20.6 mm");
+    expect(drawing).toContain("NOT FOR MANUFACTURE");
+    expect(drawing).not.toContain("SPROCKET TOOTH PROFILE VERIFIED");
+    const project = updateEngineeringMechanism(createEngineeringProject("escalator", "C-13T chain drawing"), definition, 0);
+    const derived = deriveEngineeringProject(project);
+    expect(derived.drawings.chainReference).toBe(drawing);
+    expect(derived.mechanismPose && "linkCount" in derived.mechanismPose ? derived.mechanismPose.linkCount : undefined).toBe(12);
   });
 
 });
