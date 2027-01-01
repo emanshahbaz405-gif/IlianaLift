@@ -115,3 +115,10 @@ Artifacts:
 5. Keep all current outputs preliminary until those source and standards gates are closed by engineering review.
 
 The central calculation, report/CAD parity, revision-gated BOM and automated 1:1/2:1 regression work are implemented and green. Manufacturer groove-contact validation and final safety/design approval are not complete. No APK or Production deployment was performed.
+
+
+## Controlled engineering sign-off traceability matrix — 2027-01-01
+
+The four remaining traction-drive engineering sign-off gates are now mapped to actual calculation inputs, downstream report/CAD/BOM outputs, required manufacturer/standard evidence, acceptance criteria and an evidence-register template. See [TRACTION_ENGINEERING_SIGNOFF_TRACEABILITY_MATRIX_2027-01-01.md](TRACTION_ENGINEERING_SIGNOFF_TRACEABILITY_MATRIX_2027-01-01.md).
+
+This is a documentation-only traceability change. It does not modify calculation formulas, default values or code. G1–G4 remain OPEN until project-specific source documents are verified and engineering review is recorded. No APK or Production deployment was performed.
