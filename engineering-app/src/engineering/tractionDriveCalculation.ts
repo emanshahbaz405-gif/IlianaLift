@@ -43,6 +43,7 @@ export type TractionDriveCalculation = {
   requiredSheaveSpeedRpm: number;
   steadySheaveMechanicalPowerKw: number;
   peakSheaveMechanicalPowerKw: number;
+  steadyDriveInputPowerKw: number;
   estimatedDriveInputPowerKw: number;
   limitations: string[];
 };
@@ -138,6 +139,7 @@ export function calculateTractionDriveModel(input: TractionDriveCalculationInput
     requiredSheaveSpeedRpm,
     steadySheaveMechanicalPowerKw,
     peakSheaveMechanicalPowerKw,
+    steadyDriveInputPowerKw: steadySheaveMechanicalPowerKw / input.driveEfficiency,
     estimatedDriveInputPowerKw: peakSheaveMechanicalPowerKw / input.driveEfficiency,
     limitations: [
       "Rope length is estimated as travel × reeving ratio; actual rope path, terminations, compensation ropes and suspended-length distribution require the approved reeving drawing.",
