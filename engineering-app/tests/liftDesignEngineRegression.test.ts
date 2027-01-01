@@ -56,12 +56,12 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(configured.tractionCalculation).toMatchObject({
       status: "calculated",
       reevingFactor: 2,
-      maximumStaticTensionPerRopeKN: 1.22583125,
-      dynamicTensionPerRopeKN: 1.838746875,
+      maximumStaticTensionPerRopeKN: 1.269961175,
+      dynamicTensionPerRopeKN: 1.9049417625,
       effectiveBreakingLoadPerRopeKN: 36,
       requiredSheaveTorqueNm: 323.61945,
     });
-    expect(configured.tractionCalculation?.screeningStrengthRatio).toBeCloseTo(36 / 1.838746875, 8);
+    expect(configured.tractionCalculation?.screeningStrengthRatio).toBeCloseTo(36 / 1.9049417625, 8);
     expect(configured.tractionCalculation?.requiredSheaveSpeedRpm).toBeCloseTo(95.49296586, 7);
     expect(configured.tractionCalculation?.estimatedSheaveMechanicalPowerKw).toBeCloseTo(3.2361945, 7);
     expect(configured.tractionCalculation?.estimatedDriveInputPowerKw).toBeCloseTo(configured.steadyStatePowerEstimateKw, 8);
@@ -246,6 +246,9 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     const result = liftDesignEngine({
       ...base,
       tractionRopeCount: 6,
+      tractionRopeDiameterMm: 10,
+      tractionSheaveGrooveCount: 6,
+      tractionRopeLinearMassKgPerM: 0.5,
       tractionSheaveDiameterMm: 400,
       tractionSuspensionRatio: 1,
       tractionRopeMinimumBreakingLoadKN: 40,
@@ -255,8 +258,8 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(result.tractionCalculation).toMatchObject({
       status: "calculated",
       reevingFactor: 1,
-      maximumStaticTensionPerRopeKN: 2.4516625,
-      dynamicTensionPerRopeKN: 3.67749375,
+      maximumStaticTensionPerRopeKN: 2.495792425,
+      dynamicTensionPerRopeKN: 3.7436886375,
       requiredSheaveTorqueNm: 647.2389,
     });
     expect(result.tractionCalculation?.requiredSheaveSpeedRpm).toBeCloseTo(47.74648293, 7);
