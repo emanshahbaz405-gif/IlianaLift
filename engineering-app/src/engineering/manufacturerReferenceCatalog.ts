@@ -478,7 +478,7 @@ export const MANUFACTURER_REFERENCE_CATALOG: readonly ManufacturerReferenceCompo
       { label: "Winding thermal protection", value: "Embedded PTC probe; winding temperature up to 130 °C; fan activation via thermo-contact" },
       { label: "Cooling fan supply", value: 230, unit: "V AC" },
       { label: "Brake status monitoring", value: "Two microswitch contacts: one NO and one NC" },
-      { label: "Integrated traction sheave diameter", value: 210, unit: "mm" },
+      { label: "210 mm sheave reference option · not selected for project", value: 210, unit: "mm" },
       { label: "210 mm sheave face width F", value: 106, unit: "mm" },
       { label: "210 mm sheave compatible rope diameter", value: 6.5, unit: "mm" },
       { label: "210 mm sheave rope count / pitch", value: "3–8 ropes / 12 mm; 9–10 ropes / 9.5 mm" },
