@@ -365,6 +365,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   } else {
    warnings.push("محاسبه مرکزی کشش کامل نیست؛ قطر طناب، تعداد شیار، تعداد طناب، جرم خطی، MBL، نسبت تعلیق، ضریب دینامیکی، بازده سرطناب و قطر فلکه باید تکمیل شوند.");
   }
+  warnings.push("نسبت MBL و حاشیه کشش فقط شاخص‌های غربالگری‌اند و معیار پذیرش استاندارد یا تأیید ایمنی طناب نیستند؛ استاندارد و ویرایش قابل اعمال باید جداگانه بررسی شوند.");
   if(p.tractionMachineRatedPowerKw===undefined)warnings.push("توان نامی موتور در مدل مرکزی ثبت نشده؛ امکان مقایسه توان موردنیاز با ظرفیت موتور وجود ندارد.");
   if(p.tractionMachineRatedTorqueNm===undefined)warnings.push("گشتاور نامی موتور در مدل مرکزی ثبت نشده؛ امکان کنترل ظرفیت گشتاور موتور وجود ندارد.");
   if(p.tractionMachineRatedRpm===undefined&&baseValidation.tractionConfiguration?.machineRatedRpm===null)warnings.push("سرعت نامی موتور در مدل مرکزی ثبت نشده؛ گشتاور موتور قابل محاسبه نیست.");
