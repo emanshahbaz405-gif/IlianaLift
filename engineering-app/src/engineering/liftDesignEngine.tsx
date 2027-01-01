@@ -523,7 +523,6 @@ export function liftDesignEngine(input: LiftDesignInput, accelerationMs2 = 0): L
     steadySheaveTorqueNm: centralTractionModel?.steadySheaveTorqueNm ?? null,
     accelerationIncrementPerRopeKN: centralTractionModel?.accelerationIncrementPerRopeKN ?? null,
     peakSheaveTorqueNm: centralTractionModel?.peakSheaveTorqueNm ?? null,
-    requiredSheaveSpeedRpm: centralTractionModel?.requiredSheaveSpeedRpm ?? null,
     steadySheaveMechanicalPowerKw: centralTractionModel?.steadySheaveMechanicalPowerKw ?? null,
     peakSheaveMechanicalPowerKw: centralTractionModel?.peakSheaveMechanicalPowerKw ?? null,
     sheaveToRopeDiameterRatio: centralTractionModel?.sheaveToRopeDiameterRatio ?? null,
