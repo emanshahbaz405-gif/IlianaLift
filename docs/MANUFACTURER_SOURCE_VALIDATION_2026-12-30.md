@@ -505,3 +505,14 @@ A freely accessible supplier drawing was located at Gravit's MGV25M product reco
 - The PDF drawing provides orthographic machine-envelope and mounting dimensions, including 568 mm overall length, 344 mm vertical envelope and a 244 mm sheave diameter callout on the drawing.
 
 This is a supplier configuration drawing, not a confirmed IlianaLift order/nameplate. It is not the previously recorded 210 V / 120 rpm / 5.5 kW reference row and must remain a separate configuration. The drawing shows the pulley externally but does **not** dimension the groove cross-section, groove angle, undercut, rope seating/contact pressure or full shaft/rope interface. It therefore improves the public evidence set for the 240 mm / 7-rope assembly envelope but does not close G2, certify traction, or authorize CAD manufacturing geometry. No 240 mm configuration was selected in the project by this research.
+
+
+## 12. Hydronic public spare-parts catalogue recheck — jack-side port remains unavailable
+
+The public Hydronic HL 04.06/04.07 spare-parts PDF was reopened as a final check against the MINI 80×5 port blocker:
+- Source: https://hydroniclift.it/wp-content/uploads/2023/04/4-SPARE-PARTS-AND-COMPONENTS.pdf
+- HL 04.06 Rev.D (2010-04), printed page 8: hose-selection table covers pump flows from 50 to 500 L/min and lists only 1, 1¼, 1½ and 2 inch hose families, with generic cylindrical BSP fittings. This does not size the MHY4 8–35 L/min power-unit range and does not identify the MINI 80×5 jack port.
+- HL 04.07 Rev.E, rupture-valve drawing and setting sequence: provides valve selection/installation information for the listed H300/TRA 200/FULL RANGE configurations. It does not publish the missing Hydronic MINI 80×5 lower-port thread, seal, bore, axis, centre coordinate or connector projection.
+- The catalogue also distinguishes the rupture-valve jack-side fitting from power-unit-side hose connection; none of those generic interfaces can be transferred to the unresolved MINI 80×5 port.
+
+**Decision unchanged:** keep the MINI 80×5 lower pressure port position and connector unresolved. Do not select a hose end, draw a route, or infer the missing interface from the 50–500 L/min table, MHY4 power-unit fittings, KLEEMANN KZA or GMV drawings. The hydraulic route schema and validator are implemented; the remaining blocker is the exact manufacturer/project interface evidence, not a missing software feature.
