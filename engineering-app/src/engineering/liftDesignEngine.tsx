@@ -254,6 +254,7 @@ export type LiftDesignResult = {
     peakSheaveTorqueNm: number | null;
     steadySheaveMechanicalPowerKw: number | null;
     peakSheaveMechanicalPowerKw: number | null;
+    steadyDriveInputPowerKw: number | null;
     sheaveToRopeDiameterRatio: number | null;
     effectiveBreakingLoadPerRopeKN: number | null;
     screeningStrengthRatio: number | null;
@@ -525,6 +526,7 @@ export function liftDesignEngine(input: LiftDesignInput, accelerationMs2 = DEFAU
     peakSheaveTorqueNm: centralTractionModel?.peakSheaveTorqueNm ?? null,
     steadySheaveMechanicalPowerKw: centralTractionModel?.steadySheaveMechanicalPowerKw ?? null,
     peakSheaveMechanicalPowerKw: centralTractionModel?.peakSheaveMechanicalPowerKw ?? null,
+    steadyDriveInputPowerKw: centralTractionModel?.steadyDriveInputPowerKw ?? null,
     sheaveToRopeDiameterRatio: centralTractionModel?.sheaveToRopeDiameterRatio ?? null,
     effectiveBreakingLoadPerRopeKN: centralTractionModel?.effectiveBreakingLoadPerRopeKN ?? null,
     screeningStrengthRatio: centralTractionModel?.screeningStrengthRatio ?? null,
@@ -560,7 +562,7 @@ export function liftDesignEngine(input: LiftDesignInput, accelerationMs2 = DEFAU
   }
   if (input.carMassKg === 0) warnings.push("Enter the measured or manufacturer-specified empty car mass before using the drive-load estimate.");
   if (personRatedSystem) warnings.push("The 75 kg/person value is a preliminary project assumption, not a code-approved capacity or car-area rule.");
-  warnings.push(input.drive === "hydraulic" ? "Hydraulic power is a simplified car-plus-load estimate; pressure losses, pump flow, cylinder geometry, oil temperature, valve behaviour, duty cycle and safety factors are excluded." : "Traction power is a steady-state worst-case imbalance estimate; acceleration, friction, sheave losses, rope mass, duty cycle and safety factors are excluded.");
+  warnings.push(input.drive === "hydraulic" ? "Hydraulic power is a simplified car-plus-load estimate; pressure losses, pump flow, cylinder geometry, oil temperature, valve behaviour, duty cycle and safety factors are excluded." : "Traction steady-state power is a worst-case imbalance estimate; a separate acceleration-adjusted peak estimate is available when the central rope and sheave inputs are complete. Actual friction, sheave losses, drivetrain inertia, duty cycle and standards safety factors remain outside this preliminary model.");
   warnings.push("Shaft clearances are envelope differences only; guide rails, brackets, counterweight, buffers, doors and installation tolerances are not checked.");
 
   const driveArrangement = input.drive === "hydraulic" ? "hydraulic" : (input.machineRoomArrangement ?? "mrl");
