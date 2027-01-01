@@ -173,14 +173,15 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
  assumptions.push("خروجی این تحلیل از نسخه "+project.revision+" مدل مرکزی و پارامترهای حل‌شده همان نسخه مشتق شده است.");
  if(project.equipmentType==="elevator"){
   const p=resolveProjectParameterValues(project) as LiftDesignInput;
-  const baseValidation=liftDesignEngine(p);
+  const acc=read("accelerationMs2",.01,10);
+  const baseValidation=liftDesignEngine(p,acc);
   for(const error of baseValidation.errors)warnings.push("ورودی پایه آسانسور نامعتبر است: "+error);
   for(const warning of baseValidation.warnings)if(!(p.drive==="hydraulic"&&warning.includes("dedicated hydraulic analysis")))warnings.push(warning);
   const ratedLoad=resolveLiftRatedLoad(p).ratedLoadKg,travel=p.travelMm/1000,efficiency=Math.max(.01,Math.min(1,p.efficiency));
   const personRated=isPersonRatedLiftSystem(p.system);
   const population=personRated?read("populationServed",1,1000000,true):0,peakDemand=personRated?read("peakDemandPercent",0,1):0,loadFactor=personRated?read("carLoadFactor",.1,1):0;
   const doorCycle=personRated?read("doorCycleSeconds",0,120):0,transfer=personRated?read("passengerTransferSeconds",0,60):0,stopTime=personRated?read("floorStopTimeSeconds",0,60):0,liftCount=personRated?read("numberOfLifts",1,100,true):1;
-  const acc=read("accelerationMs2",.01,10),decel=read("decelerationMs2",.01,10);
+  const decel=read("decelerationMs2",.01,10);
   const accelDistance=p.speedMs*p.speedMs/(2*acc),stopDistance=p.speedMs*p.speedMs/(2*decel);
   const passengersPerTrip=personRated?Math.max(1,p.ratedPersons*loadFactor):0,expectedStops=personRated?Math.max(0,p.floors*(1-Math.pow(1-1/Math.max(1,p.floors),passengersPerTrip))):0;
   const averageReversalHeight=personRated?travel*passengersPerTrip/(passengersPerTrip+1):0,cruiseDistance=personRated?Math.max(0,2*averageReversalHeight-accelDistance-stopDistance):0;
