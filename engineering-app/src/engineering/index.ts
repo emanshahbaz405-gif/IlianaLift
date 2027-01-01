@@ -23,3 +23,5 @@ export * from "./engineeringAnalysis";
 export * from "./engineeringHistory";
 export * from "./occtFeatureExecutor";
 export * from "./occtRuntime";
+
+export * from "./escalatorChainReferenceDrawing";
