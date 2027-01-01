@@ -96,3 +96,25 @@
 | G4 — خستگی و ایمنی | OPEN — ارزیابی کامل مطابق استاندارد قابل اعمال لازم است |
 
 **نتیجه:** ماتریس و نگاشت ردیابی مستند شده‌اند؛ هیچ تأیید مهندسی نهایی صادر نشده است. محاسبات فعلی بدون تغییر باقی مانده‌اند. APK ساخته نشده و Production منتشر نشده است.
+
+
+## تکمیل جزئی دفتر شواهد — MGV25M / دروازه G3
+
+مدرک عمومی رسمی زیر برای مرجع MGV25M بررسی و به کاتالوگ مرجع پروژه متصل شد:
+
+- Montanari MGV25 Range Installation, Use and Maintenance، بازنگری REV11_04_2026، تاریخ 2026-04-16.
+- جدول 6، صفحه چاپی 12: اینرسی 0.2 kg·m²، چرخه کاری 240 starts/hour با 40% ED، گشتاور نامی 385 N·m، گشتاور حداکثر 665 N·m، جرم 180 kg؛ ترمز RTW350 با 2×410 N·m، 2×82 W، 207 VDC و 2×0.4 A.
+- صفحه چاپی 22: حفاظت حرارتی PTC، دمای سیم‌پیچ تا 130 °C و فعال‌سازی فن از طریق thermo-contact.
+- صفحه چاپی 17، جدول 14 و شکل 4: گزینه‌های فلکه و پاکت ابعادی؛ بدون مقطع کامل شیار.
+- صفحه چاپی 24: بار استاتیکی جهت‌دار و اتصالات نصب.
+- منبع رسمی: https://www.montanarigiulio.com/wp-content/uploads/2025/06/MANUALE_MGV25_RANGE_ENG_REV11.pdf
+
+| Evidence ID | Gate | پارامتر/ادعا | مرجع دقیق | مقدار ثبت‌شده | وضعیت |
+|---|---|---|---|---|---|
+| E-G3-002 | G3 | اینرسی ماشین MGV25M | Rev11، جدول 6، صفحه چاپی 12 | 0.2 kg·m² | VERIFIED AS CATALOG REFERENCE; exact order/nameplate pending |
+| E-G3-003 | G3 | چرخه کاری | Rev11، جدول 6، صفحه چاپی 12 | 240 starts/hour، 40% ED، S5 | VERIFIED AS CATALOG REFERENCE; project duty match pending |
+| E-G3-004 | G3 | مشخصات ترمز RTW350 | Rev11، جدول 6، صفحه چاپی 12 | 2×410 N·m؛ 2×82 W؛ 207 VDC؛ 2×0.4 A | VERIFIED AS CATALOG REFERENCE; stopping analysis pending |
+| E-G3-005 | G3 | حفاظت حرارتی | Rev11، بخش 5.2/صفحه چاپی 22 | PTC؛ تا 130 °C؛ fan thermo-contact | VERIFIED AS CATALOG REFERENCE; project control integration pending |
+| E-G3-006 | G3 | انتخاب دقیق مدل/ولتاژ/سرعت | پلاک و order sheet همان دستگاه | — | OPEN — code repeated across multiple electrical rows |
+
+**اصلاح مهم:** مقدار چرخه کاری در Rev11 برابر 240 starts/hour است؛ رونویسی قدیمی 180 starts/hour نباید استفاده شود. کاتالوگ مرجع اصلاح/تکمیل شد. این داده‌ها به فرمول محاسبه، تنظیمات پروژه یا تأیید ترمز تزریق نشده‌اند. G3 همچنان OPEN است.
