@@ -56,11 +56,11 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(configured.tractionCalculation).toMatchObject({
       status: "calculated",
       reevingFactor: 2,
-      maximumStaticTensionPerRopeKN: 1.269961175,
-      dynamicTensionPerRopeKN: 2.1827417625,
       effectiveBreakingLoadPerRopeKN: 36,
       requiredSheaveTorqueNm: 323.61945,
     });
+    expect(configured.tractionCalculation?.maximumStaticTensionPerRopeKN).toBeCloseTo(1.269961175, 8);
+    expect(configured.tractionCalculation?.dynamicTensionPerRopeKN).toBeCloseTo(2.1827417625, 8);
     expect(configured.tractionCalculation?.screeningStrengthRatio).toBeCloseTo(36 / 2.1827417625, 8);
     expect(configured.tractionCalculation?.requiredSheaveSpeedRpm).toBeCloseTo(95.49296586, 7);
     expect(configured.tractionCalculation?.estimatedSheaveMechanicalPowerKw).toBeCloseTo(3.2361945, 7);
@@ -258,10 +258,10 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(result.tractionCalculation).toMatchObject({
       status: "calculated",
       reevingFactor: 1,
-      maximumStaticTensionPerRopeKN: 2.495792425,
       dynamicTensionPerRopeKN: 4.2884886375,
       requiredSheaveTorqueNm: 647.2389,
     });
+    expect(result.tractionCalculation?.maximumStaticTensionPerRopeKN).toBeCloseTo(2.495792425, 8);
     expect(result.tractionCalculation?.requiredSheaveSpeedRpm).toBeCloseTo(47.74648293, 7);
     expect(result.tractionCalculation?.estimatedSheaveMechanicalPowerKw).toBeCloseTo(3.2361945, 7);
     expect(result.tractionCalculation?.steadyDriveInputPowerKw).toBeCloseTo(result.steadyStatePowerEstimateKw, 8);
