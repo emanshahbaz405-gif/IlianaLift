@@ -1,5 +1,5 @@
 import { MANUFACTURER_REFERENCE_CATALOG } from "./manufacturerReferenceCatalog";
-import { calculateTractionDriveModel } from "./tractionDriveCalculation";
+import { calculateTractionDriveModel, DEFAULT_TRACTION_ACCELERATION_MS2 } from "./tractionDriveCalculation";
 
 export type ElevatorEntranceSide = "front" | "rear" | "left" | "right";
 export type ElevatorDoorOpening = "side" | "center" | "telescopic";
@@ -291,7 +291,7 @@ export function resolveLiftRatedLoad(input: LiftDesignInput): { ratedLoadKg: num
   return { ratedLoadKg: input.ratedPersons * 75, basis: "legacy-fallback" };
 }
 
-export function liftDesignEngine(input: LiftDesignInput, accelerationMs2 = 0): LiftDesignResult {
+export function liftDesignEngine(input: LiftDesignInput, accelerationMs2 = DEFAULT_TRACTION_ACCELERATION_MS2): LiftDesignResult {
   const errors: string[] = [];
   const warnings: string[] = [];
   const tractionMachineCatalog = input.drive === "traction" && input.tractionMachineCatalogId
