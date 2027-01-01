@@ -1,3 +1,4 @@
+import type { LiftDesignResult } from "./liftDesignEngine";
 import type { EngineeringPart, EngineeringProjectModel } from "./engineeringProjectModel";
 import type { CadSketch } from "./cadAdvanced";
 import type { ManufacturerEvidence } from "./manufacturerEvidence";
@@ -265,18 +266,20 @@ export function exportProjectUrdf(project:EngineeringProjectModel,parts:Engineer
   return "<?xml version=\"1.0\"?>\n<robot name=\""+safe(project.name)+"\">\n"+links.join("\n")+"\n"+joints.join("\n")+"\n</robot>\n";
 }
 
-export function exportEngineeringBomCsv(parts:EngineeringPart[],sourceRevision?:number):string {
+export function exportEngineeringBomCsv(parts:EngineeringPart[],sourceRevision?:number,tractionCalculation?:LiftDesignResult["tractionCalculation"],calculationSourceRevision?:number):string {
   const groups=new Map<string,EngineeringPart[]>();
   for(const part of parts){
     const evidence:ManufacturerEvidence=part.manufacturerEvidence||{status:"unverified"};
     const key=JSON.stringify([part.kind,part.material,part.manufacturer||"",part.manufacturerPartNumber||"",part.width,part.depth,part.height,part.densityKgM3??null,part.unitCost??null,part.currency||"",part.sourceReference||"",part.certificationReference||"",evidence.status||"unverified",evidence.documentTitle||"",evidence.documentRevision||"",evidence.documentDate||"",evidence.reviewedBy||""]);
     const list=groups.get(key)||[];list.push(part);groups.set(key,list);
   }
-  const rows:Array<Array<string|number>>=[["Part IDs","Name","Category","Quantity","Material","Manufacturer","Manufacturer Part Number","Source Reference","Certification Reference","Manufacturer Evidence Status","Manufacturer Document Title","Manufacturer Document Revision","Manufacturer Document Date","Evidence Reviewed By","Density kg/m3","Volume per unit mm3","Volume Basis","Estimated Mass per unit kg","Estimated Total Mass kg","Unit Cost","Extended Cost","Currency","Width mm","Depth mm","Height mm","Source Project Revision"]];
+  const calculationCurrent=sourceRevision!==undefined&&calculationSourceRevision===sourceRevision;
+  const calculationStatus=tractionCalculation===null||tractionCalculation===undefined?"not-applicable":!calculationCurrent?"stale":tractionCalculation.status;
+  const rows:Array<Array<string|number>>=[["Part IDs","Name","Category","Quantity","Material","Manufacturer","Manufacturer Part Number","Source Reference","Certification Reference","Manufacturer Evidence Status","Manufacturer Document Title","Manufacturer Document Revision","Manufacturer Document Date","Evidence Reviewed By","Density kg/m3","Volume per unit mm3","Volume Basis","Estimated Mass per unit kg","Estimated Total Mass kg","Unit Cost","Extended Cost","Currency","Width mm","Depth mm","Height mm","Source Project Revision","Traction Calculation Source Revision","Traction Calculation Status","Suspension Ratio","Design Rope Tension per Rope kN","Peak Sheave Torque N·m","Peak Sheave Speed rpm","Peak Drive Input Power kW"]];
   for(const group of groups.values()){
     const part=group[0],quantity=group.length,exactVolume=Number(part.occtMesh?.volumeMm3),hasExactVolume=Number.isFinite(exactVolume)&&exactVolume>0,geometry=hasExactVolume?placedMesh(part):null,volume=hasExactVolume?exactVolume*Math.pow(geometry?.scale??1,3):part.width*part.depth*part.height,mass=part.densityKgM3?volume/1e9*part.densityKgM3:null;
     const evidence:ManufacturerEvidence=part.manufacturerEvidence||{status:"unverified"};
-    rows.push([group.map(item=>item.id).join(";"),part.name,part.kind,quantity,part.material,part.manufacturer||"",part.manufacturerPartNumber||"",part.sourceReference||"",part.certificationReference||"",evidence.status||"unverified",evidence.documentTitle||"",evidence.documentRevision||"",evidence.documentDate||"",evidence.reviewedBy||"",part.densityKgM3??"",volume,hasExactVolume?"OCCT B-rep volume":"Bounding-box estimate",mass??"",mass===null?"":mass*quantity,part.unitCost??"",part.unitCost===undefined?"":part.unitCost*quantity,part.currency||"",part.width,part.depth,part.height,sourceRevision??""]);
+    rows.push([group.map(item=>item.id).join(";"),part.name,part.kind,quantity,part.material,part.manufacturer||"",part.manufacturerPartNumber||"",part.sourceReference||"",part.certificationReference||"",evidence.status||"unverified",evidence.documentTitle||"",evidence.documentRevision||"",evidence.documentDate||"",evidence.reviewedBy||"",part.densityKgM3??"",volume,hasExactVolume?"OCCT B-rep volume":"Bounding-box estimate",mass??"",mass===null?"":mass*quantity,part.unitCost??"",part.unitCost===undefined?"":part.unitCost*quantity,part.currency||"",part.width,part.depth,part.height,sourceRevision??"",calculationCurrent?calculationSourceRevision??"": "",calculationStatus,calculationCurrent?tractionCalculation?.reevingFactor??"": "",calculationCurrent?tractionCalculation?.dynamicTensionPerRopeKN??"": "",calculationCurrent?tractionCalculation?.peakSheaveTorqueNm??"": "",calculationCurrent?tractionCalculation?.requiredSheaveSpeedRpm??"": "",calculationCurrent?tractionCalculation?.estimatedDriveInputPowerKw??"": ""]);
   }
   return "\uFEFF"+rows.map(row=>row.map(csv).join(",")).join("\r\n");
 }
