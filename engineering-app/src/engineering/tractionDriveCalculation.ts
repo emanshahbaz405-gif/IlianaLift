@@ -9,6 +9,8 @@ export type TractionDriveCalculationInput = {
   driveEfficiency: number;
   suspensionRatio: 1 | 2;
   ropeCount: number;
+  ropeDiameterMm: number;
+  sheaveGrooveCount: number;
   ropeLinearMassKgPerM: number;
   ropeMinimumBreakingLoadKN: number;
   ropeDynamicFactor: number;
@@ -23,6 +25,7 @@ export type TractionDriveCalculation = {
   counterweightMassKg: number;
   estimatedTotalRopeMassKg: number;
   estimatedRopeLengthPerRopeM: number;
+  sheaveToRopeDiameterRatio: number;
   staticCarSideTensionPerRopeKN: number;
   staticCounterweightSideTensionPerRopeKN: number;
   maximumStaticTensionPerRopeKN: number;
@@ -52,7 +55,7 @@ export type TractionDriveCalculation = {
 export function calculateTractionDriveModel(input: TractionDriveCalculationInput): TractionDriveCalculation {
   const values = [
     input.ratedLoadKg, input.carMassKg, input.balanceFactor, input.travelMm,
-    input.carSpeedMs, input.driveEfficiency, input.suspensionRatio, input.ropeCount,
+    input.carSpeedMs, input.driveEfficiency, input.suspensionRatio, input.ropeCount, input.ropeDiameterMm, input.sheaveGrooveCount,
     input.ropeLinearMassKgPerM, input.ropeMinimumBreakingLoadKN,
     input.ropeDynamicFactor, input.ropeTerminationEfficiency, input.sheaveDiameterMm,
     input.accelerationMs2 ?? 0,
@@ -62,6 +65,7 @@ export function calculateTractionDriveModel(input: TractionDriveCalculationInput
       input.travelMm <= 0 || input.carSpeedMs <= 0 || input.driveEfficiency <= 0 || input.driveEfficiency > 1 ||
       (input.suspensionRatio !== 1 && input.suspensionRatio !== 2) ||
       !Number.isInteger(input.ropeCount) || input.ropeCount < 1 ||
+      input.ropeDiameterMm <= 0 || !Number.isInteger(input.sheaveGrooveCount) || input.sheaveGrooveCount < input.ropeCount ||
       input.ropeLinearMassKgPerM <= 0 || input.ropeMinimumBreakingLoadKN <= 0 ||
       input.ropeDynamicFactor < 1 || input.ropeTerminationEfficiency <= 0 || input.ropeTerminationEfficiency > 1 ||
       input.sheaveDiameterMm <= 0 || (input.accelerationMs2 ?? 0) < 0 || (input.accelerationMs2 ?? 0) >= GRAVITY_MS2) {
@@ -116,6 +120,7 @@ export function calculateTractionDriveModel(input: TractionDriveCalculationInput
     counterweightMassKg,
     estimatedTotalRopeMassKg: totalRopeMassKg,
     estimatedRopeLengthPerRopeM: ropeLengthPerRopeM,
+    sheaveToRopeDiameterRatio: input.sheaveDiameterMm / input.ropeDiameterMm,
     staticCarSideTensionPerRopeKN: carSideStaticN / 1000,
     staticCounterweightSideTensionPerRopeKN: counterweightSideStaticN / 1000,
     maximumStaticTensionPerRopeKN: maximumStaticTensionN / 1000,
