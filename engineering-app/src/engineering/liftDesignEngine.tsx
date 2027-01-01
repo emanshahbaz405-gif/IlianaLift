@@ -242,8 +242,18 @@ export type LiftDesignResult = {
     maximumStaticTensionPerRopeKN: number | null;
     dynamicTensionPerRopeKN: number | null;
     estimatedTotalRopeMassKg: number | null;
+    estimatedRopeLengthPerRopeM: number | null;
+    staticCarSideTensionPerRopeKN: number | null;
+    staticCounterweightSideTensionPerRopeKN: number | null;
+    accelerationAdjustedTensionPerRopeKN: number | null;
+    tensionRatio: number | null;
+    capstanCapacityRatio: number | null;
+    capstanScreeningReserve: number | null;
+    steadySheaveTorqueNm: number | null;
     accelerationIncrementPerRopeKN: number | null;
     peakSheaveTorqueNm: number | null;
+    requiredSheaveSpeedRpm: number | null;
+    steadySheaveMechanicalPowerKw: number | null;
     peakSheaveMechanicalPowerKw: number | null;
     sheaveToRopeDiameterRatio: number | null;
     effectiveBreakingLoadPerRopeKN: number | null;
@@ -282,7 +292,7 @@ export function resolveLiftRatedLoad(input: LiftDesignInput): { ratedLoadKg: num
   return { ratedLoadKg: input.ratedPersons * 75, basis: "legacy-fallback" };
 }
 
-export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
+export function liftDesignEngine(input: LiftDesignInput, accelerationMs2 = 0): LiftDesignResult {
   const errors: string[] = [];
   const warnings: string[] = [];
   const tractionMachineCatalog = input.drive === "traction" && input.tractionMachineCatalogId
@@ -471,7 +481,7 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   if (input.drive === "hydraulic" && hydraulicAreaPerCylinder !== null && hydraulicRequiredFlowLMin !== null && hydraulicPumpEfficiency === null) warnings.push("Hydraulic motor power is not calculated because hydraulic pump efficiency has not been specified.");
 
   const effectiveMovingMassKg = input.drive === "hydraulic" ? input.carMassKg + ratedLoadKg : ratedLoadKg * Math.max(input.balanceFactor, 1 - input.balanceFactor);
-  const tractionInputsComplete = input.drive === "traction" &&
+  const tractionInputsComplete = input.drive === "traction" && Number.isFinite(accelerationMs2) && accelerationMs2 >= 0 && accelerationMs2 < 9.80665 && input.efficiency > 0 && input.efficiency <= 1 && input.speedMs > 0 && input.travelMm > 0 && ratedLoadKg > 0 && input.carMassKg >= 0 &&
     input.tractionSuspensionRatio !== undefined && input.tractionRopeCount !== undefined &&
     input.tractionRopeDiameterMm !== undefined && input.tractionSheaveGrooveCount !== undefined &&
     input.tractionRopeLinearMassKgPerM !== undefined && input.tractionRopeMinimumBreakingLoadKN !== undefined &&
@@ -489,7 +499,7 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     sheaveDiameterMm: input.tractionSheaveDiameterMm as number,
     grooveFrictionCoefficient: input.tractionGrooveFrictionCoefficient,
     wrapAngleDeg: input.tractionWrapAngleDeg,
-    accelerationMs2: 0,
+    accelerationMs2,
   }) : null;
   const steadyStatePowerEstimateKw = input.drive === "hydraulic" && hydraulicEstimatedMotorPowerKw !== null
     ? hydraulicEstimatedMotorPowerKw
@@ -504,8 +514,18 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
     maximumStaticTensionPerRopeKN: centralTractionModel?.maximumStaticTensionPerRopeKN ?? null,
     dynamicTensionPerRopeKN: centralTractionModel?.designTensionPerRopeKN ?? null,
     estimatedTotalRopeMassKg: centralTractionModel?.estimatedTotalRopeMassKg ?? null,
+    estimatedRopeLengthPerRopeM: centralTractionModel?.estimatedRopeLengthPerRopeM ?? null,
+    staticCarSideTensionPerRopeKN: centralTractionModel?.staticCarSideTensionPerRopeKN ?? null,
+    staticCounterweightSideTensionPerRopeKN: centralTractionModel?.staticCounterweightSideTensionPerRopeKN ?? null,
+    accelerationAdjustedTensionPerRopeKN: centralTractionModel?.accelerationAdjustedTensionPerRopeKN ?? null,
+    tensionRatio: centralTractionModel?.tensionRatio ?? null,
+    capstanCapacityRatio: centralTractionModel?.capstanCapacityRatio ?? null,
+    capstanScreeningReserve: centralTractionModel?.capstanScreeningReserve ?? null,
+    steadySheaveTorqueNm: centralTractionModel?.steadySheaveTorqueNm ?? null,
     accelerationIncrementPerRopeKN: centralTractionModel?.accelerationIncrementPerRopeKN ?? null,
     peakSheaveTorqueNm: centralTractionModel?.peakSheaveTorqueNm ?? null,
+    requiredSheaveSpeedRpm: centralTractionModel?.requiredSheaveSpeedRpm ?? null,
+    steadySheaveMechanicalPowerKw: centralTractionModel?.steadySheaveMechanicalPowerKw ?? null,
     peakSheaveMechanicalPowerKw: centralTractionModel?.peakSheaveMechanicalPowerKw ?? null,
     sheaveToRopeDiameterRatio: centralTractionModel?.sheaveToRopeDiameterRatio ?? null,
     effectiveBreakingLoadPerRopeKN: centralTractionModel?.effectiveBreakingLoadPerRopeKN ?? null,
