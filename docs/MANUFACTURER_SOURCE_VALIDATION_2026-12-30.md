@@ -516,3 +516,16 @@ The public Hydronic HL 04.06/04.07 spare-parts PDF was reopened as a final check
 - The catalogue also distinguishes the rupture-valve jack-side fitting from power-unit-side hose connection; none of those generic interfaces can be transferred to the unresolved MINI 80×5 port.
 
 **Decision unchanged:** keep the MINI 80×5 lower pressure port position and connector unresolved. Do not select a hose end, draw a route, or infer the missing interface from the 50–500 L/min table, MHY4 power-unit fittings, KLEEMANN KZA or GMV drawings. The hydraulic route schema and validator are implemented; the remaining blocker is the exact manufacturer/project interface evidence, not a missing software feature.
+
+
+## 13. C-13T chain reference drawing and mechanism boundary — 2027-01-01
+
+The selected Donghua C-13T-14.29 reference dimensions are now exposed in the central escalator project derivation as `drawings.chainReference`. The generated sheet is a source-linked dimensional reference, not a reconstruction of Donghua's native CAD drawing and not a manufacturing drawing.
+
+It labels the six-pitch step interface as 6 × 68.4 = 410.4 mm and shows only published dimensional values: roller outside diameter maximum 32 mm, pin diameter 14.29 mm, inner plate width b1 20.6 mm, plate height maximum 38.5 mm and plate thickness 4.8 mm. The sheet explicitly marks b1 as inner-plate width, not roller axial width, and carries a NOT FOR MANUFACTURE warning.
+
+The existing mechanism remains a kinematic pitch-point model. Its chain-link references do not contain solid plate/bush geometry; the generated rail profile is still a project-configured parametric profile, not a sourced manufacturer rail section. Sprocket pitch circles and tooth pitch points are kinematic construction only. No actual tooth flank, root, tip, pocket, hub, web, keyway or shaft fit is claimed.
+
+The previously user-supplied 19-link count is kept separate from the C-13T six-pitch step-spacing relationship. It has not been used as the escalator closed-loop link count because its component and assembly context has not been independently established.
+
+**Remaining source blockers:** a matching C-13T sprocket drawing or validated CAD model with tooth count and full tooth profile; full chain link/plate/bush/roller width geometry and tolerances; actual twin-chain center spacing and roller/rail interface; manufacturer guide-rail cross-section and step-to-chain attachment details. Until these are supplied by a matching manufacturer source, the chain model remains KINEMATIC / REFERENCE ONLY.
