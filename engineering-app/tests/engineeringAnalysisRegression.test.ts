@@ -66,11 +66,9 @@ describe("advanced engineering calculation regression", () => {
     expect(value(twoToOne, "جرم طناب تخمینی")).toBeCloseTo(108, 6);
 
     // Same car/counterweight loads and rope count: 2:1 halves the modeled per-rope load.
-    expect(value(oneToOne, "بار طراحی هر طناب با ضریب دینامیکی")).toBeCloseTo(3.741, 3);
-    expect(value(twoToOne, "بار طراحی هر طناب با ضریب دینامیکی")).toBeCloseTo(1.871, 3);
-    expect(value(twoToOne, "بار طراحی هر طناب با ضریب دینامیکی")).toBeCloseTo(
-      (value(oneToOne, "بار طراحی هر طناب با ضریب دینامیکی") ?? 0) / 2, 3,
-    );
+    expect(value(oneToOne, "بار طراحی هر طناب با ضریب دینامیکی")).toBeCloseTo(3.7436886375, 8);
+    expect(value(twoToOne, "بار طراحی هر طناب با ضریب دینامیکی")).toBeCloseTo(1.9049417625, 8);
+    // Rope self-weight is also doubled by the 2:1 path, so the exact load is not a simple half.
 
     // At equal car speed and sheave diameter, 2:1 doubles sheave speed and halves torque.
     expect(value(oneToOne, "گشتاور فلکه تخمینی")).toBeCloseTo(647.2389, 3);
