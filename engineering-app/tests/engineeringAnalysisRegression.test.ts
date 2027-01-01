@@ -65,7 +65,7 @@ describe("advanced engineering calculation regression", () => {
     expect(value(oneToOne, "جرم طناب تخمینی")).toBeCloseTo(54, 6);
     expect(value(twoToOne, "جرم طناب تخمینی")).toBeCloseTo(108, 6);
 
-    // Same car/counterweight loads and rope count: 2:1 halves the modeled per-rope load.
+    // Rope self-weight changes with reeving ratio, so per-rope tension is checked from each full expression.
     expect(value(oneToOne, "بار طراحی هر طناب با ضریب دینامیکی")).toBeCloseTo(3.7436886375, 8);
     expect(value(twoToOne, "بار طراحی هر طناب با ضریب دینامیکی")).toBeCloseTo(1.9049417625, 8);
     // Rope self-weight is also doubled by the 2:1 path, so the exact load is not a simple half.
