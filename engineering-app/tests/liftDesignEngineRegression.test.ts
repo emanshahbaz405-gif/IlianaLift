@@ -64,7 +64,7 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(configured.tractionCalculation?.screeningStrengthRatio).toBeCloseTo(36 / 2.1827417625, 8);
     expect(configured.tractionCalculation?.requiredSheaveSpeedRpm).toBeCloseTo(95.49296586, 7);
     expect(configured.tractionCalculation?.estimatedSheaveMechanicalPowerKw).toBeCloseTo(3.2361945, 7);
-    expect(configured.tractionCalculation?.estimatedDriveInputPowerKw).toBeCloseTo(configured.steadyStatePowerEstimateKw, 8);
+    expect(configured.tractionCalculation?.steadyDriveInputPowerKw).toBeCloseTo(configured.steadyStatePowerEstimateKw, 8);
     expect(configured.tractionCalculation?.limitations.some(item => item.includes("not a standards acceptance"))).toBe(true);
     expect(liftDesignEngine({ ...base, tractionRopeCount: 3.5 }).valid).toBe(false);
     expect(liftDesignEngine({ ...base, tractionRopeCount: 8, tractionSheaveGrooveCount: 6 }).valid).toBe(false);
@@ -264,7 +264,7 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     });
     expect(result.tractionCalculation?.requiredSheaveSpeedRpm).toBeCloseTo(47.74648293, 7);
     expect(result.tractionCalculation?.estimatedSheaveMechanicalPowerKw).toBeCloseTo(3.2361945, 7);
-    expect(result.tractionCalculation?.estimatedDriveInputPowerKw).toBeCloseTo(result.steadyStatePowerEstimateKw, 8);
+    expect(result.tractionCalculation?.steadyDriveInputPowerKw).toBeCloseTo(result.steadyStatePowerEstimateKw, 8);
   });
 
   it("uses the worst full-load or empty-car traction imbalance", () => {
