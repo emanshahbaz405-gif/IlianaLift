@@ -494,3 +494,14 @@ The new inertia value is the manufacturer table's machine inertia field; it does
 ### Engineering model disposition
 
 The MGV25M reference catalog now records 0.2 kg·m² inertia, 240 starts/hour at 40% ED, PTC/fan thermal protection and brake status monitoring. These are source records only. The traction calculation formulas and default values were not changed; no new inertia or brake value has been injected into a final motor sizing or stopping calculation. The actual nameplate/order variant and the remaining system-level data must be confirmed before G3 can close.
+
+
+## 11. Public supplier drawing located for one MGV25M pulley configuration — reference only
+
+A freely accessible supplier drawing was located at Gravit's MGV25M product record:
+- Supplier record: https://gravit.com.tr/en/product/Montanari-256
+- Public one-page drawing PDF: https://gravit.com.tr/upload/mgv25m_2407x65.pdf
+- The supplier page identifies its listed configuration as MGV25M, 240 mm pulley, 2:1 roping, 7 × 6.5 mm ropes, 1,000 kg capacity, 2.00 m/s car speed, 319 rpm, 11.9 kW and 180 kg machine mass.
+- The PDF drawing provides orthographic machine-envelope and mounting dimensions, including 568 mm overall length, 344 mm vertical envelope and a 244 mm sheave diameter callout on the drawing.
+
+This is a supplier configuration drawing, not a confirmed IlianaLift order/nameplate. It is not the previously recorded 210 V / 120 rpm / 5.5 kW reference row and must remain a separate configuration. The drawing shows the pulley externally but does **not** dimension the groove cross-section, groove angle, undercut, rope seating/contact pressure or full shaft/rope interface. It therefore improves the public evidence set for the 240 mm / 7-rope assembly envelope but does not close G2, certify traction, or authorize CAD manufacturing geometry. No 240 mm configuration was selected in the project by this research.
