@@ -44,15 +44,42 @@ describe("advanced engineering calculation regression", () => {
     expect(result.warnings.some(warning => warning.includes("tractionRopeCount") && warning.includes("انتخاب نشده"))).toBe(true);
   });
 
-  it("uses the central 2:1 suspension ratio for rope length, per-rope load and sheave torque", () => {
-    let project = createEngineeringProject("elevator");
-    project = updateEngineeringParameters(project, { tractionRopeCount: 6, tractionRopeDiameterMm: 10, tractionRopeLinearMassKgPerM: 0.5, tractionRopeMinimumBreakingLoadKN: 40, tractionSheaveDiameterMm: 400, tractionSheaveGrooveCount: 6, tractionSuspensionRatio: 2, tractionGrooveFrictionCoefficient: 0.1, tractionWrapAngleDeg: 180, tractionRopeDynamicFactor: 1.5, tractionRopeTerminationEfficiency: 0.9, tractionMachineRatedRpm: 1500 });
-    const result = calculateAdvancedEngineering(project);
-    expect(value(result, "جرم طناب تخمینی")).toBeCloseTo(108, 6);
-    expect(value(result, "گشتاور فلکه تخمینی")).toBeCloseTo(323.61945, 1);
-    expect(value(result, "بار طراحی هر طناب با ضریب دینامیکی")).toBeGreaterThan(0);
-    expect(result.evidenceSummary.unverifiedKeys).toContain("model.tractionRopeDiameterMm");
-    expect(result.evidenceSummary.unverifiedKeys).toContain("model.tractionSheaveGrooveCount");
+  it("independently compares 1:1 and 2:1 traction suspension calculations", () => {
+    const common = {
+      tractionRopeCount: 6, tractionRopeDiameterMm: 10, tractionRopeLinearMassKgPerM: 0.5,
+      tractionRopeMinimumBreakingLoadKN: 40, tractionSheaveDiameterMm: 400, tractionSheaveGrooveCount: 6,
+      tractionGrooveFrictionCoefficient: 0.1, tractionWrapAngleDeg: 180,
+      tractionRopeDynamicFactor: 1.5, tractionRopeTerminationEfficiency: 0.9,
+      tractionMachineRatedRpm: 1500,
+    };
+    const oneToOneProject = updateEngineeringParameters(createEngineeringProject("elevator"), {
+      ...common, tractionSuspensionRatio: 1,
+    });
+    const twoToOneProject = updateEngineeringParameters(createEngineeringProject("elevator"), {
+      ...common, tractionSuspensionRatio: 2,
+    });
+    const oneToOne = calculateAdvancedEngineering(oneToOneProject);
+    const twoToOne = calculateAdvancedEngineering(twoToOneProject);
+
+    // Independent hand-check: rope mass = linear mass × travel × reeving ratio × rope count.
+    expect(value(oneToOne, "جرم طناب تخمینی")).toBeCloseTo(54, 6);
+    expect(value(twoToOne, "جرم طناب تخمینی")).toBeCloseTo(108, 6);
+
+    // Same car/counterweight loads and rope count: 2:1 halves the modeled per-rope load.
+    expect(value(oneToOne, "بار طراحی هر طناب با ضریب دینامیکی")).toBeCloseTo(3.741, 3);
+    expect(value(twoToOne, "بار طراحی هر طناب با ضریب دینامیکی")).toBeCloseTo(1.871, 3);
+    expect(value(twoToOne, "بار طراحی هر طناب با ضریب دینامیکی")).toBeCloseTo(
+      (value(oneToOne, "بار طراحی هر طناب با ضریب دینامیکی") ?? 0) / 2, 3,
+    );
+
+    // At equal car speed and sheave diameter, 2:1 doubles sheave speed and halves torque.
+    expect(value(oneToOne, "گشتاور فلکه تخمینی")).toBeCloseTo(647.2389, 3);
+    expect(value(twoToOne, "گشتاور فلکه تخمینی")).toBeCloseTo(323.61945, 3);
+    expect(value(twoToOne, "گشتاور فلکه تخمینی")).toBeCloseTo(
+      (value(oneToOne, "گشتاور فلکه تخمینی") ?? 0) / 2, 3,
+    );
+    expect(oneToOne.evidenceSummary.unverifiedKeys).toContain("model.tractionRopeDiameterMm");
+    expect(twoToOne.evidenceSummary.unverifiedKeys).toContain("model.tractionSheaveGrooveCount");
   });
 
   it("uses explicit freight kg capacity and does not report passenger traffic capacity for freight lifts", () => {
