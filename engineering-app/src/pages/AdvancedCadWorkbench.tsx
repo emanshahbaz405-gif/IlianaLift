@@ -182,7 +182,7 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator",initialCat
    {activeWorkspaceTab==="analysis"&&<EngineeringAnalysisPanel project={project} onChange={patch=>history.setProject(current=>({...current,analysisInputs:{...(current.analysisInputs||{}),...patch},revision:current.revision+1,updatedAt:new Date().toISOString()}))} onEvidenceChange={(key,evidence)=>history.setProject(current=>updateEngineeringAnalysisEvidence(current,key,evidence))}/>}
    {activeWorkspaceTab==="analysis"&&<EngineeringDesignReviewPanel project={project} onUpdate={(id,patch)=>history.setProject(current=>updateEngineeringReview(current,id,patch))}/>}
    {activeWorkspaceTab==="components"&&<SheetMetalPanelTool/>}
-   {activeWorkspaceTab==="outputs"&&<CadInterchangePanel project={project} parts={parts} sketches={(project.sketches||[]) as CadSketch[]} drawings={derived.drawings} onImportPart={addPart} onImportSketches={sketches=>history.setProject(current=>updateEngineeringSketches(current,[...(current.sketches||[]),...sketches]))} onImportProject={next=>history.setProject(next)}/>}
+   {activeWorkspaceTab==="outputs"&&<CadInterchangePanel project={project} parts={parts} sketches={(project.sketches||[]) as CadSketch[]} drawings={derived.drawings} tractionCalculation={derived.calculation.tractionCalculation} calculationSourceRevision={derived.sourceRevision} onImportPart={addPart} onImportSketches={sketches=>history.setProject(current=>updateEngineeringSketches(current,[...(current.sketches||[]),...sketches]))} onImportProject={next=>history.setProject(next)}/>}
   </div>
   </div>
  </>;
