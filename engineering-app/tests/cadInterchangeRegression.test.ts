@@ -7,6 +7,7 @@ import {
   exportProjectObj,
 } from "../src/engineering/cadInterchange";
 import type { EngineeringPart, EngineeringProjectModel } from "../src/engineering/engineeringProjectModel";
+import { liftDesignEngine } from "../src/engineering/liftDesignEngine";
 
 const cubePart = (id: string, exact = true): EngineeringPart => ({
   id,
@@ -88,6 +89,27 @@ describe("engineering exchange exports", () => {
     expect(html).toContain("پلان");
   });
 
+  it("binds traction calculation values to the exact BOM project revision and blocks stale values", () => {
+    const calculation = liftDesignEngine({
+      system: "passenger", drive: "traction", floors: 6, travelMm: 18000, ratedPersons: 8,
+      carWidthMm: 1100, carDepthMm: 1400, shaftWidthMm: 1800, shaftDepthMm: 1900,
+      doorWidthMm: 800, pitMm: 1400, overheadMm: 4200, speedMs: 1, carMassKg: 900,
+      balanceFactor: 0.45, efficiency: 0.8, tractionRopeCount: 6, tractionRopeDiameterMm: 10,
+      tractionSheaveGrooveCount: 6, tractionRopeLinearMassKgPerM: 0.5,
+      tractionRopeMinimumBreakingLoadKN: 40, tractionSheaveDiameterMm: 400,
+      tractionSuspensionRatio: 2, tractionRopeDynamicFactor: 1.5,
+      tractionRopeTerminationEfficiency: 0.9,
+    }).tractionCalculation;
+    const current = exportEngineeringBomCsv([cubePart("current")], 7, calculation, 7);
+    expect(current).toContain("Traction Calculation Source Revision");
+    expect(current).toContain("Peak Sheave Torque N·m");
+    expect(current).toContain('"calculated"');
+    expect(current).toContain('"7","calculated","2"');
+    const stale = exportEngineeringBomCsv([cubePart("stale")], 7, calculation, 6);
+    expect(stale).toContain('"stale"');
+    expect(stale).not.toContain('"stale","2"');
+  });
+
   it("keeps BOM quantities separate when source evidence differs and declares volume basis", () => {
     const exactA = cubePart("exact-a", true);
     const exactB = { ...cubePart("exact-b", true), name: "Duplicate name" };
@@ -103,6 +125,6 @@ describe("engineering exchange exports", () => {
     expect(csv).toContain("exact-a;exact-b");
     expect(csv).toContain("approximate");
     expect(rows[0]).toContain("Source Project Revision");
-    expect(rows.slice(1).every(row => row.endsWith(',"7"'))).toBe(true);
+    expect(rows.slice(1).every(row => row.includes(',"7",'))).toBe(true);
   });
 });
