@@ -358,7 +358,8 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
     ...(tractionModel.requiredSheaveSpeedRpm===null?[]:[metric("سرعت دورانی فلکه",tractionModel.requiredSheaveSpeedRpm,"rpm",1)]),
     ...(tractionModel.steadySheaveMechanicalPowerKw===null?[]:[metric("توان مکانیکی پایدار فلکه",tractionModel.steadySheaveMechanicalPowerKw,"kW",2)]),
     ...(tractionModel.peakSheaveMechanicalPowerKw===null?[]:[metric("توان مکانیکی قله فلکه",tractionModel.peakSheaveMechanicalPowerKw,"kW",2)]),
-    ...(tractionModel.estimatedDriveInputPowerKw===null?[]:[metric("توان ورودی محرکه تخمینی",tractionModel.estimatedDriveInputPowerKw,"kW",2)]),
+    ...(tractionModel.steadyDriveInputPowerKw===null?[]:[metric("توان ورودی پایدار محرکه",tractionModel.steadyDriveInputPowerKw,"kW",2)]),
+    ...(tractionModel.estimatedDriveInputPowerKw===null?[]:[metric("توان ورودی قله محرکه تخمینی",tractionModel.estimatedDriveInputPowerKw,"kW",2)]),
    );
    assumptions.push(...tractionModel.limitations);
   } else {
