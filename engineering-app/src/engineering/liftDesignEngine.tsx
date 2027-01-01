@@ -1,4 +1,5 @@
 import { MANUFACTURER_REFERENCE_CATALOG } from "./manufacturerReferenceCatalog";
+import { calculateTractionDriveModel } from "./tractionDriveCalculation";
 
 export type ElevatorEntranceSide = "front" | "rear" | "left" | "right";
 export type ElevatorDoorOpening = "side" | "center" | "telescopic";
@@ -240,6 +241,11 @@ export type LiftDesignResult = {
     reevingFactor: 1 | 2 | null;
     maximumStaticTensionPerRopeKN: number | null;
     dynamicTensionPerRopeKN: number | null;
+    estimatedTotalRopeMassKg: number | null;
+    accelerationIncrementPerRopeKN: number | null;
+    peakSheaveTorqueNm: number | null;
+    peakSheaveMechanicalPowerKw: number | null;
+    sheaveToRopeDiameterRatio: number | null;
     effectiveBreakingLoadPerRopeKN: number | null;
     screeningStrengthRatio: number | null;
     requiredSheaveTorqueNm: number | null;
@@ -465,49 +471,52 @@ export function liftDesignEngine(input: LiftDesignInput): LiftDesignResult {
   if (input.drive === "hydraulic" && hydraulicAreaPerCylinder !== null && hydraulicRequiredFlowLMin !== null && hydraulicPumpEfficiency === null) warnings.push("Hydraulic motor power is not calculated because hydraulic pump efficiency has not been specified.");
 
   const effectiveMovingMassKg = input.drive === "hydraulic" ? input.carMassKg + ratedLoadKg : ratedLoadKg * Math.max(input.balanceFactor, 1 - input.balanceFactor);
-  const steadyStatePowerEstimateKw = input.drive === "hydraulic" && hydraulicEstimatedMotorPowerKw !== null ? hydraulicEstimatedMotorPowerKw : input.efficiency > 0 ? Math.abs(effectiveMovingMassKg * 9.80665 * input.speedMs / input.efficiency) / 1000 : 0;
+  const tractionInputsComplete = input.drive === "traction" &&
+    input.tractionSuspensionRatio !== undefined && input.tractionRopeCount !== undefined &&
+    input.tractionRopeDiameterMm !== undefined && input.tractionSheaveGrooveCount !== undefined &&
+    input.tractionRopeLinearMassKgPerM !== undefined && input.tractionRopeMinimumBreakingLoadKN !== undefined &&
+    input.tractionRopeDynamicFactor !== undefined && input.tractionRopeTerminationEfficiency !== undefined &&
+    input.tractionSheaveDiameterMm !== undefined;
+  const centralTractionModel = tractionInputsComplete ? calculateTractionDriveModel({
+    ratedLoadKg, carMassKg: input.carMassKg, balanceFactor: input.balanceFactor, travelMm: input.travelMm,
+    carSpeedMs: input.speedMs, driveEfficiency: input.efficiency, suspensionRatio: input.tractionSuspensionRatio as 1 | 2,
+    ropeCount: input.tractionRopeCount as number, ropeDiameterMm: input.tractionRopeDiameterMm as number,
+    sheaveGrooveCount: input.tractionSheaveGrooveCount as number,
+    ropeLinearMassKgPerM: input.tractionRopeLinearMassKgPerM as number,
+    ropeMinimumBreakingLoadKN: input.tractionRopeMinimumBreakingLoadKN as number,
+    ropeDynamicFactor: input.tractionRopeDynamicFactor as number,
+    ropeTerminationEfficiency: input.tractionRopeTerminationEfficiency as number,
+    sheaveDiameterMm: input.tractionSheaveDiameterMm as number,
+    grooveFrictionCoefficient: input.tractionGrooveFrictionCoefficient,
+    wrapAngleDeg: input.tractionWrapAngleDeg,
+    accelerationMs2: 0,
+  }) : null;
+  const steadyStatePowerEstimateKw = input.drive === "hydraulic" && hydraulicEstimatedMotorPowerKw !== null
+    ? hydraulicEstimatedMotorPowerKw
+    : centralTractionModel ? centralTractionModel.steadySheaveMechanicalPowerKw / input.efficiency
+      : input.efficiency > 0 ? Math.abs(effectiveMovingMassKg * 9.80665 * input.speedMs / input.efficiency) / 1000 : 0;
   const tractionRatio = input.drive === "traction" ? input.tractionSuspensionRatio ?? null : null;
-  const tractionRopeCount = input.drive === "traction" ? input.tractionRopeCount ?? null : null;
-  const tractionSheaveRadiusM = input.drive === "traction" && input.tractionSheaveDiameterMm
-    ? input.tractionSheaveDiameterMm / 2000 : null;
-  const maximumStaticTensionPerRopeKN = tractionRopeCount && tractionRatio
-    ? (input.carMassKg + ratedLoadKg) * 9.80665 / (tractionRopeCount * tractionRatio * 1000) : null;
-  const dynamicTensionPerRopeKN = maximumStaticTensionPerRopeKN !== null && input.tractionRopeDynamicFactor !== undefined
-    ? maximumStaticTensionPerRopeKN * input.tractionRopeDynamicFactor : null;
-  const effectiveBreakingLoadPerRopeKN = input.tractionRopeMinimumBreakingLoadKN !== undefined && input.tractionRopeTerminationEfficiency !== undefined
-    ? input.tractionRopeMinimumBreakingLoadKN * input.tractionRopeTerminationEfficiency : null;
-  const screeningStrengthRatio = dynamicTensionPerRopeKN !== null && dynamicTensionPerRopeKN > 0 && effectiveBreakingLoadPerRopeKN !== null
-    ? effectiveBreakingLoadPerRopeKN / dynamicTensionPerRopeKN : null;
-  const requiredSheaveTorqueNm = tractionRatio && tractionSheaveRadiusM !== null
-    ? effectiveMovingMassKg * 9.80665 * tractionSheaveRadiusM / tractionRatio : null;
-  const requiredSheaveSpeedRpm = tractionRatio && tractionSheaveRadiusM !== null
-    ? input.speedMs * tractionRatio / tractionSheaveRadiusM * 60 / (2 * Math.PI) : null;
-  const sheaveAngularSpeedRadS = requiredSheaveSpeedRpm !== null ? requiredSheaveSpeedRpm * 2 * Math.PI / 60 : null;
-  const estimatedSheaveMechanicalPowerKw = requiredSheaveTorqueNm !== null && sheaveAngularSpeedRadS !== null
-    ? requiredSheaveTorqueNm * sheaveAngularSpeedRadS / 1000 : null;
-  const estimatedDriveInputPowerKw = estimatedSheaveMechanicalPowerKw !== null && input.efficiency > 0
-    ? estimatedSheaveMechanicalPowerKw / input.efficiency : null;
   const tractionCalculation = input.drive !== "traction" ? null : {
-    status: tractionRatio === null && tractionRopeCount === null && tractionSheaveRadiusM === null
-      ? "unselected" as const
-      : tractionRatio !== null && tractionRopeCount !== null && tractionSheaveRadiusM !== null &&
-        input.tractionRopeMinimumBreakingLoadKN !== undefined && input.tractionRopeDynamicFactor !== undefined &&
-        input.tractionRopeTerminationEfficiency !== undefined
-        ? "calculated" as const : "partial" as const,
+    status: centralTractionModel ? "calculated" as const :
+      tractionRatio === null && input.tractionRopeCount === undefined && input.tractionSheaveDiameterMm === undefined
+        ? "unselected" as const : "partial" as const,
     reevingFactor: tractionRatio,
-    maximumStaticTensionPerRopeKN,
-    dynamicTensionPerRopeKN,
-    effectiveBreakingLoadPerRopeKN,
-    screeningStrengthRatio,
-    requiredSheaveTorqueNm,
-    requiredSheaveSpeedRpm,
-    estimatedSheaveMechanicalPowerKw,
-    estimatedDriveInputPowerKw,
-    limitations: [
-      "Rope self-weight is excluded because the actual suspended rope length and termination layout are not yet source-verified.",
-      "Tension is a static load-sharing screen; acceleration, unequal rope sharing, bending fatigue, groove traction, wrap/slip and certified safety-factor requirements are not evaluated.",
-      "The strength ratio is a comparison of entered minimum breaking load × entered termination efficiency to the entered dynamic-factor load; it is not a standards acceptance result.",
-      "Sheave torque and speed are calculated at the sheave; motor/gearbox matching requires the actual transmission ratio and manufacturer efficiency map.",
+    maximumStaticTensionPerRopeKN: centralTractionModel?.maximumStaticTensionPerRopeKN ?? null,
+    dynamicTensionPerRopeKN: centralTractionModel?.designTensionPerRopeKN ?? null,
+    estimatedTotalRopeMassKg: centralTractionModel?.estimatedTotalRopeMassKg ?? null,
+    accelerationIncrementPerRopeKN: centralTractionModel?.accelerationIncrementPerRopeKN ?? null,
+    peakSheaveTorqueNm: centralTractionModel?.peakSheaveTorqueNm ?? null,
+    peakSheaveMechanicalPowerKw: centralTractionModel?.peakSheaveMechanicalPowerKw ?? null,
+    sheaveToRopeDiameterRatio: centralTractionModel?.sheaveToRopeDiameterRatio ?? null,
+    effectiveBreakingLoadPerRopeKN: centralTractionModel?.effectiveBreakingLoadPerRopeKN ?? null,
+    screeningStrengthRatio: centralTractionModel?.screeningStrengthRatio ?? null,
+    requiredSheaveTorqueNm: centralTractionModel?.steadySheaveTorqueNm ?? null,
+    requiredSheaveSpeedRpm: centralTractionModel?.requiredSheaveSpeedRpm ?? null,
+    estimatedSheaveMechanicalPowerKw: centralTractionModel?.steadySheaveMechanicalPowerKw ?? null,
+    estimatedDriveInputPowerKw: centralTractionModel?.estimatedDriveInputPowerKw ?? null,
+    limitations: centralTractionModel?.limitations ?? [
+      "Traction calculation is incomplete until rope count, rope diameter, groove count, reeving, rope mass, MBL, dynamic factor, termination efficiency and sheave diameter are supplied.",
+      "No output is a standards acceptance, certified rope selection or final machine-sizing result.",
     ],
   };
 
