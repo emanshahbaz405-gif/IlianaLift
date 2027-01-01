@@ -189,7 +189,7 @@ export type EngineeringDerivedModel = {
   calculation: LiftDesignResult | EscalatorReport;
   parts: EngineeringPart[];
   bounds: { width: number; depth: number; height: number };
-  drawings: { plan: string; elevation: string; isometric: string };
+  drawings: { plan: string; elevation: string; isometric: string; chainReference?: string };
   elevatorCadModel?: LiftCadModel;
   mechanismPose?: ElevatorTractionPose | EscalatorChainPose;
   mechanismGeometry?: {
