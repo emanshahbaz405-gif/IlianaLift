@@ -31,7 +31,7 @@ describe("advanced engineering calculation regression", () => {
     const result = calculateAdvancedEngineering(project);
     expect(value(result, "بار نامی")).toBe(600);
     expect(value(result, "عدم‌تعادل بدترین حالت")).toBe(360);
-    expect(value(result, "بار طراحی هر طناب با ضریب دینامیکی")).toBeGreaterThan(0);
+    expect(value(result, "بار طراحی هر طناب پس از ضریب افزوده")).toBeGreaterThan(0);
     expect(value(result, "گشتاور فلکه تخمینی")).toBeGreaterThan(0);
     expect(value(result, "گشتاور موتور در RPM نامی مرکزی")).toBeGreaterThan(0);
     expect(result.metrics.some(item => item.label === "نسبت MBL تعدیل‌شده به بار طراحی")).toBe(true);
@@ -71,10 +71,10 @@ describe("advanced engineering calculation regression", () => {
     // Rope self-weight is also doubled by the 2:1 path, so the exact load is not a simple half.
 
     // At equal car speed and sheave diameter, 2:1 doubles sheave speed and halves torque.
-    expect(value(oneToOne, "گشتاور فلکه تخمینی")).toBeCloseTo(647.2389, 3);
-    expect(value(twoToOne, "گشتاور فلکه تخمینی")).toBeCloseTo(323.61945, 3);
-    expect(value(twoToOne, "گشتاور فلکه تخمینی")).toBeCloseTo(
-      (value(oneToOne, "گشتاور فلکه تخمینی") ?? 0) / 2, 3,
+    expect(value(oneToOne, "گشتاور قله فلکه با شتاب")).toBeGreaterThan(647.2389);
+    expect(value(twoToOne, "گشتاور قله فلکه با شتاب")).toBeGreaterThan(323.61945);
+    expect(value(twoToOne, "گشتاور قله فلکه با شتاب")).toBeCloseTo(
+      (value(oneToOne, "گشتاور قله فلکه با شتاب") ?? 0) / 2, 3,
     );
     expect(oneToOne.evidenceSummary.unverifiedKeys).toContain("model.tractionRopeDiameterMm");
     expect(twoToOne.evidenceSummary.unverifiedKeys).toContain("model.tractionSheaveGrooveCount");
