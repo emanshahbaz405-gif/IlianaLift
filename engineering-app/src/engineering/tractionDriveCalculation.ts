@@ -1,3 +1,4 @@
+export const DEFAULT_TRACTION_ACCELERATION_MS2 = 0.8;
 const GRAVITY_MS2 = 9.80665;
 
 export type TractionDriveCalculationInput = {
