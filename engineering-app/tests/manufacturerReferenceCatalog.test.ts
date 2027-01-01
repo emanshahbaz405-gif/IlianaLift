@@ -272,7 +272,7 @@ describe("traceable manufacturer reference catalog", () => {
       expect.objectContaining({ label: "Static load · upward rope load direction", value: 1800, unit: "kg" }),
       expect.objectContaining({ label: "Static load · lateral rope load direction", value: 1000, unit: "kg" }),
       expect.objectContaining({ label: "210 mm sheave reference option · not selected for project", value: 210, unit: "mm" }),
-      expect.objectContaining({ label: "Rotor inertia (manufacturer table I)", value: 0.2, unit: "kg·m²" }),
+      expect.objectContaining({ label: "Machine inertia (manufacturer table I)", value: 0.2, unit: "kg·m²" }),
       expect.objectContaining({ label: "Duty cycle", value: "240 starts/hour · 40% ED (S5)" }),
       expect.objectContaining({ label: "Cooling fan supply", value: 230, unit: "V AC" }),
       expect.objectContaining({ label: "Brake status monitoring", value: "Two microswitch contacts: one NO and one NC" }),
