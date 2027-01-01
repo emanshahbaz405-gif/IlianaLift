@@ -331,11 +331,13 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   const tractionModel=baseValidation.tractionCalculation;
   const counterweight=p.carMassKg+ratedLoad*p.balanceFactor;
   const residual=Math.max(ratedLoad*(1-p.balanceFactor),ratedLoad*p.balanceFactor);
-  const powerW=tractionModel?.estimatedDriveInputPowerKw!==null&&tractionModel?.estimatedDriveInputPowerKw!==undefined
-    ? tractionModel.estimatedDriveInputPowerKw*1000 : residual*g*p.speedMs/efficiency;
+  const steadyPowerW=tractionModel?.steadyDriveInputPowerKw!==null&&tractionModel?.steadyDriveInputPowerKw!==undefined
+    ? tractionModel.steadyDriveInputPowerKw*1000 : residual*g*p.speedMs/efficiency;
+  const peakPowerW=tractionModel?.estimatedDriveInputPowerKw!==null&&tractionModel?.estimatedDriveInputPowerKw!==undefined
+    ? tractionModel.estimatedDriveInputPowerKw*1000 : steadyPowerW;
   const rpm=p.tractionMachineRatedRpm??baseValidation.tractionConfiguration?.machineRatedRpm??undefined;
   const omega=rpm===undefined?undefined:2*Math.PI*rpm/60;
-  const motorTorque=omega?powerW/omega:undefined;
+  const motorTorque=omega?peakPowerW/omega:undefined;
   const ropeMetrics:EngineeringMetric[]=[];
   if(tractionModel?.status==="calculated"){
    if(tractionModel.screeningStrengthRatio!==null&&tractionModel.screeningStrengthRatio<1)warnings.push("شاخص MBL تعدیل‌شده کمتر از ۱ است؛ انتخاب طناب و آرایش باید فوراً بازبینی شود. این شاخص معیار پذیرش استاندارد نیست.");
@@ -381,7 +383,7 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    metric("بار نامی",ratedLoad,"kg",1,resolveLiftRatedLoad(p).basis),
    metric("جرم وزنه تعادل تخمینی",counterweight,"kg",1),
    metric("عدم‌تعادل بدترین حالت",residual,"kg",1),
-   metric("توان حالت پایدار بدترین حالت",powerW/1000,"kW",2),
+   metric("توان حالت پایدار بدترین حالت",steadyPowerW/1000,"kW",2),
    ...(motorTorque===undefined?[]:[metric("گشتاور موتور در RPM نامی مرکزی",motorTorque,"N·m",1)]),
    ...ropeMetrics,...railMetrics,
    metric("مسافت شتاب‌گیری تا سرعت نامی",accelDistance,"m",2),metric("مسافت توقف با کاهش سرعت ورودی",stopDistance,"m",2),...trafficMetrics
