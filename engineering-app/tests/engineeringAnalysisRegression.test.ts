@@ -1,6 +1,7 @@
 /* global describe, expect, it */
 import {
   createEngineeringProject,
+  deriveEngineeringProject,
   updateEngineeringAnalysisEvidence,
   updateEngineeringAnalysisInputs,
   updateEngineeringParameters,
@@ -78,6 +79,27 @@ describe("advanced engineering calculation regression", () => {
     expect(value(twoToOne, "گشتاور قله فلکه با شتاب")).toBeLessThan(value(oneToOne, "گشتاور قله فلکه با شتاب") ?? 0);
     expect(oneToOne.evidenceSummary.unverifiedKeys).toContain("model.tractionRopeDiameterMm");
     expect(twoToOne.evidenceSummary.unverifiedKeys).toContain("model.tractionSheaveGrooveCount");
+  });
+
+  it("keeps the calculation report and derived CAD model on the same traction result and project revision", () => {
+    let project = createEngineeringProject("elevator");
+    project = updateEngineeringParameters(project, {
+      ratedPersons: 8, carMassKg: 900, balanceFactor: 0.45, travelMm: 18000, speedMs: 1,
+      tractionRopeCount: 6, tractionRopeDiameterMm: 10, tractionSheaveGrooveCount: 6,
+      tractionRopeLinearMassKgPerM: 0.5, tractionRopeMinimumBreakingLoadKN: 40,
+      tractionSheaveDiameterMm: 400, tractionSuspensionRatio: 2,
+      tractionRopeDynamicFactor: 1.5, tractionRopeTerminationEfficiency: 0.9,
+    });
+    const derived = deriveEngineeringProject(project);
+    const report = calculateAdvancedEngineering(project);
+    expect(derived.sourceRevision).toBe(project.revision);
+    if (!("tractionCalculation" in derived.calculation)) throw new Error("Elevator calculation was not returned.");
+    expect(derived.calculation.tractionCalculation?.dynamicTensionPerRopeKN).toBeCloseTo(
+      value(report, "بار طراحی هر طناب پس از ضریب افزوده") ?? 0, 8,
+    );
+    expect(derived.calculation.tractionCalculation?.peakSheaveTorqueNm).toBeCloseTo(
+      value(report, "گشتاور قله فلکه با شتاب") ?? 0, 8,
+    );
   });
 
   it("uses explicit freight kg capacity and does not report passenger traffic capacity for freight lifts", () => {
