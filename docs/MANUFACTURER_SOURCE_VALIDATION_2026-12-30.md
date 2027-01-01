@@ -458,3 +458,39 @@ The 2026-12-23 note that the central CAD model had no hydraulic pipe-route schem
 
 **Current runtime status:** the schema, validation, collision checks and outer-envelope sweep implementation exist, but the default project has no approved hose route. The MINI 80×5 lower port still has no verified thread, seal, bore, centre coordinate or orientation. Consequently no source-backed route can be approved or used as a final hose assembly. This is now a missing-source-interface problem, not a missing route-schema implementation problem.
 
+
+
+## 10. MGV25M current Rev11 evidence extraction for traction-drive gate G3 — 2027-01-01
+
+The current official Montanari manual was reopened directly from the manufacturer URL and checked against the existing catalog record:
+
+- Document: *MGV25 Range Installation, Use and Maintenance*, **REV11_04_2026**, dated 2026-04-16.
+- Official URL: https://www.montanarigiulio.com/wp-content/uploads/2025/06/MANUALE_MGV25_RANGE_ENG_REV11.pdf
+- Table 6, printed page 12 (PDF page 11): MGV25M motor ratings and brake data.
+- Table 14 and Figure 4, printed page 17 (PDF page 16): sheave/rope options and machine outline.
+- Installation section, printed page 24 (PDF page 23): direction-dependent static loads and M20 fixing torque.
+- Thermal section, printed page 22 (PDF page 21): PTC winding protection and cooling-fan controls.
+
+### Manufacturer values recorded for the reference variant
+
+For the 210 V / 120 rpm / 5.5 kW row, code MGV25152803B700, Table 6 lists:
+- Rated torque 385 N·m; maximum torque 665 N·m.
+- Rotor/motor inertia column I = 0.2 kg·m².
+- Duty rating 240 starts/hour, 40% ED (S5).
+- Static load limits are direction-dependent: 3,400 kg downward, 1,800 kg upward and 1,000 kg lateral (installation section / Fig. 11).
+- Machine mass 180 kg.
+- Brake RTW350: 2 × 82 W, 207 VDC, 2 × 0.4 A, brake force 2 × 410 N·m; certificate EU-BD 845.
+- M20, minimum bolt class 8.8, tightening torque 410 N·m; installation surface level tolerance 0.1 mm.
+- Thermal protection: embedded PTC in the windings, winding temperature up to 130 °C, fan activation through thermo-contact; fan supply 230 VAC. Brake condition is monitored through one NO and one NC microswitch contact.
+
+**Correction / source precedence:** the current Rev11 table says **240 starts/hour**, not 180 starts/hour. Use Rev11 for this reference record; do not carry forward the older 180S/H transcription. The existing catalog record already carries 240 starts/hour; this section adds the inertia and thermal evidence and pins all claims to the current revision.
+
+### Important limits
+
+The MGV25M machine code is repeated in Table 6 for more than one voltage/speed/power row. The 210 V / 120 rpm / 5.5 kW row is a reference variant only until the actual nameplate or order sheet confirms it. Table 14 gives discrete sheave diameter/face-width/rope-diameter/count/pitch combinations, but it does not provide the native groove cross-section, groove angle, undercut, contact pressure or rope traction acceptance table. Figure 4 is an outline drawing, not a complete native STEP/B-rep manufacturing model.
+
+The new inertia value is the manufacturer table's machine inertia field; it does not include separately verified sheave, rope, coupling or other external rotating inertias. Brake torque from the manual is a component rating, not a completed stopping-distance, thermal-duty or emergency stopping calculation. No efficiency map is published in these cited tables. Therefore G3 is **partially evidenced but remains OPEN**.
+
+### Engineering model disposition
+
+The MGV25M reference catalog now records 0.2 kg·m² inertia, 240 starts/hour at 40% ED, PTC/fan thermal protection and brake status monitoring. These are source records only. The traction calculation formulas and default values were not changed; no new inertia or brake value has been injected into a final motor sizing or stopping calculation. The actual nameplate/order variant and the remaining system-level data must be confirmed before G3 can close.
