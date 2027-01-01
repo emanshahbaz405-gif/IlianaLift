@@ -16,6 +16,7 @@ import { reconcilePersistentTopologyNames, type TopologyIdentity, type TopologyE
 import { evaluateToleranceStack, type EngineeringToleranceStack } from "./toleranceStack";
 import { solveElevatorTractionPose, solveEscalatorChainPose, sampleElevatorTractionSweep, ESCALATOR_CHAIN_MANUFACTURER_PROFILES, type ElevatorTractionDefinition, type ElevatorTractionPose, type EscalatorTrackDefinition, type EscalatorChainPose, type EscalatorChainManufacturerProfile } from "./mechanismKinematics";
 import { buildHydronicMini80x5Geometry, hydraulicConfigurationKey, validateHydraulicPipeRoute, type HydraulicJackGeometry, type HydraulicPipeRoute, type HydraulicPortReference } from "./hydraulicJackGeometry";
+import { DEFAULT_TRACTION_ACCELERATION_MS2 } from "./tractionDriveCalculation";
 import { buildDoorMechanismAssembly, buildHydraulicJackAssembly, buildEscalatorChainAssembly, type MechanismAssembly } from "./mechanismAssemblyIntegration";
 
 export type EngineeringEquipmentType = "elevator" | "escalator";
@@ -1195,7 +1196,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
   );
   if (project.equipmentType === "elevator") {
     const parameters = resolveProjectParameterValues(project) as LiftDesignInput;
-    const calculation = liftDesignEngine(parameters, project.analysisInputs?.accelerationMs2 ?? 0);
+    const calculation = liftDesignEngine(parameters, project.analysisInputs?.accelerationMs2 ?? DEFAULT_TRACTION_ACCELERATION_MS2);
     const mechanismPose = project.mechanismDefinition?.kind === "elevator-traction" && Number.isFinite(project.mechanismDriverValue)
       ? solveElevatorTractionPose(project.mechanismDefinition, project.mechanismDriverValue as number)
       : undefined;
