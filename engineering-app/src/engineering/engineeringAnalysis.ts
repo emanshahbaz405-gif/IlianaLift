@@ -328,6 +328,27 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
    assumptions.push("این خروجی برآورد مقدماتی فشار، دبی و توان است؛ محاسبه کامل شیر ترکیدگی، پاراشوت، جک تلسکوپی، پایداری ستون، کمانش، نشتی و الزامات استاندارد نیست.");
    return finalize(project,hydraulicMetrics,warnings,assumptions,evidenceValuesForElevator(project,p,inputs,true),invalidInputKeys);
   }
+  const tractionParameterChecks:Array<[string,number|undefined,number,number,boolean]>=[
+   ["tractionRopeCount",p.tractionRopeCount,1,24,true],
+   ["tractionRopeDiameterMm",p.tractionRopeDiameterMm,1,100,false],
+   ["tractionSheaveGrooveCount",p.tractionSheaveGrooveCount,1,24,true],
+   ["tractionRopeLinearMassKgPerM",p.tractionRopeLinearMassKgPerM,.001,50,false],
+   ["tractionRopeMinimumBreakingLoadKN",p.tractionRopeMinimumBreakingLoadKN,.1,500,false],
+   ["tractionSheaveDiameterMm",p.tractionSheaveDiameterMm,50,3000,false],
+   ["tractionSuspensionRatio",p.tractionSuspensionRatio,1,2,true],
+   ["tractionRopeDynamicFactor",p.tractionRopeDynamicFactor,1,5,false],
+   ["tractionRopeTerminationEfficiency",p.tractionRopeTerminationEfficiency,.1,1,false],
+  ];
+  for(const [key,value,min,max,integer] of tractionParameterChecks){
+   if(value===undefined){
+    warnings.push("پارامتر مرکزی "+key+" انتخاب نشده است؛ محاسبه کشش کامل نیست.");
+    continue;
+   }
+   if(!Number.isFinite(value)||value<min||value>max||(integer&&!Number.isInteger(value))){
+    invalidInputKeys.add("model."+key);
+    warnings.push("پارامتر مرکزی "+key+" خارج از محدوده معتبر است.");
+   }
+  }
   const tractionModel=baseValidation.tractionCalculation;
   const counterweight=p.carMassKg+ratedLoad*p.balanceFactor;
   const residual=Math.max(ratedLoad*(1-p.balanceFactor),ratedLoad*p.balanceFactor);
