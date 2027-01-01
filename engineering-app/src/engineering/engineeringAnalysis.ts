@@ -2,6 +2,7 @@ import { getProjectParameterIssues, resolveProjectParameterValues, type Engineer
 import { isPersonRatedLiftSystem, liftDesignEngine, resolveLiftRatedLoad, type LiftDesignInput } from "./liftDesignEngine";
 import { calculateEscalator, type EscalatorInput } from "./escalatorDesignEngine";
 import { isManufacturerEvidenceVerified } from "./manufacturerEvidence";
+import { DEFAULT_TRACTION_ACCELERATION_MS2 } from "./tractionDriveCalculation";
 import { MANUFACTURER_REFERENCE_CATALOG } from "./manufacturerReferenceCatalog";
 
 export type EngineeringMetric={label:string;value:number;unit:string;precision?:number;note?:string};
@@ -34,7 +35,7 @@ export function getEngineeringSafetyChecklist(project:EngineeringProjectModel):E
   :[...common,{key:"safety.traction",label:"محاسبه و آزمون کشش طناب، فلکه و سرطناب"}];
 }
 export const DEFAULT_ADVANCED_ANALYSIS_INPUTS:Record<string,number>={
- motorRpm:1500,accelerationMs2:.8,decelerationMs2:1,
+ motorRpm:1500,accelerationMs2:DEFAULT_TRACTION_ACCELERATION_MS2,decelerationMs2:1,
  movingMassKg:2500,driveEfficiency:.85,handrailSpeedMs:.5,populationServed:300,peakDemandPercent:.12,carLoadFactor:.8,doorCycleSeconds:8,passengerTransferSeconds:1.2,floorStopTimeSeconds:2,numberOfLifts:1,stepOccupancyFactor:.65,
  railSupportSpacingMm:0,railDesignLateralLoadN:0,railSectionModulusMm3:0,railSecondMomentMm4:0,railElasticModulusMPa:210000,railYieldStrengthMPa:0,railAllowableDeflectionMm:0,
  trussSupportSpanMm:0,trussDesignLoadN:0,trussSectionModulusMm3:0,trussSecondMomentMm4:0,trussElasticModulusMPa:210000,trussYieldStrengthMPa:0,trussAllowableDeflectionMm:0
