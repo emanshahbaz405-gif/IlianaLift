@@ -147,7 +147,7 @@ export function calculateTractionDriveModel(input: TractionDriveCalculationInput
       "Equal rope load sharing is assumed; rope-length tolerances, equalization, bending fatigue, groove pressure, fleet angle, wear and transient slip are not modelled.",
       "Capstan output is screening-only. Actual groove profile, undercut/V-groove geometry, groove angle, contact pressure, rope construction and manufacturer traction tables are not represented.",
       "Sheave torque and speed are at the sheave. Motor/gearbox selection needs the actual transmission ratio, drivetrain efficiency map, inertia, thermal duty and manufacturer limits.",
-      "No output is a standards acceptance, certified rope selection or final machine-sizing result.",
+      "This output is not a standards acceptance, certified rope selection or final machine-sizing result.",
     ],
   };
 }
