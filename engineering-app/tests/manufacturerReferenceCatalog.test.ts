@@ -275,6 +275,7 @@ describe("traceable manufacturer reference catalog", () => {
       expect.objectContaining({ label: "Machine inertia (manufacturer table I)", value: 0.2, unit: "kg·m²" }),
       expect.objectContaining({ label: "Duty cycle", value: "240 starts/hour · 40% ED (S5)" }),
       expect.objectContaining({ label: "Cooling fan supply", value: 230, unit: "V AC" }),
+      expect.objectContaining({ label: "Winding thermal protection", value: "Embedded PTC probe; winding temperature up to 130 °C; fan activation via thermo-contact" }),
       expect.objectContaining({ label: "Brake status monitoring", value: "Two microswitch contacts: one NO and one NC" }),
       expect.objectContaining({ label: "210 mm sheave face width F", value: 106, unit: "mm" }),
       expect.objectContaining({ label: "210 mm sheave compatible rope diameter", value: 6.5, unit: "mm" }),
