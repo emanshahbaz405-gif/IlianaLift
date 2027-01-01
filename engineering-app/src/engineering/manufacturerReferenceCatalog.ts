@@ -473,7 +473,7 @@ export const MANUFACTURER_REFERENCE_CATALOG: readonly ManufacturerReferenceCompo
       { label: "Static load · upward rope load direction", value: 1800, unit: "kg" },
       { label: "Static load · lateral rope load direction", value: 1000, unit: "kg" },
       { label: "Machine mass", value: 180, unit: "kg" },
-      { label: "Rotor inertia (manufacturer table I)", value: 0.2, unit: "kg·m²" },
+      { label: "Machine inertia (manufacturer table I)", value: 0.2, unit: "kg·m²" },
       { label: "Duty cycle", value: "240 starts/hour · 40% ED (S5)" },
       { label: "Winding thermal protection", value: "Embedded PTC probe; winding temperature up to 130 °C; fan activation via thermo-contact" },
       { label: "Cooling fan supply", value: 230, unit: "V AC" },
