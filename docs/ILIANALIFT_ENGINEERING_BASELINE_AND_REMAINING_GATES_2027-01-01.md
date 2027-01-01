@@ -4,7 +4,7 @@
 
 - Repository: `emanshahbaz405-gif/IlianaLift`
 - Working branch: `main` only.
-- Audited baseline before this change: `b3ee547123dd7042765add503c78cce2befd4845`.
+- Latest traction-model code verified by CI: `153cedbee5cb1050a3512a64c76195504ce38de4`.
 - Current change set adds explicit evidence tracking for traction-rope diameter and sheave groove count, plus regression assertions.
 - No APK build, release, or Production deployment is part of this phase.
 
@@ -65,3 +65,53 @@ GitHub Actions were triggered for the new commit. The following run IDs were obs
 - OCCT exact-contact smoke test: 53100457177
 
 A passing CI run verifies code quality and the automated fixtures; it does not certify lift safety or replace manufacturer approval. No APK or Production deployment is authorized by this audit.
+
+
+## Traction-model implementation update — 2027-01-01
+
+This section supersedes the earlier Gate 1 description above. The preliminary duplicate calculations have now been consolidated into one shared source:
+
+- Module: `engineering-app/src/engineering/tractionDriveCalculation.ts`
+- Consumers: `liftDesignEngine.tsx`, advanced engineering report, and `deriveEngineeringProject`.
+- Shared acceleration default: `DEFAULT_TRACTION_ACCELERATION_MS2 = 0.8`; the project analysis input overrides it and the same value is passed to the CAD-derived model and report.
+- The model separately reports static side tensions, acceleration increment, acceleration-adjusted tension, and the additional residual/service dynamic factor. The dynamic factor is applied after explicit acceleration and must be specified so acceleration is not counted twice.
+- Outputs include estimated rope mass/length, D/d, effective MBL screening ratio, static and peak sheave torque, sheave RPM, steady and peak mechanical power, and steady and peak drive input power.
+- Rope length is still an envelope estimate based on travel and reeving ratio. It is not a substitute for the real rope-path drawing or exact suspended segment lengths.
+- Capstan remains screening-only. The model explicitly states that it does not represent actual groove profile, groove angle, contact pressure, rope construction, wear, transient slip or manufacturer traction tables.
+
+### Manufacturer-specific check added
+
+For the catalogued Montanari MGV25M record, the implementation now checks the published Rev.11 Table 14 combinations for sheave diameter, rope diameter, rope count, center pitch and face-width variant. The covered sheave variants are 210, 240 and 320 mm. Incompatible combinations are rejected; incomplete variants are flagged.
+
+The MGV25M table does not supply the complete groove cross-section needed to validate actual rope contact. Therefore this check validates the published combination table only; it does not certify traction or permit final machine/rope selection. The manufacturer-specific static directional load limits also remain subject to actual installation orientation and nameplate confirmation.
+
+### CAD, report, BOM and stale-result handling
+
+- The calculation report and derived CAD project now consume the same traction calculation result and acceleration input.
+- The BOM export includes calculation source revision, status, suspension ratio, design rope tension, peak sheave torque/speed and peak drive input power.
+- BOM calculation values are emitted only when the calculation source revision matches the project revision. A stale revision is marked `stale` and the derived numeric fields are withheld.
+- A regression test compares the report and derived CAD traction values at the same project revision; another verifies that stale BOM calculation values are blocked.
+
+### Regression coverage and verified automation
+
+The test matrix independently exercises 1:1 and 2:1 reeving, load changes, rope-count changes, sheave-diameter changes, acceleration and residual dynamic-factor separation, invalid groove counts, MGV25M catalog combinations, report/CAD parity and BOM revision gating.
+
+On code commit `153cedbee5cb1050a3512a64c76195504ce38de4`, GitHub Actions completed successfully:
+- IlianaLift CI: 351 tests passed across 34 test files — run [53103645955](https://github.com/emanshahbaz405-gif/IlianaLift/actions/runs/53103645955).
+- Project Core Quality: success — run [53103645994](https://github.com/emanshahbaz405-gif/IlianaLift/actions/runs/53103645994).
+- OCCT WebAssembly integration and artifact upload: success — run [53103645917](https://github.com/emanshahbaz405-gif/IlianaLift/actions/runs/53103645917).
+- OCCT exact-contact smoke test and contact-report upload: success — run [53103645968](https://github.com/emanshahbaz405-gif/IlianaLift/actions/runs/53103645968).
+
+Artifacts:
+- OCCT BREP fixtures and geometry report: artifact `18387527009`.
+- Exact-contact measurements: artifact `18387451496`.
+
+### Remaining gates after this implementation
+
+1. Obtain the actual selected machine/rope/sheave reeving drawing, including exact rope segment lengths, terminations, compensation ropes and equalization method.
+2. Obtain the exact groove cross-section and manufacturer traction/contact-pressure data, including applicable rope construction, groove angle, wrap and surface condition.
+3. Confirm motor/gearbox ratio, motor-to-sheave speed mapping, drivetrain efficiency, rotating inertia, friction, thermal duty, brake limits and transient/emergency load cases.
+4. Validate D/d, bending fatigue, rope safety factors, load sharing, traction reserve and all full/empty, acceleration/deceleration and stopping cases against the selected applicable standard and manufacturer documentation.
+5. Keep all current outputs preliminary until those source and standards gates are closed by engineering review.
+
+The central calculation, report/CAD parity, revision-gated BOM and automated 1:1/2:1 regression work are implemented and green. Manufacturer groove-contact validation and final safety/design approval are not complete. No APK or Production deployment was performed.
