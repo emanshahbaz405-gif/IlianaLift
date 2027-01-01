@@ -344,12 +344,12 @@ export function calculateAdvancedEngineering(project:EngineeringProjectModel):En
   const ropeDynamicFactor=centralValue("tractionRopeDynamicFactor",p.tractionRopeDynamicFactor,1,5);
   const ropeTerminationEfficiency=centralValue("tractionRopeTerminationEfficiency",p.tractionRopeTerminationEfficiency,.1,1);
   const rpm=centralValue("tractionMachineRatedRpm",p.tractionMachineRatedRpm,1,10000);
-  const acceleration=read("accelerationMs2",0,3);
-  const ropeInputsReady=[ropeCount,ropeDiameter,grooveCount,ropeLinear,mbl,sheave,suspensionRatio,ropeDynamicFactor,ropeTerminationEfficiency].every(value=>value!==undefined);
+  const acceleration=acc;
+  const ropeInputsReady=[ropeCount,ropeDiameter,grooveCount,ropeLinear,mbl,sheave,suspensionRatio,ropeDynamicFactor,ropeTerminationEfficiency].every(value=>value!==undefined)&&acceleration<9.80665;
   const counterweight=p.carMassKg+ratedLoad*p.balanceFactor;
   const residual=Math.max(ratedLoad*(1-p.balanceFactor),ratedLoad*p.balanceFactor);
   const centralTractionModel=ropeInputsReady?calculateTractionDriveModel({
-   ratedLoadKg:ratedLoad,carMassKg:p.carMassKg,balanceFactor:p.balanceFactor,travelMm:travel,carSpeedMs:p.speedMs,
+   ratedLoadKg:ratedLoad,carMassKg:p.carMassKg,balanceFactor:p.balanceFactor,travelMm:p.travelMm,carSpeedMs:p.speedMs,
    driveEfficiency:efficiency,suspensionRatio:suspensionRatio as 1|2,ropeCount:ropeCount as number,
    ropeDiameterMm:ropeDiameter as number,sheaveGrooveCount:grooveCount as number,
    ropeLinearMassKgPerM:ropeLinear as number,ropeMinimumBreakingLoadKN:mbl as number,
