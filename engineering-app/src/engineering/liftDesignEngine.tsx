@@ -540,6 +540,50 @@ export function liftDesignEngine(input: LiftDesignInput, accelerationMs2 = DEFAU
     ],
   };
 
+  if (input.drive === "traction" && tractionMachineCatalog?.id === "montanari-mgv25m-mgv25152803b700" &&
+      (input.tractionSheaveDiameterMm === 210 || input.tractionSheaveDiameterMm === 240 || input.tractionSheaveDiameterMm === 320)) {
+    const diameter = input.tractionSheaveDiameterMm;
+    const ropeCount = input.tractionRopeCount;
+    const ropeDiameter = input.tractionRopeDiameterMm;
+    const grooveCount = input.tractionSheaveGrooveCount;
+    const pitch = input.tractionRopeSpacingMm;
+    const faceWidth = input.tractionSheaveFaceWidthMm;
+    const close = (actual: number, expected: number) => Math.abs(actual - expected) <= 0.1;
+    const reject = (message: string) => errors.push("MGV25M manufacturer table mismatch: " + message);
+    if (ropeDiameter !== undefined && !close(ropeDiameter, diameter === 320 ? 8 : 6.5)) {
+      reject("the selected sheave variant requires " + (diameter === 320 ? "8 mm" : "6.5 mm") + " rope.");
+    }
+    if (ropeCount !== undefined && grooveCount !== undefined && grooveCount !== ropeCount) {
+      reject("the selected MGV25M rope-count configuration requires the configured groove count to equal the rope count.");
+    }
+    const allowed = diameter === 210
+      ? [{ face: 106, min: 3, max: 8, pitch: 12 }, { face: 106, min: 9, max: 10, pitch: 9.5 }]
+      : diameter === 240
+        ? [
+            { face: 70, min: 3, max: 5, pitch: 12 }, { face: 70, min: 3, max: 7, pitch: 9.5 },
+            { face: 106, min: 6, max: 8, pitch: 12 }, { face: 106, min: 8, max: 10, pitch: 9.5 },
+          ]
+        : [
+            { face: 80, min: 3, max: 4, pitch: 17 }, { face: 80, min: 3, max: 5, pitch: 13 }, { face: 80, min: 3, max: 6, pitch: 12 },
+            { face: 115, min: 5, max: 6, pitch: 17 }, { face: 115, min: 6, max: 8, pitch: 13 }, { face: 115, min: 7, max: 8, pitch: 12 },
+          ];
+    if (faceWidth !== undefined && !allowed.some(option => close(faceWidth, option.face))) {
+      reject("the entered sheave face width is not one of the published F variants.");
+    }
+    if (ropeCount !== undefined && pitch !== undefined) {
+      const matching = allowed.some(option =>
+        ropeCount >= option.min && ropeCount <= option.max &&
+        close(pitch, option.pitch) &&
+        (faceWidth === undefined || close(faceWidth, option.face)));
+      if (!matching) reject("rope count, center pitch and face-width combination is not listed in MGV25M Rev11 Table 14.");
+    } else {
+      warnings.push("MGV25M Table 14 compatibility remains partial until rope count and rope center pitch are entered.");
+    }
+    if ((diameter === 240 || diameter === 320) && faceWidth === undefined) {
+      warnings.push("MGV25M " + diameter + " mm sheave has multiple F face-width variants; select the exact published variant before compatibility review.");
+    }
+    warnings.push("MGV25M Rev11 publishes discrete rope diameter/count/pitch/face-width combinations, but not the complete groove cross-section; actual groove contact and Capstan results remain unverified.");
+  }
   if (input.drive === "traction" && tractionMachineCatalog && input.tractionSheaveDiameterMm === undefined) warnings.push("سازنده و مدل محرکه به مرجع رسمی متصل شده‌اند، اما قطر و پیکربندی فلکهٔ مجاز هنوز انتخاب نشده است؛ از جدول شیار/طناب همان مدل انتخاب شود.");
   if (input.drive === "traction" && tractionMachineCatalog?.id === "montanari-mgv25m-mgv25152803b700" && input.tractionSheaveDiameterMm !== undefined && ![210, 240, 320].includes(input.tractionSheaveDiameterMm)) errors.push("قطر فلکه انتخابی در گزینه‌های منتشرشده برای MGV25M (210، 240 یا 320 میلی‌متر) وجود ندارد.");
   if (widthClearanceMm <= 0 || depthClearanceMm <= 0) warnings.push("The entered car envelope does not fit inside the entered shaft envelope.");
