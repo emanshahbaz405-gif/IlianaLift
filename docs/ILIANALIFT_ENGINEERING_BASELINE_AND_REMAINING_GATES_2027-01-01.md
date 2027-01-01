@@ -122,3 +122,8 @@ The central calculation, report/CAD parity, revision-gated BOM and automated 1:1
 The four remaining traction-drive engineering sign-off gates are now mapped to actual calculation inputs, downstream report/CAD/BOM outputs, required manufacturer/standard evidence, acceptance criteria and an evidence-register template. See [TRACTION_ENGINEERING_SIGNOFF_TRACEABILITY_MATRIX_2027-01-01.md](TRACTION_ENGINEERING_SIGNOFF_TRACEABILITY_MATRIX_2027-01-01.md).
 
 This is a documentation-only traceability change. It does not modify calculation formulas, default values or code. G1–G4 remain OPEN until project-specific source documents are verified and engineering review is recorded. No APK or Production deployment was performed.
+
+
+## G3 manufacturer evidence update — MGV25M Rev11
+
+The current official Montanari MGV25 manual (REV11_04_2026) has been checked and the reference catalog now records the published machine inertia (0.2 kg·m²), duty rating (240 starts/hour at 40% ED, S5), RTW350 brake data (2 × 410 N·m, 2 × 82 W, 207 VDC, 2 × 0.4 A), and PTC/fan thermal protection (winding temperature up to 130 °C). This supersedes any older 180 starts/hour transcription. The machine code is repeated across multiple electrical/speed rows, so the exact nameplate/order variant remains unconfirmed. These values are evidence records only; no calculation formula or default was changed and no brake/stopping approval is implied. See the updated manufacturer source validation and traceability matrix.
