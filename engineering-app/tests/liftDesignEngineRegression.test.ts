@@ -267,6 +267,38 @@ describe("preliminary lift design engine regression cases migrated from Floot sn
     expect(result.tractionCalculation?.steadyDriveInputPowerKw).toBeCloseTo(result.steadyStatePowerEstimateKw, 8);
   });
 
+  it("validates MGV25M rope diameter, count, center pitch and sheave face-width variants against Rev11 Table 14", () => {
+    const valid210 = liftDesignEngine({
+      ...base, tractionMachineCatalogId: "montanari-mgv25m-mgv25152803b700",
+      tractionSheaveDiameterMm: 210, tractionSheaveFaceWidthMm: 106,
+      tractionRopeCount: 6, tractionSheaveGrooveCount: 6, tractionRopeDiameterMm: 6.5,
+      tractionRopeSpacingMm: 12,
+    });
+    expect(valid210.errors).toHaveLength(0);
+    const valid320 = liftDesignEngine({
+      ...base, tractionMachineCatalogId: "montanari-mgv25m-mgv25152803b700",
+      tractionSheaveDiameterMm: 320, tractionSheaveFaceWidthMm: 80,
+      tractionRopeCount: 5, tractionSheaveGrooveCount: 5, tractionRopeDiameterMm: 8,
+      tractionRopeSpacingMm: 13,
+    });
+    expect(valid320.errors).toHaveLength(0);
+    const wrongRope = liftDesignEngine({
+      ...base, tractionMachineCatalogId: "montanari-mgv25m-mgv25152803b700",
+      tractionSheaveDiameterMm: 210, tractionSheaveFaceWidthMm: 106,
+      tractionRopeCount: 6, tractionSheaveGrooveCount: 6, tractionRopeDiameterMm: 8,
+      tractionRopeSpacingMm: 12,
+    });
+    expect(wrongRope.errors.some(item => item.includes("requires 6.5 mm"))).toBe(true);
+    const wrongPitch = liftDesignEngine({
+      ...base, tractionMachineCatalogId: "montanari-mgv25m-mgv25152803b700",
+      tractionSheaveDiameterMm: 320, tractionSheaveFaceWidthMm: 80,
+      tractionRopeCount: 5, tractionSheaveGrooveCount: 5, tractionRopeDiameterMm: 8,
+      tractionRopeSpacingMm: 17,
+    });
+    expect(wrongPitch.errors.some(item => item.includes("Table 14"))).toBe(true);
+    expect(valid210.warnings.some(item => item.includes("complete groove cross-section"))).toBe(true);
+  });
+
   it("uses the worst full-load or empty-car traction imbalance", () => {
     const result = liftDesignEngine({ ...base, balanceFactor: 0.6 });
     expect(result.effectiveMovingMassKg).toBe(360);
