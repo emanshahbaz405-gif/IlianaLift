@@ -51,6 +51,8 @@ describe("advanced engineering calculation regression", () => {
     expect(value(result, "جرم طناب تخمینی")).toBeCloseTo(108, 6);
     expect(value(result, "گشتاور فلکه تخمینی")).toBeCloseTo(323.61945, 1);
     expect(value(result, "بار طراحی هر طناب با ضریب دینامیکی")).toBeGreaterThan(0);
+    expect(result.evidenceSummary.unverifiedKeys).toContain("model.tractionRopeDiameterMm");
+    expect(result.evidenceSummary.unverifiedKeys).toContain("model.tractionSheaveGrooveCount");
   });
 
   it("uses explicit freight kg capacity and does not report passenger traffic capacity for freight lifts", () => {
