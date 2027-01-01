@@ -252,7 +252,6 @@ export type LiftDesignResult = {
     steadySheaveTorqueNm: number | null;
     accelerationIncrementPerRopeKN: number | null;
     peakSheaveTorqueNm: number | null;
-    requiredSheaveSpeedRpm: number | null;
     steadySheaveMechanicalPowerKw: number | null;
     peakSheaveMechanicalPowerKw: number | null;
     sheaveToRopeDiameterRatio: number | null;
