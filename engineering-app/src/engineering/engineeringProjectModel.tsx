@@ -1195,7 +1195,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
   );
   if (project.equipmentType === "elevator") {
     const parameters = resolveProjectParameterValues(project) as LiftDesignInput;
-    const calculation = liftDesignEngine(parameters);
+    const calculation = liftDesignEngine(parameters, project.analysisInputs?.accelerationMs2 ?? 0);
     const mechanismPose = project.mechanismDefinition?.kind === "elevator-traction" && Number.isFinite(project.mechanismDriverValue)
       ? solveElevatorTractionPose(project.mechanismDefinition, project.mechanismDriverValue as number)
       : undefined;
