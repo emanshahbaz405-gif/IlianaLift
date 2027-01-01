@@ -32,7 +32,8 @@ describe("advanced engineering calculation regression", () => {
     expect(value(result, "بار نامی")).toBe(600);
     expect(value(result, "عدم‌تعادل بدترین حالت")).toBe(360);
     expect(value(result, "بار طراحی هر طناب پس از ضریب افزوده")).toBeGreaterThan(0);
-    expect(value(result, "گشتاور فلکه تخمینی")).toBeGreaterThan(0);
+    expect(value(result, "گشتاور پایدار فلکه")).toBeGreaterThan(0);
+    expect(value(result, "گشتاور قله فلکه با شتاب")).toBeGreaterThan(value(result, "گشتاور پایدار فلکه") ?? 0);
     expect(value(result, "گشتاور موتور در RPM نامی مرکزی")).toBeGreaterThan(0);
     expect(result.metrics.some(item => item.label === "نسبت MBL تعدیل‌شده به بار طراحی")).toBe(true);
     expect(result.warnings.some(warning => warning.includes("معیار پذیرش استاندارد نیست"))).toBe(true);
