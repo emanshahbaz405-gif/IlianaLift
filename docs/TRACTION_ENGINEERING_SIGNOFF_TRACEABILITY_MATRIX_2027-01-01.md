@@ -146,3 +146,17 @@
 - نقشه‌های plan/elevation/isometric فعلی پله‌برقی هنوز پاکت مفهومی هستند؛ نقشه مرجع زنجیر یک خروجی مجزای ابعادی است و جای نقشه مونتاژ کامل، برش خرپا، زنجیر، شفت، یاتاقان، چرخ‌زنجیر و اتصالات پله را نمی‌گیرد.
 
 **وضعیت مرحله:** زنجیر و حرکت آن در سطح kinematic pitch-point پوشش داده شده و نقشه مرجع ابعادی به مشتق پروژه متصل شده است؛ ساختار جامد کامل، مش‌بندی/تماس واقعی دندانه و نقشه ساخت هنوز تأیید نشده‌اند.
+
+
+## Escalator C-13T source and geometry update — 2027-01-02
+
+- C-13T primary dimensional table has been rechecked against Donghua's public escalator step-chain PDF and its TraceParts listing.
+- Exact published pin data: d2 max 14.29 mm, L max 45.0 mm, Lc max 50.85 mm. The central derived mechanism now includes one revolved pin maximum-envelope per chain pitch point in each chain row when the C-13T manufacturer profile is selected. The envelope uses only d2 and L; end-locking features and fits are not inferred.
+- C-13T profile now preserves bush d3=23.5, d4=28.5 and L1 max=40.85 with original table labels. No inner/outer diameter semantics are assumed.
+- OCCT integration test adds a real cylinder B-rep for Ø14.29 × 45 mm and validates its volume. This validates the primitive solid operation, not a full chain assembly.
+- Rollers are still not solid-modelled from this source because axial roller width is not stated. Plate solids and step attachments remain blocked by missing outline, hole/attachment and fit dimensions.
+- The six-pitch step interface remains 410.4 mm; the user-provided 19-link reference is not applied to the escalator chain loop.
+- Official Donghua general chain-sprocket information is not a C-13T matched tooth drawing. No verified sprocket CAD or tooth profile has been found; G2 remains OPEN. No generic T68/standard roller-chain sprocket is substituted.
+- Chain loop, guide rails and step rollers remain kinematic/parametric references; no B-rep tooth contact or manufacturing-level collision validation is claimed.
+
+**Stage 3 status:** partial source-driven component geometry only (pin maximum-envelope). Full chain links, rollers, bushings, step attachments and tooth-engagement solids remain blocked by the specific source data listed in section 14 of the manufacturer source validation report.
