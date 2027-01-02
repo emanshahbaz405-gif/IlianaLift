@@ -1652,3 +1652,112 @@ test("Feature Graph rebuild replays a changed source sketch through real OCCT BR
   expect(result.second.valid).toBe(true);
   expect(Math.abs(result.second.volumeMm3 - Math.PI * 36 * 10)).toBeLessThan(0.01);
 });
+
+
+test("C-13T chain kinematic travel drives exact OCCT BREP collision checks", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/");
+  const result = await page.evaluate(async () => {
+    const { applyEscalatorChainManufacturerProfile, solveEscalatorChainPose } = await import("/src/engineering/mechanismKinematics.ts");
+    const runWorker = payload => new Promise(resolve => {
+      const worker = new Worker("/workers/occt-cad-worker.js", { type: "module" });
+      let settled = false;
+      const finish = value => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        worker.terminate();
+        resolve(value);
+      };
+      const timer = setTimeout(() => finish({ type: "test-timeout" }), 60_000);
+      worker.onmessage = event => finish(event.data);
+      worker.onerror = event => finish({ type: "worker-error", message: event.message });
+      worker.postMessage(payload);
+    });
+    const chainPitchMm = 68.4;
+    const toothCount = 12;
+    const linkCount = 24;
+    const centerDistance = (linkCount - toothCount) * chainPitchMm / 2;
+    const definition = applyEscalatorChainManufacturerProfile({
+      kind: "escalator-chain",
+      closedPath: [],
+      generateFromSprocketCenters: true,
+      chainPitchMm: 100,
+      sprocketToothCount: toothCount,
+      driveSprocketCenter: { x: 0, y: 0, z: 0 },
+      idlerSprocketCenter: { x: centerDistance, y: 0, z: 0 },
+      chainSpacingMm: 800,
+      rollerAxleOffsetMm: 200,
+    }, "donghua-c-13t-14-29");
+    const startPose = solveEscalatorChainPose(definition, 0);
+    const movedPose = solveEscalatorChainPose(definition, chainPitchMm / 2);
+    const startPin = startPose.leftChainLinkPositions[0];
+    const movedPin = movedPose.leftChainLinkPositions[0];
+    const pinRadius = 14.29 / 2;
+    const pinLength = 45;
+    const pin = await runWorker({
+      type: "primitive-solid",
+      primitive: "cylinder",
+      parameters: { radius: pinRadius, height: pinLength, origin: { x: 0, y: 0, z: 0 } },
+    });
+    const obstacle = await runWorker({
+      type: "primitive-solid",
+      primitive: "box",
+      parameters: { width: 5, depth: 5, height: 5, origin: { x: 0, y: 0, z: 0 } },
+    });
+    if (pin.type !== "occt-primitive-result" || !pin.valid || obstacle.type !== "occt-primitive-result" || !obstacle.valid) {
+      return { type: "fixture-generation-error", pin: pin.type, obstacle: obstacle.type };
+    }
+    const pinAt = point => ({
+      id: "moving-c13t-pin",
+      name: "Donghua C-13T pin maximum-dimension envelope",
+      brep: pin.brep,
+      x: point.x - pinRadius,
+      y: point.y + pinLength / 2,
+      z: point.z - pinRadius,
+      width: 14.29,
+      depth: 45,
+      height: 14.29,
+      rotationX: Math.PI / 2,
+    });
+    const obstacleAtMovedPose = {
+      id: "test-obstacle",
+      name: "Synthetic collision fixture (not a guide-rail drawing)",
+      brep: obstacle.brep,
+      x: movedPin.x - 2.5,
+      y: movedPin.y - 2.5,
+      z: movedPin.z - 2.5,
+      width: 5,
+      depth: 5,
+      height: 5,
+    };
+    const inspect = async point => runWorker({
+      type: "interference-check",
+      parts: [pinAt(point), obstacleAtMovedPose],
+      volumeToleranceMm3: 0.1,
+      distanceToleranceMm: 0.001,
+    });
+    const before = await inspect(startPin);
+    const after = await inspect(movedPin);
+    return {
+      pathLengthMm: startPose.pathLengthMm,
+      linkCount: startPose.linkCount,
+      movementMm: Math.hypot(movedPin.x - startPin.x, movedPin.y - startPin.y, movedPin.z - startPin.z),
+      before: { type: before.type, checkedPairs: before.checkedPairs, kind: before.pairDiagnostics?.[0]?.kind, distanceMm: before.pairDiagnostics?.[0]?.minimumDistanceMm, collisions: before.results?.length },
+      after: { type: after.type, checkedPairs: after.checkedPairs, kind: after.pairDiagnostics?.[0]?.kind, overlapVolumeMm3: after.pairDiagnostics?.[0]?.overlapVolumeMm3, collisions: after.results?.length },
+    };
+  });
+  expect(result.type).not.toBe("fixture-generation-error");
+  expect(result.linkCount).toBe(24);
+  expect(result.pathLengthMm).toBeCloseTo(24 * 68.4, 3);
+  expect(result.movementMm).toBeCloseTo(34.2, 2);
+  expect(result.before.type).toBe("occt-interference-result");
+  expect(result.before.checkedPairs).toBe(1);
+  expect(result.before.kind).toBe("separated");
+  expect(result.before.collisions).toBe(0);
+  expect(result.after.type).toBe("occt-interference-result");
+  expect(result.after.checkedPairs).toBe(1);
+  expect(result.after.kind).toBe("volume-interference");
+  expect(result.after.overlapVolumeMm3).toBeGreaterThan(0);
+  expect(result.after.collisions).toBe(1);
+});
