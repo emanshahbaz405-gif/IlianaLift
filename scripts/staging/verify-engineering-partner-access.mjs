@@ -116,6 +116,12 @@ try {
   check(created.status === 201 && typeof created.data.id === "string", "owner must create a CAD project");
   projectId = created.data.id;
 
+  const unassignedRead = await api("GET", `/api/engineering-projects/${projectId}`, tokens.partner);
+  check(unassignedRead.status === 404, "unassigned approved partner must not read another owner's CAD project");
+
+  const pendingAccess = await api("GET", "/api/engineering-projects", tokens.pending);
+  check(pendingAccess.status === 401, "pending partner must not obtain an authenticated CAD session");
+
   const assignedView = await api("POST", `/api/admin/engineering-projects/${projectId}/assignments`, tokens.owner, {
     partnerUserId: partnerId,
     accessLevel: "view"
@@ -177,6 +183,8 @@ try {
     ok: true,
     tests: [
       "owner-only administration",
+      "unassigned-partner isolation",
+      "pending-partner session rejection",
       "approved-partner assignment",
       "pending-partner rejection",
       "view access read",
