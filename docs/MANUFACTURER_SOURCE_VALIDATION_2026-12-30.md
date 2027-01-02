@@ -529,3 +529,23 @@ The existing mechanism remains a kinematic pitch-point model. Its chain-link ref
 The previously user-supplied 19-link count is kept separate from the C-13T six-pitch step-spacing relationship. It has not been used as the escalator closed-loop link count because its component and assembly context has not been independently established.
 
 **Remaining source blockers:** a matching C-13T sprocket drawing or validated CAD model with tooth count and full tooth profile; full chain link/plate/bush/roller width geometry and tolerances; actual twin-chain center spacing and roller/rail interface; manufacturer guide-rail cross-section and step-to-chain attachment details. Until these are supplied by a matching manufacturer source, the chain model remains KINEMATIC / REFERENCE ONLY.
+
+
+## 14. C-13T expanded component dimensions and sprocket source audit — 2027-01-02
+
+**Primary source:** Donghua Group, *Escalator Step Chains*, public manufacturer PDF: https://www.dhchain.us/wp-content/files_mf/reduced-escalatorstepchains.pdf (C-13T table and dimensional drawing, printed pages 5–6). The matching TraceParts product listing is C-13T-14.29: https://www.traceparts.com/en/product/hangzhou-donghua-chain-group-coltd-escalator-step-chains?CatalogPath=TRACEPARTS%3ATP01005001002002&Product=50-21092015-088647 .
+
+Published C-13T values now explicitly retained in the profile:
+- Pitch P = 68.40 mm; step distance Le = 410.4 mm = 6 × P.
+- Roller outside diameter d1 max = 32.0 mm.
+- Width between inner plates b1 = 20.6 mm (not roller axial width).
+- Pin d2 max = 14.29 mm; pin length L max = 45.0 mm; overall pin length Lc max = 50.85 mm.
+- Bush dimensions are preserved as the table labels only: d3 = 23.5 mm; d4 = 28.5 mm; bush length L1 max = 40.85 mm. No inner/outer fit interpretation is inferred from those labels.
+- Plate height h2 max = 38.5 mm; plate thickness t/T = 4.8 mm.
+- Qmin = 127.4 kN; Q0 = 140.0 kN; mass per step = 2.30 kg.
+
+The central kinematic assembly now carries the selected manufacturer profile into the solved pose and adds a revolved parametric pin maximum-envelope for each pitch point in both chain rows, using only d2 max and L max. These are maximum-dimension envelopes, not finished pin geometry or verified fits. The independent chain-link pitch references remain non-solid. No bush, roller, plate or step attachment solid is created from the ambiguous/missing dimensions. The OCCT WASM integration suite now also builds a real cylinder B-rep at Ø14.29 × 45 mm and checks its volume against the analytical cylinder volume.
+
+**Sprocket audit:** Donghua's official Chain Sprocket page describes general integral/combined/split chain sprockets and custom supply, but does not publish a C-13T escalator-step-chain sprocket tooth drawing, tooth count, root/tip dimensions, pocket width, flank profile, hub/bore/keyway, or tolerances. The linked general chain-sprocket PDF was not retrievable in the current public inspection path and is not identified as a C-13T escalator sprocket. TraceParts exposes a CAD listing for the C-13T chain, not a matching C-13T sprocket. Generic T68/T68.13 and conventional roller-chain sprockets are not accepted as interchangeable: their chain dimensions and attachment details differ. **G2 remains OPEN; no tooth geometry or tooth count is selected.**
+
+**Remaining C-13T component blockers:** plate outer contour and hole-center/edge geometry; verified d3/d4 interpretation and pin/bush/roller fit; roller axial width and bearing construction; step attachment plate/axle geometry and transverse spacing; chain-row spacing and manufacturer installation tolerances. The TraceParts listing indicates CAD models are offered, but its product page currently requires JavaScript/robot verification and the native CAD file could not be retrieved. Until it is accessible, only the explicitly dimensioned pin envelope is modelled.
