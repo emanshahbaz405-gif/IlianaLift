@@ -89,23 +89,9 @@ export function renderEscalatorChainLoopDrawing(pose: EscalatorChainPose): strin
     return `<circle cx="${p.x}" cy="${p.y}" r="3.1" fill="#d7b76b"/>`;
   }).join("");
   const sprockets = pose.sprocketTrackGeometry
-    ? ([
-        {name:"DRIVE",center:pose.sprocketTrackGeometry.driveSprocketArc.length?pose.sprocketTrackGeometry.driveSprocketArc[0]:undefined,radius:pose.driveSprocketRadiusMm},
-        {name:"IDLER",center:pose.sprocketTrackGeometry.idlerSprocketArc.length?pose.sprocketTrackGeometry.idlerSprocketArc[0]:undefined,radius:pose.idlerSprocketRadiusMm},
-      ]).map(item => {
-        if (!item.center) return "";
-        const center = item.name === "DRIVE"
-          ? pose.sprocketTrackGeometry!.driveSprocketArc.reduce((best,p)=>Math.hypot(p.x-best.x,p.z-best.z)<1e-7?best:best, item.center)
-          : item.center;
-        const actualCenter = item.name === "DRIVE"
-          ? pose.sprocketTrackGeometry!.driveSprocketArc.length
-            ? {x: pose.sprocketTrackGeometry!.driveSprocketArc.reduce((sum,p)=>sum+p.x,0)/pose.sprocketTrackGeometry!.driveSprocketArc.length, z: pose.sprocketTrackGeometry!.driveSprocketArc.reduce((sum,p)=>sum+p.z,0)/pose.sprocketTrackGeometry!.driveSprocketArc.length}
-            : center
-          : pose.sprocketTrackGeometry!.idlerSprocketArc.length
-            ? {x: pose.sprocketTrackGeometry!.idlerSprocketArc.reduce((sum,p)=>sum+p.x,0)/pose.sprocketTrackGeometry!.idlerSprocketArc.length, z: pose.sprocketTrackGeometry!.idlerSprocketArc.reduce((sum,p)=>sum+p.z,0)/pose.sprocketTrackGeometry!.idlerSprocketArc.length}
-            : center;
-        const p = project(actualCenter);
-        return `<circle cx="${p.x}" cy="${p.y}" r="${item.radius*scale}" fill="none" stroke="#e8d39b" stroke-width="1.5" stroke-dasharray="7 5"/><text x="${p.x}" y="${p.y- item.radius*scale - 10}" text-anchor="middle" fill="#e8d39b" font-size="12">${item.name} · PITCH CIRCLE ONLY</text>`;
+    ? pose.sprocketTrackGeometry.pitchArcSegments.filter(item => item.sprocket === "drive" || item.sprocket === "idler").map(item => {
+        const p = project({x:item.center.x,z:item.center.z});
+        return `<circle cx="${p.x}" cy="${p.y}" r="${item.radiusMm*scale}" fill="none" stroke="#e8d39b" stroke-width="1.5" stroke-dasharray="7 5"/><text x="${p.x}" y="${p.y-item.radiusMm*scale-10}" text-anchor="middle" fill="#e8d39b" font-size="12">${item.sprocket.toUpperCase()} · PITCH CIRCLE ONLY</text>`;
       }).join("")
     : "";
   const forward = pose.sprocketTrackGeometry?.forwardRunCenterline || [];
