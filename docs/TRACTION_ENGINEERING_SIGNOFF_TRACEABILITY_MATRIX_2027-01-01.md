@@ -160,3 +160,20 @@
 - Chain loop, guide rails and step rollers remain kinematic/parametric references; no B-rep tooth contact or manufacturing-level collision validation is claimed.
 
 **Stage 3 status:** partial source-driven component geometry only (pin maximum-envelope). Full chain links, rollers, bushings, step attachments and tooth-engagement solids remain blocked by the specific source data listed in section 14 of the manufacturer source validation report.
+
+
+## Drawing, assembly and BOM readiness audit — 2027-01-02
+
+| Deliverable | Current repository output | Acceptance boundary / missing source |
+|---|---|---|
+| Escalator plan, elevation, isometric | Existing parameter-derived SVG views | Layout/conceptual views; not fabrication drawings or validated truss structure |
+| C-13T chain dimensional reference | Expanded source-linked sheet; six pitches = 410.4 mm; pin d2/L/Lc, bush d3/d4/L1 labels, plate h2/t, tensile values and mass | Reference-only; not native chain CAD; roller axial width and plate outline absent |
+| Chain-loop/return path | Kinematic centerline and guide-rail centerlines in mechanism pose | Pitch-line path only; no matched sprocket teeth, no B-rep engagement, no sourced rail section |
+| Truss section and member details | No manufacturer/project-specific truss section accepted | Requires chord/web member profiles, plate thicknesses, weld/bolt details, support positions, design loads and material grades |
+| Drive/idler shaft and bearings | Sprocket centerline/pitch-circle placeholders only | Requires shaft diameters/steps/keyways, bearing models and fits, bearing centers/span, housing and axial retention |
+| Step attachment assembly | No solid attachment geometry accepted | Requires manufacturer step-axle/attachment drawing, pin projection, transverse spacing and locking details |
+| BOM CSV | Exports IDs, grouping/quantity, material, manufacturer evidence, source links, dimensions, and volume basis (OCCT B-rep or bounding-box estimate) | New pin envelopes have no approved material/density/cost or finished geometry; mass remains blank and volume is a bounding-box estimate until an OCCT B-rep is committed. This BOM is not a procurement/manufacturing BOM. |
+
+**Current drawing package decision:** plan/elevation/isometric and the C-13T dimensional reference can be exported for design review. Do not label the package as a completed assembly or manufacturing drawing set. Truss sections, chain return engagement, shaft/bearing sections and step attachment details remain OPEN. The exact-contact smoke test does not close these source and fit requirements.
+
+**Collision validation boundary:** current OCCT tests prove the kernel integration and generic B-rep contact classification. They do not prove zero interference for the full escalator mechanism because the chain plates, roller widths, sprocket teeth, shaft/bearings, step attachments and sourced rail section are not all represented as committed B-reps.
