@@ -22,15 +22,18 @@ GitHub مرجع کد و مستندات است. توسعه عادی باید مس
 ### Backend
 `cloudflare/worker/src/index.js` یک Worker مستقل است و به D1 از طریق binding با نام `DB` متصل می‌شود. `engineering-app/src/lib/api.ts` آدرس Worker را از `VITE_API_BASE_URL` می‌گیرد؛ در development بدون env به Worker محلی `127.0.0.1:8787` می‌رود و فقط در build غیرتوسعه‌ای از API Production استفاده می‌کند.
 
-Endpointهای فعلی که در سورس Worker پیاده‌سازی شده‌اند:
-- ثبت‌نام، ورود، خروج و بازیابی نشست جاری با ایمیل و رمز عبور
-- CRUD پروژه‌های آسانسور برای کاربر واردشده
-- فهرست کاربران برای مدیر
+گروه‌های endpoint موجود در سورس فعلی Worker:
+- احراز هویت و نشست: ثبت‌نام/ورود/خروج، دریافت کاربر جاری، Google OAuth، OTP تلفن و کنترل نشست
+- نقش و مدیریت: customer/partner/admin، تأیید درخواست همکار، owner-only administration و audit log
+- پروژه‌ها: CRUD پروژه‌های تجاری، engineering project snapshots و نسخه‌بندی/بازیابی revision
+- تجارت: مشاوره، پیام‌های عمومی/پشتیبانی، کاتالوگ قیمت، quote request، price inquiry، quotation، order و after-sales
+- همکاری: تخصیص پروژه و سطح دسترسی view/edit برای همکاران تأییدشده
+- مدیریت: endpointهای مدیریتی کاربران، همکاران، پروژه‌ها، قیمت‌ها، درخواست‌ها و پیام‌ها
 
-این فهرست بیانگر کد موجود است، نه تأیید سلامت Production یا تکمیل همه گردش‌کارهای تجاری.
+این فهرست وجود مسیرها در سورس را توصیف می‌کند؛ فعال‌بودن provider پیامک/ایمیل، اجرای تمام migrationها روی هر محیط، صحت مجوزها در runtime و سلامت Production باید جداگانه با آزمون end-to-end و بررسی محیط اثبات شود.
 
 ### Cloudflare D1
-پیکربندی Worker به پایگاه داده `ilianalift-app` متصل است. جداول مشاهده‌شده عبارت‌اند از `users`، `sessions`، `elevator_projects` و `auth_attempts`. در آخرین بررسی زنده، شمار رکوردهای این جداول صفر بود. بنابراین ایجاد منبع داده را نباید با داشتن کاربران یا پروژه‌های عملیاتی اشتباه گرفت.
+پیکربندی Worker به D1 با binding برابر `DB` متصل است. migrationهای مخزن علاوه بر حساب‌ها و پروژه‌های تجاری، schema مربوط به درخواست‌های همکار، audit log، تخصیص پروژه و engineering project snapshots را تعریف می‌کنند. وضعیت اعمال migrationها و شمار رکوردهای هر محیط باید با D1 همان محیط بررسی شود؛ وجود migration در Git به معنی اعمال‌شدن آن در Preview/Production نیست.
 
 ### محیط‌های اجرا
 
@@ -59,18 +62,25 @@ Endpointهای فعلی که در سورس Worker پیاده‌سازی شده�
 
 ## موارد تکمیل‌نشده مهم
 
-- نقش‌های مستقل `customer`، `partner` و `admin`؛ Worker فعلی فقط پرچم `is_admin` دارد.
-- مسیر امن bootstrap مدیر و مدیریت کامل نقش‌ها و مجوزهای سطح رکورد
-- تأیید ایمیل/موبایل و OTP پیامکی
-- درخواست مشاوره، استعلام قیمت، پیش‌فاکتور، سفارش و خدمات پس از فروش
-- مدیریت پروژه‌ها و تخصیص آن‌ها در سطح سازمان/مدیر
-- یکپارچگی کامل نسخه فارسی/انگلیسی و انتشار دامنه
-- میزبانی first-party فایل‌های JS/WASM مربوط به OCCT؛ Worker فعلی هنوز از CDN عمومی برای آن‌ها استفاده می‌کند.
-- اعتبارسنجی عملی CAD و محاسبات با مدل‌های مرجع
+- آزمون end-to-end مسیرهای احراز هویت، Google OAuth، OTP، customer/partner/admin و کنترل مجوزها روی D1 محیط هدف
+- تأیید فعال بودن provider پیامک/ایمیل و اجرای migrationهای لازم در Preview/Production
+- تکمیل نقشه‌های ساخت و هندسه‌های واقعی CAD؛ Featureهای موجود هنوز برای همه حالت‌ها با fixture مرجع اعتبارسنجی نشده‌اند.
+- تکمیل زنجیر پله‌برقی C-13T: roller width، plate contour، bush fit، step attachment/axle و sprocket tooth profile مستند/تأییدشده
+- تکمیل shaft/bearing، guide rail section، truss structure، تحلیل بار و interference واقعی assembly
+- تکمیل نقشه ساخت/نصب، GD&T معتبر و BOM خرید/ساخت با منبع و مشخصات قطعه
+- تکمیل گیت‌های traction و hydraulic jack ports/hoses بر اساس datasheet سازنده
+- میزبانی first-party فایل‌های JS/WASM مربوط به OCCT؛ Worker فعلی هنوز به CDN عمومی وابسته است.
+- آزمون مرورگر/موبایل، کارایی، recovery و اتصال واقعی Preview؛ انتشار دامنه و Production همچنان نیازمند تأیید مستقل است.
 
 ## توسعه و اعتبارسنجی
 
 اسکریپت‌های برنامه در `engineering-app/package.json` شامل `dev`، `lint`، `typecheck` و `build` هستند. CI موجود در GitHub نیز می‌تواند برخی بررسی‌ها را خودکار اجرا کند. اجرای محلی تست/Build یا تغییر Production باید مطابق اجازه مالک باشد؛ اجرای خودکار CI با آزمون میدانی CAD یا تأیید مهندسی یکسان نیست.
+
+
+## ممیزی جاری
+- گزارش ممیزی مخزن، شاخه‌ها، CI و گیت‌های مهندسی: `docs/PROJECT_REPOSITORY_AUDIT_2027-01-02.md`
+- کتابخانه منابع نقشه و کاتالوگ پله‌برقی: `docs/ESCALATOR_REFERENCE_LIBRARY_2027-01-02.md`
+- آخرین CI تأییدشده روی main: commit `8afacb7af13b078d360b5ae5e4bb5e7931afa8a5`؛ 34 فایل آزمون و 355 آزمون موفق، به‌علاوه build و OCCT workflows موفق.
 
 ## هویت و اطلاعات تجاری
 - نام حقوقی: شرکت آسان‌سازان آذر برزین
