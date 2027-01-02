@@ -1713,11 +1713,11 @@ test("C-13T chain kinematic travel drives exact OCCT BREP collision checks", asy
       name: "Donghua C-13T pin maximum-dimension envelope",
       brep: pin.brep,
       x: point.x - pinRadius,
-      y: point.y + pinLength / 2,
-      z: point.z - pinRadius,
+      y: point.y - pinRadius,
+      z: point.z - pinLength / 2,
       width: 14.29,
-      depth: 45,
-      height: 14.29,
+      depth: 14.29,
+      height: 45,
       rotationX: Math.PI / 2,
     });
     const obstacleAtMovedPose = {
