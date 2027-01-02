@@ -138,6 +138,11 @@ describe("central engineering parameter propagation", () => {
     expect(first.mechanismGeometry?.escalatorChain?.manufacturerProfile?.pitchMm).toBe(68.4);
     expect(first.mechanismGeometry?.escalatorChain?.pose.linkCount).toBe(40);
     expect(first.mechanismGeometry?.escalatorChain?.sprocketToothProfileStatus).toBe("not-published-in-sourced-chain-datasheet");
+    const pinEnvelopes = first.parts.filter(part => part.kind === "chain-pin-envelope");
+    expect(pinEnvelopes).toHaveLength(80);
+    expect(pinEnvelopes.every(part => part.width === 14.29 && part.depth === 45 && part.cadGeometry?.kind === "revolve")).toBe(true);
+    expect(first.drawings.chainReference).toContain("d3=23.5 mm");
+    expect(first.drawings.chainLoop).toContain("NOT FOR MANUFACTURE");
     expect(moved.mechanismGeometry?.sourceRevision).toBe(movedProject.revision);
     expect(moved.mechanismGeometry?.escalatorChain?.pose.linkPositions[0]).not.toEqual(first.mechanismGeometry?.escalatorChain?.pose.linkPositions[0]);
   });
