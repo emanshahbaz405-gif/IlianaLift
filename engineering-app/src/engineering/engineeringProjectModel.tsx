@@ -18,7 +18,7 @@ import { solveElevatorTractionPose, solveEscalatorChainPose, sampleElevatorTract
 import { buildHydronicMini80x5Geometry, hydraulicConfigurationKey, validateHydraulicPipeRoute, type HydraulicJackGeometry, type HydraulicPipeRoute, type HydraulicPortReference } from "./hydraulicJackGeometry";
 import { DEFAULT_TRACTION_ACCELERATION_MS2 } from "./tractionDriveCalculation";
 import { buildDoorMechanismAssembly, buildHydraulicJackAssembly, buildEscalatorChainAssembly, type MechanismAssembly } from "./mechanismAssemblyIntegration";
-import { renderEscalatorChainReferenceDrawing } from "./escalatorChainReferenceDrawing";
+import { renderEscalatorChainLoopDrawing, renderEscalatorChainReferenceDrawing } from "./escalatorChainReferenceDrawing";
 
 export type EngineeringEquipmentType = "elevator" | "escalator";
 export type EngineeringParameters = LiftDesignInput | EscalatorInput;
@@ -189,7 +189,7 @@ export type EngineeringDerivedModel = {
   calculation: LiftDesignResult | EscalatorReport;
   parts: EngineeringPart[];
   bounds: { width: number; depth: number; height: number };
-  drawings: { plan: string; elevation: string; isometric: string; chainReference?: string };
+  drawings: { plan: string; elevation: string; isometric: string; chainReference?: string; chainLoop?: string };
   elevatorCadModel?: LiftCadModel;
   mechanismPose?: ElevatorTractionPose | EscalatorChainPose;
   mechanismGeometry?: {
@@ -1513,6 +1513,7 @@ export function deriveEngineeringProject(project: EngineeringProjectModel, ancho
       elevation: renderEscalatorSvg(parameters, "elevation"),
       isometric: renderEscalatorSvg(parameters, "iso"),
       chainReference: chainManufacturerProfile ? renderEscalatorChainReferenceDrawing(chainManufacturerProfile) : undefined,
+      chainLoop: mechanismPose && "linkCount" in mechanismPose ? renderEscalatorChainLoopDrawing(mechanismPose) : undefined,
     },
     mechanismPose,
     mechanismGeometry: chainDefinition && mechanismPose ? {
