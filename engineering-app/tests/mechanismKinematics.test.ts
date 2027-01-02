@@ -495,7 +495,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
         { x: 7.145, y: 22.5 }, { x: 0, y: 22.5 }, { x: 0, y: -22.5 },
       ]);
       expect(pin.manufacturerEvidence?.notes).toContain("50.85 mm");
-      expect(pin.description).toContain("maximum envelope");
+      expect(pin.description).toContain("maximum-dimension envelope");
     }
     expect(assembly.parts.some(part => part.kind === "step-roller")).toBe(false);
     expect(assembly.parts.some(part => part.kind === "chain-plate-solid")).toBe(false);
@@ -594,6 +594,11 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(drawing).toContain("Roller outside diameter max.: 32 mm");
     expect(drawing).toContain("Pin diameter: 14.29 mm");
     expect(drawing).toContain("b1 = 20.6 mm");
+    expect(drawing).toContain("d3=23.5 mm");
+    expect(drawing).toContain("d4=28.5 mm");
+    expect(drawing).toContain("L1 max.: 40.85 mm");
+    expect(drawing).toContain("L max.: 45 mm");
+    expect(drawing).toContain("Lc max.: 50.85 mm");
     expect(drawing).toContain("NOT FOR MANUFACTURE");
     expect(drawing).not.toContain("SPROCKET TOOTH PROFILE VERIFIED");
     const project = updateEngineeringMechanism(createEngineeringProject("escalator", "C-13T chain drawing"), definition, 0);
