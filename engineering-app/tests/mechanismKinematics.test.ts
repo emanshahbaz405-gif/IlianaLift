@@ -495,7 +495,7 @@ describe("Central elevator and escalator mechanism kinematics", () => {
         { x: 7.145, y: 22.5 }, { x: 0, y: 22.5 }, { x: 0, y: -22.5 },
       ]);
       expect(pin.manufacturerEvidence?.notes).toContain("50.85 mm");
-      expect(pin.description).toContain("maximum-dimension envelope");
+      expect(pin.description).toContain("maximum envelope");
     }
     expect(assembly.parts.some(part => part.kind === "step-roller")).toBe(false);
     expect(assembly.parts.some(part => part.kind === "chain-plate-solid")).toBe(false);
@@ -611,8 +611,8 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     }, "donghua-c-13t-14-29");
     const drawing = renderEscalatorChainReferenceDrawing(profile!);
     expect(drawing).toContain("6 × 68.40 = 410.40 mm");
-    expect(drawing).toContain("Roller outside diameter max.: 32 mm");
-    expect(drawing).toContain("Pin diameter: 14.29 mm");
+    expect(drawing).toContain("Roller outside diameter d1 max.: 32 mm");
+    expect(drawing).toContain("Pin d2 max.: 14.29 mm");
     expect(drawing).toContain("b1 = 20.6 mm");
     expect(drawing).toContain("d3=23.5 mm");
     expect(drawing).toContain("d4=28.5 mm");
