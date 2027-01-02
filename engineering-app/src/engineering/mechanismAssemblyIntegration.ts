@@ -266,12 +266,13 @@ export function buildEscalatorChainAssembly(pose: EscalatorChainPose): Mechanism
   const sourceUrl = profile?.sourceUrl || "https://www.dhchain.us/wp-content/files_mf/reduced-escalatorstepchains.pdf";
   const manufacturer = profile?.manufacturer || "Hangzhou Donghua Chain Group Co., Ltd.";
   const partNumber = profile?.partNumber || "C-13T-14.29";
+  const documentTitle = profile?.sourceDocument || "Donghua official Escalator Step Chains · C-13T dimensional table";
   const makeLinkReference = (point: {x:number;y:number;z:number}, side: "left"|"right", index:number): EngineeringPart => ({
     id: "escalator-chain-" + side + "-link-" + (index + 1), kind: "chain-link-reference", name: side + " chain link pitch reference " + (index + 1),
     x: point.x, y: point.y, z: point.z, width: 0, depth: 0, height: 0,
     material: "centerline-reference-only-no-solid-profile", editable: false,
     manufacturer, manufacturerPartNumber: partNumber,
-    manufacturerEvidence: { status: "unverified", sourceUrl, documentTitle: "Donghua Escalator Step Chains · C-13T dimensional table", notes: "Pitch-point only; plate outline and assembled pin/bush/roller fit not represented." },
+    manufacturerEvidence: { status: "unverified", sourceUrl, documentTitle, notes: "Pitch-point only; plate outline and assembled pin/bush/roller fit not represented." },
     sourceReference: sourceUrl,
     description: "Manufacturer-linked pitch point; no plate solid or sprocket engagement surface is implied.",
     featureOperation: "manufacturer-reference-chain-link-pitch-point",
@@ -289,7 +290,7 @@ export function buildEscalatorChainAssembly(pose: EscalatorChainPose): Mechanism
       return {
         id: "escalator-chain-" + side + "-pin-envelope-" + (index + 1),
         kind: "chain-pin-envelope",
-        name: side + " C-13T pin Ø" + diameter + " × Lmax " + length + " mm · envelope",
+        name: side + " " + (profile.designation || profile.partNumber) + " pin Ø" + diameter + " × Lmax " + length + " mm · envelope",
         x: point.x - radius, y: point.y - length / 2, z: point.z - radius,
         width: diameter, depth: length, height: diameter,
         cadGeometry: {
@@ -311,8 +312,8 @@ export function buildEscalatorChainAssembly(pose: EscalatorChainPose): Mechanism
         manufacturerEvidence: {
           status: "unverified",
           sourceUrl,
-          documentTitle: "Donghua Escalator Step Chains · C-13T dimensional table",
-          notes: "Pin diameter d2 max 14.29 mm; pin length L max 45.0 mm; overall pin length Lc max 50.85 mm. This is a maximum-dimension envelope, not an approved fit or finished pin drawing.",
+          documentTitle,
+          notes: "Pin diameter d2 max " + diameter + " mm; pin length L max " + length + " mm; overall pin length Lc max " + profile.pinOverallLengthMaxMm + " mm. This is a maximum-dimension envelope, not an approved fit or finished pin drawing.",
         },
         sourceReference: sourceUrl,
         description: "Parametric revolved maximum envelope from published d2 and L values. End features, chamfers, locking details, material and fit tolerances are not published in the referenced table.",
@@ -324,18 +325,42 @@ export function buildEscalatorChainAssembly(pose: EscalatorChainPose): Mechanism
   };
   const leftPins = makePinEnvelopes(pose.leftChainLinkPositions,"left");
   const rightPins = makePinEnvelopes(pose.rightChainLinkPositions,"right");
-  const components: EngineeringPart[] = [...leftLinks,...rightLinks,...leftPins,...rightPins];
+  const makeAttachmentReferences = (points: Array<{x:number;y:number;z:number}>, side:"left"|"right"): EngineeringPart[] => {
+    const interval = pose.manufacturerLinksPerStepPitch;
+    const attachmentType = pose.manufacturerAttachmentType;
+    if (!profile || !interval || !attachmentType) return [];
+    return points.filter((_,index)=>index % interval === 0).map((point,index)=>({
+      id: "escalator-chain-" + side + "-attachment-reference-" + (index + 1),
+      kind: "step-attachment-pitch-reference",
+      name: side + " " + profile.designation + " Type " + attachmentType + " attachment pitch reference " + (index + 1),
+      x: point.x, y: point.y, z: point.z, width: 0, depth: 0, height: 0,
+      material: "centerline-reference-only-no-solid-profile", editable: false,
+      manufacturer, manufacturerPartNumber: partNumber,
+      manufacturerEvidence: { status: "unverified", sourceUrl, documentTitle, notes: "Attachment type " + attachmentType + "; step distance " + pose.manufacturerStepDistanceMm + " mm across " + interval + " chain pitches. Attachment/step-axle solid and phase offset are not published in the selected table." },
+      sourceReference: sourceUrl,
+      description: "Step attachment pitch marker only; no attachment projection, shaft length, bush or locking geometry is implied.",
+      featureOperation: "manufacturer-reference-step-attachment-pitch-point",
+      assemblyPath: ["escalator","step-chain",side,"attachments",String(index + 1)],
+      geometryStatus: "layout-envelope-unverified",
+    }));
+  };
+  const leftAttachments = makeAttachmentReferences(pose.leftChainLinkPositions,"left");
+  const rightAttachments = makeAttachmentReferences(pose.rightChainLinkPositions,"right");
+  const components: EngineeringPart[] = [...leftLinks,...rightLinks,...leftPins,...rightPins,...leftAttachments,...rightAttachments];
+  const profileLabel = profile?.designation || "unselected manufacturer profile";
+  const leftParts = [...leftLinks,...leftPins,...leftAttachments];
+  const rightParts = [...rightLinks,...rightPins,...rightAttachments];
   return {
     status: "review",
     parts: components,
     assemblies: [
-      { id: "escalator-chain-left", name: "Left C-13T step-chain · pitch and pin-envelope references", partIds: [...leftLinks,...leftPins].map(part=>part.id), evidenceState: leftPins.length ? "drawing-reconstructed-partial" : "centerline-only" },
-      { id: "escalator-chain-right", name: "Right C-13T step-chain · pitch and pin-envelope references", partIds: [...rightLinks,...rightPins].map(part=>part.id), evidenceState: rightPins.length ? "drawing-reconstructed-partial" : "centerline-only" },
+      { id: "escalator-chain-left", name: "Left " + profileLabel + " step-chain · pitch, pin and attachment references", partIds: leftParts.map(part=>part.id), evidenceState: leftPins.length ? "drawing-reconstructed-partial" : "centerline-only" },
+      { id: "escalator-chain-right", name: "Right " + profileLabel + " step-chain · pitch, pin and attachment references", partIds: rightParts.map(part=>part.id), evidenceState: rightPins.length ? "drawing-reconstructed-partial" : "centerline-only" },
     ],
     joints: [],
     sourceEvidenceState: leftPins.length && rightPins.length ? "drawing-reconstructed-partial" : "centerline-only",
-    reason: leftPins.length
-      ? "The chain pitch points and pin maximum-dimension envelopes are derived from the selected Donghua C-13T profile. Plate outline, pin-end details, bush and roller axial fits, step attachments, sprocket tooth geometry and contact remain unverified; this is not a manufacturing assembly."
+    reason: profile
+      ? "The chain pitch points and pin maximum-dimension envelopes are derived from " + profile.manufacturer + " " + profile.designation + ". " + profile.assemblyLimitations + " The sprocket remains a pitch-circle reference only; this is not a manufacturing assembly."
       : "Each link has an independent centerline identity and follows the solved closed path; no manufacturer profile is selected, so chain-link solids and sprocket-tooth contact are not asserted.",
   };
 }

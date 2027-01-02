@@ -40,4 +40,22 @@ describe("manufacturer CAD envelope validation", () => {
       [10, 10, 1], [0.1, 0.1, 0.1]
     )).toThrow(/positive extents/);
   });
+
+  it("retains I.S.B. T66/T66H manufacturer dimensions without inventing bush or sprocket geometry", () => {
+    for (const [id, pitch, plateThickness, tensile, attachment] of [
+      ["isb-t66-type-i", 66.667, 4.8, 147, "I"],
+      ["isb-t66h-type-ii", 66.667, 5.6, 215.6, "II"],
+    ] as const) {
+      const chain = MANUFACTURER_REFERENCE_CATALOG.find(item => item.id === id);
+      expect(chain?.manufacturer).toContain("I.S.B.");
+      expect(chain?.geometryStatus).toBe("reference-data-only");
+      const values = new Map(chain?.values.map(item => [item.label, item.value]));
+      expect(values.get("Pitch")).toBe(pitch);
+      expect(values.get("Plate thickness T")).toBe(plateThickness);
+      expect(values.get("Minimum tensile strength Qmin")).toBe(tensile);
+      expect(values.get("Attachment type")).toBe(attachment);
+      expect(chain?.note).toContain("Do not infer");
+    }
+  });
+
 });

@@ -13,7 +13,7 @@ export function renderEscalatorChainReferenceDrawing(profile: EscalatorChainManu
   const centerY = 250;
   const centers = Array.from({ length: profile.linksPerStepPitch + 1 }, (_, index) => startX + index * pitch);
   const rollers = centers.map((x, index) =>
-    `<circle cx="${x}" cy="${centerY}" r="${rollerRadius}" fill="none" stroke="#173b58" stroke-width="2.2"/><circle cx="${x}" cy="${centerY}" r="5.15" fill="none" stroke="#173b58" stroke-width="1.5"/><text x="${x}" y="${centerY + 48}" text-anchor="middle" font-size="10" fill="#334e68">${index + 1}</text>`,
+    `<circle cx="${x}" cy="${centerY}" r="${rollerRadius}" fill="none" stroke="#173b58" stroke-width="2.2"/><circle cx="${x}" cy="${centerY}" r="${profile.pinDiameterMm * scale / 2}" fill="none" stroke="#173b58" stroke-width="1.5"/><text x="${x}" y="${centerY + 48}" text-anchor="middle" font-size="10" fill="#334e68">${index + 1}</text>`,
   ).join("");
   const endX = centers[centers.length - 1];
   const dimY = centerY + 82;
@@ -29,7 +29,7 @@ export function renderEscalatorChainReferenceDrawing(profile: EscalatorChainManu
     <g font-family="Arial,sans-serif" fill="#173b58">
       <text x="42" y="42" font-size="20" font-weight="700">ILIANA LIFT · STEP CHAIN DIMENSION REFERENCE</text>
       <text x="42" y="70" font-size="13">${profile.manufacturer} · ${profile.designation} · ${profile.partNumber}</text>
-      <text x="42" y="104" font-size="12" font-weight="700">SIDE VIEW · SIX PITCHES / ONE STEP INTERFACE</text>
+      <text x="42" y="104" font-size="12" font-weight="700">SIDE VIEW · ${profile.linksPerStepPitch} PITCHES / ONE STEP INTERFACE</text>
       <path d="M${startX} ${centerY} H${endX}" stroke="#173b58" stroke-width="1.5" stroke-dasharray="5 4"/>
       ${rollers}
       <path d="M${startX} ${dimY} V${dimY + 10} M${endX} ${dimY} V${dimY + 10} M${startX} ${dimY + 6} H${endX}" stroke="#d06b35" stroke-width="1.4" fill="none"/>
@@ -40,11 +40,12 @@ export function renderEscalatorChainReferenceDrawing(profile: EscalatorChainManu
       <text x="42" y="460" font-size="12">Roller outside diameter d1 max.: ${profile.rollerDiameterMm} mm · roller axial width: NOT PUBLISHED</text>
       <text x="42" y="482" font-size="12">Pin d2 max.: ${profile.pinDiameterMm} mm · pin length L max.: ${profile.pinLengthMaxMm} mm · Lc max.: ${profile.pinOverallLengthMaxMm} mm</text>
       <text x="42" y="504" font-size="12">Inner plate width b1: ${profile.innerPlateWidthMm} mm (not roller axial width)</text>
-      <text x="42" y="526" font-size="12">Bush diameters as table labels: d3=${profile.bushDiameterD3Mm} mm · d4=${profile.bushDiameterD4Mm} mm</text>
-      <text x="42" y="548" font-size="12">Bush length L1 max.: ${profile.bushLengthMaxMm} mm · no fit interpretation inferred</text>
+      <text x="42" y="526" font-size="12">Bush/source dimensions: ${profile.bushDimensionNote}</text>
+      <text x="42" y="548" font-size="12">Roller-link outer width d4: ${profile.rollerLinkOuterWidthMm === undefined ? "NOT PUBLISHED" : profile.rollerLinkOuterWidthMm + " mm"} · bush length L1 max.: ${profile.bushLengthMaxMm === undefined ? "NOT PUBLISHED" : profile.bushLengthMaxMm + " mm"}</text>
       <text x="42" y="570" font-size="12">Plate height h2 max.: ${profile.plateHeightMm} mm · thickness t/T: ${profile.plateThicknessMm} mm</text>
-      <text x="42" y="592" font-size="12">Qmin: ${profile.minimumBreakingLoadKN} kN · Q0: ${profile.averageBreakingLoadKN} kN</text>
-      <text x="42" y="614" font-size="12">Mass per step: ${profile.massPerStepKg} kg · catalogue value only</text>
+      <text x="42" y="592" font-size="12">Qmin: ${profile.minimumBreakingLoadKN} kN · Q0: ${profile.averageBreakingLoadKN === undefined ? "NOT PUBLISHED" : profile.averageBreakingLoadKN + " kN"}</text>
+      <text x="42" y="614" font-size="12">Mass per step: ${profile.massPerStepKg === undefined ? "NOT PUBLISHED" : profile.massPerStepKg + " kg"} · catalogue value only</text>
+      <text x="42" y="636" font-size="12">Attachment type: ${profile.attachmentType || "NOT PUBLISHED"} · geometry remains reference-only</text>
       <text x="${sectionX}" y="104" font-size="12" font-weight="700">END SECTION · SCHEMATIC · NOT TO SCALE</text>
       <rect x="${sectionX - innerWidth/2 - plateThickness}" y="${sectionY - plateHeight/2}" width="${plateThickness}" height="${plateHeight}" fill="#d9e3eb" stroke="#173b58" stroke-width="1.5"/>
       <rect x="${sectionX + innerWidth/2}" y="${sectionY - plateHeight/2}" width="${plateThickness}" height="${plateHeight}" fill="#d9e3eb" stroke="#173b58" stroke-width="1.5"/>

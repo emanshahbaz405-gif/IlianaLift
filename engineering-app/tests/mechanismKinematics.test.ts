@@ -463,6 +463,61 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(configured.rollerWidthMm).toBeUndefined();
   });
 
+  it("keeps I.S.B. T66 and T66H as separate source-backed profiles and does not infer bush fit or sprocket teeth", () => {
+    const t66 = ESCALATOR_CHAIN_MANUFACTURER_PROFILES.find(profile => profile.id === "isb-t66-type-i");
+    const t66h = ESCALATOR_CHAIN_MANUFACTURER_PROFILES.find(profile => profile.id === "isb-t66h-type-ii");
+    expect(t66).toBeDefined();
+    expect(t66h).toBeDefined();
+    expect(t66?.pitchMm).toBe(66.667);
+    expect(t66?.rollerDiameterMm).toBe(28);
+    expect(t66?.innerPlateWidthMm).toBe(25.4);
+    expect(t66?.pinDiameterMm).toBe(14.29);
+    expect(t66?.pinLengthMaxMm).toBe(51.4);
+    expect(t66?.pinOverallLengthMaxMm).toBe(56);
+    expect(t66?.bushDiameterD3Mm).toBe(21);
+    expect(t66?.bushDiameterD4Mm).toBeUndefined();
+    expect(t66?.bushLengthMaxMm).toBeUndefined();
+    expect(t66?.rollerLinkOuterWidthMm).toBe(27);
+    expect(t66?.plateHeightMm).toBe(38);
+    expect(t66?.plateThicknessMm).toBe(4.8);
+    expect(t66?.stepDistanceMm).toBe(400);
+    expect(t66?.linksPerStepPitch).toBe(6);
+    expect(t66?.attachmentType).toBe("I");
+    expect(t66?.minimumBreakingLoadKN).toBe(147);
+    expect(t66h?.plateHeightMm).toBe(42.2);
+    expect(t66h?.plateThicknessMm).toBe(5.6);
+    expect(t66h?.minimumBreakingLoadKN).toBe(215.6);
+    const definition = applyEscalatorChainManufacturerProfile({
+      ...escalator,
+      chainPitchMm: 66.667,
+      closedPath: [{x:0,y:0,z:0},{x:100,y:0,z:0},{x:100,y:0,z:100},{x:0,y:0,z:100},{x:0,y:0,z:0}],
+    }, "isb-t66-type-i");
+    expect(definition.manufacturerStepDistanceMm).toBe(400);
+    expect(definition.manufacturerLinksPerStepPitch).toBe(6);
+    expect(definition.manufacturerAttachmentType).toBe("I");
+    expect(definition.rollerWidthMm).toBeUndefined();
+    expect(definition.sprocketToothPocketWidthMm).toBeUndefined();
+    const pose = solveEscalatorChainPose(definition, 0);
+    expect(pose.linkCount).toBe(6);
+    expect(pose.manufacturerStepDistanceMm).toBe(400);
+    expect(pose.manufacturerAttachmentType).toBe("I");
+    const assembly = buildEscalatorChainAssembly(pose);
+    const pins = assembly.parts.filter(part => part.kind === "chain-pin-envelope");
+    const attachments = assembly.parts.filter(part => part.kind === "step-attachment-pitch-reference");
+    expect(pins).toHaveLength(12);
+    expect(attachments).toHaveLength(2);
+    expect(pins[0].name).toContain("T66");
+    expect(pins[0].depth).toBe(51.4);
+    expect(attachments[0].name).toContain("Type I");
+    expect(assembly.reason).toContain("bush fit/axial length");
+    const drawing = renderEscalatorChainReferenceDrawing(t66!);
+    expect(drawing).toContain("d3=21");
+    expect(drawing).toContain("d4=27");
+    expect(drawing).toContain("bush axial length");
+    expect(drawing).toContain("Attachment type: I");
+    expect(drawing).toContain("NOT FOR MANUFACTURE");
+  });
+
   it("creates only documented C-13T pin maximum-envelope solids in both chain rows", () => {
     const profile = ESCALATOR_CHAIN_MANUFACTURER_PROFILES.find(item => item.id === "donghua-c-13t-14-29");
     expect(profile).toBeDefined();

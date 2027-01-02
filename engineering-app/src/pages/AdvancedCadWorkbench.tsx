@@ -24,6 +24,7 @@ import type { LiftDesignInput } from "../engineering/liftDesignEngine";
 import { buildDefaultSpecs, type ElevatorCategory, type Specs } from "../engineering/elevatorCatalog";
 import { legacySpecsToLiftParameters } from "../engineering/legacyLiftDesignerAdapter";
 import EscalatorWizard from "../components/cad/EscalatorWizard";
+import EscalatorMechanismPanel from "../components/cad/EscalatorMechanismPanel";
 import LegacyDesignerToolsPanel from "../components/designer/LegacyDesignerToolsPanel";
 import { useEngineeringCloudPersistence } from "@/lib/useEngineeringCloudPersistence";
 import { getProject } from "@/lib/projects";
@@ -147,6 +148,8 @@ export function AdvancedCadWorkbench({onBack,equipmentType="elevator",initialCat
    </nav>
    {activeWorkspaceTab==="design"&&project.equipmentType==="elevator"&&<ShaftWizard value={project.parameters as LiftDesignInput} onApply={patch=>{history.setProject(current=>updateEngineeringParameters(current,patch));setActiveWorkspaceTab("cad");}}/>}
    {activeWorkspaceTab==="design"&&project.equipmentType==="escalator"&&<EscalatorWizard value={project.parameters as import("../engineering/escalatorDesignEngine").EscalatorInput} onApply={patch=>{history.setProject(current=>updateEngineeringParameters(current,patch));setActiveWorkspaceTab("cad");}}/>}
+   {activeWorkspaceTab==="design"&&project.equipmentType==="escalator"&&<EscalatorMechanismPanel project={project} onProjectChange={history.setProject}/>}
+
    {activeWorkspaceTab==="legacy"&&<LegacyDesignerToolsPanel project={project} onProjectChange={history.setProject}/>}
    {activeWorkspaceTab==="cad"&&transformError&&<p role="alert" className="rounded border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-800">{transformError}</p>}
    {activeWorkspaceTab==="cad"&&parts.find(part=>part.id===selectedPartId)?.kind==="door-leaf"&&(()=>{

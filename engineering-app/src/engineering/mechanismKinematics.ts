@@ -101,6 +101,9 @@ export type EscalatorTrackDefinition = {
   rollerDiameterMm?: number;
   /** Explicit manufacturer chain selection; it does not imply a matching sprocket tooth profile. */
   manufacturerProfileId?: string;
+  manufacturerStepDistanceMm?: number;
+  manufacturerLinksPerStepPitch?: number;
+  manufacturerAttachmentType?: string;
   /** Axial width of each roller; required together with diameter to create a cylinder. */
   rollerWidthMm?: number;
   /** Parametric guide profile; not a manufacturer section unless supported by a source drawing. */
@@ -120,25 +123,30 @@ export type EscalatorChainManufacturerProfile = {
   designation: string;
   partNumber: string;
   sourceUrl: string;
-  cadListingUrl: string;
+  cadListingUrl?: string;
   sourceRevision: string | null;
+  sourceDocument: string;
   pitchMm: number;
   rollerDiameterMm: number;
   innerPlateWidthMm: number;
   pinDiameterMm: number;
   pinLengthMaxMm: number;
   pinOverallLengthMaxMm: number;
-  bushDiameterD3Mm: number;
-  bushDiameterD4Mm: number;
-  bushLengthMaxMm: number;
+  bushDiameterD3Mm?: number;
+  bushDiameterD4Mm?: number;
+  bushLengthMaxMm?: number;
+  bushDimensionNote: string;
+  rollerLinkOuterWidthMm?: number;
   plateHeightMm: number;
   plateThicknessMm: number;
   stepDistanceMm: number;
   linksPerStepPitch: number;
+  attachmentType?: string;
   minimumBreakingLoadKN: number;
-  averageBreakingLoadKN: number;
-  massPerStepKg: number;
-  sprocketToothProfileStatus: "not-published-in-sourced-chain-datasheet";
+  averageBreakingLoadKN?: number;
+  massPerStepKg?: number;
+  assemblyLimitations: string;
+  sprocketToothProfileStatus: string;
 };
 
 export const ESCALATOR_CHAIN_MANUFACTURER_PROFILES: readonly EscalatorChainManufacturerProfile[] = [
@@ -166,6 +174,61 @@ export const ESCALATOR_CHAIN_MANUFACTURER_PROFILES: readonly EscalatorChainManuf
     minimumBreakingLoadKN: 127.4,
     averageBreakingLoadKN: 140,
     massPerStepKg: 2.3,
+    sourceDocument: "Donghua official Escalator Step Chains · C-13T dimensional table",
+    bushDimensionNote: "Donghua labels d3 and d4 as bush diameters; preserve the source labels and do not infer ID/OD fit.",
+    assemblyLimitations: "Plate contour and hole fit, roller axial width, bush fit and attachment geometry, and matched sprocket tooth profile remain unresolved.",
+    sprocketToothProfileStatus: "not-published-in-sourced-chain-datasheet",
+  },
+  {
+    id: "isb-t66-type-i",
+    manufacturer: "I.S.B. Industries",
+    designation: "T66 · Type I escalator step chain",
+    partNumber: "T66",
+    sourceUrl: "https://planetazip.ru/wp-content/uploads/2023/04/jeskalatornye-shagovye-cepi.pdf#page=8",
+    sourceRevision: "I.S.B. catalogue · printed page 149",
+    sourceDocument: "I.S.B. Industries Escalator Step Chains · printed p.149 · T66 dimensional table",
+    pitchMm: 66.667,
+    rollerDiameterMm: 28,
+    innerPlateWidthMm: 25.4,
+    pinDiameterMm: 14.29,
+    pinLengthMaxMm: 51.4,
+    pinOverallLengthMaxMm: 56,
+    bushDiameterD3Mm: 21,
+    bushDimensionNote: "Table d3=21 mm is retained as a source-labelled bush dimension; ID/OD interpretation and axial length are not inferred. d4=27 mm is the outer width of the roller link, not a confirmed bush diameter.",
+    rollerLinkOuterWidthMm: 27,
+    plateHeightMm: 38,
+    plateThicknessMm: 4.8,
+    stepDistanceMm: 400,
+    linksPerStepPitch: 6,
+    attachmentType: "I",
+    minimumBreakingLoadKN: 147,
+    assemblyLimitations: "Plate contour and hole fit, bush fit/axial length, Type I attachment and step-axle geometry, and a matched sprocket tooth profile remain unresolved.",
+    sprocketToothProfileStatus: "not-published-in-sourced-chain-datasheet",
+  },
+  {
+    id: "isb-t66h-type-ii",
+    manufacturer: "I.S.B. Industries",
+    designation: "T66H · Type II escalator step chain",
+    partNumber: "T66H",
+    sourceUrl: "https://planetazip.ru/wp-content/uploads/2023/04/jeskalatornye-shagovye-cepi.pdf#page=8",
+    sourceRevision: "I.S.B. catalogue · printed page 149",
+    sourceDocument: "I.S.B. Industries Escalator Step Chains · printed p.149 · T66H dimensional table",
+    pitchMm: 66.667,
+    rollerDiameterMm: 28,
+    innerPlateWidthMm: 25.4,
+    pinDiameterMm: 14.29,
+    pinLengthMaxMm: 54.1,
+    pinOverallLengthMaxMm: 59.1,
+    bushDiameterD3Mm: 21,
+    bushDimensionNote: "Table d3=21 mm is retained as a source-labelled bush dimension; ID/OD interpretation and axial length are not inferred. d4=27 mm is the outer width of the roller link, not a confirmed bush diameter.",
+    rollerLinkOuterWidthMm: 27,
+    plateHeightMm: 42.2,
+    plateThicknessMm: 5.6,
+    stepDistanceMm: 400,
+    linksPerStepPitch: 6,
+    attachmentType: "II",
+    minimumBreakingLoadKN: 215.6,
+    assemblyLimitations: "Plate contour and hole fit, bush fit/axial length, Type II attachment and step-axle geometry, and a matched sprocket tooth profile remain unresolved.",
     sprocketToothProfileStatus: "not-published-in-sourced-chain-datasheet",
   },
 ] as const;
@@ -179,6 +242,9 @@ export function applyEscalatorChainManufacturerProfile(
   return {
     ...definition,
     manufacturerProfileId: profile.id,
+    manufacturerStepDistanceMm: profile.stepDistanceMm,
+    manufacturerLinksPerStepPitch: profile.linksPerStepPitch,
+    manufacturerAttachmentType: profile.attachmentType,
     chainPitchMm: profile.pitchMm,
     rollerDiameterMm: profile.rollerDiameterMm,
     // The catalog's b1 is the width between inner plates, not roller width.
@@ -220,6 +286,9 @@ export type EscalatorChainPose = {
   rollerWidthMm?: number;
   sprocketTrackGeometry?: EscalatorSprocketTrackGeometry;
   manufacturerProfileId?: string;
+  manufacturerStepDistanceMm?: number;
+  manufacturerLinksPerStepPitch?: number;
+  manufacturerAttachmentType?: string;
   driveSprocketRotationRad: number;
   idlerSprocketRotationRad: number;
   driveSprocketToothPositions: Vector3Mm[];
@@ -480,6 +549,9 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
     linkPositions, leftChainLinkPositions, rightChainLinkPositions, stepRollerPairs,
     rollerEnvelopeCenters, rollerDiameterMm: definition.rollerDiameterMm, rollerWidthMm: definition.rollerWidthMm, sprocketTrackGeometry,
     manufacturerProfileId: definition.manufacturerProfileId,
+    manufacturerStepDistanceMm: definition.manufacturerStepDistanceMm,
+    manufacturerLinksPerStepPitch: definition.manufacturerLinksPerStepPitch,
+    manufacturerAttachmentType: definition.manufacturerAttachmentType,
   };
 }
 
