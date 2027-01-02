@@ -119,7 +119,8 @@ export function renderEscalatorChainLoopDrawing(pose: EscalatorChainPose): strin
       <text x="34" y="650" fill="#e8d39b" font-size="13">${spacing===undefined?"Twin-chain spacing: not present in pose":`Twin-chain centerline spacing: ${spacing.toFixed(2)} mm`}</text>
       <text x="34" y="683" fill="#c6d3df" font-size="12">Dashed circles, where shown, are configured pitch circles only; tooth count and tooth form are not source-verified.</text>
       <text x="34" y="710" fill="#c6d3df" font-size="12">Guide-rail paths are kinematic centerlines; actual rail section and roller contact geometry remain unverified.</text>
-      <text x="34" y="742" fill="#e38b72" font-size="11" font-weight="700">REFERENCE ONLY · NOT FOR MANUFACTURE · NO EXACT TOOTH CONTACT CLAIM</text>
+      <text x="34" y="728" fill="#c6d3df" font-size="12">Twin-chain line offset is visual only; the numeric centerline spacing above is the configured value.</text>
+      <text x="34" y="748" fill="#e38b72" font-size="11" font-weight="700">REFERENCE ONLY · NOT FOR MANUFACTURE · NO EXACT TOOTH CONTACT CLAIM</text>
     </g>
   </svg>`;
 }
