@@ -1583,3 +1583,72 @@ test("real OCCT sweep supports vertical and non-planar 3D hose centerlines", asy
   expect(typeof result.brep).toBe("string");
   expect(result.brep.length).toBeGreaterThan(100);
 });
+
+
+test("Feature Graph rebuild replays a changed source sketch through real OCCT BREP", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/");
+  const result = await page.evaluate(async () => {
+    const [{ recomputeEngineeringFeatureGraph }, { createOcctFeatureExecutor }, { createEngineeringProject }] = await Promise.all([
+      import("/src/engineering/cadFeatureGraph.ts"),
+      import("/src/engineering/occtFeatureExecutor.ts"),
+      import("/src/engineering/engineeringProjectModel.ts"),
+    ]);
+    const project = createEngineeringProject("elevator", "OCCT Feature Graph reference fixture");
+    const circle = (radius, revision) => ({
+      id: "feature-graph-circle",
+      name: "Feature Graph circle",
+      plane: "XY",
+      revision,
+      entities: [{ id: "circle-profile", kind: "circle", points: [{ x: 0, y: 0 }], radius, closed: true }],
+      constraints: [],
+    });
+    project.sketches = [circle(5, 1)];
+    const feature = {
+      id: "occt-feature-graph-extrusion",
+      operation: "build-sketch-solid",
+      label: "OCCT Feature Graph circle extrusion",
+      inputPartIds: [],
+      outputPartId: "occt-feature-graph-output",
+      parameters: {
+        workerType: "build-sketch-solid",
+        sourceSketchId: "feature-graph-circle",
+        operationParameters: { operation: "extrude", depthMm: 10 },
+      },
+      sourceSketchIds: ["feature-graph-circle"],
+      sourceSketchRevisions: { "feature-graph-circle": 1 },
+      createdAt: "2027-01-02T00:00:00.000Z",
+      status: "active",
+    };
+    project.featureHistory = [feature];
+    const first = await recomputeEngineeringFeatureGraph(project, createOcctFeatureExecutor(project));
+    const firstPart = first.parts.find(part => part.id === feature.outputPartId);
+    project.additionalParts = first.parts;
+    project.sketches = [circle(6, 2)];
+    feature.sourceSketchRevisions = { "feature-graph-circle": 2 };
+    const second = await recomputeEngineeringFeatureGraph(project, createOcctFeatureExecutor(project));
+    const secondPart = second.parts.find(part => part.id === feature.outputPartId);
+    return {
+      first: {
+        completed: first.completed,
+        rolledBack: first.rolledBack,
+        valid: firstPart?.geometryStatus === "current" && firstPart?.occtMesh?.brep?.length > 100,
+        volumeMm3: firstPart?.occtMesh?.volumeMm3,
+      },
+      second: {
+        completed: second.completed,
+        rolledBack: second.rolledBack,
+        valid: secondPart?.geometryStatus === "current" && secondPart?.occtMesh?.brep?.length > 100,
+        volumeMm3: secondPart?.occtMesh?.volumeMm3,
+      },
+    };
+  });
+  expect(result.first.completed).toEqual(["occt-feature-graph-extrusion"]);
+  expect(result.first.rolledBack).toBe(false);
+  expect(result.first.valid).toBe(true);
+  expect(Math.abs(result.first.volumeMm3 - Math.PI * 25 * 10)).toBeLessThan(0.01);
+  expect(result.second.completed).toEqual(["occt-feature-graph-extrusion"]);
+  expect(result.second.rolledBack).toBe(false);
+  expect(result.second.valid).toBe(true);
+  expect(Math.abs(result.second.volumeMm3 - Math.PI * 36 * 10)).toBeLessThan(0.01);
+});
