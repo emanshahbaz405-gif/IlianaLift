@@ -127,3 +127,10 @@ This is a documentation-only traceability change. It does not modify calculation
 ## G3 manufacturer evidence update — MGV25M Rev11
 
 The current official Montanari MGV25 manual (REV11_04_2026) has been checked and the reference catalog now records the published machine inertia (0.2 kg·m²), duty rating (240 starts/hour at 40% ED, S5), RTW350 brake data (2 × 410 N·m, 2 × 82 W, 207 VDC, 2 × 0.4 A), and PTC/fan thermal protection (winding temperature up to 130 °C). This supersedes any older 180 starts/hour transcription. The machine code is repeated across multiple electrical/speed rows, so the exact nameplate/order variant remains unconfirmed. These values are evidence records only; no calculation formula or default was changed and no brake/stopping approval is implied. See the updated manufacturer source validation and traceability matrix.
+
+
+## Escalator chain update — 2027-01-02
+
+OCCT WebAssembly, exact-contact smoke, main IlianaLift CI and project-core quality all completed successfully on commit `a46504ef428deb2793ab56f55f8f36e45c56e070` before the current C-13T component update. The new C-13T pin-envelope code and its OCCT primitive test are now in a newer CI run; do not treat them as accepted until those latest runs finish.
+
+Donghua's C-13T source now provides pin maximum diameter/length and the table labels for both bush diameters and bush length. The central mechanism adds pin maximum-dimension parametric envelopes only. The official general chain-sprocket catalogue page does not provide a matching C-13T escalator sprocket drawing. Plate outline, bush/roller fits, roller axial width, step attachments, tooth profile and exact shaft/bearing data remain open. No manufacturing drawings or production release are authorized by this partial geometry.
