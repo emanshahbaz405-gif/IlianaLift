@@ -1,7 +1,10 @@
 # IlianaLift — Architecture Baseline
 
-**آخرین بازبینی مستندات:** 2026-12-11  
+**آخرین بازبینی مستندات:** 2027-01-02  
 **وضعیت:** baseline بر اساس سورس GitHub و پیکربندی Worker؛ بعضی جزئیات Production هنوز نیازمند تأیید زنده‌اند.
+
+
+> **به‌روزرسانی ممیزی 2027-01-02:** این سند از baseline دسامبر به‌روزرسانی شده است. وضعیت فعلی شاخه‌ها، CI و گیت‌های CAD در `docs/PROJECT_REPOSITORY_AUDIT_2027-01-02.md` ثبت شده است. آخرین CI تأییدشده: commit `8afacb7af13b078d360b5ae5e4bb5e7931afa8a5`؛ این موفقیت، آزمون runtime یا تأیید مهندسی نیست.
 
 ## 1. منبع حقیقت
 - مخزن: `emanshahbaz405-gif/IlianaLift`
@@ -53,19 +56,20 @@ Worker ورودی `cloudflare/worker/src/index.js` دارد و با `wrangler.js
 - Binding: `DB`
 - Database ID: `c0da12db-bd1b-4450-bd76-744b188b891c`
 
-جداول مشاهده‌شده: `users`، `sessions`، `elevator_projects` و `auth_attempts`. شمارش زنده ۲۰۲۶-۱۲-۱۱ نشان داد هر چهار جدول خالی بودند؛ بنابراین هنوز هیچ حساب یا پروژه عملیاتی در این پایگاه داده ثبت نشده بود.
+Migrationهای مخزن schema مربوط به `users`، `sessions`، `elevator_projects`، `auth_attempts`، درخواست همکار، audit log، تخصیص پروژه و `engineering_project_snapshots` را تعریف می‌کنند. شمار رکورد و وضعیت migration باید برای هر محیط به‌صورت زنده بررسی شود؛ snapshot تاریخی دسامبر 2026 مبنای ادعای وضعیت کنونی D1 نیست.
 
 ### API موجود در سورس
-- ثبت‌نام، ورود، خروج و دریافت نشست جاری با ایمیل/رمز
-- CRUD پروژه‌های کاربر واردشده
-- فهرست کاربران برای مدیر
+- ثبت‌نام/ورود/خروج، نشست، Google OAuth و endpointهای OTP تلفن
+- نقش‌های customer/partner/admin، وضعیت تأیید همکار و مسیرهای owner-only
+- CRUD پروژه تجاری و engineering project snapshots با revision/version history
+- مشاوره، پیام عمومی/پشتیبانی، کاتالوگ قیمت، quote request، price inquiry، quotation، order و after-sales
+- تخصیص پروژه به همکار و سطح دسترسی view/edit؛ برای engineering projects مسیر تخصیص مستقل نیز وجود دارد.
 
-### شکاف‌های فعلی Backend
-- مدل نقش فعلی فقط `is_admin` است؛ نقش‌های مستقل customer/partner/admin هنوز پیاده نشده‌اند.
-- تغییر نقش، bootstrap امن مدیر، دعوت همکار و audit trail وجود ندارد.
-- تأیید ایمیل/موبایل، OTP، بازیابی رمز و گردش‌کارهای تجاری در endpointهای بررسی‌شده وجود ندارند.
-- مدیر هنوز endpoint عمومی/سازمانی برای مدیریت همه پروژه‌ها ندارد.
-- فرم‌های مشاوره، استعلام، سفارش، quotation و خدمات پس از فروش به API متصل نشده‌اند.
+### شکاف‌های عملیاتی Backend
+- وجود route در سورس به معنی فعال بودن SMS/email provider یا اجرای migration در Preview/Production نیست.
+- آزمون end-to-end تمام نقش‌ها و تمام routeهای محافظت‌شده روی D1 محیط هدف باید تکمیل شود.
+- باید مالکیت پروژه، دسترسی partner، حذف/لغو تخصیص، audit log، optimistic revision و بازیابی snapshot در سناریوهای هم‌زمان بررسی شوند.
+- سلامت Production، DNS، frontend hosting و ارسال واقعی ایمیل/پیامک در این ممیزی از روی سورس اثبات نشده‌اند.
 
 هر endpoint محافظت‌شده باید هویت و مجوز را سمت Worker بررسی کند. کنترل مسیر در React صرفاً UX است و مرز امنیتی محسوب نمی‌شود.
 
@@ -87,10 +91,8 @@ Worker مسیرهایی برای ساخت حجم از Sketch، Primitive، Hole�
 - پوشه‌های `floot-app/` و `engineering-app/supabase/` پس از ثبت inventory و تاریخچه انتقال از `main` حذف شده‌اند. هیچ runtime یا migration قدیمی Floot/Supabase در معماری فعال وجود ندارد؛ Cloudflare Worker و D1 مرجع Backend هستند.
 - حذف پوشه‌های تاریخی فقط پس از inventory، نگاشت قابلیت‌ها و تأیید مالک انجام شود.
 
-## 7. نقش‌ها و گردش‌کار هدف
-هدف محصول سه نقش customer، partner و admin است؛ این هدف هنوز با وضعیت فعلی Worker یکسان نیست. قبل از فعال‌سازی باید schema نقش‌ها، قواعد تخصیص پروژه، مجوز سطح رکورد، دعوت/تأیید همکار، bootstrap مدیر و audit log طراحی و در سمت سرور اعمال شوند.
-
-گردش‌کارهای تجاری هدف شامل مشاوره، استعلام قیمت، quotation، سفارش، پروژه و خدمات پس از فروش است؛ در حال حاضر این‌ها در API Worker بررسی‌شده وجود ندارند.
+## 7. نقش‌ها و گردش‌کار
+مدل نقش‌های customer، partner و admin، وضعیت درخواست همکار، owner-only actions، تخصیص پروژه و audit log در سورس Worker وجود دارند. گردش‌کارهای مشاوره، استعلام قیمت، quotation، سفارش و خدمات پس از فروش نیز routeهای پیاده‌سازی‌شده دارند. باقی‌مانده اصلی، اثبات end-to-end و پایداری عملیاتی این مسیرها روی محیط هدف، فعال بودن providerها و تأیید اعمال migrationهاست.
 
 ## 8. امنیت و ایمنی مهندسی
 - secrets، tokenها، sessionها و داده شخصی در Git ثبت نشوند.
