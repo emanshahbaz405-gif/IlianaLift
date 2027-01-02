@@ -81,12 +81,14 @@ describe("engineering exchange exports", () => {
   });
 
   it("exports a printable multi-view drawing sheet with revision and explicit manufacturing limitations", () => {
-    const html = exportEngineeringDrawingSheetHtml({ ...project, name: "Drawing <fixture>", revision: 7 }, { plan: "<svg xmlns=\\\"http://www.w3.org/2000/svg\\\"><text>Plan</text></svg>", elevation: "<svg>Elevation</svg>", isometric: "<svg>Isometric</svg>" });
+    const html = exportEngineeringDrawingSheetHtml({ ...project, name: "Drawing <fixture>", revision: 7 }, { plan: "<svg xmlns=\\\"http://www.w3.org/2000/svg\\\"><text>Plan</text></svg>", elevation: "<svg>Elevation</svg>", isometric: "<svg>Isometric</svg>", chainReference: "<svg>Chain</svg>", chainLoop: "<svg>Return</svg>" });
     expect(html).toContain("Drawing &lt;fixture&gt;");
     expect(html).toContain("نسخه مدل: 7");
     expect(html).toContain("data:image/svg+xml");
     expect(html).toContain("تلرانس ساخت");
     expect(html).toContain("پلان");
+    expect(html).toContain("مرجع ابعادی زنجیر پله‌برقی");
+    expect(html).toContain("مسیر حلقه و برگشت زنجیر");
   });
 
   it("binds traction calculation values to the exact BOM project revision and blocks stale values", () => {
