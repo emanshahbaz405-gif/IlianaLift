@@ -1592,7 +1592,7 @@ test("Feature Graph rebuild replays a changed source sketch through real OCCT BR
     const [{ recomputeEngineeringFeatureGraph }, { createOcctFeatureExecutor }, { createEngineeringProject }] = await Promise.all([
       import("/src/engineering/cadFeatureGraph.ts"),
       import("/src/engineering/occtFeatureExecutor.ts"),
-      import("/src/engineering/engineeringProjectModel.ts"),
+      import("/src/engineering/engineeringProjectModel.tsx"),
     ]);
     const project = createEngineeringProject("elevator", "OCCT Feature Graph reference fixture");
     const circle = (radius, revision) => ({
