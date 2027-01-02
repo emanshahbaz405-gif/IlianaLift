@@ -139,3 +139,6 @@ Donghua's C-13T source now provides pin maximum diameter/length and the table la
 ## Chain-loop view and central model test coverage — 2027-01-02
 
 The escalator derived model now exports both the expanded C-13T dimensional reference and a separate kinematic chain-loop/return-path SVG. The latter is included in the CAD drawing sheet and has tests for its return-path labeling and explicit no-tooth-profile boundary. The central project propagation test now checks that selecting C-13T creates the expected per-pitch pin maximum envelopes in both rows and exposes both drawings. This is parametric envelope/reference geometry only; no full plate/bush/roller assembly, step attachment, shaft/bearing or truss-member drawing has been accepted yet.
+
+
+The BOM CSV now records geometry status, geometry definition basis and part description. The C-13T pin rows are explicitly parametric maximum envelopes with bounding-box volume estimates, not committed B-reps; mass remains blank without an approved material density. This improves traceability but does not close the manufacturing BOM gate.
