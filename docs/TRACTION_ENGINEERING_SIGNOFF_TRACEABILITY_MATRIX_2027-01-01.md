@@ -177,3 +177,10 @@
 **Current drawing package decision:** plan/elevation/isometric and the C-13T dimensional reference can be exported for design review. Do not label the package as a completed assembly or manufacturing drawing set. Truss sections, chain return engagement, shaft/bearing sections and step attachment details remain OPEN. The exact-contact smoke test does not close these source and fit requirements.
 
 **Collision validation boundary:** current OCCT tests prove the kernel integration and generic B-rep contact classification. They do not prove zero interference for the full escalator mechanism because the chain plates, roller widths, sprocket teeth, shaft/bearings, step attachments and sourced rail section are not all represented as committed B-reps.
+
+
+### Chain-loop drawing addition — 2027-01-02
+
+The central derived model now exposes `drawings.chainLoop`. It renders the kinematic closed pitch-line/return path, pitch points and (only when the generated sprocket-center geometry exists) configured pitch circles. It is exported separately as SVG and included in the printable multi-view sheet. The sheet labels pitch circles as references only and marks the view NOT FOR MANUFACTURE. The visual offset between twin rows is not a physical spacing scale; the configured centerline spacing is separately stated.
+
+This adds a review drawing for the chain return path. It does not replace the missing shaft/bearing section, structural truss member sections, step-attachment detail, or a matched C-13T sprocket tooth drawing.
