@@ -1715,10 +1715,6 @@ test("C-13T chain kinematic travel drives exact OCCT BREP collision checks", asy
       x: point.x - pinRadius,
       y: point.y - pinRadius,
       z: point.z - pinLength / 2,
-      width: 14.29,
-      depth: 14.29,
-      height: 45,
-      rotationX: Math.PI / 2,
     });
     const obstacleAtMovedPose = {
       id: "test-obstacle",
@@ -1743,8 +1739,8 @@ test("C-13T chain kinematic travel drives exact OCCT BREP collision checks", asy
       pathLengthMm: startPose.pathLengthMm,
       linkCount: startPose.linkCount,
       movementMm: Math.hypot(movedPin.x - startPin.x, movedPin.y - startPin.y, movedPin.z - startPin.z),
-      before: { type: before.type, checkedPairs: before.checkedPairs, kind: before.pairDiagnostics?.[0]?.kind, distanceMm: before.pairDiagnostics?.[0]?.minimumDistanceMm, collisions: before.results?.length },
-      after: { type: after.type, checkedPairs: after.checkedPairs, kind: after.pairDiagnostics?.[0]?.kind, overlapVolumeMm3: after.pairDiagnostics?.[0]?.overlapVolumeMm3, collisions: after.results?.length },
+      before: { type: before.type, checkedPairs: before.checkedPairs, kind: before.pairDiagnostics?.[0]?.kind, message: before.pairDiagnostics?.[0]?.message, distanceMm: before.pairDiagnostics?.[0]?.minimumDistanceMm, collisions: before.results?.length },
+      after: { type: after.type, checkedPairs: after.checkedPairs, kind: after.pairDiagnostics?.[0]?.kind, message: after.pairDiagnostics?.[0]?.message, overlapVolumeMm3: after.pairDiagnostics?.[0]?.overlapVolumeMm3, collisions: after.results?.length },
     };
   });
   expect(result.type).not.toBe("fixture-generation-error");
