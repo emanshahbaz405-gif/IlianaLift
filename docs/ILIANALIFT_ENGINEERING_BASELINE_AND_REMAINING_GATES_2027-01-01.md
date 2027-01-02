@@ -134,3 +134,8 @@ The current official Montanari MGV25 manual (REV11_04_2026) has been checked and
 OCCT WebAssembly, exact-contact smoke, main IlianaLift CI and project-core quality all completed successfully on commit `a46504ef428deb2793ab56f55f8f36e45c56e070` before the current C-13T component update. The new C-13T pin-envelope code and its OCCT primitive test are now in a newer CI run; do not treat them as accepted until those latest runs finish.
 
 Donghua's C-13T source now provides pin maximum diameter/length and the table labels for both bush diameters and bush length. The central mechanism adds pin maximum-dimension parametric envelopes only. The official general chain-sprocket catalogue page does not provide a matching C-13T escalator sprocket drawing. Plate outline, bush/roller fits, roller axial width, step attachments, tooth profile and exact shaft/bearing data remain open. No manufacturing drawings or production release are authorized by this partial geometry.
+
+
+## Chain-loop view and central model test coverage — 2027-01-02
+
+The escalator derived model now exports both the expanded C-13T dimensional reference and a separate kinematic chain-loop/return-path SVG. The latter is included in the CAD drawing sheet and has tests for its return-path labeling and explicit no-tooth-profile boundary. The central project propagation test now checks that selecting C-13T creates the expected per-pitch pin maximum envelopes in both rows and exposes both drawings. This is parametric envelope/reference geometry only; no full plate/bush/roller assembly, step attachment, shaft/bearing or truss-member drawing has been accepted yet.
