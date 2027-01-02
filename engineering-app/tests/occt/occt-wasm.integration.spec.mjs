@@ -120,6 +120,20 @@ test("real OCCT WASM BREP, Boolean, Fillet, Shell, Loft, topology and contact ma
   }
   brepArtifacts["box-10mm.brep"] = box.brep;
 
+  const c13tPin = await execute(
+    "donghua-c13t-pin-maximum-envelope",
+    { type: "primitive-solid", primitive: "cylinder", parameters: { radius: 14.29 / 2, height: 45, origin: { x: 0, y: 0, z: 0 } } },
+    { valid: true, volumeMm3: Math.PI * (14.29 / 2) ** 2 * 45, diameterMm: 14.29, maximumLengthMm: 45 },
+    () => runWorker({ type: "primitive-solid", primitive: "cylinder", parameters: { radius: 14.29 / 2, height: 45, origin: { x: 0, y: 0, z: 0 } } }),
+    result => isSolidResult(result, "occt-primitive-result") &&
+      closeTo(result.volumeMm3, Math.PI * (14.29 / 2) ** 2 * 45, 0.02) &&
+      Number(result.topology?.solid) === 1,
+  );
+  if (isSolidResult(c13tPin, "occt-primitive-result")) {
+    brepArtifacts["donghua-c13t-pin-d2max-lmax.brep"] = c13tPin.brep;
+  }
+
+
   const sketchCases = [
     {
       name: "sketch-circle-extrusion-native-arc",
