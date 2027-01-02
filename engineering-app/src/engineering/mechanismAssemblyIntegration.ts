@@ -255,7 +255,7 @@ export function sampleDoorMechanismSweep(parts: EngineeringPart[], travelMm: num
 }
 
 /**
- * Source-linked C-13T pitch references plus pin maximum-envelope solids.
+ * Source-linked escalator-chain pitch references plus pin maximum-envelope solids.
  * Plate outline, bush/roller fits and sprocket teeth remain unmodelled until
  * matching manufacturer geometry is available.
  */

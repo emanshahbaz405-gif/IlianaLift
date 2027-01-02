@@ -40,8 +40,11 @@ export default function EscalatorMechanismPanel({ project, onProjectChange }: Pr
     setInclinationDeg(String(Math.atan2(currentDefinition.idlerSprocketCenter.z - currentDefinition.driveSprocketCenter.z, currentDefinition.idlerSprocketCenter.x - currentDefinition.driveSprocketCenter.x) * 180 / Math.PI));
     setChainSpacing(String(currentDefinition.chainSpacingMm));
     setRollerAxleOffset(String(currentDefinition.rollerAxleOffsetMm));
+  }, [currentDefinition]);
+
+  useEffect(() => {
     setPreviewTravel(project.mechanismDriverValue ?? 0);
-  }, [currentDefinition, project.mechanismDriverValue]);
+  }, [project.mechanismDriverValue]);
 
   const selectedProfile = ESCALATOR_CHAIN_MANUFACTURER_PROFILES.find(profile => profile.id === profileId);
   const pose = useMemo(() => {

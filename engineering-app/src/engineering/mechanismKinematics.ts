@@ -146,7 +146,7 @@ export type EscalatorChainManufacturerProfile = {
   averageBreakingLoadKN?: number;
   massPerStepKg?: number;
   assemblyLimitations: string;
-  sprocketToothProfileStatus: string;
+  sprocketToothProfileStatus: "not-published-in-sourced-chain-datasheet";
 };
 
 export const ESCALATOR_CHAIN_MANUFACTURER_PROFILES: readonly EscalatorChainManufacturerProfile[] = [
