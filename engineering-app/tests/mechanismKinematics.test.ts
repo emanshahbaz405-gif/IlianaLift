@@ -13,7 +13,7 @@ import { createEngineeringProject, deriveEngineeringProject, updateEngineeringMe
 import { buildEngineeringFeatureGraph } from "../src/engineering/cadFeatureGraph";
 import { buildPulleyRopePath, solvePulleyCommonTangent } from "../src/engineering/pulleyRopeGeometry";
 import { detectMeshInterferences } from "../src/engineering/cadKernel";
-import { renderEscalatorChainReferenceDrawing } from "../src/engineering/escalatorChainReferenceDrawing";
+import { renderEscalatorChainLoopDrawing, renderEscalatorChainReferenceDrawing } from "../src/engineering/escalatorChainReferenceDrawing";
 import { buildEscalatorChainAssembly } from "../src/engineering/mechanismAssemblyIntegration";
 
 const elevator = (reeving: "1:1" | "2:1"): ElevatorTractionDefinition => ({
@@ -499,6 +499,26 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     }
     expect(assembly.parts.some(part => part.kind === "step-roller")).toBe(false);
     expect(assembly.parts.some(part => part.kind === "chain-plate-solid")).toBe(false);
+  });
+
+  it("exports the C-13T kinematic chain loop and return path without claiming tooth geometry", () => {
+    const profileDefinition = applyEscalatorChainManufacturerProfile({
+      ...escalator,
+      closedPath: [],
+      generateFromSprocketCenters: true,
+      driveSprocketCenter: { x: 0, y: 0, z: 0 },
+      idlerSprocketCenter: { x: 820.8, y: 0, z: 0 },
+    }, "donghua-c-13t-14-29");
+    const pose = solveEscalatorChainPose(profileDefinition, 0);
+    expect(pose.linkCount).toBe(36);
+    expect(pose.sprocketTrackGeometry).toBeDefined();
+    const drawing = renderEscalatorChainLoopDrawing(pose);
+    expect(drawing).toContain("FORWARD RUN");
+    expect(drawing).toContain("RETURN RUN");
+    expect(drawing).toContain("PITCH CIRCLE ONLY");
+    expect(drawing).toContain("tooth count and tooth form are not source-verified");
+    expect(drawing).toContain("NOT FOR MANUFACTURE");
+    expect(drawing).toContain("68.40 mm");
   });
 
   it("creates revision-tracked open sweeps and a fused seam bridge for both continuous T-section guide rails", () => {
