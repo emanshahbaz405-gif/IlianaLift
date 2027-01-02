@@ -1,6 +1,6 @@
 import type { EngineeringPart } from "./engineeringProjectModel";
 import { simulateAssemblyMotion, type CadMotionFrame, type CadJoint } from "./cadKernel";
-import type { EscalatorChainPose } from "./mechanismKinematics";
+import { ESCALATOR_CHAIN_MANUFACTURER_PROFILES, type EscalatorChainPose } from "./mechanismKinematics";
 
 export type MechanismAssembly = {
   id: string;
@@ -254,41 +254,88 @@ export function sampleDoorMechanismSweep(parts: EngineeringPart[], travelMm: num
     : "Sampled door-leaf envelope sweep only; frame, cabin and operator clearances require exact geometry and sourced motion law." };
 }
 
-/** Chain links are source-linked kinematic references; no unverified plate/bush fits or sprocket tooth solids are fabricated. */
+/**
+ * Source-linked C-13T pitch references plus pin maximum-envelope solids.
+ * Plate outline, bush/roller fits and sprocket teeth remain unmodelled until
+ * matching manufacturer geometry is available.
+ */
 export function buildEscalatorChainAssembly(pose: EscalatorChainPose): MechanismMotionResult {
-  const components: EngineeringPart[] = [
-    ...pose.leftChainLinkPositions.map((point, index) => ({
-      id: "escalator-chain-left-link-" + (index + 1), kind: "chain-link-reference", name: "Left chain link reference " + (index + 1),
-      x: point.x, y: point.y, z: point.z, width: 0, depth: 0, height: 0,
-      material: "centerline-reference-only-no-solid-profile", editable: false,
-      manufacturer: "Hangzhou Donghua Chain Group Co., Ltd.", manufacturerPartNumber: "C-13T-14.29",
-      manufacturerEvidence: { status: "unverified" as const, sourceUrl: "https://www.dhchain.us/wp-content/files_mf/reduced-escalatorstepchains.pdf", documentTitle: "Donghua Escalator Step Chains · C-13T dimensional table", notes: "Pitch 68.4 mm; roller OD max 32 mm; pin Ø14.29 mm; inner plate width 20.6 mm; plate height max 38.5 mm; thickness 4.8 mm; six pitches per 410.4 mm step. This is a pitch-point reference, not a chain-link B-rep." },
-      sourceReference: "https://www.dhchain.us/wp-content/files_mf/reduced-escalatorstepchains.pdf",
-      description: "Donghua C-13T manufacturer-linked pitch point; dimensional reference only; native chain CAD and full plate/bush fit geometry not imported.",
-      featureOperation: "manufacturer-reference-chain-link-pitch-point",
-      assemblyPath: ["escalator", "step-chain", "left", String(index + 1)],
-      geometryStatus: "layout-envelope-unverified" as const,
-    })),
-    ...pose.rightChainLinkPositions.map((point, index) => ({
-      id: "escalator-chain-right-link-" + (index + 1), kind: "chain-link-reference", name: "Right chain link reference " + (index + 1),
-      x: point.x, y: point.y, z: point.z, width: 0, depth: 0, height: 0,
-      material: "centerline-reference-only-no-solid-profile", editable: false,
-      manufacturer: "Hangzhou Donghua Chain Group Co., Ltd.", manufacturerPartNumber: "C-13T-14.29",
-      manufacturerEvidence: { status: "unverified" as const, sourceUrl: "https://www.dhchain.us/wp-content/files_mf/reduced-escalatorstepchains.pdf", documentTitle: "Donghua Escalator Step Chains · C-13T dimensional table", notes: "Pitch 68.4 mm; roller OD max 32 mm; pin Ø14.29 mm; inner plate width 20.6 mm; plate height max 38.5 mm; thickness 4.8 mm; six pitches per 410.4 mm step. This is a pitch-point reference, not a chain-link B-rep." },
-      sourceReference: "https://www.dhchain.us/wp-content/files_mf/reduced-escalatorstepchains.pdf",
-      description: "Donghua C-13T manufacturer-linked pitch point; dimensional reference only; native chain CAD and full plate/bush fit geometry not imported.",
-      featureOperation: "manufacturer-reference-chain-link-pitch-point",
-      assemblyPath: ["escalator", "step-chain", "right", String(index + 1)],
-      geometryStatus: "layout-envelope-unverified" as const,
-    })),
-  ];
+  const profile = pose.manufacturerProfileId
+    ? ESCALATOR_CHAIN_MANUFACTURER_PROFILES.find(item => item.id === pose.manufacturerProfileId)
+    : undefined;
+  const sourceUrl = profile?.sourceUrl || "https://www.dhchain.us/wp-content/files_mf/reduced-escalatorstepchains.pdf";
+  const manufacturer = profile?.manufacturer || "Hangzhou Donghua Chain Group Co., Ltd.";
+  const partNumber = profile?.partNumber || "C-13T-14.29";
+  const makeLinkReference = (point: {x:number;y:number;z:number}, side: "left"|"right", index:number): EngineeringPart => ({
+    id: "escalator-chain-" + side + "-link-" + (index + 1), kind: "chain-link-reference", name: side + " chain link pitch reference " + (index + 1),
+    x: point.x, y: point.y, z: point.z, width: 0, depth: 0, height: 0,
+    material: "centerline-reference-only-no-solid-profile", editable: false,
+    manufacturer, manufacturerPartNumber: partNumber,
+    manufacturerEvidence: { status: "unverified", sourceUrl, documentTitle: "Donghua Escalator Step Chains · C-13T dimensional table", notes: "Pitch-point only; plate outline and assembled pin/bush/roller fit not represented." },
+    sourceReference: sourceUrl,
+    description: "Manufacturer-linked pitch point; no plate solid or sprocket engagement surface is implied.",
+    featureOperation: "manufacturer-reference-chain-link-pitch-point",
+    assemblyPath: ["escalator", "step-chain", side, String(index + 1)],
+    geometryStatus: "layout-envelope-unverified",
+  });
+  const leftLinks = pose.leftChainLinkPositions.map((point,index)=>makeLinkReference(point,"left",index));
+  const rightLinks = pose.rightChainLinkPositions.map((point,index)=>makeLinkReference(point,"right",index));
+  const makePinEnvelopes = (points: Array<{x:number;y:number;z:number}>, side:"left"|"right"): EngineeringPart[] => {
+    if (!profile) return [];
+    return points.map((point,index) => {
+      const diameter = profile.pinDiameterMm;
+      const radius = diameter / 2;
+      const length = profile.pinLengthMaxMm;
+      return {
+        id: "escalator-chain-" + side + "-pin-envelope-" + (index + 1),
+        kind: "chain-pin-envelope",
+        name: side + " C-13T pin Ø" + diameter + " × Lmax " + length + " mm · envelope",
+        x: point.x - radius, y: point.y - length / 2, z: point.z - radius,
+        width: diameter, depth: length, height: diameter,
+        cadGeometry: {
+          kind: "revolve",
+          plane: "XZ",
+          segments: 48,
+          profile: [
+            { x: 0, y: -length / 2 },
+            { x: radius, y: -length / 2 },
+            { x: radius, y: length / 2 },
+            { x: 0, y: length / 2 },
+            { x: 0, y: -length / 2 },
+          ],
+        },
+        material: "manufacturer-dimension-maximum-pin-envelope-fit-unverified",
+        editable: false,
+        manufacturer,
+        manufacturerPartNumber: partNumber,
+        manufacturerEvidence: {
+          status: "unverified",
+          sourceUrl,
+          documentTitle: "Donghua Escalator Step Chains · C-13T dimensional table",
+          notes: "Pin diameter d2 max 14.29 mm; pin length L max 45.0 mm; overall pin length Lc max 50.85 mm. This is a maximum-dimension envelope, not an approved fit or finished pin drawing.",
+        },
+        sourceReference: sourceUrl,
+        description: "Parametric revolved maximum envelope from published d2 and L values. End features, chamfers, locking details, material and fit tolerances are not published in the referenced table.",
+        featureOperation: "manufacturer-dimension-pin-envelope",
+        assemblyPath: ["escalator", "step-chain", side, "pins", String(index + 1)],
+        geometryStatus: "layout-envelope-unverified",
+      };
+    });
+  };
+  const leftPins = makePinEnvelopes(pose.leftChainLinkPositions,"left");
+  const rightPins = makePinEnvelopes(pose.rightChainLinkPositions,"right");
+  const components: EngineeringPart[] = [...leftLinks,...rightLinks,...leftPins,...rightPins];
   return {
-    status: "review", parts: components,
+    status: "review",
+    parts: components,
     assemblies: [
-      { id: "escalator-chain-left", name: "Left step-chain kinematic references", partIds: components.filter(part => part.id.includes("-left-")).map(part => part.id), evidenceState: "centerline-only" },
-      { id: "escalator-chain-right", name: "Right step-chain kinematic references", partIds: components.filter(part => part.id.includes("-right-")).map(part => part.id), evidenceState: "centerline-only" },
+      { id: "escalator-chain-left", name: "Left C-13T step-chain · pitch and pin-envelope references", partIds: [...leftLinks,...leftPins].map(part=>part.id), evidenceState: leftPins.length ? "drawing-reconstructed-partial" : "centerline-only" },
+      { id: "escalator-chain-right", name: "Right C-13T step-chain · pitch and pin-envelope references", partIds: [...rightLinks,...rightPins].map(part=>part.id), evidenceState: rightPins.length ? "drawing-reconstructed-partial" : "centerline-only" },
     ],
-    joints: [], sourceEvidenceState: "centerline-only",
-    reason: "Each link has an independent centerline identity and follows the solved closed path; hinge-axis solids and sprocket-tooth contact are not asserted.",
+    joints: [],
+    sourceEvidenceState: leftPins.length && rightPins.length ? "drawing-reconstructed-partial" : "centerline-only",
+    reason: leftPins.length
+      ? "The chain pitch points and pin maximum-dimension envelopes are derived from the selected Donghua C-13T profile. Plate outline, pin-end details, bush and roller axial fits, step attachments, sprocket tooth geometry and contact remain unverified; this is not a manufacturing assembly."
+      : "Each link has an independent centerline identity and follows the solved closed path; no manufacturer profile is selected, so chain-link solids and sprocket-tooth contact are not asserted.",
   };
 }
