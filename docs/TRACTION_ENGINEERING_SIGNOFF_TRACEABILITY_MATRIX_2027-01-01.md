@@ -184,3 +184,8 @@
 The central derived model now exposes `drawings.chainLoop`. It renders the kinematic closed pitch-line/return path, pitch points and (only when the generated sprocket-center geometry exists) configured pitch circles. It is exported separately as SVG and included in the printable multi-view sheet. The sheet labels pitch circles as references only and marks the view NOT FOR MANUFACTURE. The visual offset between twin rows is not a physical spacing scale; the configured centerline spacing is separately stated.
 
 This adds a review drawing for the chain return path. It does not replace the missing shaft/bearing section, structural truss member sections, step-attachment detail, or a matched C-13T sprocket tooth drawing.
+
+
+### BOM provenance columns — 2027-01-02
+
+The CSV BOM now includes `Geometry Status`, `Geometry Definition` and `Description` in addition to the existing manufacturer evidence and volume basis. Grouping also separates parts whose geometry status, CAD definition kind or committed B-rep presence differs. A C-13T pin maximum-envelope row is therefore explicitly identified as `layout-envelope-unverified` / `Parametric CAD profile`; its volume remains a bounding-box estimate until an OCCT B-rep is committed. Missing density/material approval means estimated mass is intentionally blank. This prevents a parametric reference envelope from being mistaken for a finished procurement/manufacturing part.
