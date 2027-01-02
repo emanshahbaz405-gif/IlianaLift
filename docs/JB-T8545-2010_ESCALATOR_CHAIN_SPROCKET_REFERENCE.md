@@ -298,3 +298,16 @@ Sources:
 - JB/T 8545—2010 public text preview: https://www.bzxz.net/bzxz/150442.html
 - Example of a public roller-chain reproduction using the same r_e labels as the JB/T text: https://patents.justia.com/patent/7534182
 - Example of an engineering reference reproducing the reversed r_e max/min assignment: https://www.yeyulingfeng.com/wendang/91874657.html
+
+
+## 10. C-13T partial component model and chain-loop drawing update — 2027-01-02
+
+The central kinematic pose now carries the selected manufacturer profile ID. When C-13T is selected, `buildEscalatorChainAssembly` adds a revolved parametric pin maximum-envelope for each pitch point in both chain rows, using the published d2 max = 14.29 mm and L max = 45.0 mm. The separate Lc max = 50.85 mm is retained as overall length evidence only; no locking/collar geometry is inferred.
+
+The C-13T profile stores bush d3=23.5 mm, d4=28.5 mm and L1 max=40.85 mm under the source table's original labels. The code intentionally does not interpret d3/d4 as inner/outer fit diameters. No bushing or roller solid is generated from those fields. Roller axial width, plate outer contour/hole positions and step attachment geometry remain unavailable in the matched source.
+
+A new `drawings.chainLoop` output renders the kinematic closed pitch-line and return path. It can be exported as SVG and included in the multi-view drawing sheet. Where pitch circles are shown, they are explicitly labeled as configured pitch circles only; the display offset between twin chain lines is illustrative, and the numeric centerline spacing is shown separately. No tooth profile, flank contact or rail section is claimed.
+
+The OCCT WebAssembly suite now includes a primitive cylinder B-rep case at Ø14.29 × 45 mm and checks the volume against the analytical cylinder value. This validates the OCCT primitive operation for the documented maximum envelope; it does not certify the full chain assembly or its fit.
+
+**Current component state:** pitch-point references + pin maximum envelopes + chain-loop SVG; plate/bush/roller solids, step attachments, matched sprocket teeth, shaft/bearings and structural truss details remain open. No manufacturing release is implied.
