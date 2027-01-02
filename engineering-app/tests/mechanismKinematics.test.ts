@@ -14,6 +14,7 @@ import { buildEngineeringFeatureGraph } from "../src/engineering/cadFeatureGraph
 import { buildPulleyRopePath, solvePulleyCommonTangent } from "../src/engineering/pulleyRopeGeometry";
 import { detectMeshInterferences } from "../src/engineering/cadKernel";
 import { renderEscalatorChainReferenceDrawing } from "../src/engineering/escalatorChainReferenceDrawing";
+import { buildEscalatorChainAssembly } from "../src/engineering/mechanismAssemblyIntegration";
 
 const elevator = (reeving: "1:1" | "2:1"): ElevatorTractionDefinition => ({
   kind: "elevator-traction",
@@ -445,6 +446,11 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(source?.rollerDiameterMm).toBe(32);
     expect(source?.innerPlateWidthMm).toBe(20.6);
     expect(source?.pinDiameterMm).toBe(14.29);
+    expect(source?.pinLengthMaxMm).toBe(45);
+    expect(source?.pinOverallLengthMaxMm).toBe(50.85);
+    expect(source?.bushDiameterD3Mm).toBe(23.5);
+    expect(source?.bushDiameterD4Mm).toBe(28.5);
+    expect(source?.bushLengthMaxMm).toBe(40.85);
     expect(source?.stepDistanceMm).toBe(410.4);
     expect(source?.linksPerStepPitch).toBe(6);
     expect(source?.stepDistanceMm).toBeCloseTo((source?.pitchMm ?? 0) * (source?.linksPerStepPitch ?? 0), 8);
@@ -455,6 +461,44 @@ describe("Central elevator and escalator mechanism kinematics", () => {
     expect(configured.rollerDiameterMm).toBe(32);
     expect(configured.sprocketToothPocketWidthMm).toBeUndefined();
     expect(configured.rollerWidthMm).toBeUndefined();
+  });
+
+  it("creates only documented C-13T pin maximum-envelope solids in both chain rows", () => {
+    const profile = ESCALATOR_CHAIN_MANUFACTURER_PROFILES.find(item => item.id === "donghua-c-13t-14-29");
+    expect(profile).toBeDefined();
+    const definition = applyEscalatorChainManufacturerProfile({
+      ...escalator,
+      closedPath: [
+        { x: 0, y: 0, z: 0 },
+        { x: 102.6, y: 0, z: 0 },
+        { x: 102.6, y: 0, z: 102.6 },
+        { x: 0, y: 0, z: 102.6 },
+        { x: 0, y: 0, z: 0 },
+      ],
+    }, "donghua-c-13t-14-29");
+    const pose = solveEscalatorChainPose(definition, 0);
+    expect(pose.linkCount).toBe(6);
+    expect(pose.manufacturerProfileId).toBe("donghua-c-13t-14-29");
+    const assembly = buildEscalatorChainAssembly(pose);
+    const pins = assembly.parts.filter(part => part.kind === "chain-pin-envelope");
+    expect(pins).toHaveLength(12);
+    expect(assembly.sourceEvidenceState).toBe("drawing-reconstructed-partial");
+    expect(assembly.assemblies.every(item => item.evidenceState === "drawing-reconstructed-partial")).toBe(true);
+    for (const pin of pins) {
+      expect(pin.width).toBe(14.29);
+      expect(pin.depth).toBe(45);
+      expect(pin.height).toBe(14.29);
+      expect(pin.cadGeometry?.kind).toBe("revolve");
+      expect(pin.cadGeometry?.plane).toBe("XZ");
+      expect(pin.cadGeometry?.profile).toEqual([
+        { x: 0, y: -22.5 }, { x: 7.145, y: -22.5 },
+        { x: 7.145, y: 22.5 }, { x: 0, y: 22.5 }, { x: 0, y: -22.5 },
+      ]);
+      expect(pin.manufacturerEvidence?.notes).toContain("50.85 mm");
+      expect(pin.description).toContain("maximum envelope");
+    }
+    expect(assembly.parts.some(part => part.kind === "step-roller")).toBe(false);
+    expect(assembly.parts.some(part => part.kind === "chain-plate-solid")).toBe(false);
   });
 
   it("creates revision-tracked open sweeps and a fused seam bridge for both continuous T-section guide rails", () => {
