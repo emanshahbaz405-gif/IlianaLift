@@ -989,8 +989,8 @@ export function synchronizeEngineeringMechanismAssemblies(project: EngineeringPr
     const pose = derived.mechanismGeometry?.escalatorChain?.pose;
     if (pose) {
       const result = buildEscalatorChainAssembly(pose);
-      records.push(...result.assemblies.map(assembly => ({ ...assembly, jointDefinitions: [], motionStatus: "review" as const, blockedReason: "Pin hinge axes, chain-link solids and sprocket tooth contact remain unverified.", sourceRevision: project.revision })));
-      blockedReasons.push("escalator-chain: centerline motion is available; pin-axis constraints and sprocket tooth contact are blocked pending manufacturer drawings.");
+      records.push(...result.assemblies.map(assembly => ({ ...assembly, jointDefinitions: [], motionStatus: "review" as const, blockedReason: "Plate profiles, bush/roller fits, pin hinge constraints, step attachments and sprocket tooth geometry/contact remain unverified; only C-13T pin maximum envelopes are present.", sourceRevision: project.revision })));
+      blockedReasons.push("escalator-chain: pitch-loop motion and C-13T pin maximum envelopes are available; plate/bush/roller geometry, step attachments, pin hinge constraints and sprocket tooth contact remain blocked pending matching manufacturer drawings/CAD.");
     }
   }
   return {
