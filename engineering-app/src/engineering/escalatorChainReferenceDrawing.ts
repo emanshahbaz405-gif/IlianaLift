@@ -1,4 +1,4 @@
-import type { EscalatorChainManufacturerProfile } from "./mechanismKinematics";
+import type { EscalatorChainManufacturerProfile, EscalatorChainPose } from "./mechanismKinematics";
 
 /**
  * A dimensioned, source-linked chain reference sheet.
@@ -53,6 +53,87 @@ export function renderEscalatorChainReferenceDrawing(profile: EscalatorChainManu
       <text x="${sectionX}" y="${sectionY + plateHeight/2 + 56}" text-anchor="middle" font-size="12" fill="#a94f25">b1 = ${profile.innerPlateWidthMm} mm</text>
       <text x="${sectionX + 70}" y="${sectionY - 5}" font-size="11">Pin Ø${profile.pinDiameterMm}</text>
       <text x="42" y="720" font-size="11" fill="#a33b2d" font-weight="700">REFERENCE ONLY · NOT FOR MANUFACTURE · NO SPROCKET TOOTH PROFILE OR ROLLER WIDTH IMPLIED</text>
+    </g>
+  </svg>`;
+}
+
+
+/**
+ * Kinematic chain-loop view. Pitch points and pitch circles are shown only;
+ * no sprocket tooth geometry, flank contact or manufacturer rail section is implied.
+ */
+export function renderEscalatorChainLoopDrawing(pose: EscalatorChainPose): string {
+  const source = pose.sprocketTrackGeometry?.closedPath?.length
+    ? pose.sprocketTrackGeometry.closedPath
+    : pose.linkPositions;
+  if (source.length < 3) throw new Error("Escalator chain-loop drawing requires at least three pitch points.");
+  const minX = Math.min(...source.map(point => point.x));
+  const maxX = Math.max(...source.map(point => point.x));
+  const minZ = Math.min(...source.map(point => point.z));
+  const maxZ = Math.max(...source.map(point => point.z));
+  const spanX = Math.max(1, maxX - minX);
+  const spanZ = Math.max(1, maxZ - minZ);
+  const scale = Math.min(680 / spanX, 380 / spanZ);
+  const project = (point: {x:number;z:number}, rowOffset=0) => ({
+    x: 110 + (point.x - minX) * scale,
+    y: 465 - (point.z - minZ) * scale + rowOffset,
+  });
+  const closed = [...source];
+  if (Math.hypot(closed[0].x-closed[closed.length-1].x,closed[0].z-closed[closed.length-1].z)>1e-6) closed.push(closed[0]);
+  const pathFor = (offset:number) => closed.map(point => {
+    const p = project(point,offset);
+    return p.x.toFixed(2)+","+p.y.toFixed(2);
+  }).join(" ");
+  const links = pose.linkPositions.map(point => {
+    const p = project(point);
+    return `<circle cx="${p.x}" cy="${p.y}" r="3.1" fill="#d7b76b"/>`;
+  }).join("");
+  const sprockets = pose.sprocketTrackGeometry
+    ? ([
+        {name:"DRIVE",center:pose.sprocketTrackGeometry.driveSprocketArc.length?pose.sprocketTrackGeometry.driveSprocketArc[0]:undefined,radius:pose.driveSprocketRadiusMm},
+        {name:"IDLER",center:pose.sprocketTrackGeometry.idlerSprocketArc.length?pose.sprocketTrackGeometry.idlerSprocketArc[0]:undefined,radius:pose.idlerSprocketRadiusMm},
+      ]).map(item => {
+        if (!item.center) return "";
+        const center = item.name === "DRIVE"
+          ? pose.sprocketTrackGeometry!.driveSprocketArc.reduce((best,p)=>Math.hypot(p.x-best.x,p.z-best.z)<1e-7?best:best, item.center)
+          : item.center;
+        const actualCenter = item.name === "DRIVE"
+          ? pose.sprocketTrackGeometry!.driveSprocketArc.length
+            ? {x: pose.sprocketTrackGeometry!.driveSprocketArc.reduce((sum,p)=>sum+p.x,0)/pose.sprocketTrackGeometry!.driveSprocketArc.length, z: pose.sprocketTrackGeometry!.driveSprocketArc.reduce((sum,p)=>sum+p.z,0)/pose.sprocketTrackGeometry!.driveSprocketArc.length}
+            : center
+          : pose.sprocketTrackGeometry!.idlerSprocketArc.length
+            ? {x: pose.sprocketTrackGeometry!.idlerSprocketArc.reduce((sum,p)=>sum+p.x,0)/pose.sprocketTrackGeometry!.idlerSprocketArc.length, z: pose.sprocketTrackGeometry!.idlerSprocketArc.reduce((sum,p)=>sum+p.z,0)/pose.sprocketTrackGeometry!.idlerSprocketArc.length}
+            : center;
+        const p = project(actualCenter);
+        return `<circle cx="${p.x}" cy="${p.y}" r="${item.radius*scale}" fill="none" stroke="#e8d39b" stroke-width="1.5" stroke-dasharray="7 5"/><text x="${p.x}" y="${p.y- item.radius*scale - 10}" text-anchor="middle" fill="#e8d39b" font-size="12">${item.name} · PITCH CIRCLE ONLY</text>`;
+      }).join("")
+    : "";
+  const forward = pose.sprocketTrackGeometry?.forwardRunCenterline || [];
+  const returning = pose.sprocketTrackGeometry?.returnRunCenterline || [];
+  const forwardLabel = forward.length ? project(forward[Math.floor(forward.length/2)]) : undefined;
+  const returnLabel = returning.length ? project(returning[Math.floor(returning.length/2)]) : undefined;
+  const spacing = pose.rightChainLinkPositions.length && pose.leftChainLinkPositions.length
+    ? Math.abs(pose.rightChainLinkPositions[0].y - pose.leftChainLinkPositions[0].y)
+    : undefined;
+  const pitch = pose.pathLengthMm / pose.linkCount;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="760" viewBox="0 0 1000 760">
+    <rect width="1000" height="760" fill="#101d2c"/>
+    <defs><pattern id="grid-chain-loop" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#34475d" stroke-width=".7"/></pattern></defs>
+    <rect width="1000" height="760" fill="url(#grid-chain-loop)"/>
+    <g font-family="Arial,sans-serif">
+      <text x="34" y="42" fill="#d7b76b" font-size="20" font-weight="700">ILIANA LIFT · ESCALATOR CHAIN LOOP / RETURN PATH</text>
+      <text x="34" y="72" fill="#c6d3df" font-size="13">KINEMATIC PITCH-LINE VIEW · NOT A SPROCKET OR RAIL MANUFACTURING DRAWING</text>
+      <polyline points="${pathFor(-4)}" fill="none" stroke="#6fa5c9" stroke-width="3" stroke-linejoin="round"/>
+      <polyline points="${pathFor(4)}" fill="none" stroke="#d7b76b" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>
+      ${links}
+      ${sprockets}
+      ${forwardLabel?`<text x="${forwardLabel.x}" y="${forwardLabel.y-18}" fill="#9bd2f0" font-size="12" text-anchor="middle">FORWARD RUN</text>`:""}
+      ${returnLabel?`<text x="${returnLabel.x}" y="${returnLabel.y+24}" fill="#f1c96e" font-size="12" text-anchor="middle">RETURN RUN</text>`:""}
+      <text x="34" y="625" fill="#e8d39b" font-size="13">Path length: ${pose.pathLengthMm.toFixed(2)} mm · pitch points: ${pose.linkCount} · pitch derived from path: ${pitch.toFixed(2)} mm</text>
+      <text x="34" y="650" fill="#e8d39b" font-size="13">${spacing===undefined?"Twin-chain spacing: not present in pose":`Twin-chain centerline spacing: ${spacing.toFixed(2)} mm`}</text>
+      <text x="34" y="683" fill="#c6d3df" font-size="12">Dashed circles, where shown, are configured pitch circles only; tooth count and tooth form are not source-verified.</text>
+      <text x="34" y="710" fill="#c6d3df" font-size="12">Guide-rail paths are kinematic centerlines; actual rail section and roller contact geometry remain unverified.</text>
+      <text x="34" y="742" fill="#e38b72" font-size="11" font-weight="700">REFERENCE ONLY · NOT FOR MANUFACTURE · NO EXACT TOOTH CONTACT CLAIM</text>
     </g>
   </svg>`;
 }
