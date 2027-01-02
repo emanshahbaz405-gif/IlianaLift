@@ -91,6 +91,36 @@ describe("engineering exchange exports", () => {
     expect(html).toContain("مسیر حلقه و برگشت زنجیر");
   });
 
+  it("labels C-13T pin envelopes as parametric and non-manufacturing in the BOM", () => {
+    const pin: EngineeringPart = {
+      ...cubePart("c13t-pin-envelope", false),
+      kind: "chain-pin-envelope",
+      name: "C-13T pin maximum-dimension envelope",
+      width: 14.29,
+      depth: 45,
+      height: 14.29,
+      material: "manufacturer-dimension-maximum-pin-envelope-fit-unverified",
+      geometryStatus: "layout-envelope-unverified",
+      cadGeometry: {
+        kind: "revolve",
+        plane: "XZ",
+        segments: 48,
+        profile: [
+          { x: 0, y: -22.5 }, { x: 7.145, y: -22.5 },
+          { x: 7.145, y: 22.5 }, { x: 0, y: 22.5 }, { x: 0, y: -22.5 },
+        ],
+      },
+      description: "Parametric revolved maximum-dimension envelope; not a finished pin drawing.",
+    };
+    const csv = exportEngineeringBomCsv([pin], 12);
+    expect(csv).toContain("Geometry Status");
+    expect(csv).toContain("Geometry Definition");
+    expect(csv).toContain("layout-envelope-unverified");
+    expect(csv).toContain("Parametric CAD profile");
+    expect(csv).toContain("not a finished pin drawing");
+    expect(csv).toContain("Bounding-box estimate");
+  });
+
   it("binds traction calculation values to the exact BOM project revision and blocks stale values", () => {
     const calculation = liftDesignEngine({
       system: "passenger", drive: "traction", floors: 6, travelMm: 18000, ratedPersons: 8,
