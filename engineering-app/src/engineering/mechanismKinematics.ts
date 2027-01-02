@@ -128,9 +128,9 @@ export type EscalatorChainManufacturerProfile = {
   pinDiameterMm: number;
   pinLengthMaxMm: number;
   pinOverallLengthMaxMm: number;
-  bushDiameterMm: number;
-  bushMaximumDiameterMm: number;
-  bushLengthMm: number;
+  bushDiameterD3Mm: number;
+  bushDiameterD4Mm: number;
+  bushLengthMaxMm: number;
   plateHeightMm: number;
   plateThicknessMm: number;
   stepDistanceMm: number;
@@ -156,9 +156,9 @@ export const ESCALATOR_CHAIN_MANUFACTURER_PROFILES: readonly EscalatorChainManuf
     pinDiameterMm: 14.29,
     pinLengthMaxMm: 45,
     pinOverallLengthMaxMm: 50.85,
-    bushDiameterMm: 23.5,
-    bushMaximumDiameterMm: 28.5,
-    bushLengthMm: 40.85,
+    bushDiameterD3Mm: 23.5,
+    bushDiameterD4Mm: 28.5,
+    bushLengthMaxMm: 40.85,
     plateHeightMm: 38.5,
     plateThicknessMm: 4.8,
     stepDistanceMm: 410.4,
@@ -219,6 +219,7 @@ export type EscalatorChainPose = {
   rollerDiameterMm?: number;
   rollerWidthMm?: number;
   sprocketTrackGeometry?: EscalatorSprocketTrackGeometry;
+  manufacturerProfileId?: string;
   driveSprocketRotationRad: number;
   idlerSprocketRotationRad: number;
   driveSprocketToothPositions: Vector3Mm[];
@@ -478,6 +479,7 @@ export function solveEscalatorChainPose(definition: EscalatorTrackDefinition, ch
     },
     linkPositions, leftChainLinkPositions, rightChainLinkPositions, stepRollerPairs,
     rollerEnvelopeCenters, rollerDiameterMm: definition.rollerDiameterMm, rollerWidthMm: definition.rollerWidthMm, sprocketTrackGeometry,
+    manufacturerProfileId: definition.manufacturerProfileId,
   };
 }
 
